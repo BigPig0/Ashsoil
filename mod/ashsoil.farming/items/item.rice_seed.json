@@ -1,0 +1,11 @@
+{
+  "id": "item.rice_seed",
+  "name": "稻谷种子",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 0,
+  "description": "水稻的种子，需要种植在近水的泥土上",
+  "icon": "assets/textures/items/rice_seed.png",
+  "sell_value": 1,
+  "weight": 0.05
+}

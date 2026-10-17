@@ -1,0 +1,8 @@
+﻿{
+  "id": "damage_type.ice",
+  "name": "冰冻伤害",
+  "armor_scale": 0.5,
+  "status_effect": "buff.chilled",
+  "icon": "damage/ice.png",
+  "description": "附带减速效果"
+}

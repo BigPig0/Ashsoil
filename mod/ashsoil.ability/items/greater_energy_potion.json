@@ -1,0 +1,12 @@
+{
+  "id": "item.greater_energy_potion",
+  "name": "大能量药水",
+  "type": "consumable",
+  "max_stack": 5,
+  "rarity": 2,
+  "description": "恢复120点异能能量",
+  "icon": "assets/textures/items/greater_energy_potion.png",
+  "consumable": true,
+  "sell_value": 20,
+  "weight": 0.2
+}

@@ -1,0 +1,35 @@
+﻿{
+  "id": "object.raspberry_bush",
+  "name": "鏍戣帗鐏屾湪",
+  "layer": 2,
+  "hp": 1,
+  "hitbox": [32, 32],
+  "blocks_movement": false,
+  "interactions": [
+    {
+      "attack_type": "harvest",
+      "drops": [
+        {"id": "item.fiber", "count": 1, "chance": 0.8}
+      ],
+      "consume": true
+    }
+  ],
+  "sprite": {"atlas": "assets/textures/objects/grass_things_atlas.png", "tile_size": 16, "name": "raspberry_bush", "pos": [1, 3], "size": [1, 1]},
+  "variants": {
+    "no_fruit": {"pos": [1, 3]},
+    "with_fruit": {
+      "name": "raspberry_bush_fruit",
+      "pos": [0, 3],
+      "interactions": [
+        {
+          "attack_type": "harvest",
+          "drops": [
+            {"id": "item.fruit", "count": 1, "chance": 1.0}
+          ],
+          "transform_to": "object.raspberry_bush"
+        }
+      ]
+    }
+  },
+  "note": "缁撴灉鐘舵€?with_fruit)閲囬泦鍙樺洖鏃犳灉鐘舵€?no_fruit)"
+}

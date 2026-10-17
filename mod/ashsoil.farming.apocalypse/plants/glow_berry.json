@@ -1,0 +1,18 @@
+{
+  "id": "plant.crop.glow_berry",
+  "name": "荧光莓",
+  "growth_time": 100,
+  "growth_stages": 4,
+  "harvest": {"id": "item.glow_berry", "count": 3},
+  "edible": {"hunger": 8, "hp": 0, "glow": 10},
+  "temperature": {"min": 5, "max": 30},
+  "seasons": ["spring", "autumn"],
+  "seed": "item.glow_berry_seed",
+  "hp": 30,
+  "water_retention": 0.7,
+  "wither": false,
+  "radiation_boost": 1.5,
+  "mutant_seed_chance": 0.05,
+  "description": "发光的浆果，食用后短暂发光，可制作夜视药水",
+  "icon": "plants/glow_berry.png"
+}

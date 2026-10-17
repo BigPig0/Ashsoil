@@ -1,0 +1,75 @@
+[
+  {
+    "id": "talent.core.strong",
+    "name": "大力士",
+    "type": "passive",
+    "starter_eligible": true,
+    "origin": "attr_boost",
+    "description": "增加角色 10 点力量，影响物理攻击伤害。",
+    "attr_boosts": [{ "attr": "strength", "value": 10 }]
+  },
+  {
+    "id": "talent.core.swiftfoot",
+    "name": "飞毛腿",
+    "type": "passive",
+    "starter_eligible": true,
+    "origin": "attr_boost",
+    "description": "移动速度 +5。",
+    "attr_boosts": [{ "attr": "agility", "value": 5 }]
+  },
+  {
+    "id": "talent.core.ironclad",
+    "name": "铁布衫",
+    "type": "passive",
+    "starter_eligible": true,
+    "origin": "attr_boost",
+    "description": "防御 +5，降低受到的伤害。",
+    "attr_boosts": [{ "attr": "defense", "value": 5 }]
+  },
+  {
+    "id": "talent.core.toughness",
+    "name": "坚韧",
+    "type": "passive",
+    "starter_eligible": true,
+    "origin": "attr_boost",
+    "description": "生命上限 +15。",
+    "attr_boosts": [{ "attr": "max_health", "value": 15 }]
+  },
+  {
+    "id": "talent.core.nimble",
+    "name": "灵巧",
+    "type": "passive",
+    "starter_eligible": true,
+    "origin": "attr_boost",
+    "description": "敏捷 +3。",
+    "attr_boosts": [{ "attr": "agility", "value": 3 }]
+  },
+  {
+    "id": "talent.core.powerhouse",
+    "name": "力劲",
+    "type": "passive",
+    "starter_eligible": true,
+    "origin": "attr_boost",
+    "description": "力量 +3，技能伤害提高 5%。",
+    "attr_boosts": [{ "attr": "strength", "value": 3 }],
+    "damage_mult": 0.05
+  },
+  {
+    "id": "talent.core.warriorborn",
+    "name": "战意",
+    "type": "passive",
+    "starter_eligible": false,
+    "origin": "passive_boost",
+    "description": "技能伤害提高 15%。",
+    "damage_mult": 0.15
+  },
+  {
+    "id": "talent.core.ironbody",
+    "name": "铁躯",
+    "type": "passive",
+    "starter_eligible": false,
+    "origin": "attr_boost",
+    "description": "护甲 +5，生命上限 +10。",
+    "attr_boosts": [{ "attr": "armor", "value": 5 }, { "attr": "max_health", "value": 10 }]
+  }
+]

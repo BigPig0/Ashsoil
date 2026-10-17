@@ -1,0 +1,18 @@
+{
+  "id": "tool.shield.wood",
+  "icon": "assets/textures/items/weapon_shield_wood.png",
+  "name": "木盾",
+  "type": "shield",
+  "category": "tool",
+  "in_hand": {"atlas": "assets/textures/items/weapon_shield_wood.png", "region": [0, 0, 48, 32], "grip": [17, 16]},
+  "weapon_length": 16,
+  "level": 1,
+  "damage": 2,
+  "attack_method": "melee",
+  "defense": 3,
+  "durability": 40,
+  "max_durability": 40,
+  "craft_cost": [
+    {"id": "item.wood", "count": 8}
+  ]
+}

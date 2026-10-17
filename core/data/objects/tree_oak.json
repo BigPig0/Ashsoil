@@ -1,0 +1,20 @@
+{
+  "id": "object.tree.oak",
+  "name": "橡树",
+  "layer": 2,
+  "hp": 30,
+  "hitbox": [32, 32],
+  "blocks_movement": true,
+  "interactions": [
+    {
+      "attack_type": "chop",
+      "drops": [
+        {"id": "item.wood", "count": 3, "chance": 1.0},
+        {"id": "item.wood", "count": 2, "chance": 0.5},
+        {"id": "item.seed", "count": 1, "chance": 0.3}
+      ],
+      "transform_to": "object.tree_stump"
+    }
+  ],
+  "sprite": {"atlas": "assets/textures/objects/grass_things_atlas.png", "tile_size": 16, "name": "tree", "pos": [0, 0], "size": [1, 2]}
+}

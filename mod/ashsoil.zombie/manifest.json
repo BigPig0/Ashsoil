@@ -1,0 +1,10 @@
+{
+  "id": "ashsoil.zombie",
+  "name": "丧尸来袭",
+  "version": "2.0.0",
+  "description": "末世丧尸生存MOD，新增10种丧尸、感染系统、尸潮事件",
+  "authors": ["Ashsoil Team"],
+  "dependencies": ["core"],
+  "category": "gameplay",
+  "enabled": true
+}

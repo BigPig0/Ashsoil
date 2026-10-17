@@ -1,0 +1,15 @@
+{
+  "id": "ability.bite",
+  "name": "撕咬",
+  "type": "active",
+  "cooldown": 2.0,
+  "damage": 10,
+  "damage_type": "physical",
+  "range": 1.5,
+  "aoe": 0,
+  "duration": 0,
+  "buff_apply": "buff.bleeding",
+  "buff_chance": 0.3,
+  "animation": "bite",
+  "sound": "enemy/zombie/bite.ogg"
+}

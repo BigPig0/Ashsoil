@@ -1,0 +1,9 @@
+{
+  "id": "attack_method.hand",
+  "name": "手",
+  "formula_type": "mult_percent",
+  "formula_params": {"divisor": 100.0},
+  "is_ranged": false,
+  "motion": {"type": "swing", "arm_arc": 1.1, "elbow_arc": 0.8, "duration": 0.3},
+  "description": "徒手攻击，力量每点提高 1% 基础伤害"
+}

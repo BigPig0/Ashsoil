@@ -1,0 +1,16 @@
+{
+  "id": "building.well",
+  "icon": "assets/textures/buildings/well.png",
+  "name": "水井",
+  "category": "utility",
+  "size": {"width": 1, "height": 1},
+  "hp": 80,
+  "max_hp": 80,
+  "infinite_water": true,
+  "refill_watering_can": true,
+  "description": "提供无限水源，可用于补充水壶",
+  "craft_cost": [
+    {"id": "item.stone", "count": 15},
+    {"id": "item.iron_ore", "count": 5}
+  ]
+}

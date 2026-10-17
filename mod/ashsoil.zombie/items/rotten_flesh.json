@@ -1,0 +1,13 @@
+{
+  "id": "item.rotten_flesh",
+  "name": "腐肉",
+  "type": "consumable",
+  "max_stack": 99,
+  "rarity": 0,
+  "description": "丧尸掉落的腐烂肉块，食用会增加感染度",
+  "icon": "assets/textures/items/rotten_flesh.png",
+  "consumable": true,
+  "use_effect": "buff.infection_stage1",
+  "sell_value": 1,
+  "weight": 0.5
+}

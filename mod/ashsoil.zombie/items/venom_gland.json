@@ -1,0 +1,11 @@
+{
+  "id": "item.venom_gland",
+  "name": "毒液腺体",
+  "type": "material",
+  "max_stack": 30,
+  "rarity": 1,
+  "description": "毒液丧尸的毒腺，可用于制作毒箭和毒药",
+  "icon": "assets/textures/items/venom_gland.png",
+  "sell_value": 5,
+  "weight": 0.3
+}

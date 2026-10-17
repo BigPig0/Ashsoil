@@ -1,0 +1,11 @@
+﻿{
+  "id": "recipe.arrow",
+  "name": "箭矢×5",
+  "result": {"id": "item.arrow", "count": 5},
+  "materials": [
+    {"id": "item.wood", "count": 1},
+    {"id": "item.stone", "count": 1}
+  ],
+  "craft_time": 1.0,
+  "recipe_type": "recipe_type.basic"
+}

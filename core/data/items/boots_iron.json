@@ -1,0 +1,22 @@
+{
+  "id": "item.boots_iron",
+  "name": "铁战靴",
+  "type": "boots",
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "重甲战靴，护甲值+3，轻便+1",
+  "icon": "assets/textures/items/iron_ingot.png",
+  "sell_value": 12,
+  "weight": 2.0,
+  "armor": 3,
+  "speed": 1,
+  "color": [0.42, 0.44, 0.52],
+  "equip_visual": {
+    "atlas": "assets/textures/items/equipment/boots_iron_gen.png",
+    "orientations": {
+      "front": {"region": [0, 0, 48, 48], "offset": [0, 0]},
+      "side": {"region": [48, 0, 48, 48], "offset": [0, 0]},
+      "back": {"region": [96, 0, 48, 48], "offset": [0, 0]}
+    }
+  }
+}

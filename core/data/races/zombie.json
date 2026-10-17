@@ -1,0 +1,14 @@
+{
+  "id": "race.zombie",
+  "name": "丧尸",
+  "category": "hostile",
+  "default_hostile": true,
+  "diet": "none",
+  "ai_pattern": "hunt",
+  "social": "pack",
+  "faction": "faction.zombie",
+  "base_stats": {"hp": 1.2, "damage": 1.0, "speed": 0.7},
+  "collision_size": [12, 48],
+  "collision_offset": [0, -24],
+  "walkable_terrains": ["grass", "dirt"]
+}

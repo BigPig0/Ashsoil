@@ -1,0 +1,12 @@
+{
+  "id": "item.purified_water",
+  "name": "净化水",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 1,
+  "description": "饮用+5饱食度，-10感染度",
+  "icon": "assets/textures/items/purified_water.png",
+  "consumable": true,
+  "sell_value": 2,
+  "weight": 0.2
+}

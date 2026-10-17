@@ -1,0 +1,12 @@
+{
+  "id": "item.blood_soup",
+  "name": "血藤浓汤",
+  "type": "consumable",
+  "max_stack": 10,
+  "rarity": 2,
+  "description": "+40饱食度，+10心情，回血+30",
+  "icon": "assets/textures/items/blood_soup.png",
+  "consumable": true,
+  "sell_value": 12,
+  "weight": 0.3
+}

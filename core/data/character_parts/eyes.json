@@ -1,0 +1,187 @@
+{
+  "id": "eyes",
+  "atlas_path": "assets/textures/character/eyes_gen.png",
+  "cell_size": [
+    16,
+    3
+  ],
+  "orientations": [
+    "front",
+    "side"
+  ],
+  "styles": [
+    {
+      "name": "圆眼",
+      "orientations": {
+        "front": {
+          "region": [
+            2,
+            0,
+            12,
+            3
+          ],
+          "offset": [
+            0,
+            -11
+          ],
+          "width": 12,
+          "height": 3
+        },
+        "side": {
+          "region": [
+            21,
+            0,
+            4,
+            3
+          ],
+          "offset": [
+            2,
+            -11
+          ],
+          "width": 4,
+          "height": 3
+        }
+      }
+    },
+    {
+      "name": "杏眼",
+      "orientations": {
+        "front": {
+          "region": [
+            2,
+            4,
+            12,
+            2
+          ],
+          "offset": [
+            0,
+            -11
+          ],
+          "width": 12,
+          "height": 2
+        },
+        "side": {
+          "region": [
+            21,
+            4,
+            4,
+            3
+          ],
+          "offset": [
+            2,
+            -11
+          ],
+          "width": 4,
+          "height": 3
+        }
+      }
+    },
+    {
+      "name": "单眼皮",
+      "orientations": {
+        "front": {
+          "region": [
+            2,
+            8,
+            12,
+            2
+          ],
+          "offset": [
+            0,
+            -11
+          ],
+          "width": 12,
+          "height": 2
+        },
+        "side": {
+          "region": [
+            21,
+            8,
+            4,
+            3
+          ],
+          "offset": [
+            2,
+            -11
+          ],
+          "width": 4,
+          "height": 3
+        }
+      }
+    },
+    {
+      "name": "双眼皮",
+      "orientations": {
+        "front": {
+          "region": [
+            2,
+            12,
+            12,
+            3
+          ],
+          "offset": [
+            0,
+            -11
+          ],
+          "width": 12,
+          "height": 3
+        },
+        "side": {
+          "region": [
+            21,
+            12,
+            4,
+            3
+          ],
+          "offset": [
+            2,
+            -11
+          ],
+          "width": 4,
+          "height": 3
+        }
+      }
+    },
+    {
+      "name": "凤眼",
+      "orientations": {
+        "front": {
+          "region": [
+            2,
+            16,
+            12,
+            3
+          ],
+          "offset": [
+            0,
+            -11
+          ],
+          "width": 12,
+          "height": 3
+        },
+        "side": {
+          "region": [
+            21,
+            17,
+            4,
+            2
+          ],
+          "offset": [
+            2,
+            -11
+          ],
+          "width": 4,
+          "height": 2
+        }
+      }
+    }
+  ],
+  "mount_bone": "head",
+  "anchor": "bottom",
+  "appearance_key": "eyes",
+  "tint": {
+    "mode": "appearance",
+    "key": "eye_color"
+  },
+  "hide_on_back": true
+}

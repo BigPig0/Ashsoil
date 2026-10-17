@@ -1,0 +1,15 @@
+﻿{
+  "id": "biome.desert",
+  "name": "沙漠",
+  "terrain_weights": {"mud": 0.05, "stone": 0.15, "sand": 0.75, "swamp": 0.0, "water": 0.05},
+  "surface_objects": [
+    {"id": "object.tree.oak", "density": 0.005, "min_dist": 8},
+    {"id": "object.rock", "density": 0.03, "min_dist": 2}
+  ],
+  "temperature_mod": 5,
+  "color_tint": [0.95, 0.85, 0.55],
+  "underground": [
+    {"id": "ore.iron", "depth": 0.2, "density": 0.025},
+    {"id": "ore.coal", "depth": 0.1, "density": 0.02}
+  ]
+}

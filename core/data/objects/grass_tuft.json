@@ -1,0 +1,22 @@
+﻿{
+  "id": "object.grass_tuft",
+  "name": "鑽変笡",
+  "layer": 2,
+  "hp": 1,
+  "hitbox": [32, 32],
+  "blocks_movement": false,
+  "interactions": [
+    {
+      "attack_type": "harvest",
+      "drops": [
+        {"id": "item.fiber", "count": 1, "chance": 0.8}
+      ],
+      "consume": true
+    }
+  ],
+  "sprite": {"atlas": "assets/textures/objects/grass_things_atlas.png", "tile_size": 16, "name": "grass_tuft", "pos": [5, 1], "size": [1, 1]},
+  "variants": {
+    "single": {"pos": [5, 1]},
+    "pair": {"name": "grass_tuft_pair", "pos": [6, 1]}
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "id": "tool.bow.iron",
+  "icon": "assets/textures/items/bow_iron.png",
+  "name": "铁弓",
+  "type": "bow",
+  "category": "weapon",
+  "in_hand": {"atlas": "assets/textures/items/weapon_bow_iron.png", "region": [0, 0, 48, 32], "grip": [13, 16]},
+  "weapon_length": 18,
+  "level": 2,
+  "damage": 15,
+  "attack_speed": 0.7,
+  "knockback": 0.6,
+  "crit_chance": 0.12,
+  "reach_min": 0,
+  "reach_max": 9,
+  "projectile": "projectile.arrow.iron",
+  "attack_types": [
+    {"method": "arrow", "attack_type": "attack", "damage_type": "pierce", "power": 15, "range": 320, "cooldown": 0.85, "knockback": 0.6, "crit_chance": 0.12, "projectile": "projectile.arrow"}
+  ],
+  "durability": 120,
+  "max_durability": 120,
+  "craft_cost": [
+    {"id": "item.wood", "count": 10},
+    {"id": "item.iron_ore", "count": 5}
+  ]
+}

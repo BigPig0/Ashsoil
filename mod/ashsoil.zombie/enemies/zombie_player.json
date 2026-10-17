@@ -1,0 +1,21 @@
+{
+  "id": "enemy.zombie.player",
+  "name": "玩家丧尸",
+  "race": "race.zombie",
+  "hp": 150,
+  "damage": 15,
+  "armor": 0,
+  "knockback_resist": 0.3,
+  "speed": 1.8,
+  "layer": 2,
+  "drops": [],
+  "spawn": {
+    "time": "any",
+    "seasons": ["spring", "summer", "autumn", "winter"],
+    "temperature": {"min": -30, "max": 50}
+  },
+  "aggro_range": 12,
+  "experience": 40,
+  "abilities": ["ability.bite"],
+  "hitbox": [1, 1]
+}

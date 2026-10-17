@@ -1,0 +1,28 @@
+{
+  "id": "tool.axe.stone",
+  "icon": "assets/textures/items/axe_stone.png",
+  "name": "石斧",
+  "type": "axe",
+  "category": "tool",
+  "in_hand": {"atlas": "assets/textures/items/weapon_axe_stone.png", "region": [0, 0, 48, 32], "grip": [8, 16]},
+  "weapon_length": 22,
+  "attack_method": "melee",
+  "level": 1,
+  "damage": 7,
+  "attack_speed": 1.0,
+  "knockback": 1.5,
+  "crit_chance": 0.05,
+  "mining_power": 3,
+  "reach_min": -2,
+  "reach_max": 1,
+  "attack_types": [
+    {"method": "melee", "attack_type": "chop", "damage_type": "physical", "power": 5, "range": 64, "cooldown": 0.8},
+    {"method": "melee", "attack_type": "attack", "damage_type": "physical", "power": 7, "range": 80, "cooldown": 0.75, "knockback": 100, "crit_chance": 0.05, "damage": 12, "hitbox_size": [70, 70], "hitbox_offset": [35, 0], "duration": 0.2}
+  ],
+  "durability": 100,
+  "max_durability": 100,
+  "craft_cost": [
+    {"id": "item.wood", "count": 5},
+    {"id": "item.stone", "count": 3}
+  ]
+}

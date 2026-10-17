@@ -1,0 +1,6 @@
+{
+  "id": "recipe_type.kitchen",
+  "name": "厨房烹饪",
+  "required_building": "building.kitchen",
+  "description": "在厨房中烹饪食物，解锁全部烹饪配方"
+}

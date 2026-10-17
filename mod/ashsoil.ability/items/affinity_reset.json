@@ -1,0 +1,12 @@
+{
+  "id": "item.affinity_reset",
+  "name": "系别重置石",
+  "type": "consumable",
+  "max_stack": 1,
+  "rarity": 5,
+  "description": "重置异能系别，需重新觉醒。极其稀有",
+  "icon": "assets/textures/items/affinity_reset.png",
+  "consumable": true,
+  "sell_value": 500,
+  "weight": 0.5
+}

@@ -1,0 +1,32 @@
+{
+  "id": "building.greenhouse",
+  "icon": "assets/textures/buildings/greenhouse.png",
+  "name": "温室",
+  "category": "utility",
+  "layer": 2,
+  "hp": 200,
+  "size": [3, 3],
+  "material_cost": [
+    {"id": "item.wood", "count": 20},
+    {"id": "item.iron_ore", "count": 15}
+  ],
+  "function": "greenhouse",
+  "interactable": true,
+  "max_placed": 3,
+  "light_radius": 0,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": false,
+  "destructible": true,
+  "salvage": [
+    {"id": "item.wood", "count": 10, "chance": 1.0},
+    {"id": "item.iron_ore", "count": 7, "chance": 1.0}
+  ],
+  "effects": [
+    {"type": "growth_speed", "radius": 3, "value": 1.3},
+    {"type": "season_immunity", "radius": 3, "value": 1.0},
+    {"type": "weather_immunity", "radius": 3, "value": 1.0}
+  ],
+  "description": "内部作物不受季节/天气影响，生长速度×1.3"
+}

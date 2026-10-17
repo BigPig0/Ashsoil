@@ -1,0 +1,11 @@
+{
+  "status.infection": {
+    "id": "status.infection",
+    "name": "感染度",
+    "type": "integer",
+    "default_value": 0,
+    "max_value": 100,
+    "description": "被丧尸攻击会增加，满值触发尸变死亡",
+    "icon": "res://Assets/Textures/ui/infection.png"
+  }
+}

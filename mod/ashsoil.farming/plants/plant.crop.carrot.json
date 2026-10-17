@@ -1,0 +1,18 @@
+{
+  "id": "plant.crop.carrot",
+  "name": "胡萝卜",
+  "category": "crop",
+  "growth_time": 45,
+  "stages": 3,
+  "harvest": [{"id": "item.carrot", "count": 2, "chance": 1.0}],
+  "seed_item": "item.carrot_seed",
+  "soil_types": ["mud", "sand"],
+  "seasons": ["spring", "autumn"],
+  "temperature": {"min": 0, "max": 30},
+  "needs_water": true,
+  "needs_light": true,
+  "yield_mod": 1.0,
+  "layer": 1,
+  "hp": 10,
+  "can_trample": true
+}

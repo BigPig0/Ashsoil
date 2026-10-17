@@ -1,0 +1,11 @@
+{
+  "id": "recipe.anti_radiation_pill",
+  "name": "抗辐射药×2",
+  "result": {"id": "item.anti_radiation_pill", "count": 2},
+  "materials": [
+    {"id": "item.mutant_milk", "count": 1},
+    {"id": "item.radiation_petal", "count": 2}
+  ],
+  "craft_time": 5.0,
+  "recipe_type": "recipe_type.purification"
+}

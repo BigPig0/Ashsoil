@@ -1,0 +1,15 @@
+{
+  "id": "item.bread",
+  "name": "面包",
+  "type": "consumable",
+  "consumable": true,
+  "max_stack": 30,
+  "rarity": 0,
+  "description": "由面粉烤制而成的面包，食用可恢复25点饱食度",
+  "icon": "assets/textures/items/bread.png",
+  "sell_value": 5,
+  "weight": 0.2,
+  "use_effect": {
+    "satiety": 25
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "id": "item.fruit",
+  "name": "果实",
+  "type": "food",
+  "category": "food",
+  "description": "从果树上采集的果实，可以食用恢复少量生命值。",
+  "rarity": 0,
+  "max_stack": 99,
+  "sell_value": 2,
+  "weight": 0.3
+}

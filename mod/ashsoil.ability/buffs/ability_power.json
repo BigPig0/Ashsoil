@@ -1,0 +1,11 @@
+{
+  "id": "buff.ability_power",
+  "name": "异能增强",
+  "type": "positive",
+  "duration": 30,
+  "effects": {"hp_regen": 0, "speed_mod": 0, "damage_mod": 0.3, "defense_mod": 0},
+  "stackable": false,
+  "max_stacks": 1,
+  "icon": "res://Assets/Textures/effects/ability_power.png",
+  "tick_interval": 1.0
+}

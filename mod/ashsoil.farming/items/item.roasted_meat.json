@@ -1,0 +1,16 @@
+{
+  "id": "item.roasted_meat",
+  "name": "烤肉",
+  "type": "consumable",
+  "consumable": true,
+  "max_stack": 30,
+  "rarity": 0,
+  "description": "将任意生肉烤制而成，食用可恢复30点饱食度并额外恢复5点生命值",
+  "icon": "assets/textures/items/roasted_meat.png",
+  "sell_value": 6,
+  "weight": 0.3,
+  "use_effect": {
+    "satiety": 30,
+    "hp_restore": 5
+  }
+}

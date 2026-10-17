@@ -1,0 +1,187 @@
+{
+  "id": "nose",
+  "atlas_path": "assets/textures/character/nose_gen.png",
+  "cell_size": [
+    10,
+    6
+  ],
+  "orientations": [
+    "front",
+    "side"
+  ],
+  "styles": [
+    {
+      "name": "默认",
+      "orientations": {
+        "front": {
+          "region": [
+            2,
+            0,
+            5,
+            5
+          ],
+          "offset": [
+            0,
+            -6
+          ],
+          "width": 5,
+          "height": 5
+        },
+        "side": {
+          "region": [
+            24,
+            0,
+            2,
+            6
+          ],
+          "offset": [
+            6,
+            -6
+          ],
+          "width": 2,
+          "height": 6
+        }
+      }
+    },
+    {
+      "name": "挺鼻",
+      "orientations": {
+        "front": {
+          "region": [
+            2,
+            7,
+            5,
+            5
+          ],
+          "offset": [
+            0,
+            -6
+          ],
+          "width": 5,
+          "height": 5
+        },
+        "side": {
+          "region": [
+            24,
+            7,
+            2,
+            6
+          ],
+          "offset": [
+            6,
+            -6
+          ],
+          "width": 2,
+          "height": 6
+        }
+      }
+    },
+    {
+      "name": "圆鼻",
+      "orientations": {
+        "front": {
+          "region": [
+            2,
+            14,
+            5,
+            6
+          ],
+          "offset": [
+            0,
+            -6
+          ],
+          "width": 5,
+          "height": 6
+        },
+        "side": {
+          "region": [
+            24,
+            14,
+            2,
+            6
+          ],
+          "offset": [
+            6,
+            -6
+          ],
+          "width": 2,
+          "height": 6
+        }
+      }
+    },
+    {
+      "name": "鹰钩鼻",
+      "orientations": {
+        "front": {
+          "region": [
+            4,
+            21,
+            3,
+            6
+          ],
+          "offset": [
+            0,
+            -6
+          ],
+          "width": 3,
+          "height": 6
+        },
+        "side": {
+          "region": [
+            24,
+            21,
+            3,
+            6
+          ],
+          "offset": [
+            6,
+            -6
+          ],
+          "width": 3,
+          "height": 6
+        }
+      }
+    },
+    {
+      "name": "蒜头鼻",
+      "orientations": {
+        "front": {
+          "region": [
+            1,
+            28,
+            7,
+            6
+          ],
+          "offset": [
+            0,
+            -6
+          ],
+          "width": 7,
+          "height": 6
+        },
+        "side": {
+          "region": [
+            24,
+            28,
+            3,
+            6
+          ],
+          "offset": [
+            6,
+            -6
+          ],
+          "width": 3,
+          "height": 6
+        }
+      }
+    }
+  ],
+  "mount_bone": "head",
+  "anchor": "bottom",
+  "appearance_key": "nose",
+  "tint": {
+    "mode": "skin_darkened",
+    "amount": 0.1
+  },
+  "hide_on_back": true
+}

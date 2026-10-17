@@ -1,0 +1,11 @@
+﻿{
+  "id": "faction.player",
+  "name": "玩家阵营",
+  "hostility": {
+    "faction.zombie": true,
+    "faction.demon": true,
+    "faction.boss": true
+  },
+  "color": [0, 200, 255],
+  "description": "玩家和所有友方单位"
+}

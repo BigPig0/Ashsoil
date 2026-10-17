@@ -1,0 +1,11 @@
+{
+  "id": "recipe.scarecrow",
+  "name": "稻草人",
+  "result": {"id": "building.scarecrow", "count": 1},
+  "materials": [
+    {"id": "item.wood", "count": 3},
+    {"id": "item.wheat", "count": 2}
+  ],
+  "craft_time": 2.0,
+  "recipe_type": "recipe_type.basic"
+}

@@ -1,0 +1,12 @@
+{
+  "id": "recipe.core_lab",
+  "name": "晶核研究室",
+  "result": {"id": "building.core_lab", "count": 1},
+  "materials": [
+    {"id": "item.iron_ore", "count": 30},
+    {"id": "item.adamantine_ore", "count": 5},
+    {"id": "item.zombie_core", "count": 2}
+  ],
+  "craft_time": 12.0,
+  "recipe_type": "recipe_type.basic"
+}

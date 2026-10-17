@@ -1,0 +1,24 @@
+{
+  "id": "building.floor",
+  "icon": "assets/textures/buildings/floor.png",
+  "name": "地板",
+  "category": "floor",
+  "layer": 2,
+  "hp": 80,
+  "size": [1, 1],
+  "material_cost": [
+    {"id": "item.wood", "count": 3}
+  ],
+  "function": "none",
+  "interactable": false,
+  "max_placed": -1,
+  "light_radius": 0,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": false,
+  "blocks_vision": false,
+  "destructible": true,
+  "salvage": [
+    {"id": "item.wood", "count": 1, "chance": 1.0}
+  ]
+}

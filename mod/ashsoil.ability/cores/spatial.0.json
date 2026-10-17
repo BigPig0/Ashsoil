@@ -1,0 +1,15 @@
+{
+  "id": "item.core.spatial.0",
+  "name": "空间系破碎晶核",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 0,
+  "description": "蕴含空间系异能的破碎晶核，能量值5，觉醒成功率5%",
+  "icon": "res://Assets/Textures/items/cores/spatial_0.png",
+  "sell_value": 1,
+  "weight": 0.3,
+  "core_tier": 0,
+  "core_affinity": "spatial",
+  "core_energy": 5,
+  "awaken_chance": 0.05
+}

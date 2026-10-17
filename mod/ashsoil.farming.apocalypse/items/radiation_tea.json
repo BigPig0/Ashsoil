@@ -1,0 +1,12 @@
+{
+  "id": "item.radiation_tea",
+  "name": "辐射花茶",
+  "type": "consumable",
+  "max_stack": 10,
+  "rarity": 2,
+  "description": "+10饱食度，+15心情，抗感染+20",
+  "icon": "assets/textures/items/radiation_tea.png",
+  "consumable": true,
+  "sell_value": 10,
+  "weight": 0.2
+}

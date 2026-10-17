@@ -1,0 +1,21 @@
+{
+  "id": "tool.gun.rifle",
+  "icon": "assets/textures/items/gun_rifle.png",
+  "name": "步枪",
+  "type": "bow",
+  "level": 3,
+  "damage": 35,
+  "attack_speed": 0.4,
+  "knockback": 0.5,
+  "crit_chance": 0.12,
+  "durability": -1,
+  "max_durability": -1,
+  "reach_min": -1,
+  "reach_max": 5,
+  "projectile": null,
+  "craft_cost": [
+    {"id": "item.iron_ore", "count": 25},
+    {"id": "item.adamantine_ore", "count": 5},
+    {"id": "item.wood", "count": 8}
+  ]
+}

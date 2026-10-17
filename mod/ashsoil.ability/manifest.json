@@ -1,0 +1,10 @@
+{
+  "id": "ashsoil.ability",
+  "name": "新人类",
+  "version": "3.0.0",
+  "description": "晶核觉醒异能系统，12系异能、96个技能、72种晶核、熟练度系统",
+  "authors": ["Ashsoil Team"],
+  "dependencies": ["core", "ashsoil.zombie"],
+  "category": "gameplay",
+  "enabled": true
+}

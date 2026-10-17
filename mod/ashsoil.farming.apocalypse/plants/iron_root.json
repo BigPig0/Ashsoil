@@ -1,0 +1,18 @@
+{
+  "id": "plant.crop.iron_root",
+  "name": "铁根草",
+  "growth_time": 200,
+  "growth_stages": 5,
+  "harvest": {"id": "item.iron_root", "count": 1},
+  "edible": {"hunger": 5, "hp": 0},
+  "temperature": {"min": 0, "max": 40},
+  "seasons": ["spring", "summer", "autumn", "winter"],
+  "seed": "item.iron_root_seed",
+  "hp": 30,
+  "water_retention": 0.7,
+  "wither": false,
+  "radiation_boost": 1.5,
+  "mutant_seed_chance": 0.05,
+  "description": "根茎含铁，可冶炼出铁矿石",
+  "icon": "plants/iron_root.png"
+}

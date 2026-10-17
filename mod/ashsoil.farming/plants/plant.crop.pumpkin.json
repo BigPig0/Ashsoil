@@ -1,0 +1,18 @@
+{
+  "id": "plant.crop.pumpkin",
+  "name": "南瓜",
+  "category": "crop",
+  "growth_time": 120,
+  "stages": 5,
+  "harvest": [{"id": "item.pumpkin", "count": 1, "chance": 1.0}],
+  "seed_item": "item.pumpkin_seed",
+  "soil_types": ["mud"],
+  "seasons": ["autumn"],
+  "temperature": {"min": 10, "max": 35},
+  "needs_water": true,
+  "needs_light": true,
+  "yield_mod": 1.0,
+  "layer": 1,
+  "hp": 10,
+  "can_trample": true
+}

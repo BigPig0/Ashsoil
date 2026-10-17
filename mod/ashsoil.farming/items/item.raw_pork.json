@@ -1,0 +1,16 @@
+{
+  "id": "item.raw_pork",
+  "name": "生猪肉",
+  "type": "consumable",
+  "consumable": true,
+  "max_stack": 30,
+  "rarity": 0,
+  "description": "击杀猪获得的生猪肉，生吃可恢复15点饱食度但增加5点感染度",
+  "icon": "assets/textures/items/raw_pork.png",
+  "sell_value": 4,
+  "weight": 0.4,
+  "use_effect": {
+    "satiety": 15,
+    "infection_add": 5
+  }
+}

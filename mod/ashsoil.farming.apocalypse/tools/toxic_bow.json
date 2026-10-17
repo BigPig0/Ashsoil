@@ -1,0 +1,23 @@
+{
+  "id": "tool.toxic_bow",
+  "icon": "assets/textures/items/toxic_bow.png",
+  "name": "毒弓",
+  "type": "bow",
+  "level": 2,
+  "damage": 18,
+  "attack_speed": 1.0,
+  "knockback": 0.5,
+  "crit_chance": 0.10,
+  "durability": 150,
+  "max_durability": 150,
+  "reach_min": 4,
+  "reach_max": 12,
+  "craft_cost": [
+    {"id": "item.crystal_spike", "count": 8},
+    {"id": "item.toxic_gel", "count": 3},
+    {"id": "item.wood", "count": 5}
+  ],
+  "ammo": "item.arrow",
+  "poison_on_hit": {"duration": 5, "damage_per_second": 3},
+  "description": "射出的箭附带毒素效果"
+}

@@ -1,0 +1,257 @@
+{
+  "id": "head",
+  "atlas_path": "assets/textures/character/head_gen.png",
+  "cell_size": [
+    28,
+    26
+  ],
+  "orientations": [
+    "front",
+    "side",
+    "back"
+  ],
+  "styles": [
+    {
+      "name": "圆脸",
+      "orientations": {
+        "front": {
+          "region": [
+            0,
+            0,
+            27,
+            26
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 27,
+          "height": 26
+        },
+        "side": {
+          "region": [
+            34,
+            0,
+            18,
+            26
+          ],
+          "offset": [
+            -2,
+            0
+          ],
+          "width": 18,
+          "height": 26
+        },
+        "back": {
+          "region": [
+            58,
+            0,
+            27,
+            26
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 27,
+          "height": 26
+        }
+      }
+    },
+    {
+      "name": "方脸",
+      "orientations": {
+        "front": {
+          "region": [
+            0,
+            27,
+            27,
+            26
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 27,
+          "height": 26
+        },
+        "side": {
+          "region": [
+            34,
+            27,
+            18,
+            26
+          ],
+          "offset": [
+            -2,
+            0
+          ],
+          "width": 18,
+          "height": 26
+        },
+        "back": {
+          "region": [
+            58,
+            27,
+            27,
+            26
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 27,
+          "height": 26
+        }
+      }
+    },
+    {
+      "name": "尖脸",
+      "orientations": {
+        "front": {
+          "region": [
+            2,
+            54,
+            23,
+            26
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 23,
+          "height": 26
+        },
+        "side": {
+          "region": [
+            34,
+            54,
+            18,
+            26
+          ],
+          "offset": [
+            -2,
+            0
+          ],
+          "width": 18,
+          "height": 26
+        },
+        "back": {
+          "region": [
+            60,
+            54,
+            23,
+            26
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 23,
+          "height": 26
+        }
+      }
+    },
+    {
+      "name": "椭圆脸",
+      "orientations": {
+        "front": {
+          "region": [
+            2,
+            81,
+            23,
+            26
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 23,
+          "height": 26
+        },
+        "side": {
+          "region": [
+            35,
+            81,
+            17,
+            26
+          ],
+          "offset": [
+            -2,
+            0
+          ],
+          "width": 17,
+          "height": 26
+        },
+        "back": {
+          "region": [
+            60,
+            81,
+            23,
+            26
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 23,
+          "height": 26
+        }
+      }
+    },
+    {
+      "name": "瓜子脸",
+      "orientations": {
+        "front": {
+          "region": [
+            2,
+            108,
+            24,
+            26
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 24,
+          "height": 26
+        },
+        "side": {
+          "region": [
+            34,
+            108,
+            18,
+            26
+          ],
+          "offset": [
+            -2,
+            0
+          ],
+          "width": 18,
+          "height": 26
+        },
+        "back": {
+          "region": [
+            60,
+            108,
+            24,
+            26
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 24,
+          "height": 26
+        }
+      }
+    }
+  ],
+  "mount_bone": "head",
+  "anchor": "bottom",
+  "appearance_key": "head",
+  "tint": {
+    "mode": "appearance",
+    "key": "skin_color"
+  }
+}

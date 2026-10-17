@@ -1,0 +1,14 @@
+{
+  "id": "race.demon",
+  "name": "恶魔",
+  "category": "hostile",
+  "default_hostile": true,
+  "diet": "carnivore",
+  "ai_pattern": "hunt",
+  "social": "pack",
+  "faction": "faction.demon",
+  "base_stats": {"hp": 1.5, "damage": 1.5, "speed": 1.1},
+  "collision_size": [40, 80],
+  "collision_offset": [0, -40],
+  "walkable_terrains": ["grass", "dirt", "water"]
+}

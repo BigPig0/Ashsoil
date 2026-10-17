@@ -1,0 +1,15 @@
+{
+  "id": "item.core.wind.4",
+  "name": "风暴系传说晶核",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 4,
+  "description": "蕴含风暴系异能的传说晶核，能量值300，觉醒成功率80%",
+  "icon": "res://Assets/Textures/items/cores/wind_4.png",
+  "sell_value": 150,
+  "weight": 0.3,
+  "core_tier": 4,
+  "core_affinity": "wind",
+  "core_energy": 300,
+  "awaken_chance": 0.80
+}

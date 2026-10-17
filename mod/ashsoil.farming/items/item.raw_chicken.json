@@ -1,0 +1,16 @@
+{
+  "id": "item.raw_chicken",
+  "name": "生鸡肉",
+  "type": "consumable",
+  "consumable": true,
+  "max_stack": 30,
+  "rarity": 0,
+  "description": "击杀鸡获得的生鸡肉，生吃可恢复8点饱食度但增加3点感染度",
+  "icon": "assets/textures/items/raw_chicken.png",
+  "sell_value": 3,
+  "weight": 0.3,
+  "use_effect": {
+    "satiety": 8,
+    "infection_add": 3
+  }
+}

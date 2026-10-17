@@ -1,0 +1,15 @@
+{
+  "id": "item.fish_bass",
+  "name": "鲈鱼",
+  "type": "consumable",
+  "consumable": true,
+  "max_stack": 30,
+  "rarity": 0,
+  "description": "在平原水域可钓到的鲈鱼，生吃可恢复10点饱食度",
+  "icon": "assets/textures/items/fish_bass.png",
+  "sell_value": 3,
+  "weight": 0.3,
+  "use_effect": {
+    "satiety": 10
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "id": "item.awakening_booster",
+  "name": "觉醒催化剂",
+  "type": "consumable",
+  "max_stack": 5,
+  "rarity": 3,
+  "description": "使用后下次觉醒成功率+20%",
+  "icon": "assets/textures/items/awakening_booster.png",
+  "consumable": true,
+  "sell_value": 60,
+  "weight": 0.3
+}

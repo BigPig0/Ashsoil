@@ -1,0 +1,15 @@
+{
+  "id": "core",
+  "name": "Ashsoil Core",
+  "version": "1.0.0",
+  "namespace": "core",
+  "description": "本体数据和资源",
+  "author": "Ashsoil Team",
+  "data_categories": [
+    "items", "tools", "recipes", "buildings", "races", "factions",
+    "damage_types", "attack_methods", "attack_types", "recipe_types", "terrains", "projectiles", "objects",
+    "ores", "biomes", "status_attrs", "enemies", "creatures", "abilities",
+    "skills", "talents", "cores", "buffs", "plants", "weathers", "seasons",
+    "character_parts", "ui_assets", "skeleton"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "terrain.sand",
+  "name": "沙地",
+  "enabled": false,
+  "color": [210, 180, 100],
+  "walk_speed": 0.85,
+  "dig_hardness": "low",
+  "dig_drop": null,
+  "plantable": true,
+  "flammable": false,
+  "allow_water": false
+}

@@ -1,0 +1,16 @@
+{
+  "id": "building.silo",
+  "icon": "assets/textures/buildings/silo.png",
+  "name": "粮仓",
+  "category": "storage",
+  "size": {"width": 2, "height": 2},
+  "hp": 200,
+  "max_hp": 200,
+  "storage_slots": 40,
+  "storage_filter": ["food", "seed"],
+  "description": "40格存储空间，仅可存放食物和种子",
+  "craft_cost": [
+    {"id": "item.wood", "count": 20},
+    {"id": "item.stone", "count": 15}
+  ]
+}

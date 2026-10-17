@@ -1,0 +1,20 @@
+{
+  "id": "tool.sickle",
+  "icon": "assets/textures/items/sickle.png",
+  "name": "镰刀",
+  "type": "axe",
+  "level": 1,
+  "damage": 4,
+  "attack_speed": 1.0,
+  "knockback": 0.3,
+  "crit_chance": 0.03,
+  "durability": 100,
+  "max_durability": 100,
+  "harvest_range": 3,
+  "reach_min": 0,
+  "reach_max": 2,
+  "craft_cost": [
+    {"id": "item.iron_ore", "count": 6},
+    {"id": "item.wood", "count": 3}
+  ]
+}

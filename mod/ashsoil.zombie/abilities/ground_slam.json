@@ -1,0 +1,13 @@
+{
+  "id": "ability.ground_slam",
+  "name": "震地攻击",
+  "type": "active",
+  "cooldown": 8.0,
+  "damage": 25,
+  "damage_type": "physical",
+  "range": 0,
+  "aoe": 4.0,
+  "duration": 0,
+  "animation": "ground_slam",
+  "sound": "enemy/zombie/ground_slam.ogg"
+}

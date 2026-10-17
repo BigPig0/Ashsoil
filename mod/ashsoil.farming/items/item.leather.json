@@ -1,0 +1,11 @@
+{
+  "id": "item.leather",
+  "name": "皮革",
+  "type": "material",
+  "max_stack": 50,
+  "rarity": 1,
+  "description": "击杀牛、猪、羊获得的皮革，用于制作护甲",
+  "icon": "assets/textures/items/leather.png",
+  "sell_value": 5,
+  "weight": 0.3
+}

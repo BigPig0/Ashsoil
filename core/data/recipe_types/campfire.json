@@ -1,0 +1,7 @@
+﻿{
+  "id": "recipe_type.campfire",
+  "name": "篝火烹饪",
+  "icon": "recipes/campfire.png",
+  "required_building": "building.campfire",
+  "order": 2
+}

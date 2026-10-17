@@ -1,0 +1,14 @@
+{
+  "id": "race.boss",
+  "name": "Boss",
+  "category": "boss",
+  "default_hostile": true,
+  "diet": "none",
+  "ai_pattern": "patrol",
+  "social": "solo",
+  "faction": "faction.boss",
+  "base_stats": {"hp": 5.0, "damage": 3.0, "speed": 0.5},
+  "collision_size": [80, 120],
+  "collision_offset": [0, -60],
+  "walkable_terrains": ["grass", "dirt", "water"]
+}

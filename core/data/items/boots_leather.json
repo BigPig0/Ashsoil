@@ -1,0 +1,22 @@
+{
+  "id": "item.boots_leather",
+  "name": "皮革战靴",
+  "type": "boots",
+  "max_stack": 1,
+  "rarity": 1,
+  "description": "结实的绑腿战靴，护甲值+1，轻便+1",
+  "icon": "assets/textures/items/leather.png",
+  "sell_value": 5,
+  "weight": 0.8,
+  "armor": 1,
+  "speed": 1,
+  "color": [0.45, 0.3, 0.17],
+  "equip_visual": {
+    "atlas": "assets/textures/items/equipment/boots_leather_gen.png",
+    "orientations": {
+      "front": {"region": [0, 0, 48, 48], "offset": [0, 0]},
+      "side": {"region": [48, 0, 48, 48], "offset": [0, 0]},
+      "back": {"region": [96, 0, 48, 48], "offset": [0, 0]}
+    }
+  }
+}

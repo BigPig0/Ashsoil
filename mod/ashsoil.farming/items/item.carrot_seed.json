@@ -1,0 +1,11 @@
+{
+  "id": "item.carrot_seed",
+  "name": "胡萝卜种子",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 0,
+  "description": "胡萝卜的种子，可种植在泥土或沙地上",
+  "icon": "assets/textures/items/carrot_seed.png",
+  "sell_value": 1,
+  "weight": 0.05
+}

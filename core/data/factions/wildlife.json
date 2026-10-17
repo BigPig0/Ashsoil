@@ -1,0 +1,10 @@
+﻿{
+  "id": "faction.wildlife",
+  "name": "野生动物",
+  "hostility": {
+    "faction.zombie": true,
+    "faction.demon": true
+  },
+  "color": [100, 220, 100],
+  "description": "中立野生动物，被攻击会反击"
+}

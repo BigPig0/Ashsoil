@@ -1,0 +1,15 @@
+{
+  "id": "buff.night_vision",
+  "name": "夜视",
+  "type": "positive",
+  "duration": 60,
+  "effects": {
+    "vision_range": 1.0,
+    "darkness_immunity": true
+  },
+  "stackable": false,
+  "max_stacks": 1,
+  "icon": "res://Assets/Textures/effects/night_vision.png",
+  "tick_interval": 1.0,
+  "source": "夜视药水"
+}

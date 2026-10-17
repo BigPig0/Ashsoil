@@ -1,0 +1,14 @@
+{
+  "id": "race.player",
+  "name": "玩家",
+  "category": "player",
+  "default_hostile": false,
+  "diet": "omnivore",
+  "ai_pattern": "wander",
+  "social": "solo",
+  "faction": "faction.player",
+  "base_stats": {"hp": 1.0, "damage": 1.0, "speed": 1.0},
+  "collision_size": [12, 48],
+  "collision_offset": [0, -24],
+  "walkable_terrains": ["grass", "dirt"]
+}

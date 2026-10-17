@@ -1,0 +1,47 @@
+{
+  "id": "status.satiety",
+  "name": "饱食度",
+  "default_value": 100,
+  "max_value": 100,
+  "min_value": 0,
+  "decay_rate": 0.3,
+  "decay_rate_sprint": 0.8,
+  "decay_rate_combat": 0.5,
+  "decay_rate_dig": 0.6,
+  "stages": {
+    "full": {
+      "range": [80, 100],
+      "effects": {
+        "hp_regen": 1,
+        "hp_regen_interval": 5
+      }
+    },
+    "normal": {
+      "range": [40, 79],
+      "effects": {}
+    },
+    "hungry": {
+      "range": [20, 39],
+      "effects": {
+        "speed_mult": 0.9,
+        "damage_mult": 0.9
+      }
+    },
+    "starving": {
+      "range": [1, 19],
+      "effects": {
+        "speed_mult": 0.8,
+        "damage_mult": 0.8,
+        "hp_drain": 1,
+        "hp_drain_interval": 3
+      }
+    },
+    "deadly": {
+      "range": [0, 0],
+      "effects": {
+        "hp_drain": 5,
+        "hp_drain_interval": 1
+      }
+    }
+  }
+}

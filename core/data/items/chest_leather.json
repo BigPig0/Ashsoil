@@ -1,0 +1,21 @@
+{
+  "id": "item.chest_leather",
+  "name": "皮甲衣",
+  "type": "equipment",
+  "max_stack": 1,
+  "rarity": 1,
+  "description": "厚实的皮革胸甲，护甲值+4",
+  "icon": "assets/textures/items/leather.png",
+  "sell_value": 7,
+  "weight": 1.2,
+  "armor": 4,
+  "color": [0.55, 0.38, 0.21],
+  "equip_visual": {
+    "atlas": "assets/textures/items/equipment/chest_leather_gen.png",
+    "orientations": {
+      "front": {"region": [0, 0, 48, 48], "offset": [0, 0]},
+      "side": {"region": [48, 0, 48, 48], "offset": [0, 0]},
+      "back": {"region": [96, 0, 48, 48], "offset": [0, 0]}
+    }
+  }
+}

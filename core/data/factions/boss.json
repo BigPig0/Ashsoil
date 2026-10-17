@@ -1,0 +1,12 @@
+﻿{
+  "id": "faction.boss",
+  "name": "Boss阵营",
+  "hostility": {
+    "faction.player": true,
+    "faction.wildlife": true,
+    "faction.zombie": true,
+    "faction.demon": true
+  },
+  "color": [255, 0, 0],
+  "description": "Boss级敌人，与所有阵营敌对"
+}

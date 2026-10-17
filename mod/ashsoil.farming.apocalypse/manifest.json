@@ -1,0 +1,10 @@
+{
+  "id": "ashsoil.farming.apocalypse",
+  "name": "饥荒",
+  "version": "2.0.0",
+  "description": "末日农场MOD，新增8种变异作物、5种变异动物、心情系统、辐射系统",
+  "authors": ["Ashsoil Team"],
+  "dependencies": ["core", "ashsoil.farming"],
+  "category": "gameplay",
+  "enabled": true
+}

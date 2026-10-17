@@ -1,0 +1,11 @@
+{
+  "id": "item.bone",
+  "name": "骨头",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 0,
+  "description": "丧尸掉落的骨头，可用于制作骨粉和骨箭",
+  "icon": "assets/textures/items/bone.png",
+  "sell_value": 1,
+  "weight": 0.3
+}

@@ -1,0 +1,11 @@
+{
+  "id": "recipe.energy_potion",
+  "name": "异能能量药水",
+  "result": {"id": "item.energy_potion", "count": 1},
+  "materials": [
+    {"id": "item.core_fragment", "count": 5},
+    {"id": "item.purified_water", "count": 1}
+  ],
+  "craft_time": 3.0,
+  "recipe_type": "recipe_type.core_lab"
+}

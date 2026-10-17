@@ -1,0 +1,17 @@
+{
+  "id": "terrain.water",
+  "name": "水面",
+  "enabled": true,
+  "layer": 0,
+  "placeable_on": ["", "water", "grass"],
+  "reverts_to": "",
+  "noise_range": [-1.0, -0.1],
+  "texture": "assets/textures/tiles/water.png",
+  "color": [40, 100, 200],
+  "walk_speed": 0.0,
+  "dig_hardness": "unbreakable",
+  "dig_drop": null,
+  "plantable": false,
+  "flammable": false,
+  "allow_water": false
+}

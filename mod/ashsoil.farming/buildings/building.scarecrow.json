@@ -1,0 +1,16 @@
+{
+  "id": "building.scarecrow",
+  "icon": "assets/textures/buildings/scarecrow.png",
+  "name": "稻草人",
+  "category": "utility",
+  "size": {"width": 1, "height": 1},
+  "hp": 30,
+  "max_hp": 30,
+  "effect_range": 5,
+  "prevents_bird_damage": true,
+  "description": "防止鸟类破坏作物，有效范围5格",
+  "craft_cost": [
+    {"id": "item.wood", "count": 3},
+    {"id": "item.wheat", "count": 2}
+  ]
+}

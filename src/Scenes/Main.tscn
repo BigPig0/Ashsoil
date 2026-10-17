@@ -1,0 +1,25 @@
+[gd_scene load_steps=5 format=3 uid="uid://main_scene"]
+
+[ext_resource type="Script" path="res://Scenes/Main.gd" id="1_main"]
+[ext_resource type="Script" path="res://World/World.gd" id="2_world"]
+[ext_resource type="Script" path="res://Characters/Player.gd" id="3_player"]
+[ext_resource type="Script" path="res://Core/UI/HUD.gd" id="4_hud"]
+
+[node name="Main" type="Node"]
+script = ExtResource("1_main")
+
+[node name="World" type="Node2D" parent="."]
+script = ExtResource("2_world")
+
+[node name="Player" type="Area2D" parent="World"]
+position = Vector2(3200, 3200)
+script = ExtResource("3_player")
+
+[node name="HUD" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("4_hud")

@@ -1,0 +1,15 @@
+{
+  "id": "item.core.psychic.1",
+  "name": "精神系普通晶核",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 1,
+  "description": "蕴含精神系异能的普通晶核，能量值20，觉醒成功率15%",
+  "icon": "res://Assets/Textures/items/cores/psychic_1.png",
+  "sell_value": 5,
+  "weight": 0.3,
+  "core_tier": 1,
+  "core_affinity": "psychic",
+  "core_energy": 20,
+  "awaken_chance": 0.15
+}

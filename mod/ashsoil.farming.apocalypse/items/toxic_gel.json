@@ -1,0 +1,11 @@
+{
+  "id": "item.toxic_gel",
+  "name": "毒液凝胶",
+  "type": "material",
+  "max_stack": 50,
+  "rarity": 1,
+  "description": "毒液史莱姆分泌的凝胶，制作毒药和陷阱弹药的材料",
+  "icon": "assets/textures/items/toxic_gel.png",
+  "sell_value": 3,
+  "weight": 0.2
+}

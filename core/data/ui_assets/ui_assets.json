@@ -1,0 +1,6 @@
+[
+  {"id": "ui_asset.hotbar_bg", "category": "ui_assets", "path": "assets/textures/ui/hotbar_bg.png"},
+  {"id": "ui_asset.slot", "category": "ui_assets", "path": "assets/textures/ui/slot.png"},
+  {"id": "ui_asset.slot_selected", "category": "ui_assets", "path": "assets/textures/ui/slot_selected.png"},
+  {"id": "ui_asset.health_bar_200", "category": "ui_assets", "path": "assets/textures/ui/health_bar_200.png"}
+]

@@ -1,0 +1,28 @@
+{
+  "id": "building.barbed_wire",
+  "icon": "assets/textures/buildings/barbed_wire.png",
+  "name": "铁丝网",
+  "category": "trap",
+  "layer": 2,
+  "hp": 100,
+  "size": [1, 1],
+  "material_cost": [
+    {"id": "item.iron_ore", "count": 8}
+  ],
+  "function": "none",
+  "interactable": false,
+  "max_placed": -1,
+  "light_radius": 0,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": false,
+  "blocks_vision": false,
+  "destructible": true,
+  "salvage": [
+    {"id": "item.iron_ore", "count": 3, "chance": 1.0}
+  ],
+  "effects": [
+    {"type": "damage", "radius": 0, "value": 5},
+    {"type": "slow", "radius": 0, "value": 0.5}
+  ]
+}

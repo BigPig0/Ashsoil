@@ -1,0 +1,11 @@
+{
+  "id": "buff.frozen",
+  "name": "冻结",
+  "type": "negative",
+  "duration": 3,
+  "effects": {"hp_regen": 0, "speed_mod": -1, "damage_mod": 0, "defense_mod": 0},
+  "stackable": false,
+  "max_stacks": 1,
+  "icon": "res://Assets/Textures/effects/frozen.png",
+  "tick_interval": 1.0
+}

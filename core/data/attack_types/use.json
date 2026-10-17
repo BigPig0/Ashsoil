@@ -1,0 +1,5 @@
+{
+  "id": "attack_type.use",
+  "name": "直接使用",
+  "description": "与家具/门/箱子等可交互对象直接互动（不产生伤害）"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "tool.gun.pistol",
+  "icon": "assets/textures/items/gun_pistol.png",
+  "name": "手枪",
+  "type": "bow",
+  "level": 1,
+  "damage": 18,
+  "attack_speed": 0.5,
+  "knockback": 0.3,
+  "crit_chance": 0.08,
+  "durability": -1,
+  "max_durability": -1,
+  "reach_min": -1,
+  "reach_max": 5,
+  "projectile": null,
+  "craft_cost": [
+    {"id": "item.iron_ore", "count": 15},
+    {"id": "item.wood", "count": 5}
+  ]
+}

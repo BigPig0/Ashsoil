@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="16" fill="#2d2d3f"/>
+  <text x="64" y="72" text-anchor="middle" font-size="48" fill="#c0a060" font-family="serif">灰</text>
+  <text x="64" y="108" text-anchor="middle" font-size="12" fill="#808090" font-family="sans-serif">ASH</text>
+</svg>

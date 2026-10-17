@@ -1,0 +1,258 @@
+{
+  "id": "shoes",
+  "atlas_path": "assets/textures/character/shoes_gen.png",
+  "cell_size": [
+    14,
+    10
+  ],
+  "orientations": [
+    "front",
+    "side",
+    "back"
+  ],
+  "styles": [
+    {
+      "name": "运动鞋",
+      "orientations": {
+        "front": {
+          "region": [
+            3,
+            2,
+            9,
+            8
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 9,
+          "height": 8
+        },
+        "side": {
+          "region": [
+            16,
+            0,
+            15,
+            9
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 15,
+          "height": 9
+        },
+        "back": {
+          "region": [
+            34,
+            4,
+            8,
+            6
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 8,
+          "height": 6
+        }
+      }
+    },
+    {
+      "name": "靴子",
+      "orientations": {
+        "front": {
+          "region": [
+            3,
+            11,
+            8,
+            10
+          ],
+          "offset": [
+            0,
+            -4
+          ],
+          "width": 8,
+          "height": 10
+        },
+        "side": {
+          "region": [
+            15,
+            11,
+            16,
+            10
+          ],
+          "offset": [
+            0,
+            -4
+          ],
+          "width": 16,
+          "height": 10
+        },
+        "back": {
+          "region": [
+            34,
+            11,
+            8,
+            10
+          ],
+          "offset": [
+            0,
+            -4
+          ],
+          "width": 8,
+          "height": 10
+        }
+      }
+    },
+    {
+      "name": "皮鞋",
+      "orientations": {
+        "front": {
+          "region": [
+            3,
+            26,
+            8,
+            5
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 8,
+          "height": 5
+        },
+        "side": {
+          "region": [
+            17,
+            22,
+            14,
+            6
+          ],
+          "offset": [
+            1,
+            0
+          ],
+          "width": 14,
+          "height": 6
+        },
+        "back": {
+          "region": [
+            34,
+            27,
+            8,
+            5
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 8,
+          "height": 5
+        }
+      }
+    },
+    {
+      "name": "布鞋",
+      "orientations": {
+        "front": {
+          "region": [
+            3,
+            39,
+            8,
+            3
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 8,
+          "height": 3
+        },
+        "side": {
+          "region": [
+            17,
+            33,
+            13,
+            5
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 13,
+          "height": 5
+        },
+        "back": {
+          "region": [
+            34,
+            39,
+            8,
+            4
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 8,
+          "height": 4
+        }
+      }
+    },
+    {
+      "name": "拖鞋",
+      "orientations": {
+        "front": {
+          "region": [
+            3,
+            48,
+            8,
+            6
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 8,
+          "height": 6
+        },
+        "side": {
+          "region": [
+            17,
+            44,
+            13,
+            5
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 13,
+          "height": 5
+        },
+        "back": {
+          "region": [
+            34,
+            51,
+            8,
+            3
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 8,
+          "height": 3
+        }
+      }
+    }
+  ],
+  "mount_bone": "feet",
+  "anchor": "top",
+  "appearance_key": "shoes",
+  "tint": {
+    "mode": "appearance",
+    "key": "shoe_color"
+  },
+  "equip_slot": "shoes"
+}

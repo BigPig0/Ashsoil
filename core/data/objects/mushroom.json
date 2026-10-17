@@ -1,0 +1,23 @@
+﻿{
+  "id": "object.mushroom",
+  "name": "铇戣弴",
+  "layer": 2,
+  "hp": 1,
+  "hitbox": [32, 32],
+  "blocks_movement": false,
+  "interactions": [
+    {
+      "attack_type": "harvest",
+      "drops": [
+        {"id": "item.fiber", "count": 1, "chance": 1.0},
+        {"id": "item.fruit", "count": 1, "chance": 0.7}
+      ],
+      "consume": true
+    }
+  ],
+  "sprite": {"atlas": "assets/textures/objects/grass_things_atlas.png", "tile_size": 16, "name": "mushroom", "pos": [6, 0], "size": [1, 1]},
+  "variants": {
+    "single": {"pos": [6, 0]},
+    "pair": {"name": "mushroom_pair", "pos": [5, 0]}
+  }
+}

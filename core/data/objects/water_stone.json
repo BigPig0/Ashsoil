@@ -1,0 +1,35 @@
+{
+  "id": "object.water_stone",
+  "name": "水中石头",
+  "layer": 2,
+  "hp": 15,
+  "hitbox": [32, 32],
+  "blocks_movement": true,
+  "interactions": [
+    {
+      "attack_type": "mine",
+      "drops": [
+        {"id": "item.stone", "count": 1, "chance": 1.0}
+      ],
+      "consume": true
+    }
+  ],
+  "sprite": {"atlas": "assets/textures/objects/grass_things_atlas.png", "tile_size": 16, "name": "water_stone_small", "pos": [6, 4], "size": [1, 1]},
+  "variants": {
+    "small": {"pos": [6, 4]},
+    "large": {
+      "name": "water_stone_large",
+      "pos": [5, 4],
+      "interactions": [
+        {
+          "attack_type": "mine",
+          "drops": [
+            {"id": "item.stone", "count": 2, "chance": 1.0}
+          ],
+          "consume": true
+        }
+      ]
+    }
+  },
+  "note": "水面上露出的石头，可踩踏"
+}

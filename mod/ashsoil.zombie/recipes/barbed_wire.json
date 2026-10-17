@@ -1,0 +1,10 @@
+{
+  "id": "recipe.barbed_wire",
+  "name": "铁丝网",
+  "result": {"id": "building.barbed_wire", "count": 1},
+  "materials": [
+    {"id": "item.iron_ore", "count": 8}
+  ],
+  "craft_time": 2.0,
+  "recipe_type": "recipe_type.zombie_basic"
+}

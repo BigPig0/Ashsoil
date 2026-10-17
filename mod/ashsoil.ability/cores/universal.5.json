@@ -1,0 +1,15 @@
+{
+  "id": "item.core.universal.5",
+  "name": "通用系史诗晶核",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 5,
+  "description": "蕴含通用系异能的史诗晶核，能量值800，觉醒成功率100%",
+  "icon": "res://Assets/Textures/items/cores/universal_5.png",
+  "sell_value": 500,
+  "weight": 0.3,
+  "core_tier": 5,
+  "core_affinity": "universal",
+  "core_energy": 800,
+  "awaken_chance": 1.00
+}

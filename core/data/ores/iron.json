@@ -1,0 +1,22 @@
+{
+  "id": "ore.iron",
+  "name": "铁矿",
+  "hardness": 2,
+  "layer_min": -2,
+  "layer_max": -5,
+  "vein_size": {"min": 3, "max": 8},
+  "density": 0.02,
+  "hp": 40,
+  "experience": 8,
+  "color": [180, 120, 60],
+  "interactions": [
+    {
+      "attack_type": "mine",
+      "drops": [
+        {"id": "item.iron_ore", "count": 1, "chance": 1.0},
+        {"id": "item.iron_ore", "count": 1, "chance": 0.4}
+      ],
+      "consume": true
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "ashsoil.farming",
+  "name": "农场物语",
+  "version": "2.0.0",
+  "description": "农业种植与畜牧MOD，新增8种作物、5种动物、烹饪系统",
+  "authors": ["Ashsoil Team"],
+  "dependencies": ["core"],
+  "category": "gameplay",
+  "enabled": true
+}

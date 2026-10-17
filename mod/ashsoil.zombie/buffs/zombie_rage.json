@@ -1,0 +1,11 @@
+{
+  "id": "buff.zombie_rage",
+  "name": "丧尸狂暴",
+  "type": "positive",
+  "duration": 15,
+  "effects": {"hp_regen": 0, "speed_mod": 0, "damage_mod": 0.5, "defense_mod": 0},
+  "stackable": false,
+  "max_stacks": 1,
+  "icon": "res://Assets/Textures/effects/zombie_rage.png",
+  "tick_interval": 1.0
+}

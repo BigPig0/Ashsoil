@@ -1,0 +1,11 @@
+{
+  "id": "item.rifle_ammo",
+  "name": "步枪弹",
+  "type": "ammo",
+  "max_stack": 150,
+  "rarity": 0,
+  "description": "步枪的弹药，穿透力强",
+  "icon": "assets/textures/items/rifle_ammo.png",
+  "sell_value": 2,
+  "weight": 0.08
+}

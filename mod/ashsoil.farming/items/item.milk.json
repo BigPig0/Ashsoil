@@ -1,0 +1,16 @@
+{
+  "id": "item.milk",
+  "name": "牛奶",
+  "type": "consumable",
+  "consumable": true,
+  "max_stack": 30,
+  "rarity": 0,
+  "description": "牛产的牛奶，生喝可恢复15点饱食度并减少5点感染度，需用桶收集",
+  "icon": "assets/textures/items/milk.png",
+  "sell_value": 4,
+  "weight": 0.3,
+  "use_effect": {
+    "satiety": 15,
+    "infection_reduce": 5
+  }
+}

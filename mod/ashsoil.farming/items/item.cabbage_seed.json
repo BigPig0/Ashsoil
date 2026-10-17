@@ -1,0 +1,11 @@
+{
+  "id": "item.cabbage_seed",
+  "name": "卷心菜种子",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 0,
+  "description": "卷心菜的种子，可种植在开垦的泥土上",
+  "icon": "assets/textures/items/cabbage_seed.png",
+  "sell_value": 1,
+  "weight": 0.05
+}

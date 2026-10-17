@@ -1,0 +1,11 @@
+{
+  "id": "item.shell",
+  "name": "霰弹",
+  "type": "ammo",
+  "max_stack": 100,
+  "rarity": 0,
+  "description": "霰弹枪的弹药，近距离威力巨大",
+  "icon": "assets/textures/items/shell.png",
+  "sell_value": 2,
+  "weight": 0.1
+}

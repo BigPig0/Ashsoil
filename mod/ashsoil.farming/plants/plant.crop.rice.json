@@ -1,0 +1,19 @@
+{
+  "id": "plant.crop.rice",
+  "name": "水稻",
+  "category": "crop",
+  "growth_time": 70,
+  "stages": 4,
+  "harvest": [{"id": "item.rice", "count": 3, "chance": 1.0}],
+  "seed_item": "item.rice_seed",
+  "soil_types": ["mud"],
+  "seasons": ["spring", "summer"],
+  "temperature": {"min": 15, "max": 35},
+  "needs_water": true,
+  "needs_light": true,
+  "needs_near_water": true,
+  "yield_mod": 1.0,
+  "layer": 1,
+  "hp": 10,
+  "can_trample": true
+}

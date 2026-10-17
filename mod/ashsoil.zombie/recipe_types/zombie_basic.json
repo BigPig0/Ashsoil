@@ -1,0 +1,7 @@
+{
+  "id": "recipe_type.zombie_basic",
+  "name": "丧尸基础",
+  "icon": "recipes/zombie_basic.png",
+  "required_building": null,
+  "order": 0
+}

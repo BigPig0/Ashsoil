@@ -1,0 +1,23 @@
+{
+  "id": "object.tree_stump",
+  "name": "树桩",
+  "layer": 2,
+  "hp": 15,
+  "hitbox": [24, 16],
+  "blocks_movement": true,
+  "interactions": [
+    {
+      "attack_type": "chop",
+      "drops": [
+        {"id": "item.wood", "count": 1, "chance": 1.0}
+      ],
+      "consume": true
+    }
+  ],
+  "sprite": {"atlas": "assets/textures/objects/grass_things_atlas.png", "tile_size": 16, "name": "tree_stump", "pos": [3, 2], "size": [1, 1]},
+  "variants": {
+    "tree": {"pos": [3, 2]},
+    "apple_tree": {"name": "apple_tree_stump", "pos": [4, 2]}
+  },
+  "note": "树木被砍后遗留，可继续砍获少量木材"
+}

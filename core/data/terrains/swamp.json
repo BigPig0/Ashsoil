@@ -1,0 +1,12 @@
+{
+  "id": "terrain.swamp",
+  "name": "沼泽",
+  "enabled": false,
+  "color": [60, 80, 40],
+  "walk_speed": 0.7,
+  "dig_hardness": "medium",
+  "dig_drop": null,
+  "plantable": false,
+  "flammable": false,
+  "allow_water": true
+}

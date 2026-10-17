@@ -1,0 +1,11 @@
+{
+  "id": "item.tomato",
+  "name": "番茄",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 0,
+  "description": "收获的番茄，生吃可恢复8点饱食度",
+  "icon": "assets/textures/items/tomato.png",
+  "sell_value": 3,
+  "weight": 0.15
+}

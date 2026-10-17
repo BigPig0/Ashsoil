@@ -1,0 +1,11 @@
+{
+  "id": "recipe.mutant_fertilizer",
+  "name": "变异肥料",
+  "result": {"id": "item.mutant_fertilizer", "count": 1},
+  "materials": [
+    {"id": "item.toxic_gel", "count": 2},
+    {"id": "item.radiation_petal", "count": 1}
+  ],
+  "craft_time": 3.0,
+  "recipe_type": "recipe_type.purification"
+}

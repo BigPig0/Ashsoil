@@ -1,0 +1,19 @@
+{
+  "id": "object.rock",
+  "name": "大石块",
+  "layer": 2,
+  "hp": 20,
+  "hitbox": [32, 32],
+  "blocks_movement": true,
+  "interactions": [
+    {
+      "attack_type": "mine",
+      "drops": [
+        {"id": "item.stone", "count": 2, "chance": 1.0},
+        {"id": "item.stone", "count": 1, "chance": 0.5}
+      ],
+      "consume": true
+    }
+  ],
+  "sprite": {"atlas": "assets/textures/objects/grass_things_atlas.png", "tile_size": 16, "name": "stone_large", "pos": [8, 1], "size": [1, 1]}
+}

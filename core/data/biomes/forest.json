@@ -1,0 +1,15 @@
+﻿{
+  "id": "biome.forest",
+  "name": "森林",
+  "terrain_weights": {"mud": 0.75, "stone": 0.10, "sand": 0.0, "swamp": 0.05, "water": 0.10},
+  "surface_objects": [
+    {"id": "object.tree.oak", "density": 0.06, "min_dist": 2},
+    {"id": "object.rock", "density": 0.01, "min_dist": 3}
+  ],
+  "temperature_mod": -2,
+  "color_tint": [0.75, 0.90, 0.65],
+  "underground": [
+    {"id": "ore.iron", "depth": 0.3, "density": 0.02},
+    {"id": "ore.coal", "depth": 0.1, "density": 0.03}
+  ]
+}

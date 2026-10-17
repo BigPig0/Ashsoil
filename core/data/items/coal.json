@@ -1,0 +1,11 @@
+{
+  "id": "item.coal",
+  "name": "煤矿",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 0,
+  "description": "地下矿脉产出，用作燃料和火把材料",
+  "icon": "assets/textures/items/coal.png",
+  "sell_value": 2,
+  "weight": 1.0
+}

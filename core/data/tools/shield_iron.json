@@ -1,0 +1,19 @@
+{
+  "id": "tool.shield.iron",
+  "icon": "assets/textures/items/weapon_shield_iron.png",
+  "name": "铁盾",
+  "type": "shield",
+  "category": "tool",
+  "in_hand": {"atlas": "assets/textures/items/weapon_shield_iron.png", "region": [0, 0, 48, 32], "grip": [17, 16]},
+  "weapon_length": 16,
+  "level": 2,
+  "damage": 3,
+  "attack_method": "melee",
+  "defense": 6,
+  "durability": 80,
+  "max_durability": 80,
+  "craft_cost": [
+    {"id": "item.wood", "count": 4},
+    {"id": "item.iron_ingot", "count": 4}
+  ]
+}

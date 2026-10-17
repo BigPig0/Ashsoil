@@ -1,0 +1,581 @@
+extends Node
+## 数据注册中心
+## 所有游戏数据（物品、配方、建筑等）的统一注册和查询入口
+## V3.0: 支持命名空间 + 显式覆盖（见策划案 §2.14）
+##
+## 内部存储结构:
+##   _registry = {
+##       "items": {
+##           "core:item.tool.pickaxe.stone": {
+##               "ns": "core",
+##               "id": "tool.pickaxe.stone",
+##               "full_id": "core:tool.pickaxe.stone",
+##               "data": {...},         # 当前生效数据（含覆盖链最终结果）
+##               "original": {...},     # 原始数据（未被覆盖）
+##               "override_chain": [    # 覆盖链（按加载顺序）
+##                   { "ns": "mod_a", "data": {...}, "fields": null }
+##               ]
+##           }
+##       }
+##   }
+
+# ============================================================
+# Signals
+# ============================================================
+signal data_registered(category: String, full_id: String)
+signal data_overridden(category: String, full_id: String, by_ns: String)
+signal registry_ready
+
+# ============================================================
+# State
+# ============================================================
+# { category: { full_id: Entry } }
+var _registry: Dictionary = {}
+var _is_ready: bool = false
+
+# 对象/矿石反向索引：按 sprite.name / variant.name / "ore_<id>" 查询
+# _object_index[name] = { "data": <full obj data>, "interactions": <effective array>, "category": "objects"|"ores" }
+# variant 的 interactions 完全覆盖父对象（无继承）
+var _object_index: Dictionary = {}
+
+const DEFAULT_NS := "core"
+
+# ============================================================
+# Entry inner class
+# ============================================================
+class Entry:
+	var ns: String          # 注册者命名空间
+	var id: String           # 逻辑 ID
+	var full_id: String      # 全限定 ID (ns:id)
+	var data: Dictionary     # 当前生效数据
+	var original: Dictionary # 原始数据（首次注册）
+	var override_chain: Array  # 覆盖链 [{ ns, data, fields }]
+
+	func _init(p_ns: String, p_id: String, p_data: Dictionary) -> void:
+		ns = p_ns
+		id = p_id
+		full_id = "%s:%s" % [p_ns, p_id]
+		data = p_data.duplicate(true)
+		original = p_data.duplicate(true)
+		override_chain = []
+
+	func apply_override(by_ns: String, override_data: Dictionary, fields: Array) -> void:
+		# 记录到覆盖链
+		override_chain.append({ "ns": by_ns, "data": override_data.duplicate(true), "fields": fields.duplicate() })
+		# 应用覆盖
+		if fields.is_empty():
+			# 整体替换
+			data = override_data.duplicate(true)
+		else:
+			# 只替换指定字段
+			for field in fields:
+				if override_data.has(field):
+					data[field] = override_data[field]
+
+# ============================================================
+# Public API - Registration (V3.0 命名空间感知)
+# ============================================================
+func register_data(ns: String, id: String, data: Dictionary, category: String = "") -> bool:
+	## 在指定命名空间注册新数据
+	## 如果全限定 ID 已存在且未声明 override，返回 false（报错）
+	if not data.has("id") and id == "":
+		push_error("DataRegistry: 数据缺少 id 字段")
+		return false
+
+	var logical_id: String = id if id != "" else String(data.get("id", ""))
+	var cat: String = category if category != "" else String(data.get("category", ""))
+	if cat == "":
+		push_error("DataRegistry: 数据缺少 category，id=%s" % logical_id)
+		return false
+
+	var full_id: String = "%s:%s" % [ns, logical_id]
+
+	if not _registry.has(cat):
+		_registry[cat] = {}
+
+	if _registry[cat].has(full_id):
+		push_error("DataRegistry: ID 冲突，%s 已存在。如需覆盖请使用 override_data()" % full_id)
+		return false
+
+	var entry: Entry = Entry.new(ns, logical_id, data)
+	# 自动补 category 字段（如未指定）
+	if not entry.data.has("category"):
+		entry.data["category"] = cat
+	_registry[cat][full_id] = entry
+	data_registered.emit(cat, full_id)
+	return true
+
+func override_data(ns: String, target_full_id: String, data: Dictionary, fields: Array = []) -> bool:
+	## 显式覆盖目标全限定 ID 的数据
+	## target_full_id 必须是 "命名空间:逻辑ID" 格式
+	## fields 为空数组表示整体替换，非空表示只覆盖指定字段
+	var parts: PackedStringArray = target_full_id.split(":", true, 1)
+	if parts.size() != 2:
+		push_error("DataRegistry: override 目标必须是全限定 ID (ns:id)，实际为 %s" % target_full_id)
+		return false
+
+	var target_ns: String = parts[0]
+	var target_id: String = parts[1]
+	# 通过数据中的 category 字段或遍历查找目标
+	var cat: String = String(data.get("category", ""))
+	var entry: Entry = null
+	if cat != "" and _registry.has(cat) and _registry[cat].has(target_full_id):
+		entry = _registry[cat][target_full_id]
+	else:
+		# 遍历所有类别查找
+		for category in _registry:
+			if _registry[category].has(target_full_id):
+				entry = _registry[category][target_full_id]
+				cat = category
+				break
+
+	if entry == null:
+		push_error("DataRegistry: override 目标不存在 %s" % target_full_id)
+		return false
+
+	entry.apply_override(ns, data, fields)
+	data_overridden.emit(cat, target_full_id, ns)
+	return true
+
+# ============================================================
+# Public API - Query (V3.0 命名空间感知)
+# ============================================================
+func get_data_by_id(id: String, category: String = "") -> Dictionary:
+	## 短引用查询：按命名空间优先级查找第一个匹配的逻辑 ID
+	## 优先级: 调用方命名空间未知，按 ns 字母序 + core 优先
+	## 若指定 category，只在该类别中查找
+	var categories: Array = [category] if category != "" else _registry.keys()
+	for cat in categories:
+		if not _registry.has(cat):
+			continue
+		# 优先返回 core 命名空间的数据
+		var core_full: String = "%s:%s" % [DEFAULT_NS, id]
+		if _registry[cat].has(core_full):
+			return _registry[cat][core_full].data
+		# 否则返回第一个匹配的（按 ns 字母序，保证稳定）
+		var matched_ids: Array = []
+		for full_id in _registry[cat]:
+			if _registry[cat][full_id].id == id:
+				matched_ids.append(full_id)
+		if not matched_ids.is_empty():
+			matched_ids.sort()
+			return _registry[cat][matched_ids[0]].data
+	return {}
+
+func get_data_by_ns(ns: String, id: String, category: String = "") -> Dictionary:
+	## 精确查询指定命名空间的数据（含覆盖链解析后的最终值）
+	var full_id: String = "%s:%s" % [ns, id]
+	var categories: Array = [category] if category != "" else _registry.keys()
+	for cat in categories:
+		if _registry.has(cat) and _registry[cat].has(full_id):
+			return _registry[cat][full_id].data
+	return {}
+
+func get_original(full_id: String, category: String = "") -> Dictionary:
+	## 获取该全限定 ID 未被覆盖的原始数据
+	var categories: Array = [category] if category != "" else _registry.keys()
+	for cat in categories:
+		if _registry.has(cat) and _registry[cat].has(full_id):
+			return _registry[cat][full_id].original
+	return {}
+
+func list_by_prefix(prefix: String, category: String = "") -> Array:
+	## 跨命名空间按前缀列出数据
+	var result: Array = []
+	var categories: Array = [category] if category != "" else _registry.keys()
+	for cat in categories:
+		if not _registry.has(cat):
+			continue
+		for full_id in _registry[cat]:
+			var entry: Entry = _registry[cat][full_id]
+			if entry.id.begins_with(prefix):
+				result.append(entry.data)
+	return result
+
+func list_in_mod(ns: String, category: String = "") -> Array:
+	## 列出某命名空间注册的所有数据
+	var result: Array = []
+	var categories: Array = [category] if category != "" else _registry.keys()
+	for cat in categories:
+		if not _registry.has(cat):
+			continue
+		for full_id in _registry[cat]:
+			var entry: Entry = _registry[cat][full_id]
+			if entry.ns == ns:
+				result.append(entry.data)
+	return result
+
+func has_data_by_id(id: String, category: String = "") -> bool:
+	return not get_data_by_id(id, category).is_empty()
+
+func get_categories() -> Array:
+	return _registry.keys()
+
+func get_count(category: String) -> int:
+	if not _registry.has(category):
+		return 0
+	return _registry[category].size()
+
+# ============================================================
+# Backward Compatibility - 旧接口（默认 ns=core）
+# ============================================================
+func register(category: String, data: Dictionary) -> void:
+	## 旧接口兼容：在 core 命名空间注册数据
+	## 注意：旧接口不报 ID 冲突，重复注册视为覆盖（保持向后兼容）
+	if not data.has("id"):
+		push_error("DataRegistry: 数据缺少 id 字段，category=%s" % category)
+		return
+	var logical_id: String = String(data["id"])
+	var full_id: String = "%s:%s" % [DEFAULT_NS, logical_id]
+	if not _registry.has(category):
+		_registry[category] = {}
+	if _registry[category].has(full_id):
+		# 旧接口兼容：重复注册视为整体覆盖（不报错）
+		_registry[category][full_id].apply_override(DEFAULT_NS, data, [])
+	else:
+		var entry: Entry = Entry.new(DEFAULT_NS, logical_id, data)
+		if not entry.data.has("category"):
+			entry.data["category"] = category
+		_registry[category][full_id] = entry
+	data_registered.emit(category, full_id)
+
+func register_batch(category: String, data_list: Array) -> void:
+	for data in data_list:
+		if data is Dictionary:
+			register(category, data)
+
+func register_from_json(category: String, json_path: String) -> bool:
+	if not FileAccess.file_exists(json_path):
+		push_error("DataRegistry: 文件不存在 %s" % json_path)
+		return false
+	var file := FileAccess.open(json_path, FileAccess.READ)
+	if file == null:
+		return false
+	var text := file.get_as_text()
+	file.close()
+	var json := JSON.new()
+	var error := json.parse(text)
+	if error != OK:
+		push_error("DataRegistry: JSON 解析失败 %s" % json_path)
+		return false
+	var data = json.data
+	if data is Array:
+		register_batch(category, data)
+	elif data is Dictionary:
+		if data.has("skills"):
+			register_batch(category, data["skills"])
+		elif data.has("id"):
+			register(category, data)
+		else:
+			var registered_count: int = 0
+			for value in data.values():
+				if value is Dictionary and value.has("id"):
+					register(category, value)
+					registered_count += 1
+			if registered_count == 0:
+				push_warning("DataRegistry: 无法识别的 JSON 结构 %s" % json_path)
+				return false
+	return true
+
+func register_from_directory(category: String, dir_path: String) -> int:
+	var count: int = 0
+	var dir := DirAccess.open(dir_path)
+	if dir == null:
+		return count
+	dir.list_dir_begin()
+	var file_name: String = dir.get_next()
+	while file_name != "":
+		if not dir.current_is_dir() and file_name.ends_with(".json"):
+			if register_from_json(category, dir_path + "/" + file_name):
+				count += 1
+		file_name = dir.get_next()
+	dir.list_dir_end()
+	return count
+
+# ============================================================
+# Backward Compatibility - 旧查询接口
+# ============================================================
+func get_data(category: String, id: String):
+	## 旧接口：获取单条数据，不存在返回 null
+	var result: Dictionary = get_data_by_id(id, category)
+	return result if not result.is_empty() else null
+
+func get_all(category: String) -> Array:
+	## 获取某分类下所有数据（跨命名空间）
+	if not _registry.has(category):
+		return []
+	var result: Array = []
+	for full_id in _registry[category]:
+		result.append(_registry[category][full_id].data)
+	return result
+
+func get_by_filter(category: String, filter_fn: Callable) -> Array:
+	var result: Array = []
+	if not _registry.has(category):
+		return result
+	for full_id in _registry[category]:
+		var entry: Entry = _registry[category][full_id]
+		if filter_fn.call(entry.data):
+			result.append(entry.data)
+	return result
+
+func has_data(category: String, id: String) -> bool:
+	return has_data_by_id(id, category)
+
+# ============================================================
+# Shortcut Methods
+# ============================================================
+func get_item(id: String):
+	return get_data("items", id)
+
+func get_recipe(id: String):
+	return get_data("recipes", id)
+
+func get_building(id: String):
+	return get_data("buildings", id)
+
+func get_buff(id: String):
+	return get_data("buffs", id)
+
+func get_status_attr(id: String):
+	return get_data("status_attrs", id)
+
+func get_skill(id: String):
+	return get_data("skills", id)
+
+func get_talent(id: String):
+	## 按短 ID/全限定 ID 查询天赋数据（被动技能，独立于主动技能类目）
+	return get_data("talents", id)
+
+
+func get_core(id: String):
+	return get_data("cores", id)
+
+# ============================================================
+# Terrain API - 地形数据查询（数据驱动）
+# terrain 数据存储在 "terrains" 类别下，id 格式为 "terrain.<type>"
+# tile.type 字段是短名（如 "grass"），对应 terrain.id 的后缀
+# ============================================================
+func get_terrain(type: String) -> Dictionary:
+	## 按短名查询地形数据（如 "grass" → terrain.grass）
+	## 返回空 Dictionary 表示不存在
+	if type.is_empty():
+		return {}
+	var full_id: String = "core:terrain." + type
+	if _registry.has("terrains") and _registry["terrains"].has(full_id):
+		return _registry["terrains"][full_id].data
+	return {}
+
+func is_terrain_enabled(type: String) -> bool:
+	## 判断指定地形是否启用
+	## 未配置 enabled 字段时默认视为启用（向后兼容）
+	var data: Dictionary = get_terrain(type)
+	if data.is_empty():
+		return false
+	if data.has("enabled"):
+		return bool(data.get("enabled", false))
+	return true  # 未设置 enabled 字段视为启用
+
+func get_enabled_terrains() -> Array:
+	## 获取所有启用的地形数据列表（按 layer 排序）
+	var result: Array = []
+	if not _registry.has("terrains"):
+		return result
+	for full_id in _registry["terrains"]:
+		var data: Dictionary = _registry["terrains"][full_id].data
+		var enabled: bool = bool(data.get("enabled", true))
+		if enabled:
+			result.append(data)
+	# 按 layer 升序排序（底层在前）
+	result.sort_custom(func(a, b): return int(a.get("layer", 0)) < int(b.get("layer", 0)))
+	return result
+
+func get_terrain_placeable_on(type: String) -> Array:
+	## 获取该地形可放置于哪些地形上（返回短名列表）
+	## placeable_on 字段为字符串数组，空字符串 "" 表示可放置在空白区域
+	var data: Dictionary = get_terrain(type)
+	if data.is_empty():
+		return []
+	var val = data.get("placeable_on", null)
+	if val is Array:
+		return val
+	return []
+
+func get_terrain_reverts_to(type: String) -> String:
+	## 获取该地形删除时恢复为哪个地形（返回短名，空字符串表示真正清空）
+	var data: Dictionary = get_terrain(type)
+	if data.is_empty():
+		return ""
+	return String(data.get("reverts_to", ""))
+
+func get_terrain_color(type: String) -> Color:
+	## 获取地形颜色（用于贴图加载失败时的色块回退）
+	var data: Dictionary = get_terrain(type)
+	if data.is_empty():
+		return Color.MAGENTA
+	var color_val = data.get("color", null)
+	if color_val is Array and color_val.size() >= 3:
+		return Color(
+			float(color_val[0]) / 255.0,
+			float(color_val[1]) / 255.0,
+			float(color_val[2]) / 255.0
+		)
+	return Color.MAGENTA
+
+func get_terrain_require_not_adjacent_to(type: String) -> Array:
+	## 获取该地形放置时要求邻位不能存在的地形类型列表
+	## 用于"泥地不能邻接水域"等特殊规则
+	var data: Dictionary = get_terrain(type)
+	if data.is_empty():
+		return []
+	var val = data.get("require_not_adjacent_to", null)
+	if val is Array:
+		return val
+	return []
+
+func get_terrain_default_style(type: String) -> String:
+	## 获取该地形默认 style（如 dirt 默认 "wide"）
+	## 用于编辑器放置时确定 tile.style 字段
+	var data: Dictionary = get_terrain(type)
+	if data.is_empty():
+		return ""
+	return String(data.get("default_style", ""))
+
+# ============================================================
+# Object Index - 按 sprite/variant 名称反向查询对象数据
+# 用于玩家攻击/采集系统：从 world_data 中的 tile type 反查对象配置
+# ============================================================
+func _build_object_index() -> void:
+	## 构建 _object_index：按 sprite.name / variant.name / "ore_<id>" 索引对象和矿石
+	## 在 mark_ready 时调用一次，运行时只读
+	_object_index.clear()
+	# 1. 对象（category="objects"）：按 sprite.name + variant.name 索引
+	for data in get_all("objects"):
+		if not (data is Dictionary):
+			continue
+		var parent_interactions: Array = data.get("interactions", []) if data.get("interactions", null) is Array else []
+		# 主 sprite
+		var sprite = data.get("sprite", null)
+		if sprite is Dictionary:
+			var sname: String = String(sprite.get("name", ""))
+			if not sname.is_empty() and not _object_index.has(sname):
+				_object_index[sname] = {
+					"data": data,
+					"interactions": parent_interactions,
+					"category": "objects"
+				}
+		# variants：每个 variant 若有 name 则单独索引；interactions 完全覆盖父对象
+		var variants = data.get("variants", null)
+		if variants is Dictionary:
+			for vkey in variants.keys():
+				var v = variants[vkey]
+				if not (v is Dictionary):
+					continue
+				var vname: String = String(v.get("name", ""))
+				if vname.is_empty():
+					continue  # variant 继承主 sprite.name，无需单独索引
+				var v_interactions_raw = v.get("interactions", null)
+				var v_interactions: Array = v_interactions_raw if v_interactions_raw is Array else parent_interactions
+				# variant 可覆盖父对象的 hitbox；未指定时回退到父对象的 hitbox
+				var v_hitbox = v.get("hitbox", data.get("hitbox", null))
+				if not _object_index.has(vname):
+					_object_index[vname] = {
+						"data": data,
+						"interactions": v_interactions,
+						"category": "objects",
+						"variant_hitbox": v_hitbox  # variant 自己的 hitbox（若有），覆盖父对象
+					}
+	# 2. 矿石（category="ores"）：按 "ore_<id>" 索引（与 Main.gd 生成时的 type 字段格式一致）
+	for data in get_all("ores"):
+		if not (data is Dictionary):
+			continue
+		var ore_id: String = String(data.get("id", ""))
+		if ore_id.is_empty():
+			continue
+		var key: String = "ore_" + ore_id
+		var ore_interactions: Array = data.get("interactions", []) if data.get("interactions", null) is Array else []
+		_object_index[key] = {
+			"data": data,
+			"interactions": ore_interactions,
+			"category": "ores"
+		}
+
+func get_object_data_by_type(type_name: String) -> Dictionary:
+	## 按世界数据中的 type 字段（如 "mushroom"、"apple_tree_fruit"、"ore_ore.iron"）查询对象配置
+	## 返回 { "data": <完整对象/矿石数据>, "interactions": <生效的交互数组>, "category": "objects"|"ores" }
+	## 未找到返回空 Dictionary
+	if type_name.is_empty():
+		return {}
+	return _object_index.get(type_name, {})
+
+func get_object_interactions(type_name: String, attack_type: String) -> Dictionary:
+	## 查询某 type 对指定 attack_type 的交互配置
+	## 返回匹配的 interaction 字典（含 drops/transform_to/consume）；未找到返回空
+	var entry: Dictionary = get_object_data_by_type(type_name)
+	if entry.is_empty():
+		return {}
+	var interactions: Array = entry.get("interactions", [])
+	for interaction in interactions:
+		if interaction is Dictionary and String(interaction.get("attack_type", "")) == attack_type:
+			return interaction
+	return {}
+
+## 查询对象触碰体积（hitbox，像素单位）
+## 优先级：variant 的 hitbox > 父对象 hitbox > sprite.size × TILE_SIZE > (32, 32)
+## 返回 Vector2i(w_px, h_px)；单位是像素
+## 注意：hitbox 字段是像素值（如 [32, 32]），sprite.size 是 tile 数（如 [1, 2]）
+## 回退到 sprite.size 时会乘以 TILE_SIZE(32) 转成像素
+func get_object_hitbox(type_name: String) -> Vector2i:
+	const TILE_SIZE: int = 32
+	var entry: Dictionary = get_object_data_by_type(type_name)
+	if entry.is_empty():
+		return Vector2i(TILE_SIZE, TILE_SIZE)
+	# 1. 优先用 variant 自己的 hitbox（若索引时存了）
+	var v_hb = entry.get("variant_hitbox", null)
+	if v_hb is Array and v_hb.size() >= 2:
+		return Vector2i(int(v_hb[0]), int(v_hb[1]))
+	var data: Dictionary = entry.get("data", {})
+	# 2. 父对象的 hitbox 字段（像素值）
+	var hb = data.get("hitbox", null)
+	if hb is Array and hb.size() >= 2:
+		return Vector2i(int(hb[0]), int(hb[1]))
+	# 3. 回退到 sprite.size × TILE_SIZE（把 tile 数转成像素）
+	var sprite = data.get("sprite", null)
+	if sprite is Dictionary:
+		var size = sprite.get("size", null)
+		if size is Array and size.size() >= 2:
+			return Vector2i(int(size[0]) * TILE_SIZE, int(size[1]) * TILE_SIZE)
+	# 4. 最终回退
+	return Vector2i(TILE_SIZE, TILE_SIZE)
+
+## 查询对象是否阻挡通行
+## 优先用 blocks_movement 字段（默认 false）
+func is_object_blocking(type_name: String) -> bool:
+	var entry: Dictionary = get_object_data_by_type(type_name)
+	if entry.is_empty():
+		return false
+	var data: Dictionary = entry.get("data", {})
+	return bool(data.get("blocks_movement", false))
+
+## 查询对象最大 HP（用于交互进度显示）
+## 优先级：对象实例 hp > 对象配置 hp > 1
+func get_object_max_hp(type_name: String) -> int:
+	var entry: Dictionary = get_object_data_by_type(type_name)
+	if entry.is_empty():
+		return 1
+	var data: Dictionary = entry.get("data", {})
+	var hp = data.get("hp", 1)
+	if hp is int:
+		return maxi(hp, 1)
+	return 1
+
+# ============================================================
+# Lifecycle
+# ============================================================
+func mark_ready() -> void:
+	_is_ready = true
+	_build_object_index()
+	registry_ready.emit()
+
+func is_ready() -> bool:
+	return _is_ready

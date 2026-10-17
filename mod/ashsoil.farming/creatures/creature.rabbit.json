@@ -1,0 +1,25 @@
+{
+  "id": "creature.rabbit",
+  "name": "兔",
+  "race": "herbivore",
+  "hp": 15,
+  "max_hp": 15,
+  "speed": 4.0,
+  "damage": 1,
+  "defense": 0,
+  "spawn_conditions": {
+    "biomes": ["plains", "forest"],
+    "time": "all"
+  },
+  "drops": [
+    {"id": "item.raw_rabbit", "count": 1, "chance": 1.0},
+    {"id": "item.rabbit_fur", "count": 1, "chance": 0.8}
+  ],
+  "tameable": true,
+  "tame_item": "item.carrot",
+  "tame_item_count": 1,
+  "breedable": true,
+  "feed_item": "item.carrot",
+  "feed_item_count": 1,
+  "produce_item": {"id": "item.rabbit_fur", "count": 1, "interval": 70}
+}

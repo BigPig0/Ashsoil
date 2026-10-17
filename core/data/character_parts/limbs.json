@@ -1,0 +1,76 @@
+{
+  "id": "limbs",
+  "atlas_path": "assets/textures/character/limbs_gen.png",
+  "cell_size": [
+    20,
+    11
+  ],
+  "segments": {
+    "upper_arm": {
+      "region": [
+        0,
+        0,
+        18,
+        9
+      ],
+      "width": 18,
+      "height": 9,
+      "tint": "upper_color"
+    },
+    "forearm": {
+      "region": [
+        20,
+        1,
+        18,
+        7
+      ],
+      "width": 18,
+      "height": 7,
+      "tint": "skin_color"
+    },
+    "hand": {
+      "region": [
+        40,
+        0,
+        7,
+        7
+      ],
+      "width": 7,
+      "height": 7,
+      "tint": "skin_color"
+    },
+    "thigh": {
+      "region": [
+        48,
+        0,
+        20,
+        11
+      ],
+      "width": 20,
+      "height": 11,
+      "tint": "lower_color"
+    },
+    "shin": {
+      "region": [
+        70,
+        0,
+        20,
+        9
+      ],
+      "width": 20,
+      "height": 9,
+      "tint": "lower_color"
+    },
+    "foot": {
+      "region": [
+        93,
+        0,
+        12,
+        8
+      ],
+      "width": 12,
+      "height": 8,
+      "tint": "skin_color"
+    }
+  }
+}

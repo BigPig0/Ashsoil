@@ -1,0 +1,26 @@
+{
+  "id": "tool.bow.adamantine",
+  "icon": "assets/textures/items/bow_adamantite.png",
+  "name": "精金弓",
+  "type": "bow",
+  "category": "weapon",
+  "in_hand": {"atlas": "assets/textures/items/weapon_bow_adamantite.png", "region": [0, 0, 48, 32], "grip": [13, 16]},
+  "weapon_length": 18,
+  "level": 3,
+  "damage": 25,
+  "attack_speed": 0.7,
+  "knockback": 0.8,
+  "crit_chance": 0.15,
+  "reach_min": 0,
+  "reach_max": 10,
+  "projectile": "projectile.arrow.adamantine",
+  "attack_types": [
+    {"method": "arrow", "attack_type": "attack", "damage_type": "pierce", "power": 25, "range": 320, "cooldown": 0.75, "knockback": 0.8, "crit_chance": 0.15, "projectile": "projectile.arrow"}
+  ],
+  "durability": 250,
+  "max_durability": 250,
+  "craft_cost": [
+    {"id": "item.wood", "count": 10},
+    {"id": "item.adamantine_ore", "count": 8}
+  ]
+}

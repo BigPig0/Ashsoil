@@ -1,0 +1,263 @@
+{
+  "id": "upper_body",
+  "atlas_path": "assets/textures/character/upper_body_gen.png",
+  "cell_size": [
+    44,
+    40
+  ],
+  "orientations": [
+    "front",
+    "side",
+    "back"
+  ],
+  "styles": [
+    {
+      "name": "T恤",
+      "sleeve_len": 0.45,
+      "orientations": {
+        "front": {
+          "region": [
+            0,
+            1,
+            44,
+            39
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 44,
+          "height": 39
+        },
+        "side": {
+          "region": [
+            48,
+            1,
+            23,
+            39
+          ],
+          "offset": [
+            2,
+            0
+          ],
+          "width": 23,
+          "height": 39
+        },
+        "back": {
+          "region": [
+            75,
+            1,
+            37,
+            39
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 37,
+          "height": 39
+        }
+      }
+    },
+    {
+      "name": "衬衫",
+      "sleeve_len": 1.0,
+      "orientations": {
+        "front": {
+          "region": [
+            0,
+            42,
+            44,
+            39
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 44,
+          "height": 39
+        },
+        "side": {
+          "region": [
+            48,
+            42,
+            23,
+            39
+          ],
+          "offset": [
+            2,
+            0
+          ],
+          "width": 23,
+          "height": 39
+        },
+        "back": {
+          "region": [
+            75,
+            42,
+            37,
+            39
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 37,
+          "height": 39
+        }
+      }
+    },
+    {
+      "name": "背心",
+      "sleeve_len": 0.0,
+      "orientations": {
+        "front": {
+          "region": [
+            3,
+            83,
+            39,
+            39
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 39,
+          "height": 39
+        },
+        "side": {
+          "region": [
+            48,
+            83,
+            21,
+            39
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 21,
+          "height": 39
+        },
+        "back": {
+          "region": [
+            75,
+            83,
+            37,
+            39
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 37,
+          "height": 39
+        }
+      }
+    },
+    {
+      "name": "外套",
+      "sleeve_len": 1.0,
+      "orientations": {
+        "front": {
+          "region": [
+            0,
+            124,
+            44,
+            39
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 44,
+          "height": 39
+        },
+        "side": {
+          "region": [
+            48,
+            124,
+            23,
+            39
+          ],
+          "offset": [
+            2,
+            0
+          ],
+          "width": 23,
+          "height": 39
+        },
+        "back": {
+          "region": [
+            75,
+            124,
+            37,
+            39
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 37,
+          "height": 39
+        }
+      }
+    },
+    {
+      "name": "夹克",
+      "sleeve_len": 1.0,
+      "orientations": {
+        "front": {
+          "region": [
+            0,
+            165,
+            44,
+            39
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 44,
+          "height": 39
+        },
+        "side": {
+          "region": [
+            48,
+            165,
+            23,
+            39
+          ],
+          "offset": [
+            2,
+            0
+          ],
+          "width": 23,
+          "height": 39
+        },
+        "back": {
+          "region": [
+            75,
+            165,
+            37,
+            39
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 37,
+          "height": 39
+        }
+      }
+    }
+  ],
+  "mount_bone": "spine",
+  "anchor": "bottom",
+  "appearance_key": "upper_body",
+  "tint": {
+    "mode": "appearance",
+    "key": "upper_color"
+  },
+  "equip_slot": "body_top"
+}

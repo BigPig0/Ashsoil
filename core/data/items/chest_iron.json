@@ -1,0 +1,21 @@
+{
+  "id": "item.chest_iron",
+  "name": "铁甲衣",
+  "type": "equipment",
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "锻铁打造的胸甲，护甲值+8",
+  "icon": "assets/textures/items/iron_ingot.png",
+  "sell_value": 16,
+  "weight": 3.0,
+  "armor": 8,
+  "color": [0.52, 0.54, 0.61],
+  "equip_visual": {
+    "atlas": "assets/textures/items/equipment/chest_iron_gen.png",
+    "orientations": {
+      "front": {"region": [0, 0, 48, 48], "offset": [0, 0]},
+      "side": {"region": [48, 0, 48, 48], "offset": [0, 0]},
+      "back": {"region": [96, 0, 48, 48], "offset": [0, 0]}
+    }
+  }
+}

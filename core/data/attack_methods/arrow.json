@@ -1,0 +1,9 @@
+{
+  "id": "attack_method.arrow",
+  "name": "箭矢",
+  "formula_type": "sqrt_bonus",
+  "formula_params": {"divisor": 10.0},
+  "is_ranged": true,
+  "motion": {"type": "none"},
+  "description": "弓弩发射箭矢，力量收益边际递减（吃根号），强调脱手速度与精准"
+}

@@ -1,0 +1,12 @@
+{
+  "id": "item.mutant_fertilizer",
+  "name": "变异肥料",
+  "type": "consumable",
+  "max_stack": 20,
+  "rarity": 2,
+  "description": "生长速度×2.5，持续150秒，仅对变异作物有效",
+  "icon": "assets/textures/items/mutant_fertilizer.png",
+  "consumable": true,
+  "sell_value": 6,
+  "weight": 0.3
+}

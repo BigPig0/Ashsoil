@@ -1,0 +1,12 @@
+{
+  "id": "recipe.chainsaw",
+  "name": "电锯",
+  "result": {"id": "tool.melee.chainsaw", "count": 1},
+  "materials": [
+    {"id": "item.adamantine_ore", "count": 8},
+    {"id": "item.iron_ore", "count": 15},
+    {"id": "item.zombie_core", "count": 1}
+  ],
+  "craft_time": 8.0,
+  "recipe_type": "recipe_type.zombie_lab"
+}

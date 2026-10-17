@@ -1,0 +1,258 @@
+{
+  "id": "hair",
+  "atlas_path": "assets/textures/character/hair_gen.png",
+  "cell_size": [
+    28,
+    28
+  ],
+  "orientations": [
+    "front",
+    "side",
+    "back"
+  ],
+  "styles": [
+    {
+      "name": "短发",
+      "orientations": {
+        "front": {
+          "region": [
+            3,
+            0,
+            22,
+            21
+          ],
+          "offset": [
+            0,
+            -7
+          ],
+          "width": 22,
+          "height": 21
+        },
+        "side": {
+          "region": [
+            33,
+            1,
+            21,
+            22
+          ],
+          "offset": [
+            -2,
+            -5
+          ],
+          "width": 21,
+          "height": 22
+        },
+        "back": {
+          "region": [
+            61,
+            1,
+            22,
+            26
+          ],
+          "offset": [
+            0,
+            -1
+          ],
+          "width": 22,
+          "height": 26
+        }
+      }
+    },
+    {
+      "name": "长发",
+      "orientations": {
+        "front": {
+          "region": [
+            3,
+            29,
+            22,
+            28
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 22,
+          "height": 28
+        },
+        "side": {
+          "region": [
+            33,
+            30,
+            21,
+            27
+          ],
+          "offset": [
+            -2,
+            0
+          ],
+          "width": 21,
+          "height": 27
+        },
+        "back": {
+          "region": [
+            61,
+            30,
+            22,
+            27
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 22,
+          "height": 27
+        }
+      }
+    },
+    {
+      "name": "马尾",
+      "orientations": {
+        "front": {
+          "region": [
+            2,
+            59,
+            24,
+            12
+          ],
+          "offset": [
+            0,
+            -15
+          ],
+          "width": 24,
+          "height": 12
+        },
+        "side": {
+          "region": [
+            33,
+            59,
+            21,
+            17
+          ],
+          "offset": [
+            -2,
+            -10
+          ],
+          "width": 21,
+          "height": 17
+        },
+        "back": {
+          "region": [
+            61,
+            59,
+            22,
+            27
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 22,
+          "height": 27
+        }
+      }
+    },
+    {
+      "name": "卷发",
+      "orientations": {
+        "front": {
+          "region": [
+            0,
+            87,
+            28,
+            21
+          ],
+          "offset": [
+            0,
+            -7
+          ],
+          "width": 28,
+          "height": 21
+        },
+        "side": {
+          "region": [
+            30,
+            87,
+            25,
+            19
+          ],
+          "offset": [
+            -2,
+            -9
+          ],
+          "width": 25,
+          "height": 19
+        },
+        "back": {
+          "region": [
+            58,
+            87,
+            28,
+            28
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 28,
+          "height": 28
+        }
+      }
+    },
+    {
+      "name": "平头",
+      "orientations": {
+        "front": {
+          "region": [
+            3,
+            119,
+            22,
+            10
+          ],
+          "offset": [
+            0,
+            -15
+          ],
+          "width": 22,
+          "height": 10
+        },
+        "side": {
+          "region": [
+            33,
+            119,
+            21,
+            10
+          ],
+          "offset": [
+            -2,
+            -15
+          ],
+          "width": 21,
+          "height": 10
+        },
+        "back": {
+          "region": [
+            62,
+            120,
+            20,
+            11
+          ],
+          "offset": [
+            0,
+            -13
+          ],
+          "width": 20,
+          "height": 11
+        }
+      }
+    }
+  ],
+  "mount_bone": "head",
+  "anchor": "bottom",
+  "appearance_key": "hairstyle",
+  "tint": {
+    "mode": "appearance",
+    "key": "hair_color"
+  },
+  "hidden_by_equip": "head"
+}

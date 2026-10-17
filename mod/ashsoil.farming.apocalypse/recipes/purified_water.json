@@ -1,0 +1,11 @@
+{
+  "id": "recipe.purified_water",
+  "name": "净化水×3",
+  "result": {"id": "item.purified_water", "count": 3},
+  "materials": [
+    {"id": "tag.water", "count": 3},
+    {"id": "item.radiation_petal", "count": 1}
+  ],
+  "craft_time": 2.0,
+  "recipe_type": "recipe_type.purification"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "attack_method.throw",
+  "name": "投掷",
+  "formula_type": "mult_percent",
+  "formula_params": {"divisor": 100.0},
+  "is_ranged": true,
+  "motion": {"type": "swing", "arm_arc": 1.7, "elbow_arc": 0.5, "duration": 0.25},
+  "description": "投掷物（飞刀/石块/长矛），力量每点提高 1% 基础伤害"
+}

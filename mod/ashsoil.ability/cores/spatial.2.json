@@ -1,0 +1,15 @@
+{
+  "id": "item.core.spatial.2",
+  "name": "空间系优秀晶核",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 2,
+  "description": "蕴含空间系异能的优秀晶核，能量值50，觉醒成功率30%",
+  "icon": "res://Assets/Textures/items/cores/spatial_2.png",
+  "sell_value": 15,
+  "weight": 0.3,
+  "core_tier": 2,
+  "core_affinity": "spatial",
+  "core_energy": 50,
+  "awaken_chance": 0.30
+}

@@ -1,0 +1,10 @@
+{
+  "id": "ability.zombie_rage",
+  "name": "丧尸狂暴",
+  "type": "passive",
+  "damage": 0,
+  "range": 8.0,
+  "aoe": 8.0,
+  "duration": 0,
+  "description": "周围丧尸伤害+50%"
+}

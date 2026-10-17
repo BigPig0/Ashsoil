@@ -1,0 +1,25 @@
+{
+  "id": "enemy.zombie.burster",
+  "name": "自爆丧尸",
+  "race": "race.zombie",
+  "hp": 25,
+  "damage": 5,
+  "armor": 0,
+  "knockback_resist": 0,
+  "speed": 3.5,
+  "layer": 2,
+  "drops": [
+    {"id": "item.gunpowder", "count": 1, "chance": 0.3},
+    {"id": "item.bone", "count": 1, "chance": 0.1}
+  ],
+  "spawn": {
+    "time": "night",
+    "light_max": 5,
+    "seasons": ["spring", "summer", "autumn", "winter"],
+    "temperature": {"min": -20, "max": 40}
+  },
+  "aggro_range": 6,
+  "experience": 20,
+  "abilities": ["ability.self_destruct"],
+  "hitbox": [1, 1]
+}

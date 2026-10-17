@@ -1,0 +1,24 @@
+{
+  "id": "building.scanner",
+  "icon": "assets/textures/buildings/scanner.png",
+  "name": "异能扫描仪",
+  "category": "utility",
+  "layer": 2,
+  "hp": 80,
+  "size": [1, 1],
+  "material_cost": [
+    {"id": "item.iron_ore", "count": 10}
+  ],
+  "function": "none",
+  "interactable": true,
+  "max_placed": 3,
+  "light_radius": 0,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": false,
+  "destructible": true,
+  "salvage": [
+    {"id": "item.iron_ore", "count": 5, "chance": 1.0}
+  ]
+}

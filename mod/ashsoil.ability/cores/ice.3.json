@@ -1,0 +1,15 @@
+{
+  "id": "item.core.ice.3",
+  "name": "冰霜系稀有晶核",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 3,
+  "description": "蕴含冰霜系异能的稀有晶核，能量值120，觉醒成功率50%",
+  "icon": "res://Assets/Textures/items/cores/ice_3.png",
+  "sell_value": 50,
+  "weight": 0.3,
+  "core_tier": 3,
+  "core_affinity": "ice",
+  "core_energy": 120,
+  "awaken_chance": 0.50
+}

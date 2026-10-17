@@ -1,0 +1,12 @@
+{
+  "id": "item.apocalypse_stew",
+  "name": "末日杂烩",
+  "type": "consumable",
+  "max_stack": 10,
+  "rarity": 2,
+  "description": "+45饱食度，+5心情",
+  "icon": "assets/textures/items/apocalypse_stew.png",
+  "consumable": true,
+  "sell_value": 8,
+  "weight": 0.3
+}

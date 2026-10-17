@@ -1,0 +1,18 @@
+{
+  "id": "plant.crop.mutant_tomato",
+  "name": "变种番茄",
+  "growth_time": 90,
+  "growth_stages": 4,
+  "harvest": {"id": "item.mutant_tomato", "count": 3},
+  "edible": {"hunger": 10, "hp": 0},
+  "temperature": {"min": 10, "max": 45},
+  "seasons": ["summer", "autumn"],
+  "seed": "item.mutant_tomato_seed",
+  "hp": 30,
+  "water_retention": 0.7,
+  "wither": false,
+  "radiation_boost": 1.5,
+  "mutant_seed_chance": 0.05,
+  "description": "变异的番茄，可制作弹药材料",
+  "icon": "plants/mutant_tomato.png"
+}

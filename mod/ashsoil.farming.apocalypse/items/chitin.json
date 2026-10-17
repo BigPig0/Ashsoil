@@ -1,0 +1,11 @@
+{
+  "id": "item.chitin",
+  "name": "甲壳",
+  "type": "material",
+  "max_stack": 50,
+  "rarity": 1,
+  "description": "甲壳虫的壳，制作护甲的核心材料，护甲值+5",
+  "icon": "assets/textures/items/chitin.png",
+  "sell_value": 5,
+  "weight": 0.4
+}

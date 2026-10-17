@@ -1,0 +1,268 @@
+{
+  "id": "lower_body",
+  "atlas_path": "assets/textures/character/lower_body_gen.png",
+  "cell_size": [
+    36,
+    22
+  ],
+  "orientations": [
+    "front",
+    "side",
+    "back"
+  ],
+  "styles": [
+    {
+      "name": "长裤",
+      "thigh_tint": "lower",
+      "shin_tint": "lower",
+      "orientations": {
+        "front": {
+          "region": [
+            3,
+            0,
+            30,
+            18
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 30,
+          "height": 18
+        },
+        "side": {
+          "region": [
+            40,
+            0,
+            20,
+            17
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 20,
+          "height": 17
+        },
+        "back": {
+          "region": [
+            67,
+            0,
+            28,
+            17
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 28,
+          "height": 17
+        }
+      }
+    },
+    {
+      "name": "短裤",
+      "thigh_tint": "lower",
+      "shin_tint": "skin",
+      "orientations": {
+        "front": {
+          "region": [
+            3,
+            23,
+            30,
+            18
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 30,
+          "height": 18
+        },
+        "side": {
+          "region": [
+            40,
+            23,
+            20,
+            17
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 20,
+          "height": 17
+        },
+        "back": {
+          "region": [
+            67,
+            23,
+            28,
+            17
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 28,
+          "height": 17
+        }
+      }
+    },
+    {
+      "name": "裙裤",
+      "thigh_tint": "lower",
+      "shin_tint": "lower",
+      "orientations": {
+        "front": {
+          "region": [
+            1,
+            46,
+            34,
+            21
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 34,
+          "height": 21
+        },
+        "side": {
+          "region": [
+            38,
+            46,
+            24,
+            21
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 24,
+          "height": 21
+        },
+        "back": {
+          "region": [
+            65,
+            46,
+            32,
+            21
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 21
+        }
+      }
+    },
+    {
+      "name": "工装裤",
+      "thigh_tint": "lower",
+      "shin_tint": "lower",
+      "orientations": {
+        "front": {
+          "region": [
+            1,
+            69,
+            34,
+            18
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 34,
+          "height": 18
+        },
+        "side": {
+          "region": [
+            39,
+            69,
+            21,
+            17
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 21,
+          "height": 17
+        },
+        "back": {
+          "region": [
+            67,
+            69,
+            28,
+            17
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 28,
+          "height": 17
+        }
+      }
+    },
+    {
+      "name": "短裙",
+      "thigh_tint": "skin",
+      "shin_tint": "skin",
+      "orientations": {
+        "front": {
+          "region": [
+            1,
+            92,
+            34,
+            21
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 34,
+          "height": 21
+        },
+        "side": {
+          "region": [
+            38,
+            92,
+            24,
+            21
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 24,
+          "height": 21
+        },
+        "back": {
+          "region": [
+            65,
+            92,
+            32,
+            21
+          ],
+          "offset": [
+            0,
+            0
+          ],
+          "width": 32,
+          "height": 21
+        }
+      }
+    }
+  ],
+  "mount_bone": "spine",
+  "anchor": "top",
+  "appearance_key": "lower_body",
+  "tint": {
+    "mode": "appearance",
+    "key": "lower_color"
+  },
+  "equip_slot": "body_bottom"
+}
