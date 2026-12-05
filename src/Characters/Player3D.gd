@@ -104,6 +104,12 @@ func _apply_camera_mode() -> void:
 			_body_mesh.visible = false
 
 
+func _process(_delta: float) -> void:
+	## 自动重捕获：编辑模式下 input_enabled=false 不抢占；其余情况若捕获丢失（窗口聚焦时序等）立即恢复
+	if input_enabled and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not input_enabled:
 		return

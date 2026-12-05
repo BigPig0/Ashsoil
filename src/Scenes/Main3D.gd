@@ -263,6 +263,10 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_edit"):
 		_set_edit_mode(not edit_mode)
 		get_viewport().set_input_as_handled()
+	elif edit_mode and event.is_action_pressed("pause"):
+		# Esc 双保险退出编辑模式
+		_set_edit_mode(false)
+		get_viewport().set_input_as_handled()
 
 
 func _set_edit_mode(enabled: bool) -> void:
