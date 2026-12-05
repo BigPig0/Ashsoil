@@ -129,8 +129,11 @@ func create_chunk(chunk_coords: Vector2i) -> TerrainChunk:
 	chunk.setup(self, chunk_coords)
 	chunk.generate_data()
 	if _edited_chunks.has(chunk_coords):
-		chunk.heights = (_edited_chunks[chunk_coords]["heights"] as PackedFloat32Array).duplicate()
-		chunk.paint = (_edited_chunks[chunk_coords]["paint"] as PackedByteArray).duplicate()
+		var record: Dictionary = _edited_chunks[chunk_coords]
+		if record.has("heights") and (record["heights"] is PackedFloat32Array) and (record["heights"] as PackedFloat32Array).size() == TerrainChunk.VERTS * TerrainChunk.VERTS:
+			chunk.heights = (record["heights"] as PackedFloat32Array).duplicate()
+		if record.has("paint") and (record["paint"] is PackedByteArray) and (record["paint"] as PackedByteArray).size() == TerrainChunk.VERTS * TerrainChunk.VERTS:
+			chunk.paint = (record["paint"] as PackedByteArray).duplicate()
 	add_child(chunk)
 	chunk.rebuild_mesh()
 	_chunks[chunk_coords] = chunk
@@ -287,6 +290,59 @@ func restore_from_snapshot(snapshot: Dictionary) -> void:
 			chunk.heights = (_edited_chunks[coords]["heights"] as PackedFloat32Array).duplicate()
 			chunk.paint = (_edited_chunks[coords]["paint"] as PackedByteArray).duplicate()
 			chunk.rebuild_mesh()
+
+
+# ---------- 2D 存档迁移（V4.0 §11 存档格式迁移） ----------
+
+func migrate_paint_from_tiles(tiles: Dictionary) -> void:
+	## 2D 存档 tiles（"(tx, ty)" → 地形短名）→ 每 chunk 顶点涂刷编辑记录
+	## 映射：1 tile = 1 m（2D 32px 格）；水瓦片涂沙（3D 水面为全局海平面）
+	for key in tiles.keys():
+		var parts: PackedStringArray = String(key).replace("(", "").replace(")", "").split(",")
+		if parts.size() != 2:
+			continue
+		var tx: int = int(parts[0])
+		var ty: int = int(parts[1])
+		var tile_value = tiles[key]
+		var terrain_name: String = ""
+		if tile_value is Dictionary:
+			terrain_name = str((tile_value as Dictionary).get("type", ""))
+		else:
+			terrain_name = str(tile_value)
+		var type_index: int = _paint_index(terrain_name)
+		if terrain_name == "water":
+			type_index = _paint_index("sand")
+		if type_index < 0:
+			continue
+		var chunk_coords: Vector2i = _chunk_coords_at(float(tx), float(ty))
+		if not _edited_chunks.has(chunk_coords):
+			_edited_chunks[chunk_coords] = {"paint": PackedByteArray()}
+		var record: Dictionary = _edited_chunks[chunk_coords]
+		if not record.has("paint") or not (record["paint"] is PackedByteArray) or (record["paint"] as PackedByteArray).size() != TerrainChunk.VERTS * TerrainChunk.VERTS:
+			# 初始化为该区块默认涂刷（基于噪声基础高度的默认地表类型）
+			var paint: PackedByteArray = PackedByteArray()
+			paint.resize(TerrainChunk.VERTS * TerrainChunk.VERTS)
+			for vz in TerrainChunk.VERTS:
+				for vx in TerrainChunk.VERTS:
+					paint[vz * TerrainChunk.VERTS + vx] = default_paint_for_height(get_base_height(chunk_coords.x * CHUNK_SIZE + vx, chunk_coords.y * CHUNK_SIZE + vz))
+			record["paint"] = paint
+		# tile 网格 → 顶点：tile (tx,ty) 影响顶点 (tx%32, ty%32) 及其相邻（涂刷平滑填充 2×2）
+		var lx: int = posmod(tx, CHUNK_SIZE)
+		var lz: int = posmod(ty, CHUNK_SIZE)
+		var paint_arr: PackedByteArray = record["paint"]
+		for dz in 2:
+			for dx in 2:
+				var vx: int = clampi(lx + dx, 0, TerrainChunk.VERTS - 1)
+				var vz: int = clampi(lz + dz, 0, TerrainChunk.VERTS - 1)
+				paint_arr[vz * TerrainChunk.VERTS + vx] = type_index
+	# 已加载区块立即应用涂刷
+	for coords in _chunks.keys():
+		if _edited_chunks.has(coords):
+			var chunk: TerrainChunk = _chunks[coords]
+			var migrated: PackedByteArray = _edited_chunks[coords].get("paint", PackedByteArray())
+			if (migrated is PackedByteArray) and migrated.size() == TerrainChunk.VERTS * TerrainChunk.VERTS:
+				chunk.paint = migrated.duplicate()
+				chunk.rebuild_mesh()
 
 
 # ---------- 射线 ----------

@@ -92,5 +92,38 @@ func _run_checks() -> void:
 	var poor_cast: bool = player.cast_skill_at(_main._get_skill_data("ability.fire.fireball"), player.global_position + Vector3(2, 0, 0))
 	_check("insufficient energy rejected", not poor_cast, "energy=%.0f" % player.energy)
 
+	# ⑦ 专属原型：雷击（落雷打击单体）/ 冰锥（锥体弹）
+	var lightning: Dictionary = _main._get_skill_data("ability.lightning.lightning_strike")
+	var ice: Dictionary = _main._get_skill_data("ability.ice.ice_spike")
+	var npc_b: NPC3D = NPC3D.new()
+	add_child(npc_b)
+	npc_b.setup(DataRegistry.get_data("enemies", "enemy.zombie.normal"), world, player)
+	npc_b.combat_system = _main.combat_system
+	var pos_b: Vector3 = player.global_position + Vector3(3, 0, 2)
+	pos_b.y = world.get_height(pos_b.x, pos_b.z)
+	npc_b.global_position = pos_b
+	npc_b.aggro_range = 0.1
+	var npc_b_hp_before: float = npc_b.hp
+	player.energy = Player3D.ENERGY_MAX
+	player.cast_skill_at(lightning, pos_b, npc_b)
+	_check("lightning strike damages target", npc_b.hp < npc_b_hp_before, "%.0f→%.0f" % [npc_b_hp_before, npc_b.hp])
+	await get_tree().process_frame
+	player.energy = Player3D.ENERGY_MAX
+	var ice_before: float = npc_b.hp
+	player.cast_skill_at(ice, pos_b, npc_b)
+	_check("ice spike projectile fired", player._skill_cooldowns.get("ability.ice.ice_spike", 0.0) > 0.0, "")
+	var ice_hit: bool = false
+	var proj_trace: Array = []
+	for i in 180:
+		await get_tree().physics_frame
+		for node in get_tree().get_nodes_in_group("projectiles3d"):
+			if node is Projectile3D:
+				proj_trace.append([node.global_position, node.point_target])
+		if npc_b.hp < ice_before:
+			ice_hit = true
+			break
+	print("DBG ice trace=", proj_trace)
+	_check("ice spike projectile hits", ice_hit, "%.0f→%.0f" % [ice_before, npc_b.hp])
+
 	print("RESULT: %s (%d fails)" % ["ALL PASS" if _fails == 0 else "HAS FAILS", _fails])
 	get_tree().quit(0 if _fails == 0 else 1)

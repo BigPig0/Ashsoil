@@ -259,7 +259,7 @@ func _on_load_save_slot_selected(world_id: String, slot: int) -> void:
 	if not ok:
 		push_error("[MainMenu] 加载槽位 %d 失败" % slot)
 		return
-	# 进入游戏（V4.0：新游戏进入 3D 世界）
+	# 进入游戏（V4.0：读档流程进入 3D 世界并执行存档迁移）
 	GameManager.enter_game(GameManager.current_character, GameManager.current_world_meta)
 	SceneSwitcher.change_scene_to_file("res://Scenes/Main3D.tscn")
 

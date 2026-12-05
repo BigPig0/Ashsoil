@@ -170,6 +170,19 @@ func restore_appearance(data: Dictionary) -> void:
 	apply_appearance()
 
 
+func import_2d_appearance(data: Dictionary) -> void:
+	## 兼容 2D 导出格式（颜色为 #RRGGBB 字符串，样式为 int）——创建界面/旧存档共用
+	for key in data.keys():
+		if not appearance.has(key):
+			continue
+		var value = data[key]
+		if appearance[key] is Color and value is String:
+			value = Color.html(value)
+			value.a = 1.0
+		appearance[key] = value
+	apply_appearance()
+
+
 # ---------- 程序化动画 ----------
 
 func animate(delta: float, moving_speed: float, attacking: bool) -> void:

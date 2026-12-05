@@ -16,6 +16,7 @@ var color: Color = Color(0.4, 0.75, 0.2)
 var point_mode: bool = false
 var point_target: Vector3 = Vector3.ZERO
 var aoe: float = 0.0
+var mesh_shape: String = "sphere"		## sphere / cone / bolt（按技能视觉原型）
 
 var _source: Node3D = null
 var _target: Node3D = null
@@ -43,10 +44,23 @@ func _ready() -> void:
 	mat.emission = color
 	mat.emission_energy_multiplier = 1.6
 	var mesh: MeshInstance3D = MeshInstance3D.new()
-	var sphere: SphereMesh = SphereMesh.new()
-	sphere.radius = 0.14
-	sphere.height = 0.28
-	mesh.mesh = sphere
+	match mesh_shape:
+		"cone":
+			var cone: CylinderMesh = CylinderMesh.new()
+			cone.top_radius = 0.02
+			cone.bottom_radius = 0.16
+			cone.height = 0.55
+			mesh.mesh = cone
+			mesh.rotation.x = PI / 2.0		# 锥尖朝前
+		"bolt":
+			var bolt: BoxMesh = BoxMesh.new()
+			bolt.size = Vector3(0.1, 0.1, 0.7)
+			mesh.mesh = bolt
+		_:
+			var sphere: SphereMesh = SphereMesh.new()
+			sphere.radius = 0.14
+			sphere.height = 0.28
+			mesh.mesh = sphere
 	mesh.material_override = mat
 	add_child(mesh)
 	# 初始方向：指向目标胸口（全 3D 向量，含高低差补偿）
@@ -66,12 +80,9 @@ func _physics_process(delta: float) -> void:
 			queue_free()
 		return
 	if point_mode:
-		# 点目标模式：接近目标点爆炸（有 aoe 溅射，否则消散）；容差覆盖单帧位移防掠过
+		# 点目标模式：接近目标点即爆炸（_explode_at_point 内部处理 aoe 溅射/单体命中）
 		if global_position.distance_to(point_target) <= maxf(speed * delta * 2.5, 0.8):
-			if aoe > 0.0:
-				_explode_at_point()
-			else:
-				queue_free()
+			_explode_at_point()
 		return
 	# 命中：接近目标（且已离开发射者一段距离避免自伤）
 	if _target != null and is_instance_valid(_target):
@@ -82,19 +93,35 @@ func _physics_process(delta: float) -> void:
 
 
 func _explode_at_point() -> void:
-	## 到达目标点：AoE 溅射全部敌人 + 爆炸环视觉
+	## 到达目标点：AoE 溅射全部敌人 + 爆炸环视觉；无 aoe 时命中最近敌人（单体弹）
 	if _exploded:
 		return
 	_exploded = true
-	_spawn_ring(point_target, aoe, color)
 	var cs: CombatSystem = combat_system_ref()
-	for node in get_tree().get_nodes_in_group("npc3d"):
-		if node is NPC3D and not (node as NPC3D).is_dead():
-			if (node as NPC3D).global_position.distance_to(point_target) <= aoe:
-				if cs != null:
-					cs.deal_damage(_source, node, int(damage))
-				elif node.has_method("take_damage"):
-					node.take_damage(damage, _source)
+	if aoe > 0.0:
+		_spawn_ring(point_target, aoe, color)
+		for node in get_tree().get_nodes_in_group("npc3d"):
+			if node is NPC3D and not (node as NPC3D).is_dead():
+				if (node as NPC3D).global_position.distance_to(point_target) <= aoe:
+					if cs != null:
+						cs.deal_damage(_source, node, int(damage))
+					elif node.has_method("take_damage"):
+						node.take_damage(damage, _source)
+	else:
+		# 单体弹（如冰锥/雷矢）：落点 1.2m 内最近敌人受击
+		var nearest: NPC3D = null
+		var nearest_dist: float = 1.2
+		for node in get_tree().get_nodes_in_group("npc3d"):
+			if node is NPC3D and not (node as NPC3D).is_dead():
+				var d: float = (node as NPC3D).global_position.distance_to(point_target)
+				if d < nearest_dist:
+					nearest = node
+					nearest_dist = d
+		if nearest != null:
+			if cs != null:
+				cs.deal_damage(_source, nearest, int(damage))
+			elif nearest.has_method("take_damage"):
+				nearest.take_damage(damage, _source)
 	queue_free()
 
 

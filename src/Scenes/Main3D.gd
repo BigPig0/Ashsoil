@@ -135,13 +135,20 @@ func _build_environment() -> void:
 func _build_world_and_player() -> void:
 	terrain_world = TerrainWorld.new()
 	terrain_world.name = "TerrainWorld"
-	terrain_world.set_world_seed(WORLD_SEED)
+	# V4.0 存档迁移：主菜单读档流程携带 2D 存档 → 换种子 + tiles→涂刷迁移 + 玩家状态迁移
+	var migration_save: Dictionary = GameManager.current_save_data
+	var is_migrating: bool = (not migration_save.is_empty()) and migration_save.has("player") and migration_save.has("world")
+	var world_state: Dictionary = (migration_save.get("world", {}) as Dictionary) if is_migrating else {}
+	terrain_world.set_world_seed(int(world_state.get("seed", WORLD_SEED)) if is_migrating else WORLD_SEED)
+	if is_migrating:
+		terrain_world.migrate_paint_from_tiles(world_state.get("tiles", {}))
 	add_child(terrain_world)
 	_build_water()
 
 	player = Player3D.new()
 	player.name = "Player3D"
 	add_child(player)
+	player.setup(terrain_world)
 	# 同步生成出生点周围 3×3 区块，保证出生地面存在（其余区块由流式加载补全）
 	for dz in range(-1, 2):
 		for dx in range(-1, 2):
@@ -208,9 +215,56 @@ func _build_world_and_player() -> void:
 	if not heal.is_empty():
 		player.inv.hotbar[1] = heal.duplicate(true)
 	player.terrain_ref_world(terrain_world)
+	# 应用创建界面/角色存档的外观（§2.19 V4.0：创建流程打通 3D）
+	if GameManager.current_character is Dictionary and not GameManager.current_character.is_empty():
+		var char_appearance = GameManager.current_character.get("appearance", {})
+		if char_appearance is Dictionary and not char_appearance.is_empty():
+			player.import_2d_appearance(char_appearance)
 	_scatter_gather_props(spawn)
 	_refresh_inventory_hud()
 	_build_skill_hud(_hud_canvas)
+	# 迁移最后应用（覆盖初始物资/出生点/背包/外观）
+	if is_migrating:
+		_apply_2d_save_migration(migration_save)
+		GameManager.current_save_data = {}
+
+
+func _apply_2d_save_migration(migration_save: Dictionary) -> void:
+	## V4.0 存档格式迁移：2D 存档 player_data → 3D 玩家状态（策划 §11 存档格式迁移）
+	var player_data: Dictionary = migration_save.get("player", {})
+	# 位置：2D 像素坐标 (x, y) → 世界 (x/32, y/32)，y 取地表
+	var pos_arr: Array = player_data.get("position", [])
+	if pos_arr is Array and pos_arr.size() >= 2:
+		var wx: float = float(pos_arr[0]) / 32.0
+		var wz: float = float(pos_arr[1]) / 32.0
+		player.global_position = Vector3(wx, terrain_world.get_height(wx, wz) + 0.2, wz)
+	# HP / 属性
+	player.hp = float(player_data.get("current_health", Player3D.PLAYER_MAX_HP))
+	player.hp_changed.emit(player.hp, Player3D.PLAYER_MAX_HP)
+	# 背包：物品字典数组（旧 30 格自动补齐到 100 格）+ 快捷栏
+	var inv_arr: Array = (player_data.get("inventory", []) as Array).duplicate(true) if player_data.get("inventory", []) is Array else []
+	while inv_arr.size() < InventoryData.INVENTORY_SIZE:
+		inv_arr.append(null)
+	if inv_arr.size() > InventoryData.INVENTORY_SIZE:
+		inv_arr = inv_arr.slice(0, InventoryData.INVENTORY_SIZE)
+	var hotbar_arr: Array = (player_data.get("hotbar", []) as Array).duplicate(true) if player_data.get("hotbar", []) is Array else []
+	while hotbar_arr.size() < InventoryData.HOTBAR_SIZE:
+		hotbar_arr.append(null)
+	if hotbar_arr.size() > InventoryData.HOTBAR_SIZE:
+		hotbar_arr = hotbar_arr.slice(0, InventoryData.HOTBAR_SIZE)
+	player.inv.restore_from_snapshot({
+		"inventory": inv_arr,
+		"hotbar": hotbar_arr,
+		"hotbar_index": int(player_data.get("hotbar_index", 0)),
+	})
+	# 外观（player_data 或角色档案）
+	var appearance = player_data.get("appearance", {})
+	if not (appearance is Dictionary) or appearance.is_empty():
+		if GameManager.current_character is Dictionary:
+			appearance = GameManager.current_character.get("appearance", {})
+	if appearance is Dictionary and not appearance.is_empty():
+		player.import_2d_appearance(appearance)
+	_show_toast("已从 2D 存档迁移世界与角色（tiles→地形涂刷）")
 
 
 func _rebake_navmesh() -> void:

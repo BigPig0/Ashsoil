@@ -148,6 +148,12 @@ func restore_appearance(data: Dictionary) -> void:
 		_model.restore_appearance(data)
 
 
+func import_2d_appearance(data: Dictionary) -> void:
+	## 2D 格式外观导入（#RRGGBB 颜色字符串），创建界面/旧存档共用
+	if _model != null:
+		_model.import_2d_appearance(data)
+
+
 func _apply_camera_mode() -> void:
 	## 第三人称：相机在枢轴后方 CAM_DIST_THIRD、显示身体；第一人称：相机移到眼位、隐藏身体
 	if _camera == null:
@@ -384,6 +390,7 @@ func _dispatch_skill_effects(skill_item: Dictionary, effects: Array, damage: flo
 	var aoe: float = float(skill_item.get("aoe", 0))
 	var dmg_type: String = str(skill_item.get("damage_type", "physical"))
 	var skill_color: Color = _skill_color(dmg_type)
+	var animation: String = str(skill_item.get("animation", ""))
 	var dispatched: bool = false
 	for effect in effects:
 		match String(effect):
@@ -405,26 +412,98 @@ func _dispatch_skill_effects(skill_item: Dictionary, effects: Array, damage: flo
 				dispatched = true
 			_:
 				pass
-	# 伤害型：弹射物（有射程）或点爆（大 AoE 无弹道）
-	if damage > 0.0 and base_range > 0.0:
-		var proj: Projectile3D = Projectile3D.new()
-		proj.point_mode = true
-		proj.point_target = target_pos
-		proj.aoe = aoe
-		proj.setup(self, null, damage, 14.0, maxf(base_range / 14.0 + 0.5, 1.0), skill_color)
-		proj.set_combat_system(combat_system)
-		get_parent().add_child(proj)
-		var origin: Vector3 = global_position + Vector3(0, 1.3, 0)
-		var aim: Vector3 = target_pos + Vector3(0, 0.6, 0) - origin
-		proj.global_position = origin + aim.normalized() * 0.5
-		# Projectile3D._ready 会重算方向，需在入树前记录点目标
-		proj.global_position = origin
-		proj._direction = aim.normalized()
-		dispatched = true
-	elif damage > 0.0 and aoe > 0.0:
-		_instant_aoe(target_pos, aoe, damage, skill_color)
-		dispatched = true
+	# 伤害型：专属视觉原型（雷击=落雷 / 地刺=尖刺）→ 通用弹射物 → 点爆
+	if damage > 0.0:
+		if animation == "lightning_strike":
+			_instant_strike(target_pos, target_node, damage, skill_color, "bolt")
+			dispatched = true
+		elif animation == "earth_spike":
+			_instant_strike(target_pos, target_node, damage, skill_color, "spike")
+			dispatched = true
+		elif base_range > 0.0:
+			var proj: Projectile3D = Projectile3D.new()
+			proj.point_mode = true
+			proj.point_target = target_pos
+			proj.aoe = aoe
+			proj.mesh_shape = _projectile_shape(animation, dmg_type)
+			proj.setup(self, null, damage, 14.0, maxf(base_range / 14.0 + 0.5, 1.0), skill_color)
+			proj.set_combat_system(combat_system)
+			get_parent().add_child(proj)
+			var origin: Vector3 = global_position + Vector3(0, 1.3, 0)
+			var aim: Vector3 = target_pos + Vector3(0, 0.6, 0) - origin
+			proj.global_position = origin
+			proj._direction = aim.normalized()
+			dispatched = true
+		elif aoe > 0.0:
+			_instant_aoe(target_pos, aoe, damage, skill_color)
+			dispatched = true
 	return dispatched
+
+
+func _projectile_shape(animation: String, damage_type: String) -> String:
+	## 弹体形状原型：冰锥=锥体 / 雷矢=长条 / 其余=球体
+	if animation == "ice_spike" or damage_type == "ice":
+		return "cone"
+	if animation == "lightning_bolt" or damage_type == "lightning":
+		return "bolt"
+	return "sphere"
+
+
+func _instant_strike(target_pos: Vector3, target_node: Node3D, damage: float, skill_color: Color, style: String) -> void:
+	## 落地打击原型：雷击（垂直光柱） / 地刺（尖刺群），单目标或小范围
+	var radius: float = 1.5
+	_spawn_skill_ring(target_pos, radius, skill_color)
+	if style == "bolt":
+		var beam: MeshInstance3D = MeshInstance3D.new()
+		var box: BoxMesh = BoxMesh.new()
+		box.size = Vector3(0.25, 6.0, 0.25)
+		beam.mesh = box
+		beam.position = Vector3(0, 3.0, 0)
+		var mat: StandardMaterial3D = StandardMaterial3D.new()
+		mat.albedo_color = Color(skill_color.r, skill_color.g, skill_color.b, 0.8)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		beam.material_override = mat
+		get_parent().add_child(beam)
+		beam.global_position = Vector3(target_pos.x, target_pos.y, target_pos.z)
+		var tween: Tween = create_tween()
+		tween.tween_property(mat, "albedo_color:a", 0.0, 0.3)
+		tween.tween_callback(beam.queue_free)
+	else:
+		for i in 5:
+			var spike: MeshInstance3D = MeshInstance3D.new()
+			var cone: CylinderMesh = CylinderMesh.new()
+			cone.top_radius = 0.02
+			cone.bottom_radius = 0.3
+			cone.height = 1.2
+			spike.mesh = cone
+			var mat2: StandardMaterial3D = StandardMaterial3D.new()
+			mat2.albedo_color = Color(skill_color.r, skill_color.g, skill_color.b)
+			mat2.roughness = 1.0
+			spike.material_override = mat2
+			get_parent().add_child(spike)
+			var off: Vector3 = Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8))
+			var base_y: float = target_pos.y if terrain_ref == null else terrain_ref.get_height(target_pos.x + off.x, target_pos.z + off.z)
+			spike.global_position = Vector3(target_pos.x + off.x, base_y + 0.6, target_pos.z + off.z)
+			var tween2: Tween = create_tween()
+			tween2.tween_property(spike, "scale", Vector3.ONE, 0.2).from(Vector3.ONE * 0.2)
+			tween2.tween_interval(0.4)
+			tween2.tween_callback(spike.queue_free)
+	# 伤害：点中单体优先，否则小范围
+	var cs: CombatSystem = combat_system
+	if target_node != null and target_node.has_method("take_damage"):
+		if cs != null:
+			cs.deal_damage(self, target_node, int(damage))
+		else:
+			target_node.take_damage(damage, self)
+		return
+	for node in get_tree().get_nodes_in_group("npc3d"):
+		if node is NPC3D and not (node as NPC3D).is_dead():
+			if (node as NPC3D).global_position.distance_to(target_pos) <= radius:
+				if cs != null:
+					cs.deal_damage(self, node, int(damage))
+				elif node.has_method("take_damage"):
+					node.take_damage(damage, self)
 
 
 func _instant_aoe(pos: Vector3, radius: float, damage: float, skill_color: Color) -> void:
