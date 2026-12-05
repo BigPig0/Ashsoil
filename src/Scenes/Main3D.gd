@@ -69,12 +69,13 @@ var inventory_ui: InventoryUI3D = null
 var crafting_ui: CraftingUI3D = null
 var talent_ui: TalentUI3D = null
 var character_ui: CharacterUI3D = null
+var pause_menu: PauseMenu3D = null
 
 ## 导航（Phase 5 后期）
 var nav_region: NavigationRegion3D = null
 var _nav_rebake_timer: float = 0.0
 
-const HINT_NORMAL: String = "WASD 移动 / 空格跳跃 / 左键交互（数字键选工具）/ B 背包 / C 制作 / J 天赋 / G 角色 / N 建造 / Tab 调试 / Home 复位 / F5 F9 存读"
+const HINT_NORMAL: String = "WASD 移动 / 空格跳跃 / 左键交互 / B 背包 / C 制造 / J 天赋 / G 角色 / N 建造 / Tab 调试 / Esc 暂停存读"
 const HINT_BUILD: String = "建造模式：左键放置所选条目（Esc 取消）"
 const HINT_EDIT: String = "编辑模式：左键在地面施加笔刷（按住连续）· Tab/Esc 退出"
 
@@ -234,6 +235,16 @@ func _build_world_and_player() -> void:
 					player.attributes[attr_key] = int((char_attrs as Dictionary)[attr_key])
 	character_ui.setup(player, char_name)
 	add_child(character_ui)
+	# 暂停菜单（Esc）：回调注入
+	pause_menu = PauseMenu3D.new()
+	pause_menu.name = "PauseMenu"
+	pause_menu.player = player
+	pause_menu.world_id = _world_id()
+	pause_menu.save_to_slot = _save_game
+	pause_menu.load_from_slot = _load_game
+	pause_menu.return_to_menu = _return_to_main_menu
+	add_child(pause_menu)
+	pause_menu.closed.connect(_on_panel_closed)
 	talent_ui.closed.connect(_on_panel_closed)
 	character_ui.closed.connect(_on_panel_closed)
 	player.talents_changed.connect(func() -> void:
@@ -444,16 +455,22 @@ func _show_toast(text: String) -> void:
 	_toast_timer = 3.0
 
 
-# ---------- 存档 / 读档（Phase 4，SaveSystem 自动槽） ----------
+# ---------- 存档 / 读档（SaveSystem 槽位：0 自动 + 1~5 手动） ----------
 
-const DEMO_WORLD_ID: String = "world3d_demo"
+func _world_id() -> String:
+	## 当前世界 id（创建世界流程传入）；直接启动 3D 场景时用演示 id
+	if GameManager.current_world_meta is Dictionary and not GameManager.current_world_meta.is_empty():
+		return str(GameManager.current_world_meta.get("world_id", "world3d_demo"))
+	return "world3d_demo"
 
-func _save_game() -> void:
-	## 快存：玩家状态 + 游戏时间 + 季节档案 + 地形编辑（策划 ⚡.6 Phase 4）
+func _save_game(slot: int = SaveSystem.AUTO_SLOT) -> void:
+	## 存档：玩家状态 + 游戏时间 + 季节档案 + 地形编辑 + 世界信息（策划 ⚡.6 Phase 4）
 	var state: Dictionary = {
 		"version": 2,
 		"seed": WORLD_SEED,
 		"game_time": GameManager.game_time,
+		"day": time_system.get_day(),
+		"world_name": str(GameManager.current_world_meta.get("world_name", "未知世界")) if GameManager.current_world_meta is Dictionary else "未知世界",
 		"player": {
 			"position": [player.global_position.x, player.global_position.y, player.global_position.z],
 			"hp": player.hp,
@@ -464,15 +481,15 @@ func _save_game() -> void:
 		"time": time_system.get_season_archive_snapshot(),
 		"terrain": terrain_world.get_save_snapshot(),
 	}
-	if SaveSystem.save_world_state_slot(DEMO_WORLD_ID, SaveSystem.AUTO_SLOT, state):
-		_show_toast("已保存（F9 读取）")
+	if SaveSystem.save_world_state_slot(_world_id(), slot, state):
+		_show_toast("已保存到槽位 %d" % slot)
 	else:
 		_show_toast("保存失败")
 
 
-func _load_game() -> void:
-	## 快读：恢复地形编辑/时间/玩家
-	var state: Dictionary = SaveSystem.load_world_state_slot(DEMO_WORLD_ID, SaveSystem.AUTO_SLOT)
+func _load_game(slot: int = SaveSystem.AUTO_SLOT) -> void:
+	## 读档：恢复地形编辑/时间/玩家/天赋
+	var state: Dictionary = SaveSystem.load_world_state_slot(_world_id(), slot)
 	if state.is_empty():
 		_show_toast("没有存档（F5 保存）")
 		return
@@ -1160,13 +1177,28 @@ func _on_paint_pressed(paint_name: String) -> void:
 # ---------- 模式切换与鼠标指令 ----------
 
 func _input(event: InputEvent) -> void:
+	## Esc 优先级：暂停菜单开 → 关 | 面板开 → 关面板 | 编辑/建造模式 → 退出 | 否则 → 暂停菜单
+	if event.is_action_pressed("pause"):
+		if pause_menu != null and pause_menu.is_open():
+			pause_menu.close()
+		elif edit_mode:
+			_set_edit_mode(false)
+		elif build_mode:
+			_set_build_mode(false)
+		elif inventory_ui.is_open() or crafting_ui.is_open() or talent_ui.is_open() or character_ui.is_open():
+			_close_all_panels()
+			player.input_enabled = true
+		else:
+			pause_menu.open()
+			player.input_enabled = false
+		get_viewport().set_input_as_handled()
+		return
+	## 暂停时屏蔽其余游戏输入
+	if pause_menu != null and pause_menu.is_open():
+		return
 	## 用 _input 优先处理 Tab（编辑模式下面板控件会吃掉 Tab 的焦点切换）
 	if event.is_action_pressed("toggle_edit"):
 		_set_edit_mode(not edit_mode)
-		get_viewport().set_input_as_handled()
-	elif edit_mode and event.is_action_pressed("pause"):
-		# Esc 双保险退出编辑模式
-		_set_edit_mode(false)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("inventory"):
 		# B：背包开关（策划 §2.9.1）
@@ -1204,9 +1236,6 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("toggle_build"):
 		_close_all_panels()
 		_set_build_mode(not build_mode)
-		get_viewport().set_input_as_handled()
-	elif build_mode and event.is_action_pressed("pause"):
-		_set_build_mode(false)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("time_speed_toggle"):
 		# T：昼夜演示变速 1x ↔ 60x（Phase 2 验证用）
@@ -1251,6 +1280,12 @@ func _close_all_panels() -> void:
 		talent_ui.close()
 	if character_ui != null and character_ui.is_open():
 		character_ui.close()
+
+
+func _return_to_main_menu() -> void:
+	## 暂停菜单返回：回主菜单（Game 状态复位由 GameManager.return_to_main_menu 处理）
+	GameManager.return_to_main_menu()
+	SceneSwitcher.change_scene_to_file("res://Scenes/MainMenu.tscn")
 
 
 func _unhandled_input(event: InputEvent) -> void:
