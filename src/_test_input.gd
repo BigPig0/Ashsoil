@@ -49,7 +49,10 @@ func _inject_click(screen_pos: Vector2) -> void:
 func _run_checks() -> void:
 	var player: Player3D = _main.player
 
-	# ① 点击地面 → 产生移动指令并实际位移
+	# ① 点击地面 → 产生移动指令并实际位移（先切到空快捷栏格，避开起始技能的施法路由）
+	_inject_key(KEY_9, true)
+	_inject_key(KEY_9, false)
+	await get_tree().process_frame
 	var pos_before: Vector3 = player.global_position
 	_inject_click(Vector2(960, 540))
 	await get_tree().process_frame

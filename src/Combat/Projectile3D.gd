@@ -12,11 +12,17 @@ var speed: float = 12.0
 var lifetime: float = 2.0
 var color: Color = Color(0.4, 0.75, 0.2)
 
+## 点目标模式（玩家技能）：飞向目标点，到达后按 aoe 溅射（无节点目标）
+var point_mode: bool = false
+var point_target: Vector3 = Vector3.ZERO
+var aoe: float = 0.0
+
 var _source: Node3D = null
 var _target: Node3D = null
 var _direction: Vector3 = Vector3.FORWARD
 var _life_left: float = 0.0
 var _combat_system: CombatSystem = null
+var _exploded: bool = false
 
 
 func setup(source: Node3D, target: Node3D, p_damage: float, p_speed: float, p_lifetime: float, p_color: Color = Color(0.4, 0.75, 0.2)) -> void:
@@ -30,6 +36,7 @@ func setup(source: Node3D, target: Node3D, p_damage: float, p_speed: float, p_li
 
 func _ready() -> void:
 	_life_left = lifetime
+	add_to_group("projectiles3d")
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.albedo_color = color
 	mat.emission_enabled = true
@@ -53,7 +60,18 @@ func _physics_process(delta: float) -> void:
 	global_position += _direction * speed * delta
 	_life_left -= delta
 	if _life_left <= 0.0:
-		queue_free()
+		if point_mode and aoe > 0.0:
+			_explode_at_point()
+		else:
+			queue_free()
+		return
+	if point_mode:
+		# 点目标模式：接近目标点爆炸（有 aoe 溅射，否则消散）；容差覆盖单帧位移防掠过
+		if global_position.distance_to(point_target) <= maxf(speed * delta * 2.5, 0.8):
+			if aoe > 0.0:
+				_explode_at_point()
+			else:
+				queue_free()
 		return
 	# 命中：接近目标（且已离开发射者一段距离避免自伤）
 	if _target != null and is_instance_valid(_target):
@@ -61,6 +79,43 @@ func _physics_process(delta: float) -> void:
 		if dist <= HIT_RADIUS and global_position.distance_to(_source.global_position if _source != null else global_position) > 0.6:
 			_hit()
 			return
+
+
+func _explode_at_point() -> void:
+	## 到达目标点：AoE 溅射全部敌人 + 爆炸环视觉
+	if _exploded:
+		return
+	_exploded = true
+	_spawn_ring(point_target, aoe, color)
+	var cs: CombatSystem = combat_system_ref()
+	for node in get_tree().get_nodes_in_group("npc3d"):
+		if node is NPC3D and not (node as NPC3D).is_dead():
+			if (node as NPC3D).global_position.distance_to(point_target) <= aoe:
+				if cs != null:
+					cs.deal_damage(_source, node, int(damage))
+				elif node.has_method("take_damage"):
+					node.take_damage(damage, _source)
+	queue_free()
+
+
+func _spawn_ring(pos: Vector3, radius: float, ring_color: Color) -> void:
+	## 地面扩散环（技能 AoE 视觉，异步放大后消散）
+	var ring: MeshInstance3D = MeshInstance3D.new()
+	var torus: TorusMesh = TorusMesh.new()
+	torus.inner_radius = radius * 0.9
+	torus.outer_radius = radius
+	ring.mesh = torus
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = Color(ring_color.r, ring_color.g, ring_color.b, 0.7)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring.material_override = mat
+	get_tree().current_scene.add_child(ring)
+	ring.global_position = Vector3(pos.x, pos.y + 0.1, pos.z)
+	var tween: Tween = get_tree().create_tween()
+	tween.tween_property(ring, "scale", Vector3.ONE * 1.6, 0.35)
+	tween.parallel().tween_property(mat, "albedo_color:a", 0.0, 0.35)
+	tween.tween_callback(ring.queue_free)
 
 func _hit() -> void:
 	if combat_system_ref() != null:

@@ -41,6 +41,11 @@ var _toast_label: Label = null
 var _toast_timer: float = 0.0
 var _clock_label: Label = null
 var _inv_label: Label = null
+var _hud_canvas: CanvasLayer = null
+
+## 技能 HUD（Phase 5 后期）
+var _hotbar_cells: Array = []
+var _energy_bar: ProgressBar = null
 
 ## 建造/种植（Phase 5）
 var build_mode: bool = false
@@ -166,6 +171,7 @@ func _build_world_and_player() -> void:
 	player.died.connect(_on_player_died)
 	player.hp_changed.connect(_on_player_hp_changed)
 	player.inventory_changed.connect(_refresh_inventory_hud)
+	player.inventory_changed.connect(func() -> void: _refresh_skill_hud())
 	_on_player_hp_changed(player.hp, Player3D.PLAYER_MAX_HP)
 	# 背包 / 制作 UI
 	inventory_ui = InventoryUI3D.new()
@@ -194,8 +200,17 @@ func _build_world_and_player() -> void:
 	player.add_item("item.stone", 8)
 	player.add_item("item.carrot_seed", 3)
 	player.add_item("item.cabbage_seed", 3)
+	# 起始异能：火球术/治愈之光 直接放入快捷栏 0/1（主动技能=普通物品，§2.18.12；异能 MOD 技能在 skills 类别）
+	var fireball: Dictionary = _get_skill_data("ability.fire.fireball")
+	if not fireball.is_empty():
+		player.inv.hotbar[0] = fireball.duplicate(true)
+	var heal: Dictionary = _get_skill_data("ability.healing.healing_light")
+	if not heal.is_empty():
+		player.inv.hotbar[1] = heal.duplicate(true)
+	player.terrain_ref_world(terrain_world)
 	_scatter_gather_props(spawn)
 	_refresh_inventory_hud()
+	_build_skill_hud(_hud_canvas)
 
 
 func _rebake_navmesh() -> void:
@@ -205,6 +220,15 @@ func _rebake_navmesh() -> void:
 	nav_region.bake_navigation_mesh(true)
 
 
+func _get_skill_data(skill_id: String) -> Dictionary:
+	## 技能数据查询：skills 类别优先，abilities 类别兜底（MOD 数据类别差异）
+	for category in ["skills", "abilities"]:
+		var result = DataRegistry.get_data(category, skill_id)
+		if result is Dictionary and not result.is_empty():
+			return result
+	return {}
+
+
 func _find_nearby_workbench() -> BuildingProp:
 	## 3.5m 内的工作台（内容体系：T2+ 制作需工作台 3 格内）
 	for node in get_tree().get_nodes_in_group("buildings3d"):
@@ -212,6 +236,59 @@ func _find_nearby_workbench() -> BuildingProp:
 			if (node as BuildingProp).global_position.distance_to(player.global_position) <= 3.5:
 				return node
 	return null
+
+
+func _build_skill_hud(canvas: CanvasLayer) -> void:
+	## 快捷栏条（10 格，底中）+ 能量条：数字键选中，技能冷却灰显
+	var hotbar_box: HBoxContainer = HBoxContainer.new()
+	hotbar_box.name = "SkillHotbar"
+	hotbar_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	hotbar_box.position = Vector2(660, 940)
+	hotbar_box.add_theme_constant_override("separation", 4)
+	canvas.add_child(hotbar_box)
+	for i in 10:
+		var slot_btn: Button = Button.new()
+		slot_btn.custom_minimum_size = Vector2(56, 56)
+		slot_btn.focus_mode = Control.FOCUS_NONE
+		slot_btn.clip_text = true
+		slot_btn.text = str((i + 1) % 10)
+		slot_btn.add_theme_font_size_override("font_size", 12)
+		hotbar_box.add_child(slot_btn)
+		_hotbar_cells.append(slot_btn)
+	var energy_row: HBoxContainer = HBoxContainer.new()
+	energy_row.name = "EnergyRow"
+	energy_row.position = Vector2(24, 912)
+	canvas.add_child(energy_row)
+	var energy_icon: Label = Label.new()
+	energy_icon.text = "异能"
+	energy_icon.add_theme_font_size_override("font_size", 14)
+	energy_row.add_child(energy_icon)
+	_energy_bar = ProgressBar.new()
+	_energy_bar.min_value = 0
+	_energy_bar.max_value = 100
+	_energy_bar.value = 100
+	_energy_bar.size = Vector2(200, 14)
+	_energy_bar.show_percentage = false
+	energy_row.add_child(_energy_bar)
+	player.energy_changed.connect(_on_energy_changed)
+	player.hotbar_changed.connect(func(_slot: int) -> void: _refresh_skill_hud())
+	_refresh_skill_hud()
+
+
+func _refresh_skill_hud() -> void:
+	for i in _hotbar_cells.size():
+		var btn: Button = _hotbar_cells[i]
+		var slot = player.inv.hotbar[i]
+		if slot is Dictionary and not (slot as Dictionary).is_empty():
+			btn.text = "%d %s" % [(i + 1) % 10, str((slot as Dictionary).get("name", "?"))]
+		else:
+			btn.text = str((i + 1) % 10)
+		btn.self_modulate = Color(0.7, 1.0, 0.7, 1) if i == player.inv.hotbar_index else Color(1, 1, 1, 1)
+
+
+func _on_energy_changed(current: float, max_value: float) -> void:
+	_energy_bar.value = current
+	_energy_bar.max_value = max_value
 
 
 func _show_toast(text: String) -> void:
@@ -527,6 +604,7 @@ func _build_hud() -> void:
 	_toast_label.add_theme_font_size_override("font_size", 18)
 	_toast_label.modulate = Color(1, 1, 0.8)
 	canvas.add_child(_toast_label)
+	_hud_canvas = canvas
 
 	# 物品栏摘要（Phase 5 演示；完整背包 UI 迁移后续接通）
 	_inv_label = Label.new()
@@ -829,6 +907,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		if hit.is_empty():
 			return
 		var collider: Object = hit.get("collider")
+		# 选中主动技能 → 点击施放（策划 §2.9.2：左键 = 当前快捷栏物品主动作）
+		var selected: Dictionary = player.get_hotbar_selected_item()
+		if player.is_active_skill_item(selected):
+			var target_pos: Vector3 = hit["position"]
+			var target_node: Node3D = null
+			if collider is NPC3D:
+				target_node = collider
+				target_pos = (collider as NPC3D).global_position
+			var cast_ok: bool = player.cast_skill_at(selected, target_pos, target_node)
+			if not cast_ok:
+				_show_toast("能量不足或技能冷却中")
+			get_viewport().set_input_as_handled()
+			return
 		# 建造模式：点地面放置
 		if build_mode and _build_selection != "":
 			if collider is WorldProp and (collider as WorldProp).kind == WorldProp.Kind.PLOT and str(_build_selection).ends_with("_seed"):

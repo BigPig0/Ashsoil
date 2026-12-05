@@ -50,9 +50,21 @@ var combat_system: CombatSystem = null		## 战斗系统（Main3D 注入，走 en
 
 ## 导航（Phase 5 后期）：NavMesh 可用时绕障寻路，否则直线 + 地形滑行兜底
 var _nav_agent: NavigationAgent3D = null
+var terrain_ref: TerrainWorld = null
 
 ## 完整背包（Phase 5 后期：从 2D Character.gd 物品语义移植的纯数据层，100 格 + 快捷栏）
 var inv: InventoryData = InventoryData.new()
+
+## 异能施法（Phase 5 后期迁移）：能量池 + 技能冷却 + 增益计时
+var energy: float = 100.0
+const ENERGY_MAX: float = 100.0
+const ENERGY_REGEN: float = 6.0
+var _skill_cooldowns: Dictionary = {}		## skill_id → 剩余冷却
+var _shield_timer: float = 0.0
+var _speed_buff_timer: float = 0.0
+
+signal energy_changed(current: float, max_value: float)
+signal hotbar_changed(slot: int)
 
 
 func _ready() -> void:
@@ -174,6 +186,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		is_first_person = not is_first_person
 		_apply_camera_mode()
 		view_mode_changed.emit(is_first_person)
+	# 快捷栏选择（数字键 1~0，策划 §2.9.1）
+	for n in 10:
+		if event.is_action_pressed("hotbar_%d" % n):
+			inv.hotbar_index = (n + 9) % 10
+			hotbar_changed.emit(inv.hotbar_index)
 
 
 func _process(delta: float) -> void:
@@ -198,14 +215,22 @@ func _physics_process(delta: float) -> void:
 	if not _handle_attack_move(delta):
 		_handle_click_move(delta)
 	move_and_slide()
+	# 能量回复 + 冷却 + 增益计时
+	energy = minf(ENERGY_MAX, energy + ENERGY_REGEN * delta)
+	energy_changed.emit(energy, ENERGY_MAX)
+	for skill_id in _skill_cooldowns.keys():
+		_skill_cooldowns[skill_id] = maxf(float(_skill_cooldowns[skill_id]) - delta, 0.0)
+	_shield_timer = maxf(_shield_timer - delta, 0.0)
+	_speed_buff_timer = maxf(_speed_buff_timer - delta, 0.0)
 	# 程序化动画（§2.19 V4.0）
 	if _model != null:
 		_model.animate(delta, Vector2(velocity.x, velocity.z).length(), _attack_timer > 0.25 and _attack_target != null)
 
 
 func take_damage(amount: float, source: Node = null) -> void:
-	## 受击（CombatSystem.deal_damage → entity_damaged MOD 钩子后调用）
-	hp = maxf(0.0, hp - amount)
+	## 受击（CombatSystem.deal_damage → entity_damaged MOD 钩子后调用）；护盾增益减半
+	var final_amount: float = amount * (0.5 if _shield_timer > 0.0 else 1.0)
+	hp = maxf(0.0, hp - final_amount)
 	if _model != null:
 		_model.play_flash()
 	hp_changed.emit(hp, PLAYER_MAX_HP)
@@ -321,6 +346,151 @@ func get_hotbar_selected_item() -> Dictionary:
 	return slot if slot is Dictionary else {}
 
 
+func is_active_skill_item(item: Dictionary) -> bool:
+	## 主动技能物品判定（对齐 2D 语义：category=skill 或 ability.* 前缀且 type=active）
+	var category: String = str(item.get("category", ""))
+	if category == "skill":
+		return true
+	return String(item.get("id", "")).begins_with("ability.") and String(item.get("type", "")) == "active"
+
+
+# ---------- 异能施法（Phase 5 后期迁移，effects 数据驱动分发） ----------
+
+func cast_skill_at(skill_item: Dictionary, target_pos: Vector3, target_node: Node3D = null) -> bool:
+	## 施放选中异能：能量/冷却门禁 → 按 effects 分发 → 视觉反馈
+	if not is_active_skill_item(skill_item):
+		return false
+	var skill_id: String = str(skill_item.get("id", ""))
+	var cd: float = float(skill_item.get("base_cooldown", 3.0))
+	var cost: float = float(skill_item.get("energy_cost", 0))
+	if float(_skill_cooldowns.get(skill_id, 0.0)) > 0.0:
+		return false
+	if energy < cost:
+		return false
+	energy -= cost
+	_skill_cooldowns[skill_id] = cd
+	energy_changed.emit(energy, ENERGY_MAX)
+	var damage: float = float(skill_item.get("base_damage", 0)) * (1.0 + randf_range(-0.15, 0.15))		# seed ±15%
+	var effects: Array = skill_item.get("effects", [])
+	if _model != null:
+		_model.play_attack()
+	var dispatched: bool = _dispatch_skill_effects(skill_item, effects, damage, target_pos, target_node)
+	return dispatched
+
+
+func _dispatch_skill_effects(skill_item: Dictionary, effects: Array, damage: float, target_pos: Vector3, target_node: Node3D) -> bool:
+	## effects 原型分发：projectile（有 range 且 aoe≤2 → 弹射物）/ aoe 点爆 / heal / shield / speed / dash
+	var base_range: float = float(skill_item.get("base_range", 0))
+	var aoe: float = float(skill_item.get("aoe", 0))
+	var dmg_type: String = str(skill_item.get("damage_type", "physical"))
+	var skill_color: Color = _skill_color(dmg_type)
+	var dispatched: bool = false
+	for effect in effects:
+		match String(effect):
+			"heal":
+				hp = minf(PLAYER_MAX_HP, hp + PLAYER_MAX_HP * 0.3)
+				hp_changed.emit(hp, PLAYER_MAX_HP)
+				_spawn_skill_ring(global_position, 1.2, Color(0.3, 0.9, 0.4))
+				dispatched = true
+			"armor", "shield":
+				_shield_timer = 8.0
+				_spawn_skill_ring(global_position, 1.4, Color(0.7, 0.5, 0.9))
+				dispatched = true
+			"speed_boost", "haste", "swift":
+				_speed_buff_timer = 6.0
+				_spawn_skill_ring(global_position, 1.2, Color(0.4, 0.9, 0.9))
+				dispatched = true
+			"teleport":
+				_teleport_to(target_pos)
+				dispatched = true
+			_:
+				pass
+	# 伤害型：弹射物（有射程）或点爆（大 AoE 无弹道）
+	if damage > 0.0 and base_range > 0.0:
+		var proj: Projectile3D = Projectile3D.new()
+		proj.point_mode = true
+		proj.point_target = target_pos
+		proj.aoe = aoe
+		proj.setup(self, null, damage, 14.0, maxf(base_range / 14.0 + 0.5, 1.0), skill_color)
+		proj.set_combat_system(combat_system)
+		get_parent().add_child(proj)
+		var origin: Vector3 = global_position + Vector3(0, 1.3, 0)
+		var aim: Vector3 = target_pos + Vector3(0, 0.6, 0) - origin
+		proj.global_position = origin + aim.normalized() * 0.5
+		# Projectile3D._ready 会重算方向，需在入树前记录点目标
+		proj.global_position = origin
+		proj._direction = aim.normalized()
+		dispatched = true
+	elif damage > 0.0 and aoe > 0.0:
+		_instant_aoe(target_pos, aoe, damage, skill_color)
+		dispatched = true
+	return dispatched
+
+
+func _instant_aoe(pos: Vector3, radius: float, damage: float, skill_color: Color) -> void:
+	## 无弹道 AoE（如冰霜新星/地刺）：范围内全部敌人受击
+	_spawn_skill_ring(pos, radius, skill_color)
+	var cs: CombatSystem = combat_system
+	for node in get_tree().get_nodes_in_group("npc3d"):
+		if node is NPC3D and not (node as NPC3D).is_dead():
+			if (node as NPC3D).global_position.distance_to(pos) <= radius:
+				if cs != null:
+					cs.deal_damage(self, node, int(damage))
+				elif node.has_method("take_damage"):
+					node.take_damage(damage, self)
+
+
+func _teleport_to(target_pos: Vector3) -> void:
+	## 瞬移（spatial 系）：限制 8m 内，落点贴地
+	var offset: Vector3 = target_pos - global_position
+	offset.y = 0.0
+	if offset.length() > 8.0:
+		offset = offset.normalized() * 8.0
+	var dest: Vector3 = global_position + offset
+	if terrain_ref != null:
+		dest.y = terrain_ref.get_height(dest.x, dest.z) + 0.2
+	_spawn_skill_ring(global_position, 1.0, Color(0.7, 0.4, 0.9))
+	global_position = dest
+	_spawn_skill_ring(global_position, 1.0, Color(0.7, 0.4, 0.9))
+
+
+func _spawn_skill_ring(pos: Vector3, radius: float, skill_color: Color) -> void:
+	var ring: MeshInstance3D = MeshInstance3D.new()
+	var torus: TorusMesh = TorusMesh.new()
+	torus.inner_radius = radius * 0.85
+	torus.outer_radius = radius
+	ring.mesh = torus
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = Color(skill_color.r, skill_color.g, skill_color.b, 0.7)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring.material_override = mat
+	get_parent().add_child(ring)
+	ring.global_position = Vector3(pos.x, pos.y + 0.1, pos.z)
+	var tween: Tween = create_tween()
+	tween.tween_property(ring, "scale", Vector3.ONE * 1.7, 0.35)
+	tween.parallel().tween_property(mat, "albedo_color:a", 0.0, 0.35)
+	tween.tween_callback(ring.queue_free)
+
+
+func _skill_color(damage_type: String) -> Color:
+	match damage_type:
+		"fire":
+			return Color(1.0, 0.45, 0.1)
+		"ice":
+			return Color(0.4, 0.75, 1.0)
+		"lightning":
+			return Color(0.9, 0.85, 0.25)
+		"poison":
+			return Color(0.4, 0.8, 0.25)
+		_:
+			return Color(0.7, 0.7, 0.8)
+
+
+func terrain_ref_world(world: TerrainWorld) -> void:
+	terrain_ref = world
+
+
 func use_navigation(region: NavigationRegion3D) -> void:
 	## 绑定导航区域（Main3D 烘焙 NavMesh 后启用绕障）
 	if _nav_agent == null:
@@ -360,8 +530,9 @@ func _handle_click_move(delta: float) -> void:
 		if dist <= ARRIVE_DISTANCE:
 			_has_move_target = false
 		else:
+			var speed: float = WALK_SPEED * (1.5 if _speed_buff_timer > 0.0 else 1.0)
 			var dir: Vector3 = _nav_dir_to(_move_target)
-			flat_velocity = Vector2(dir.x, dir.z) * WALK_SPEED
+			flat_velocity = Vector2(dir.x, dir.z) * speed
 			# 平滑转身面向移动方向
 			var target_yaw: float = atan2(-dir.x, -dir.z)
 			rotation.y = lerp_angle(rotation.y, target_yaw, minf(TURN_SPEED * delta, 1.0))
