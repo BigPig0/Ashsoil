@@ -21,9 +21,18 @@ const BODY_HEIGHT: float = 1.8
 const EYE_HEIGHT: float = 1.62
 
 signal view_mode_changed(is_first_person: bool)
+signal hp_changed(hp: float, max_hp: float)
+signal died
+
+## 战斗（Phase 3）：点击敌人 → 走近自动近战攻击
+const ATTACK_RANGE: float = 2.1
+const ATTACK_COOLDOWN: float = 0.8
+const FIST_DAMAGE: float = 5.0
+const PLAYER_MAX_HP: float = 100.0
 
 var is_first_person: bool = false
 var input_enabled: bool = true
+var hp: float = PLAYER_MAX_HP
 
 var _cam_pivot: Node3D = null
 var _camera: Camera3D = null
@@ -32,6 +41,11 @@ var _cam_pitch: float = 0.28			# 初始俯角（俯视角色）
 var _move_target: Vector3 = Vector3.ZERO
 var _has_move_target: bool = false
 var _body_mesh: MeshInstance3D = null
+var _attack_target: NPC3D = null
+var _attack_timer: float = 0.0
+var _flash_timer: float = 0.0
+var _body_material: StandardMaterial3D = null
+var combat_system: CombatSystem = null		## 战斗系统（Main3D 注入，走 entity_damaged MOD 钩子）
 
 
 func _ready() -> void:
@@ -97,11 +111,11 @@ func _build_body_mesh() -> void:
 	head_box.size = Vector3(0.5, 0.5, 0.5)
 	head_inst.mesh = head_box
 	head_inst.position = Vector3(0, BODY_HEIGHT + 0.25, 0)
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.albedo_color = Color(0.55, 0.42, 0.32)
-	mat.roughness = 1.0
-	body_inst.material_override = mat
-	head_inst.material_override = mat
+	_body_material = StandardMaterial3D.new()
+	_body_material.albedo_color = Color(0.55, 0.42, 0.32)
+	_body_material.roughness = 1.0
+	body_inst.material_override = _body_material
+	head_inst.material_override = _body_material
 	_body_mesh.add_child(body_inst)
 	_body_mesh.add_child(head_inst)
 	add_child(_body_mesh)
@@ -166,8 +180,81 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= GRAVITY * delta
 	elif input_enabled and Input.is_action_just_pressed("jump"):
 		velocity.y = JUMP_VELOCITY
-	_handle_click_move(delta)
+	_handle_combat(delta)
+	if not _handle_attack_move(delta):
+		_handle_click_move(delta)
 	move_and_slide()
+	if _flash_timer > 0.0:
+		_flash_timer = maxf(_flash_timer - delta, 0.0)
+		_body_material.emission_enabled = _flash_timer > 0.0
+		_body_material.emission = Color(0.7, 0.05, 0.05)
+
+
+func take_damage(amount: float, source: Node = null) -> void:
+	## 受击（CombatSystem.deal_damage → entity_damaged MOD 钩子后调用）
+	hp = maxf(0.0, hp - amount)
+	_flash_timer = 0.15
+	hp_changed.emit(hp, PLAYER_MAX_HP)
+	if hp <= 0.0:
+		died.emit()
+
+
+func revive_at(pos: Vector3) -> void:
+	## 复活（Phase 3 简化版：回出生点满血；正式死亡机制 §2.12 于 Phase 4/5 接通）
+	hp = PLAYER_MAX_HP
+	global_position = pos
+	velocity = Vector3.ZERO
+	_attack_target = null
+	cancel_move()
+	hp_changed.emit(hp, PLAYER_MAX_HP)
+
+
+func set_attack_target(npc: NPC3D) -> void:
+	## 点击敌人：走向它并自动攻击（点击选中式交互，策划 ⚡.2）
+	_attack_target = npc
+	_has_move_target = false
+
+
+func _handle_combat(delta: float) -> void:
+	# 攻击目标失效（死亡/被回收）则清除
+	if _attack_target != null and (not is_instance_valid(_attack_target) or _attack_target.is_dead()):
+		_attack_target = null
+
+
+func _handle_attack_move(delta: float) -> bool:
+	## 有攻击目标时：走近至攻击距离 → 定身自动攻击（面向目标）
+	if _attack_target == null:
+		return false
+	if not input_enabled:
+		return true
+	var to_target: Vector3 = _attack_target.global_position - global_position
+	to_target.y = 0.0
+	var dist: float = to_target.length()
+	if dist > ATTACK_RANGE:
+		var dir: Vector3 = to_target / dist
+		velocity.x = dir.x * WALK_SPEED
+		velocity.z = dir.z * WALK_SPEED
+		rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), minf(TURN_SPEED * delta, 1.0))
+	else:
+		velocity.x = move_toward(velocity.x, 0, WALK_SPEED * delta * 10.0)
+		velocity.z = move_toward(velocity.z, 0, WALK_SPEED * delta * 10.0)
+		rotation.y = lerp_angle(rotation.y, atan2(-to_target.x, -to_target.z), minf(TURN_SPEED * delta, 1.0))
+		_attack_timer -= delta
+		if _attack_timer <= 0.0:
+			_attack_timer = ATTACK_COOLDOWN
+			if combat_system != null:
+				combat_system.deal_damage(self, _attack_target, int(FIST_DAMAGE))
+			else:
+				_attack_target.take_damage(FIST_DAMAGE, self)
+	return true
+
+
+func get_combat_system() -> CombatSystem:
+	return combat_system
+
+
+func set_combat_system(system: CombatSystem) -> void:
+	combat_system = system
 
 
 func _handle_click_move(delta: float) -> void:

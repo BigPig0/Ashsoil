@@ -20,6 +20,8 @@ var sun_light: DirectionalLight3D = null
 var world_environment: WorldEnvironment = null
 var time_system: TimeSystem = null
 var day_night: DayNightLighting = null
+var combat_system: CombatSystem = null
+var spawn_system: SpawnSystem3D = null
 
 var edit_mode: bool = false
 var brush_tool: String = "raise"		# raise / lower / smooth / paint
@@ -32,6 +34,10 @@ var _edit_panel: PanelContainer = null
 var _tool_buttons: Dictionary = {}		# tool/paint 名 → Button
 var _move_marker: MeshInstance3D = null
 var _marker_timer: float = 0.0
+var _hp_bar: ProgressBar = null
+var _hp_text: Label = null
+var _toast_label: Label = null
+var _toast_timer: float = 0.0
 
 const HINT_NORMAL: String = "左键点地面移动 / 空格跳跃 / 方向键转视角 / V 切相机 / Tab 地形编辑"
 const HINT_EDIT: String = "编辑模式：左键在地面施加笔刷（按住连续）· Tab/Esc 退出"
@@ -125,6 +131,45 @@ func _build_world_and_player() -> void:
 	_place_demo_campfires(spawn)
 	# 进入游玩状态（game_time 才会推进，昼夜循环生效）
 	GameManager.change_state(GameManager.GameState.PLAYING)
+	# 战斗与生成系统（Phase 3）
+	combat_system = CombatSystem.new()
+	combat_system.name = "CombatSystem"
+	add_child(combat_system)
+	player.set_combat_system(combat_system)
+	spawn_system = SpawnSystem3D.new()
+	spawn_system.name = "SpawnSystem"
+	spawn_system.terrain_world = terrain_world
+	spawn_system.player = player
+	spawn_system.time_system = time_system
+	spawn_system.combat_system = combat_system
+	spawn_system.npc_root = self
+	add_child(spawn_system)
+	player.died.connect(_on_player_died)
+	player.hp_changed.connect(_on_player_hp_changed)
+	_on_player_hp_changed(player.hp, Player3D.PLAYER_MAX_HP)
+
+
+func _show_toast(text: String) -> void:
+	_toast_label.text = text
+	_toast_timer = 3.0
+
+
+func _on_player_hp_changed(hp: float, max_hp: float) -> void:
+	_hp_bar.value = hp
+	_hp_bar.max_value = max_hp
+	_hp_text.text = "生命 %d/%d" % [int(ceili(hp)), int(max_hp)]
+	if hp < max_hp * 0.35:
+		_hp_text.modulate = Color(1, 0.4, 0.35)
+	else:
+		_hp_text.modulate = Color(1, 1, 1)
+
+
+func _on_player_died() -> void:
+	## Phase 3 简化复活：回出生点满血（正式死亡机制 §2.12 于 Phase 4/5 接通）
+	var spawn: Vector3 = Vector3(16.5, 0, 16.5)
+	spawn.y = terrain_world.get_height(spawn.x, spawn.z) + 0.2
+	player.revive_at(spawn)
+	_show_toast("你被击倒了，已在出生点复活（正式死亡机制 Phase 4/5 接通）")
 
 
 func _place_demo_campfires(spawn: Vector3) -> void:
@@ -191,6 +236,27 @@ func _build_hud() -> void:
 	_hint_label.add_theme_font_size_override("font_size", 18)
 	_hint_label.text = HINT_NORMAL
 	canvas.add_child(_hint_label)
+
+	# 玩家血条（Phase 3）
+	_hp_bar = ProgressBar.new()
+	_hp_bar.name = "PlayerHP"
+	_hp_bar.position = Vector2(24, 984)
+	_hp_bar.size = Vector2(260, 20)
+	_hp_bar.min_value = 0
+	_hp_bar.max_value = 100
+	_hp_bar.value = 100
+	_hp_bar.show_percentage = false
+	canvas.add_child(_hp_bar)
+	_hp_text = Label.new()
+	_hp_text.position = Vector2(24, 960)
+	_hp_text.add_theme_font_size_override("font_size", 16)
+	canvas.add_child(_hp_text)
+
+	_toast_label = Label.new()
+	_toast_label.position = Vector2(24, 930)
+	_toast_label.add_theme_font_size_override("font_size", 18)
+	_toast_label.modulate = Color(1, 1, 0.8)
+	canvas.add_child(_toast_label)
 
 	_build_edit_panel(canvas)
 
@@ -319,7 +385,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	## 正常模式：左键点地面 = 移动指令（点击移动，策划 ⚡.2）
+	## 正常模式：左键点地面 = 移动指令；点敌人 = 攻击目标（走近自动攻击，策划 ⚡.2）
 	if edit_mode or player == null or terrain_world == null:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -331,10 +397,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		var origin: Vector3 = camera.project_ray_origin(event.position)
 		var dir: Vector3 = camera.project_ray_normal(event.position)
 		var hit: Dictionary = terrain_world.raycast_terrain(origin, dir, 200.0, player.get_rid())
-		if not hit.is_empty():
+		if hit.is_empty():
+			return
+		var collider: Object = hit.get("collider")
+		if collider is NPC3D and not (collider as NPC3D).is_dead():
+			player.set_attack_target(collider)
+			_show_move_marker((collider as NPC3D).global_position, Color(0.9, 0.25, 0.2))
+		else:
 			player.move_to(hit["position"])
-			_show_move_marker(hit["position"])
-			get_viewport().set_input_as_handled()
+			_show_move_marker(hit["position"], Color(0.3, 0.85, 0.4))
+		get_viewport().set_input_as_handled()
 
 
 func _set_edit_mode(enabled: bool) -> void:
@@ -348,9 +420,10 @@ func _set_edit_mode(enabled: bool) -> void:
 		_hint_label.text = HINT_NORMAL
 
 
-func _show_move_marker(pos: Vector3) -> void:
+func _show_move_marker(pos: Vector3, color: Color = Color(0.3, 0.85, 0.4)) -> void:
 	_move_marker.visible = true
 	_move_marker.global_position = Vector3(pos.x, pos.y + 0.05, pos.z)
+	(_move_marker.material_override as StandardMaterial3D).albedo_color = color
 	_marker_timer = MOVE_MARKER_LIFE
 
 
@@ -359,6 +432,10 @@ func _process(delta: float) -> void:
 		_marker_timer -= delta
 		if _marker_timer <= 0.0:
 			_move_marker.visible = false
+	if _toast_timer > 0.0:
+		_toast_timer -= delta
+		if _toast_timer <= 0.0:
+			_toast_label.text = ""
 	if not edit_mode or player == null or terrain_world == null:
 		return
 	if not Input.is_action_pressed("attack"):
