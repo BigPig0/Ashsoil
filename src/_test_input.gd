@@ -1,0 +1,117 @@
+extends Node
+## 临时校验脚本（用后删除）：WASD 移动 / 固定 45° 俯视相机 / 死区滚动 / Home 复位 / 快捷栏 HUD
+
+var _main: Main3D = null
+var _fails: int = 0
+
+
+func _check(name: String, ok: bool, detail: String = "") -> void:
+	if ok:
+		print("PASS  %s %s" % [name, detail])
+	else:
+		_fails += 1
+		print("FAIL  %s %s" % [name, detail])
+
+
+func _ready() -> void:
+	EventBus.subscribe("mods_loaded", _on_mods_loaded)
+
+
+func _on_mods_loaded(_data = null) -> void:
+	_main = Main3D.new()
+	add_child(_main)
+	for i in 10:
+		await get_tree().process_frame
+	_run_checks()
+
+
+func _inject_key(physical_keycode: int, pressed: bool = true) -> void:
+	var ev: InputEventKey = InputEventKey.new()
+	ev.physical_keycode = physical_keycode as Key
+	ev.keycode = physical_keycode as Key
+	ev.pressed = pressed
+	Input.parse_input_event(ev)
+
+
+func _run_checks() -> void:
+	var player: Player3D = _main.player
+
+	# ① 相机基准：固定 45° 俯视（rotation.x ≈ -π/4）
+	var pitch: float = player._cam_pitch
+	_check("camera base pitch 45°", absf(pitch - (-PI / 4.0)) < 0.01, "pitch=%.3f" % pitch)
+
+	# ② WASD 移动（屏幕方向）：注入 W（前进）
+	var pos_before: Vector3 = player.global_position
+	_inject_key(KEY_W, true)
+	for i in 60:
+		await get_tree().physics_frame
+	_inject_key(KEY_W, false)
+	await get_tree().process_frame
+	var moved: Vector3 = player.global_position - pos_before
+	moved.y = 0.0
+	_check("wasd moves player", moved.length() > 1.0, "moved=%.2f" % moved.length())
+
+	# ③ 边缘滚动：走到屏幕上缘并继续向外 → 锚点平滑滚动，角色停在死区边界，无跳变/闪动
+	player.global_position = pos_before
+	player._cam_anchor_ready = false
+	player.cancel_move()
+	player.velocity = Vector3.ZERO
+	await get_tree().process_frame
+	await get_tree().physics_frame
+	var anchor_before: Vector3 = player._cam_anchor
+	_inject_key(KEY_W, true)
+	var max_step: float = 0.0
+	var scrolled: bool = false
+	for i in 300:
+		await get_tree().physics_frame
+		var step: float = (player._cam_anchor - anchor_before).length()
+		anchor_before = player._cam_anchor
+		if step > 0.001:
+			scrolled = true
+		max_step = maxf(max_step, step)
+		if i % 60 == 0:
+			var ps: Vector2 = _main.player.get_camera().unproject_position(player.global_position + Vector3(0, 1.0, 0))
+			print("DBG scroll i=%d anchor=%s player_screen_y=%.0f player_pos=%s" % [i, str(player._cam_anchor), ps.y, str(player.global_position)])
+	_inject_key(KEY_W, false)
+	await get_tree().process_frame
+	_check("edge scroll activates", scrolled, "")
+	# 单帧锚点步长有界（无疯狂跳变/闪动）：45° 视野下滚动速率 ≈ 移动速度，上限给 1.5m 余量
+	_check("scroll stable (no flicker)", max_step < 1.5, "max_step=%.3f" % max_step)
+	# 角色在屏幕上不再越出上缘死区（收敛）
+	var vp_size: Vector2 = get_viewport().get_visible_rect().size
+	var player_screen: Vector2 = _main.player.get_camera().unproject_position(player.global_position + Vector3(0, 1.0, 0))
+	_check("player stays near top boundary", player_screen.y >= vp_size.y * (0.5 - 0.32) - 60.0, "screen_y=%.0f limit=%.0f" % [player_screen.y, vp_size.y * 0.18 - 60.0])
+
+	# ④ 俯仰限位：长按 ↑ 到顶不超过 45°+15°
+	_inject_key(KEY_UP, true)
+	for i in 180:
+		await get_tree().process_frame
+	_inject_key(KEY_UP, false)
+	await get_tree().process_frame
+	var pitch_max: float = player._cam_pitch
+	_check("pitch clamped within ±15°", pitch_max <= -PI / 4.0 + 0.27, "pitch=%.3f" % pitch_max)
+
+	# ⑤ Home 复位：yaw/pitch 回基准
+	_inject_key(KEY_LEFT, true)
+	for i in 30:
+		await get_tree().process_frame
+	_inject_key(KEY_LEFT, false)
+	await get_tree().process_frame
+	_inject_key(KEY_HOME, true)
+	_inject_key(KEY_HOME, false)
+	await get_tree().process_frame
+	_check("home resets view", absf(player._cam_yaw) < 0.01 and absf(player._cam_pitch - (-PI / 4.0)) < 0.01, "yaw=%.3f pitch=%.3f" % [player._cam_yaw, player._cam_pitch])
+
+	# ⑥ 快捷栏 HUD：10 格存在、第 0 格显示火球术、位于视口内
+	var hotbar: HBoxContainer = _main.get_node("HUD/SkillHotbar") as HBoxContainer
+	_check("skill hotbar exists", hotbar != null and hotbar.get_child_count() == 10, "children=%d" % (hotbar.get_child_count() if hotbar else 0))
+	if hotbar != null:
+		var cell0: Button = hotbar.get_child(0) as Button
+		_check("hotbar shows fireball", str(cell0.text).contains("火球"), cell0.text)
+		var rect: Rect2 = hotbar.get_global_rect()
+		var viewport_size: Vector2 = get_viewport().get_visible_rect().size
+		var in_view: bool = rect.position.x >= 0 and rect.position.y >= 0 and rect.end.x <= viewport_size.x and rect.end.y <= viewport_size.y
+		_check("hotbar within viewport", in_view, str(rect))
+
+	print("RESULT: %s (%d fails)" % ["ALL PASS" if _fails == 0 else "HAS FAILS", _fails])
+	get_tree().quit(0 if _fails == 0 else 1)

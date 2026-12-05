@@ -1,0 +1,1588 @@
+extends Node3D
+class_name Main3D
+## V4.0 3D 主场景入口（Phase 1）：平滑高度场地形 + 第三人称点击移动玩家 + 地形编辑面板
+##
+## 职责：
+## ① 构建 WorldEnvironment（天空/环境光/雾）+ DirectionalLight3D（太阳，实时阴影）+ 海平面水面
+## ② 创建 TerrainWorld 与 Player3D，出生点取地形高度
+## ③ 正常模式：左键点地面 = 移动指令（带移动标记）；鼠标不锁定，始终用于 UI 点击
+## ④ 编辑模式（Tab）：显示地形编辑面板，左键施加笔刷（策划 ⚡.4）
+## ⑤ HUD：操作提示（CanvasLayer 解耦）
+
+const WORLD_SEED: int = 20261205
+const BRUSH_RADIUS_DEFAULT: float = 6.0
+const BRUSH_STRENGTH_DEFAULT: float = 0.6
+const MOVE_MARKER_LIFE: float = 0.6
+
+var terrain_world: TerrainWorld = null
+var player: Player3D = null
+var sun_light: DirectionalLight3D = null
+var world_environment: WorldEnvironment = null
+var time_system: TimeSystem = null
+var day_night: DayNightLighting = null
+var combat_system: CombatSystem = null
+var spawn_system: SpawnSystem3D = null
+
+var edit_mode: bool = false
+var brush_tool: String = "raise"		# raise / lower / smooth / paint
+var brush_paint: String = "grass"		# 涂刷模式的地表类型
+var brush_radius: float = BRUSH_RADIUS_DEFAULT
+var brush_strength: float = BRUSH_STRENGTH_DEFAULT
+
+var _hint_label: Label = null
+var _edit_panel: PanelContainer = null
+var _tool_buttons: Dictionary = {}		# tool/paint 名 → Button
+var _move_marker: MeshInstance3D = null
+var _marker_timer: float = 0.0
+var _pending_pickup: ItemPickup = null
+var _hp_bar: ProgressBar = null
+var _hp_text: Label = null
+var _toast_label: Label = null
+var _toast_timer: float = 0.0
+var _clock_label: Label = null
+var _inv_label: Label = null
+var _hud_canvas: CanvasLayer = null
+var _weather_label: Label = null
+var _attr_panel_label: Label = null
+var _cam_height_label: Label = null
+var _pitch_deg_label: Label = null
+var _dist_slider: HSlider = null
+var _dist_label: Label = null
+var _pitch_slider: HSlider = null
+var _camera_cfg: Dictionary = {}
+var _status_bars: Dictionary = {}
+var _tint_rect: ColorRect = null
+var large_map: LargeMapUI3D = null
+## 相机配置（user://config/game_config.json，调试面板保存后固化）
+const CONFIG_PATH: String = "user://config/game_config.json"
+
+## 技能 HUD（Phase 5 后期）
+var _hotbar_cells: Array = []
+var _energy_bar: ProgressBar = null
+
+## 建造/种植（Phase 5）
+var build_mode: bool = false
+var _build_panel: PanelContainer = null
+var _build_buttons_box: VBoxContainer = null
+var _build_selection: String = ""		## "" / 建筑数据 id / "farm_plot" / 种子物品 id
+
+## 背包 / 制作 UI（Phase 5 后期迁移）
+var inventory_ui: InventoryUI3D = null
+var crafting_ui: CraftingUI3D = null
+var talent_ui: TalentUI3D = null
+var character_ui: CharacterUI3D = null
+var pause_menu: PauseMenu3D = null
+
+## 导航（Phase 5 后期）
+var nav_region: NavigationRegion3D = null
+var _nav_rebake_timer: float = 0.0
+
+const HINT_NORMAL: String = "WASD 移动 / 空格跳跃 / 左键交互 / B 背包 / C 制造 / J 天赋 / G 角色 / N 建造 / Tab 调试 / Esc 暂停存读"
+const HINT_BUILD: String = "建造模式：左键放置所选条目（Esc 取消）"
+const HINT_EDIT: String = "编辑模式：左键在地面施加笔刷（按住连续）· Tab/Esc 退出"
+
+
+func _ready() -> void:
+	_build_time_system()
+	_build_environment()
+	_build_hud()
+	_load_camera_config()
+	# ModManager 数据为延迟加载（call_deferred）：等待 mods_loaded 后再建世界与玩家
+	if DataRegistry.is_ready():
+		_build_world_and_player()
+	else:
+		EventBus.subscribe("mods_loaded", _on_mods_loaded)
+
+
+func _exit_tree() -> void:
+	if not DataRegistry.is_ready():
+		EventBus.unsubscribe("mods_loaded", _on_mods_loaded)
+
+
+func _on_mods_loaded(_data = null) -> void:
+	EventBus.unsubscribe("mods_loaded", _on_mods_loaded)
+	_build_world_and_player()
+
+
+func _build_time_system() -> void:
+	## TimeSystem 作为 Main 子节点（架构规则），配置来自创建世界表单（昼夜时长/日出日落/过渡）
+	time_system = TimeSystem.new()
+	time_system.name = "TimeSystem"
+	add_child(time_system)
+	var world_meta: Dictionary = GameManager.current_world_meta if GameManager.current_world_meta is Dictionary else {}
+	var time_config: Dictionary = {
+		"seed": int(world_meta.get("seed", WORLD_SEED)),
+	}
+	if world_meta.has("cycle_duration_seconds"):
+		time_config["cycle_duration_seconds"] = float(world_meta["cycle_duration_seconds"])
+	if world_meta.has("sunrise_time"):
+		time_config["sunrise_time"] = str(world_meta["sunrise_time"])
+	if world_meta.has("sunset_time"):
+		time_config["sunset_time"] = str(world_meta["sunset_time"])
+	if world_meta.has("transition_duration"):
+		time_config["transition_duration"] = float(world_meta["transition_duration"])
+	time_system.init_from_world_config(time_config)
+
+
+func _build_environment() -> void:
+	world_environment = WorldEnvironment.new()
+	var env: Environment = Environment.new()
+	env.background_mode = Environment.BG_SKY
+	var sky: Sky = Sky.new()
+	var sky_mat: ProceduralSkyMaterial = ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.35, 0.52, 0.72)
+	sky_mat.sky_horizon_color = Color(0.62, 0.65, 0.68)
+	sky_mat.ground_bottom_color = Color(0.2, 0.18, 0.16)
+	sky_mat.ground_horizon_color = Color(0.5, 0.48, 0.45)
+	sky.sky_material = sky_mat
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 1.0
+	# 距离雾：压缩视距并掩盖 Chunk 加载边界（策划 §8.8.4）
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.62, 0.65, 0.68)
+	env.fog_density = 0.004
+	world_environment.environment = env
+	add_child(world_environment)
+
+	sun_light = DirectionalLight3D.new()
+	sun_light.rotation_degrees = Vector3(-55.0, 30.0, 0.0)
+	sun_light.light_energy = 1.2
+	sun_light.light_color = Color(1.0, 0.96, 0.9)
+	sun_light.shadow_enabled = true
+	add_child(sun_light)
+
+	# 昼夜光照驱动（策划 ⚡.5）：夜晚环境光压至接近全黑，仅篝火光源照明
+	day_night = DayNightLighting.new()
+	day_night.name = "DayNightLighting"
+	day_night.sun_light = sun_light
+	day_night.environment = env
+	day_night.time_system = time_system
+	add_child(day_night)
+
+
+func _build_world_and_player() -> void:
+	terrain_world = TerrainWorld.new()
+	terrain_world.name = "TerrainWorld"
+	# 世界配置（主菜单创建世界流程传入：seed/昼夜时长/死亡规则/世界名，与 2D 流程一致）
+	var world_meta: Dictionary = GameManager.current_world_meta if GameManager.current_world_meta is Dictionary else {}
+	var world_seed: int = int(world_meta.get("seed", WORLD_SEED))
+	if world_seed <= 0:
+		world_seed = WORLD_SEED
+	terrain_world.set_world_seed(world_seed)
+	add_child(terrain_world)
+	_build_water()
+
+	player = Player3D.new()
+	player.name = "Player3D"
+	add_child(player)
+	player.setup(terrain_world)
+	# 同步生成出生点周围 3×3 区块，保证出生地面存在（其余区块由流式加载补全）
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			terrain_world.create_chunk(Vector2i(dx, dz))
+	var spawn: Vector3 = Vector3(16.5, 0, 16.5)
+	spawn.y = terrain_world.get_height(spawn.x, spawn.z) + 0.2
+	player.global_position = spawn
+	player.velocity = Vector3.ZERO
+	_build_move_marker()
+	_place_demo_campfires(spawn)
+	# 进入游玩状态（game_time 才会推进，昼夜循环生效）
+	GameManager.change_state(GameManager.GameState.PLAYING)
+	# 战斗与生成系统（Phase 3）
+	combat_system = CombatSystem.new()
+	combat_system.name = "CombatSystem"
+	add_child(combat_system)
+	player.set_combat_system(combat_system)
+	spawn_system = SpawnSystem3D.new()
+	spawn_system.name = "SpawnSystem"
+	spawn_system.terrain_world = terrain_world
+	spawn_system.player = player
+	spawn_system.time_system = time_system
+	spawn_system.combat_system = combat_system
+	spawn_system.npc_root = self
+	add_child(spawn_system)
+	spawn_system.nav_region = nav_region
+	spawn_system.blood_moon_toast.connect(func() -> void:
+		_show_toast("血月之夜！丧尸狂潮来袭（生成上限 ×2）")
+		AudioManager.play_sfx("blood_moon"))
+	player.died.connect(_on_player_died)
+	player.hp_changed.connect(_on_player_hp_changed)
+	player.inventory_changed.connect(_refresh_inventory_hud)
+	player.inventory_changed.connect(func() -> void: _refresh_skill_hud())
+	_on_player_hp_changed(player.hp, player.max_hp)
+	# 背包 / 制作 UI
+	inventory_ui = InventoryUI3D.new()
+	inventory_ui.name = "InventoryUI"
+	inventory_ui.setup(player)
+	add_child(inventory_ui)
+	crafting_ui = CraftingUI3D.new()
+	crafting_ui.name = "CraftUI"
+	crafting_ui.setup(player)
+	add_child(crafting_ui)
+	# 面板关闭时恢复操作
+	inventory_ui.closed.connect(_on_panel_closed)
+	crafting_ui.closed.connect(_on_panel_closed)
+	talent_ui = TalentUI3D.new()
+	talent_ui.name = "TalentUI"
+	talent_ui.setup(player)
+	add_child(talent_ui)
+	character_ui = CharacterUI3D.new()
+	character_ui.name = "CharacterUI"
+	var char_name: String = "旅人"
+	if GameManager.current_character is Dictionary and not GameManager.current_character.is_empty():
+		char_name = str(GameManager.current_character.get("name", "旅人"))
+		# 创建属性（B2 随机）应用
+		var char_attrs = GameManager.current_character.get("attributes", {})
+		if char_attrs is Dictionary:
+			for attr_key in ["strength", "agility", "speed"]:
+				if (char_attrs as Dictionary).has(attr_key):
+					player.attributes[attr_key] = int((char_attrs as Dictionary)[attr_key])
+	character_ui.setup(player, char_name)
+	add_child(character_ui)
+	# 大地图（M 键）
+	large_map = LargeMapUI3D.new()
+	large_map.name = "LargeMap"
+	large_map.terrain_world = terrain_world
+	large_map.player = player
+	add_child(large_map)
+	large_map.closed.connect(_on_panel_closed)
+	# 暂停菜单（Esc）：回调注入
+	pause_menu = PauseMenu3D.new()
+	pause_menu.name = "PauseMenu"
+	pause_menu.player = player
+	pause_menu.world_id = _world_id()
+	pause_menu.save_to_slot = _save_game
+	pause_menu.load_from_slot = _load_game
+	pause_menu.return_to_menu = _return_to_main_menu
+	add_child(pause_menu)
+	pause_menu.closed.connect(_on_panel_closed)
+	talent_ui.closed.connect(_on_panel_closed)
+	character_ui.closed.connect(_on_panel_closed)
+	player.talents_changed.connect(func() -> void:
+		_refresh_attr_panel()
+		character_ui.refresh())
+	player.status_changed.connect(_refresh_status_bars)
+	_refresh_status_bars()
+	# NavMesh 导航（Phase 5 后期）
+	nav_region = NavigationRegion3D.new()
+	nav_region.name = "NavRegion"
+	var nav_mesh: NavigationMesh = NavigationMesh.new()
+	nav_mesh.agent_radius = 0.4
+	nav_mesh.agent_height = 1.8
+	nav_mesh.agent_max_climb = 0.6
+	nav_region.navigation_mesh = nav_mesh
+	add_child(nav_region)
+	_nav_rebake_timer = 2.0
+	player.use_navigation(nav_region)
+	terrain_world.terrain_edited.connect(func(_pos: Vector3, _mode: String) -> void:
+		_nav_rebake_timer = 3.0)
+	# 小地图数据源
+	var minimap: MiniMap3D = get_node("HUD/MiniMap") as MiniMap3D
+	if minimap != null:
+		minimap.terrain_world = terrain_world
+		minimap.player = player
+	# Phase 5：初始物资 + 采集物散布
+	player.add_item("item.wood", 12)
+	player.add_item("item.stone", 8)
+	player.add_item("item.carrot_seed", 3)
+	player.add_item("item.cabbage_seed", 3)
+	# V4.0 工具系统移植：起始工具组（斧/镐/剑/弓+箭）
+	player.add_item("tool.axe.stone")
+	player.add_item("tool.pickaxe.stone")
+	player.add_item("tool.sword.stone")
+	player.add_item("tool.bow.wood")
+	player.add_item("item.arrow", 20)
+	player.notify_toast.connect(_show_toast)
+	player.tool_broken.connect(func(tool_name: String) -> void:
+		_show_toast("%s 已损坏！" % tool_name))
+	# 开局随机天赋（§2.18.12：创建时随机生成 2 个；读档恢复的不重复授予）
+	if not GameManager.load_3d_quicksave:
+		player.grant_starter_talents()
+	# 起始异能：火球术/治愈之光 直接放入快捷栏 0/1（主动技能=普通物品，§2.18.12；异能 MOD 技能在 skills 类别）
+	var fireball: Dictionary = _get_skill_data("ability.fire.fireball")
+	if not fireball.is_empty():
+		player.inv.hotbar[0] = fireball.duplicate(true)
+	var heal: Dictionary = _get_skill_data("ability.healing.healing_light")
+	if not heal.is_empty():
+		player.inv.hotbar[1] = heal.duplicate(true)
+	player.terrain_ref_world(terrain_world)
+	_sync_camera_ui()
+	# 应用创建界面/角色存档的外观（§2.19 V4.0：创建流程打通 3D）
+	if GameManager.current_character is Dictionary and not GameManager.current_character.is_empty():
+		var char_appearance = GameManager.current_character.get("appearance", {})
+		if char_appearance is Dictionary and not char_appearance.is_empty():
+			player.import_2d_appearance(char_appearance)
+		# 创建属性（B2 随机）应用
+		var char_attrs = GameManager.current_character.get("attributes", {})
+		if char_attrs is Dictionary:
+			for attr_key in ["strength", "agility", "speed"]:
+				if (char_attrs as Dictionary).has(attr_key):
+					player.attributes[attr_key] = int((char_attrs as Dictionary)[attr_key])
+		# 先天候选发放（创建时选定的 talent/skill/item/tool，§2.11 移植 2D Main 分发逻辑）
+		var innate_list = GameManager.current_character.get("skills", [])
+		if innate_list is Array:
+			for innate in innate_list:
+				if not (innate is Dictionary):
+					continue
+				var innate_cat: String = str((innate as Dictionary).get("category", ""))
+				var innate_id: String = str((innate as Dictionary).get("id", ""))
+				var innate_qty: int = int((innate as Dictionary).get("quantity", 1))
+				match innate_cat:
+					"talent":
+						var talent_data = DataRegistry.get_talent(innate_id)
+						if talent_data is Dictionary:
+							player.learn_talent(talent_data)
+					"skill":
+						player.add_item(innate_id, innate_qty)
+					"item", "tool":
+						player.add_item(innate_id, innate_qty)
+	# 世界名/难度显示（创建流程消费）
+	var world_name: String = str(world_meta.get("world_name", ""))
+	if world_name != "" and _clock_label != null:
+		_clock_label.tooltip_text = "%s · 难度 %s" % [world_name, DifficultyManager.get_difficulty_name()]
+	_scatter_gather_props(spawn)
+	_refresh_inventory_hud()
+	_build_skill_hud(_hud_canvas)
+	# 主菜单读档流程：读 3D 自动存档（V4.0，2D 存档格式已废弃）
+	if GameManager.load_3d_quicksave:
+		GameManager.load_3d_quicksave = false
+		_load_game()
+
+
+func _rebake_navmesh() -> void:
+	## 地形编辑/世界构建后异步烘焙导航网格（绕障寻路数据源）
+	if nav_region == null:
+		return
+	nav_region.bake_navigation_mesh(true)
+
+
+func _get_skill_data(skill_id: String) -> Dictionary:
+	## 技能数据查询：skills 类别优先，abilities 类别兜底（MOD 数据类别差异）
+	for category in ["skills", "abilities"]:
+		var result = DataRegistry.get_data(category, skill_id)
+		if result is Dictionary and not result.is_empty():
+			return result
+	return {}
+
+
+func _save_camera_config() -> void:
+	## 相机配置写入 game_config.json（固化用户调试值）
+	var cfg: Dictionary = {
+		"cam_distance": player.cam_distance,
+		"cam_pitch_deg": -rad_to_deg(player.cam_base_pitch),
+	}
+	DirAccess.make_dir_recursive_absolute(CONFIG_PATH.get_base_dir())
+	var file: FileAccess = FileAccess.open(CONFIG_PATH, FileAccess.WRITE)
+	if file == null:
+		_show_toast("配置写入失败")
+		return
+	file.store_string(JSON.stringify(cfg, "\t"))
+	file.close()
+	_show_toast("相机配置已保存（下次启动生效）")
+
+
+func _load_camera_config() -> void:
+	## 读取相机配置（启动时调用，存入 _camera_cfg 待玩家创建后应用）
+	if not FileAccess.file_exists(CONFIG_PATH):
+		return
+	var file: FileAccess = FileAccess.open(CONFIG_PATH, FileAccess.READ)
+	if file == null:
+		return
+	var parsed = JSON.parse_string(file.get_as_text())
+	file.close()
+	if parsed is Dictionary:
+		_camera_cfg = parsed
+
+
+func _sync_camera_ui() -> void:
+	## 玩家创建后：应用配置到玩家并同步调试面板滑条/标签
+	if player == null:
+		return
+	if not _camera_cfg.is_empty():
+		player.cam_distance = clampf(float(_camera_cfg.get("cam_distance", player.cam_distance)), 4.0, 24.0)
+		player.cam_base_pitch = -deg_to_rad(clampf(float(_camera_cfg.get("cam_pitch_deg", 45.0)), 25.0, 80.0))
+		player.cam_pitch_limit = 0.2618
+		player._cam_pitch = player.cam_base_pitch
+	if _dist_slider != null:
+		_dist_slider.value = player.cam_distance
+	if _pitch_slider != null:
+		_pitch_slider.value = -rad_to_deg(player.cam_base_pitch)
+	_sync_cam_labels()
+
+
+func _sync_cam_labels() -> void:
+	if _dist_label != null:
+		_dist_label.text = "距离 %.1f" % player.cam_distance
+	if _pitch_deg_label != null:
+		_pitch_deg_label.text = "俯角 %d°" % int(-rad_to_deg(player.cam_base_pitch))
+	if _cam_height_label != null:
+		_cam_height_label.text = "相机高度：%.1f m（= 距离 × sin 俯角 + 1.5）" % (player.cam_distance * absf(sin(player.cam_base_pitch)) + 1.5)
+
+
+func _find_nearby_workbench() -> BuildingProp:
+	## 3.5m 内的工作台（内容体系：T2+ 制作需工作台 3 格内）
+	for node in get_tree().get_nodes_in_group("buildings3d"):
+		if node is BuildingProp and str((node as BuildingProp).building_data.get("id", "")) == "building.workbench":
+			if (node as BuildingProp).global_position.distance_to(player.global_position) <= 3.5:
+				return node
+	return null
+
+
+func _build_skill_hud(canvas: CanvasLayer) -> void:
+	## 快捷栏条（10 格，底部居中，绝对定位）+ 能量条：数字键选中，技能冷却灰显
+	var hotbar_box: HBoxContainer = HBoxContainer.new()
+	hotbar_box.name = "SkillHotbar"
+	# 绝对定位（不用锚点预设，避免定位漂移到屏幕外）
+	hotbar_box.position = Vector2(560, 990)
+	hotbar_box.add_theme_constant_override("separation", 4)
+	canvas.add_child(hotbar_box)
+	for i in 10:
+		var slot_btn: Button = Button.new()
+		slot_btn.custom_minimum_size = Vector2(72, 60)
+		slot_btn.focus_mode = Control.FOCUS_NONE
+		slot_btn.clip_text = true
+		slot_btn.text = str((i + 1) % 10)
+		slot_btn.add_theme_font_size_override("font_size", 13)
+		hotbar_box.add_child(slot_btn)
+		_hotbar_cells.append(slot_btn)
+	player.hotbar_changed.connect(func(_slot: int) -> void: _refresh_skill_hud())
+	_refresh_skill_hud()
+
+
+func _refresh_attr_panel() -> void:
+	## 左上角色属性摘要（§2.11 移植 2D HUD _attr_label）
+	if _attr_panel_label == null or player == null:
+		return
+	var bonus: Dictionary = player.get_talent_stat_bonus()
+	_attr_panel_label.text = "力量 %d(+%d)  防御 %d(+%d)  移速 +%d  护甲 %d" % [
+		int(player.attributes.get("strength", 10)), int(bonus.get("strength", 0)),
+		int(player.attributes.get("defense", 10)), int(bonus.get("defense", 0)),
+		int(bonus.get("agility", 0)), int(bonus.get("armor", 0)),
+	]
+
+
+func _refresh_status_bars() -> void:
+	if player == null:
+		return
+	for key in _status_bars.keys():
+		(_status_bars[key] as ProgressBar).value = {
+			"hunger": player.hunger, "thirst": player.thirst, "stamina": player.stamina,
+		}.get(key, 0.0)
+
+
+func _refresh_skill_hud() -> void:
+	if _hotbar_cells.is_empty() or player == null:
+		return
+	for i in _hotbar_cells.size():
+		var btn: Button = _hotbar_cells[i]
+		var slot = player.inv.hotbar[i]
+		if slot is Dictionary and not (slot as Dictionary).is_empty():
+			btn.text = "%d %s" % [(i + 1) % 10, str((slot as Dictionary).get("name", "?"))]
+		else:
+			btn.text = str((i + 1) % 10)
+		# 冷却中的技能灰显
+		var skill_id: String = str((slot as Dictionary).get("id", "")) if slot is Dictionary else ""
+		var cooling: bool = skill_id != "" and float(player._skill_cooldowns.get(skill_id, 0.0)) > 0.0
+		if i == player.inv.hotbar_index:
+			btn.self_modulate = Color(0.6, 1.0, 0.6, 1)
+		elif cooling:
+			btn.self_modulate = Color(0.5, 0.5, 0.5, 1)
+		else:
+			btn.self_modulate = Color(1, 1, 1, 1)
+
+
+func _on_energy_changed(current: float, max_value: float) -> void:
+	_energy_bar.value = current
+	_energy_bar.max_value = max_value
+
+
+func _show_toast(text: String) -> void:
+	_toast_label.text = text
+	_toast_timer = 3.0
+
+
+# ---------- 存档 / 读档（SaveSystem 槽位：0 自动 + 1~5 手动） ----------
+
+func _world_id() -> String:
+	## 当前世界 id（创建世界流程传入）；直接启动 3D 场景时用演示 id
+	if GameManager.current_world_meta is Dictionary and not GameManager.current_world_meta.is_empty():
+		return str(GameManager.current_world_meta.get("world_id", "world3d_demo"))
+	return "world3d_demo"
+
+func _save_game(slot: int = SaveSystem.AUTO_SLOT) -> void:
+	## 存档：玩家状态 + 游戏时间 + 季节档案 + 地形编辑 + 世界信息（策划 ⚡.6 Phase 4）
+	var state: Dictionary = {
+		"version": 2,
+		"seed": WORLD_SEED,
+		"game_time": GameManager.game_time,
+		"day": time_system.get_day(),
+		"world_name": str(GameManager.current_world_meta.get("world_name", "未知世界")) if GameManager.current_world_meta is Dictionary else "未知世界",
+		"player": {
+			"position": [player.global_position.x, player.global_position.y, player.global_position.z],
+			"hp": player.hp,
+			"inventory": player.inv.get_save_snapshot(),
+			"appearance": player.get_appearance_snapshot(),
+			"talents": player.talents.duplicate(true),
+			"equipment": player.get_equipment_snapshot(),
+			"status": {"hunger": player.hunger, "thirst": player.thirst},
+			"respawn_point": [player.respawn_point.x, player.respawn_point.y, player.respawn_point.z],
+		},
+		"time": time_system.get_season_archive_snapshot(),
+		"terrain": terrain_world.get_save_snapshot(),
+	}
+	if SaveSystem.save_world_state_slot(_world_id(), slot, state):
+		_show_toast("已保存到槽位 %d" % slot)
+	else:
+		_show_toast("保存失败")
+
+
+func _load_game(slot: int = SaveSystem.AUTO_SLOT) -> void:
+	## 读档：恢复地形编辑/时间/玩家/天赋
+	var state: Dictionary = SaveSystem.load_world_state_slot(_world_id(), slot)
+	if state.is_empty():
+		_show_toast("没有存档（F5 保存）")
+		return
+	terrain_world.restore_from_snapshot(state.get("terrain", {}))
+	GameManager.game_time = float(state.get("game_time", 0.0))
+	time_system.restore_season_archive(state.get("time", {}))
+	var player_state: Dictionary = state.get("player", {})
+	var pos_arr: Array = player_state.get("position", [])
+	if pos_arr.size() == 3:
+		player.global_position = Vector3(float(pos_arr[0]), float(pos_arr[1]) + 0.2, float(pos_arr[2]))
+		player.cancel_move()
+	player.hp = float(player_state.get("hp", Player3D.PLAYER_MAX_HP))
+	player.hp_changed.emit(player.hp, Player3D.PLAYER_MAX_HP)
+	player.inv.restore_from_snapshot(player_state.get("inventory", {}))
+	player.restore_appearance(player_state.get("appearance", {}))
+	# 天赋迁移（存档 v2）
+	player.talents = (player_state.get("talents", []) as Array).duplicate(true)
+	player._recalc_talent_bonus()
+	player.restore_equipment(player_state.get("equipment", {}))
+	var status: Dictionary = player_state.get("status", {})
+	if status is Dictionary:
+		player.hunger = float(status.get("hunger", 100.0))
+		player.thirst = float(status.get("thirst", 100.0))
+	var respawn_arr: Array = player_state.get("respawn_point", [])
+	if respawn_arr is Array and respawn_arr.size() == 3:
+		player.respawn_point = Vector3(float(respawn_arr[0]), float(respawn_arr[1]), float(respawn_arr[2]))
+	player.hp = minf(player.hp, player.max_hp)
+	player.hp_changed.emit(player.hp, player.max_hp)
+	_show_toast("已读取存档")
+
+
+func _on_player_hp_changed(hp: float, max_hp: float) -> void:
+	_hp_bar.value = hp
+	_hp_bar.max_value = max_hp
+	_hp_text.text = "%d / %d HP" % [int(ceili(hp)), int(max_hp)]
+	_hp_text.add_theme_color_override("font_color", Color(1, 0.45, 0.4) if hp < max_hp * 0.35 else Color(1, 1, 1))
+
+
+func _on_player_died() -> void:
+	## 死亡机制（策划 §2.12 死亡掉落规则由创建世界时选择）：
+	## all=全部掉落 / hotbar=保留快捷栏 / none=全部保留
+	var death_rule: String = "all"
+	if GameManager.current_world_meta is Dictionary:
+		death_rule = str(GameManager.current_world_meta.get("death_rule", "all"))
+	var death_pos: Vector3 = player.global_position
+	var dropped: Array = []
+	match death_rule:
+		"hotbar":
+			# 保留快捷栏：只掉背包格
+			dropped = player.inv.drop_inventory_only()
+		"none":
+			pass		# 全部保留
+		_:
+			dropped = player.inv.drop_all()
+	var index: int = 0
+	for item in dropped:
+		var pickup: ItemPickup = ItemPickup.new()
+		pickup.setup(item)
+		add_child(pickup)
+		var offset: Vector3 = Vector3(randf_range(-1.2, 1.2), 0, randf_range(-1.2, 1.2))
+		var ppos: Vector3 = death_pos + offset
+		pickup.global_position = Vector3(ppos.x, terrain_world.get_height(ppos.x, ppos.z), ppos.z)
+		index += 1
+	var spawn: Vector3 = player.respawn_point
+	if spawn == Vector3.ZERO:
+		spawn = Vector3(16.5, 0, 16.5)
+	spawn.y = terrain_world.get_height(spawn.x, spawn.z) + 0.2
+	player.revive_at(spawn)
+	if dropped.is_empty():
+		_show_toast("你被击倒了，已在复活点复活")
+	else:
+		_show_toast("你被击倒了！%d 组物品掉落在死亡地点，回去拾取" % dropped.size())
+	AudioManager.play_sfx("player_death")
+
+
+# ---------- 采集物散布（Phase 5） ----------
+
+func _scatter_gather_props(spawn: Vector3) -> void:
+	## 世界生成时在出生点周围散布可采集的树/石（objects 数据驱动掉落表）
+	var tree_data: Dictionary = DataRegistry.get_data("objects", "object.tree.oak")
+	var rock_data: Dictionary = DataRegistry.get_data("objects", "object.rock")
+	var tree_count: int = 26
+	var rock_count: int = 12
+	var attempts: int = 0
+	var placed_trees: int = 0
+	var placed_rocks: int = 0
+	while (placed_trees < tree_count or placed_rocks < rock_count) and attempts < 400:
+		attempts += 1
+		var angle: float = randf() * TAU
+		var dist: float = randf_range(10.0, 60.0)
+		var pos: Vector3 = spawn + Vector3(cos(angle) * dist, 0, sin(angle) * dist)
+		var h: float = terrain_world.get_height(pos.x, pos.z)
+		if h < TerrainWorld.SEA_LEVEL + 0.4:
+			continue	# 水里不放置
+		pos.y = h
+		var tree_first: bool = placed_trees < tree_count and (placed_rocks >= rock_count or randf() < 0.7)
+		var data: Dictionary = tree_data if tree_first else rock_data
+		if data.is_empty():
+			continue
+		var prop: WorldProp = WorldProp.new()
+		prop.setup_object(data, WorldProp.Kind.TREE if tree_first else WorldProp.Kind.ROCK)
+		prop.prop_destroyed.connect(_on_prop_destroyed)
+		add_child(prop)
+		prop.global_position = pos
+		if tree_first:
+			placed_trees += 1
+		else:
+			placed_rocks += 1
+
+
+func _on_prop_destroyed(prop: WorldProp) -> void:
+	## 采集物破坏：掉落入包 + transform_to 变树桩
+	if prop.kind == WorldProp.Kind.CROP:
+		return	# 作物走收获流程
+	_apply_drops_to_player(prop.get_drops())
+	var transform_to: String = str(prop.object_data.get("transform_to", ""))
+	var pos: Vector3 = prop.global_position
+	if transform_to != "":
+		var stump_data: Dictionary = DataRegistry.get_data("objects", transform_to)
+		if not stump_data.is_empty():
+			var stump: WorldProp = WorldProp.new()
+			stump.setup_object(stump_data, WorldProp.Kind.STUMP)
+			stump.prop_destroyed.connect(_on_prop_destroyed)
+			add_child(stump)
+			stump.global_position = Vector3(pos.x, terrain_world.get_height(pos.x, pos.z), pos.z)
+	prop.queue_free()
+
+
+func _apply_drops_to_player(drops: Array) -> void:
+	for drop in drops:
+		if randf() <= float(drop.get("chance", 1.0)):
+			player.add_item(str(drop.get("id", "")), int(drop.get("count", 1)))
+			_show_toast("获得 %s ×%d" % [str(DataRegistry.get_item(str(drop.get("id", ""))).get("name", drop.get("id"))), int(drop.get("count", 1))])
+
+
+# ---------- 建造与耕作（Phase 5） ----------
+
+func try_place_building(building: Dictionary, pos: Vector3) -> bool:
+	## 数据驱动放置：材料校验 → 扣除 → 实体化（campfire 特例用 CampfireProp）
+	var costs: Array = building.get("material_cost", [])
+	if not player.has_materials(costs):
+		_show_toast("材料不足：需要 %s" % _format_costs(costs))
+		return false
+	var max_placed: int = int(building.get("max_placed", 99))
+	var placed_count: int = 0
+	for node in get_tree().get_nodes_in_group("buildings3d"):
+		if node is BuildingProp and str((node as BuildingProp).building_data.get("id", "")) == str(building.get("id", "")):
+			placed_count += 1
+	if placed_count >= max_placed:
+		_show_toast("已达放置上限（%d）" % max_placed)
+		return false
+	player.consume_materials(costs)
+	if str(building.get("id", "")) == "building.campfire":
+		var fire: CampfireProp = CampfireProp.new()
+		add_child(fire)
+		fire.global_position = pos
+	else:
+		var prop: BuildingProp = BuildingProp.new()
+		prop.setup(building)
+		add_child(prop)
+		prop.global_position = pos
+	_show_toast("已建造 %s" % str(building.get("name", "")))
+	return true
+
+
+func _format_costs(costs: Array) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for cost in costs:
+		var item: Dictionary = DataRegistry.get_item(str(cost.get("id", "")))
+		parts.append("%s×%d" % [str(item.get("name", cost.get("id"))), int(cost.get("count", 1))])
+	return " ".join(parts)
+
+
+func create_farm_plot(pos: Vector3) -> WorldProp:
+	var plot: WorldProp = WorldProp.new()
+	plot.setup_object({"id": "farm.plot", "name": "耕地"}, WorldProp.Kind.PLOT)
+	add_child(plot)
+	plot.global_position = Vector3(pos.x, terrain_world.get_height(pos.x, pos.z), pos.z)
+	return plot
+
+
+func try_plant_seed(plot: WorldProp, seed_item: String) -> bool:
+	## 播种：背包扣种子 → 作物数据（plants 按 seed_item 匹配）
+	for plant in DataRegistry.get_all("plants"):
+		if str(plant.get("seed_item", "")) == seed_item:
+			if not player.consume_item(seed_item, 1):
+				return false
+			plot.plant_crop(plant)
+			_show_toast("已播种 %s" % str(plant.get("name", "")))
+			return true
+	_show_toast("未找到该种子的作物数据")
+	return false
+
+
+func _harvest_crop(prop: WorldProp) -> void:
+	## 收获成熟作物：掉落入包，耕地恢复空置
+	var crop_name: String = str(prop.plant_data.get("name", "作物"))
+	_apply_drops_to_player(prop.harvest_crop())
+	prop.kind = WorldProp.Kind.PLOT
+	prop.setup_object({"id": "farm.plot", "name": "耕地"}, WorldProp.Kind.PLOT)
+	prop.plant_data = {}
+	prop.is_planted = false
+	prop.is_mature = false
+	prop.growth_progress = 0.0
+	prop._refresh_label()
+	# 移除作物视觉节点（保留碰撞与标签）
+	for child in prop.get_children():
+		if child is CollisionShape3D or child is Label3D:
+			continue
+		child.queue_free()
+	_show_toast("收获了 %s" % crop_name)
+
+
+func _place_demo_campfires(spawn: Vector3) -> void:
+	## Phase 2 验证用篝火（数据驱动：light_radius 等读自 buildings.building.campfire）
+	var offsets: Array[Vector2] = [Vector2(3.0, 2.5), Vector2(-2.5, 4.0), Vector2(-4.0, -3.0)]
+	for offset in offsets:
+		var pos: Vector3 = Vector3(spawn.x + offset.x, 0, spawn.z + offset.y)
+		pos.y = terrain_world.get_height(pos.x, pos.z)
+		var fire: CampfireProp = CampfireProp.new()
+		fire.name = "Campfire"
+		add_child(fire)
+		fire.global_position = pos
+
+
+func _build_water() -> void:
+	## 海平面半透明水面（策划 ⚡.5：水体下方为海床地形）
+	var water: MeshInstance3D = MeshInstance3D.new()
+	water.name = "WaterPlane"
+	var plane: PlaneMesh = PlaneMesh.new()
+	plane.size = Vector2(4096, 4096)
+	water.mesh = plane
+	water.position = Vector3(0, TerrainWorld.SEA_LEVEL - 0.15, 0)
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = Color(0.16, 0.4, 0.75, 0.55)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.roughness = 0.15
+	mat.metallic = 0.1
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	water.mesh.surface_set_material(0, mat)
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(water)
+
+
+func _build_move_marker() -> void:
+	## 点击移动标记：贴地圆环，淡出
+	_move_marker = MeshInstance3D.new()
+	_move_marker.name = "MoveMarker"
+	var torus: TorusMesh = TorusMesh.new()
+	torus.inner_radius = 0.32
+	torus.outer_radius = 0.4
+	_move_marker.mesh = torus
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = Color(0.3, 0.85, 0.4, 0.8)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.no_depth_test = false
+	_move_marker.material_override = mat
+	_move_marker.visible = false
+	_move_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_move_marker)
+
+
+# ---------- HUD 与编辑面板 ----------
+
+func _build_hud() -> void:
+	## HUD 挂 CanvasLayer，与 3D 世界渲染解耦（策划 ⚡.7）；布局对齐 2D 版（截图基准）：
+	## 左上 HP+属性 / 顶部居中时间天气 / 右上小地图 / 左下按钮列（天赋·技能·背包）/ 右下按钮列（建造·制造·科研）
+	var canvas: CanvasLayer = CanvasLayer.new()
+	canvas.name = "HUD"
+	add_child(canvas)
+
+	# 左上：HP 条（2D 式 "110 / 110 HP" + 红条）+ 属性摘要 + 物品摘要
+	_hp_text = Label.new()
+	_hp_text.position = Vector2(24, 12)
+	_hp_text.add_theme_font_size_override("font_size", 18)
+	_hp_text.add_theme_color_override("font_color", Color(1, 1, 1))
+	canvas.add_child(_hp_text)
+	_hp_bar = ProgressBar.new()
+	_hp_bar.name = "PlayerHP"
+	_hp_bar.position = Vector2(24, 40)
+	_hp_bar.size = Vector2(280, 16)
+	_hp_bar.min_value = 0
+	_hp_bar.max_value = 100
+	_hp_bar.value = 100
+	_hp_bar.show_percentage = false
+	var hp_style_bg: StyleBoxFlat = StyleBoxFlat.new()
+	hp_style_bg.bg_color = Color(0.15, 0.1, 0.1)
+	_hp_bar.add_theme_stylebox_override("background", hp_style_bg)
+	var hp_style_fill: StyleBoxFlat = StyleBoxFlat.new()
+	hp_style_fill.bg_color = Color(0.85, 0.2, 0.15)
+	_hp_bar.add_theme_stylebox_override("fill", hp_style_fill)
+	canvas.add_child(_hp_bar)
+	var energy_label: Label = Label.new()
+	energy_label.text = "异能"
+	energy_label.position = Vector2(24, 62)
+	energy_label.add_theme_font_size_override("font_size", 12)
+	canvas.add_child(energy_label)
+	_energy_bar = ProgressBar.new()
+	_energy_bar.min_value = 0
+	_energy_bar.max_value = 100
+	_energy_bar.value = 100
+	_energy_bar.position = Vector2(60, 64)
+	_energy_bar.size = Vector2(180, 8)
+	_energy_bar.show_percentage = false
+	var en_fill: StyleBoxFlat = StyleBoxFlat.new()
+	en_fill.bg_color = Color(0.3, 0.55, 0.9)
+	_energy_bar.add_theme_stylebox_override("fill", en_fill)
+	canvas.add_child(_energy_bar)
+	_attr_panel_label = Label.new()
+	_attr_panel_label.name = "Attrs"
+	_attr_panel_label.position = Vector2(24, 84)
+	_attr_panel_label.add_theme_font_size_override("font_size", 14)
+	canvas.add_child(_attr_panel_label)
+	_inv_label = Label.new()
+	_inv_label.name = "Inventory"
+	_inv_label.position = Vector2(24, 130)
+	_inv_label.add_theme_font_size_override("font_size", 14)
+	canvas.add_child(_inv_label)
+
+	# 状态条（§2.11 移植：饱食/饥渴/体力）
+	_status_bars = {}
+	var status_defs: Array = [["hunger", "饱食", Color(0.9, 0.6, 0.2)], ["thirst", "饥渴", Color(0.3, 0.6, 0.9)], ["stamina", "体力", Color(0.4, 0.85, 0.4)]]
+	var sy: float = 210.0
+	for def in status_defs:
+		var slabel: Label = Label.new()
+		slabel.text = def[1]
+		slabel.position = Vector2(24, sy)
+		slabel.add_theme_font_size_override("font_size", 12)
+		canvas.add_child(slabel)
+		var sbar: ProgressBar = ProgressBar.new()
+		sbar.position = Vector2(60, sy + 2)
+		sbar.size = Vector2(150, 8)
+		sbar.min_value = 0
+		sbar.max_value = 100
+		sbar.value = 100
+		sbar.show_percentage = false
+		var fill: StyleBoxFlat = StyleBoxFlat.new()
+		fill.bg_color = def[2]
+		sbar.add_theme_stylebox_override("fill", fill)
+		canvas.add_child(sbar)
+		_status_bars[def[0]] = sbar
+		sy += 18.0
+
+	# 全屏色调层（§2.5 移植：严寒蓝/酷热橙屏幕效果）
+	_tint_rect = ColorRect.new()
+	_tint_rect.name = "TempTint"
+	_tint_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_tint_rect.color = Color(0, 0, 0, 0)
+	_tint_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.add_child(_tint_rect)
+
+	# 顶部居中：时钟 + 天气（2D 式金色时间）
+	var top_box: VBoxContainer = VBoxContainer.new()
+	top_box.name = "TopCenter"
+	top_box.anchor_left = 0.5
+	top_box.anchor_right = 0.5
+	top_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	top_box.position.y = 10
+	canvas.add_child(top_box)
+	_clock_label = Label.new()
+	_clock_label.name = "Clock"
+	_clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_clock_label.add_theme_font_size_override("font_size", 22)
+	_clock_label.add_theme_color_override("font_color", Color(0.95, 0.8, 0.3))
+	top_box.add_child(_clock_label)
+	_weather_label = Label.new()
+	_weather_label.name = "Weather"
+	_weather_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_weather_label.add_theme_font_size_override("font_size", 15)
+	top_box.add_child(_weather_label)
+
+	# 右上：小地图
+	var minimap: MiniMap3D = MiniMap3D.new()
+	minimap.name = "MiniMap"
+	minimap.position = Vector2(1728, 16)
+	canvas.add_child(minimap)
+
+	_toast_label = Label.new()
+	_toast_label.position = Vector2(24, 930)
+	_toast_label.add_theme_font_size_override("font_size", 18)
+	_toast_label.modulate = Color(1, 1, 0.8)
+	canvas.add_child(_toast_label)
+
+	# 左下按钮列：天赋 / 技能 / 背包(B)
+	var left_buttons: VBoxContainer = VBoxContainer.new()
+	left_buttons.name = "LeftButtons"
+	left_buttons.position = Vector2(24, 760)
+	left_buttons.add_theme_constant_override("separation", 8)
+	canvas.add_child(left_buttons)
+	var talent_btn: Button = Button.new()
+	talent_btn.text = "天赋 (J)"
+	talent_btn.custom_minimum_size = Vector2(120, 40)
+	talent_btn.focus_mode = Control.FOCUS_NONE
+	talent_btn.pressed.connect(func() -> void:
+		_toggle_panel(talent_ui))
+	left_buttons.add_child(talent_btn)
+	var skill_btn: Button = Button.new()
+	skill_btn.text = "技能"
+	skill_btn.custom_minimum_size = Vector2(120, 40)
+	skill_btn.focus_mode = Control.FOCUS_NONE
+	skill_btn.tooltip_text = "主动技能与物品一样可直接存入背包/快捷栏"
+	skill_btn.pressed.connect(func() -> void:
+		_toggle_panel(inventory_ui))
+	left_buttons.add_child(skill_btn)
+	var bag_btn: Button = Button.new()
+	bag_btn.text = "背包 (B)"
+	bag_btn.custom_minimum_size = Vector2(120, 40)
+	bag_btn.focus_mode = Control.FOCUS_NONE
+	bag_btn.pressed.connect(func() -> void:
+		_toggle_panel(inventory_ui))
+	left_buttons.add_child(bag_btn)
+
+	# 右下按钮列：建造 / 制造 / 科研（未开放）
+	var right_buttons: VBoxContainer = VBoxContainer.new()
+	right_buttons.name = "RightButtons"
+	right_buttons.position = Vector2(1786, 720)
+	right_buttons.add_theme_constant_override("separation", 8)
+	canvas.add_child(right_buttons)
+	var build_btn: Button = Button.new()
+	build_btn.text = "建造 (N)"
+	build_btn.custom_minimum_size = Vector2(110, 40)
+	build_btn.focus_mode = Control.FOCUS_NONE
+	build_btn.pressed.connect(func() -> void:
+		_close_all_panels()
+		_set_build_mode(not build_mode))
+	right_buttons.add_child(build_btn)
+	var craft_btn: Button = Button.new()
+	craft_btn.text = "制造 (C)"
+	craft_btn.custom_minimum_size = Vector2(110, 40)
+	craft_btn.focus_mode = Control.FOCUS_NONE
+	craft_btn.pressed.connect(func() -> void:
+		_close_all_panels()
+		if _find_nearby_workbench() != null:
+			crafting_ui.open()
+			player.input_enabled = false
+			_refresh_build_panel()
+		else:
+			_show_toast("需要靠近工作台（3.5 格内）才能制造"))
+	right_buttons.add_child(craft_btn)
+	var research_btn: Button = Button.new()
+	research_btn.text = "科研"
+	research_btn.custom_minimum_size = Vector2(110, 40)
+	research_btn.disabled = true
+	research_btn.tooltip_text = "科研系统未开放（后续版本）"
+	right_buttons.add_child(research_btn)
+
+	_hint_label = Label.new()
+	_hint_label.name = "Hint"
+	_hint_label.position = Vector2(24, 1040)
+	_hint_label.add_theme_font_size_override("font_size", 15)
+	_hint_label.text = HINT_NORMAL
+	canvas.add_child(_hint_label)
+
+	_hud_canvas = canvas
+	_build_edit_panel(canvas)
+	_build_build_panel(canvas)
+
+
+func _refresh_inventory_hud() -> void:
+	## 物品栏摘要：全部非零条目（名字取自 items 数据）
+	if _inv_label == null:
+		return
+	var counts: Dictionary = {}
+	for slot in player.inv.inventory:
+		if slot is Dictionary and int(slot.get("quantity", 0)) > 0:
+			var id: String = str(slot.get("id", ""))
+			counts[id] = int(counts.get(id, 0)) + int(slot.get("quantity", 0))
+	for slot in player.inv.hotbar:
+		if slot is Dictionary and int(slot.get("quantity", 0)) > 0:
+			var id: String = str(slot.get("id", ""))
+			counts[id] = int(counts.get(id, 0)) + int(slot.get("quantity", 0))
+	var parts: PackedStringArray = PackedStringArray()
+	for item_id in counts.keys():
+		var item = DataRegistry.get_item(item_id)
+		var item_name: String = item_id
+		if item is Dictionary:
+			item_name = str(item.get("name", item_id))
+		parts.append("%s×%d" % [item_name, counts[item_id]])
+	_inv_label.text = "\n".join(parts)
+
+
+func _build_build_panel(canvas: CanvasLayer) -> void:
+	## 建造面板（策划 ⚡.3：右侧按钮列对应面板，条目滚动）
+	_build_panel = PanelContainer.new()
+	_build_panel.name = "BuildPanel"
+	_build_panel.position = Vector2(1420, 200)
+	_build_panel.visible = false
+	canvas.add_child(_build_panel)
+	var vbox: VBoxContainer = VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 8)
+	_build_panel.add_child(vbox)
+	var title: Label = Label.new()
+	title.text = "建造与种植（N/Esc 关闭）"
+	title.add_theme_font_size_override("font_size", 20)
+	vbox.add_child(title)
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(340, 480)
+	vbox.add_child(scroll)
+	_build_buttons_box = VBoxContainer.new()
+	_build_buttons_box.add_theme_constant_override("separation", 4)
+	scroll.add_child(_build_buttons_box)
+
+
+func _refresh_build_panel() -> void:
+	## 面板条目：建造（buildings 数据）+ 耕地 + 背包内种子
+	if _build_buttons_box == null:
+		return
+	for child in _build_buttons_box.get_children():
+		child.queue_free()
+	# 建造条目
+	var buildings: Array = DataRegistry.get_all("buildings")
+	for building in buildings:
+		if not (building is Dictionary) or building.is_empty():
+			continue
+		var btn: Button = Button.new()
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.text = "%s  [%s]" % [str(building.get("name", "?")), _format_costs(building.get("material_cost", []))]
+		btn.toggle_mode = true
+		btn.button_pressed = (_build_selection == str(building.get("id", "")))
+		btn.pressed.connect(_on_build_entry_pressed.bind(str(building.get("id", ""))))
+		_build_buttons_box.add_child(btn)
+	# 耕地
+	var plot_btn: Button = Button.new()
+	plot_btn.focus_mode = Control.FOCUS_NONE
+	plot_btn.text = "耕地（免费，播种用）"
+	plot_btn.toggle_mode = true
+	plot_btn.button_pressed = (_build_selection == "farm_plot")
+	plot_btn.pressed.connect(_on_build_entry_pressed.bind("farm_plot"))
+	_build_buttons_box.add_child(plot_btn)
+	# 背包中的种子
+	for slot in player.inv.inventory:
+		if slot is Dictionary and int(slot.get("quantity", 0)) > 0 and str(slot.get("id", "")).ends_with("_seed"):
+			var item_id: String = str(slot.get("id", ""))
+			var seed_btn: Button = Button.new()
+			seed_btn.focus_mode = Control.FOCUS_NONE
+			var item = DataRegistry.get_item(item_id)
+			var seed_name: String = item_id
+			if item is Dictionary:
+				seed_name = str(item.get("name", item_id))
+			seed_btn.text = "播种 %s ×%d（点耕地）" % [seed_name, int(slot.get("quantity", 0))]
+			seed_btn.toggle_mode = true
+			seed_btn.button_pressed = (_build_selection == item_id)
+			seed_btn.pressed.connect(_on_build_entry_pressed.bind(item_id))
+			_build_buttons_box.add_child(seed_btn)
+
+
+func _on_build_entry_pressed(entry: String) -> void:
+	_build_selection = entry
+	if _build_selection == "":
+		_set_build_mode(false)
+	else:
+		_hint_label.text = HINT_BUILD
+	_refresh_build_panel()
+
+
+func _set_build_mode(enabled: bool) -> void:
+	build_mode = enabled
+	_build_panel.visible = enabled
+	if enabled:
+		_refresh_build_panel()
+		_hint_label.text = HINT_BUILD
+		if _build_selection == "":
+			_hint_label.text = HINT_BUILD + "（先选一个条目）"
+	else:
+		_build_selection = ""
+		_hint_label.text = HINT_NORMAL
+
+
+func _build_edit_panel(canvas: CanvasLayer) -> void:
+	## 调试面板（Tab 开关：地形笔刷 + 相机调试 + 配置存取）
+	_edit_panel = PanelContainer.new()
+	_edit_panel.name = "EditPanel"
+	_edit_panel.position = Vector2(24, 120)
+	_edit_panel.visible = false
+	canvas.add_child(_edit_panel)
+
+	var vbox: VBoxContainer = VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 8)
+	_edit_panel.add_child(vbox)
+
+	var title: Label = Label.new()
+	title.text = "调试面板（Tab/Esc 关闭）"
+	title.add_theme_font_size_override("font_size", 20)
+	vbox.add_child(title)
+
+	# ---- 相机调试区 ----
+	var cam_title: Label = Label.new()
+	cam_title.text = "相机"
+	cam_title.add_theme_font_size_override("font_size", 16)
+	vbox.add_child(cam_title)
+	var dist_row: HBoxContainer = HBoxContainer.new()
+	vbox.add_child(dist_row)
+	var dist_label: Label = Label.new()
+	_dist_label = dist_label
+	dist_row.add_child(dist_label)
+	var dist_slider: HSlider = HSlider.new()
+	_dist_slider = dist_slider
+	dist_slider.min_value = 4.0
+	dist_slider.max_value = 24.0
+	dist_slider.step = 0.5
+	dist_slider.custom_minimum_size = Vector2(200, 20)
+	dist_slider.focus_mode = Control.FOCUS_NONE
+	dist_slider.value_changed.connect(func(v: float) -> void:
+		player.cam_distance = v
+		player._apply_camera_mode()
+		_sync_cam_labels())
+	dist_row.add_child(dist_slider)
+	var pitch_row: HBoxContainer = HBoxContainer.new()
+	vbox.add_child(pitch_row)
+	var pitch_label: Label = Label.new()
+	_pitch_deg_label = pitch_label
+	pitch_row.add_child(pitch_label)
+	var pitch_slider: HSlider = HSlider.new()
+	_pitch_slider = pitch_slider
+	pitch_slider.min_value = 25.0
+	pitch_slider.max_value = 80.0
+	pitch_slider.step = 1.0
+	pitch_slider.custom_minimum_size = Vector2(200, 20)
+	pitch_slider.focus_mode = Control.FOCUS_NONE
+	pitch_slider.value_changed.connect(func(v: float) -> void:
+		player.cam_base_pitch = -deg_to_rad(v)
+		player._cam_pitch = player.cam_base_pitch
+		player._update_camera_rig()
+		_sync_cam_labels())
+	pitch_row.add_child(pitch_slider)
+	_pitch_deg_label.text = "俯角 45°"
+	var cam_height_label: Label = Label.new()
+	cam_height_label.name = "CamHeight"
+	cam_height_label.add_theme_font_size_override("font_size", 14)
+	cam_height_label.text = "相机高度：9.4 m"
+	vbox.add_child(cam_height_label)
+	var cam_save_btn: Button = Button.new()
+	cam_save_btn.text = "保存相机配置到 game_config.json"
+	cam_save_btn.focus_mode = Control.FOCUS_NONE
+	cam_save_btn.pressed.connect(_save_camera_config)
+	vbox.add_child(cam_save_btn)
+	_cam_height_label = cam_height_label
+	_dist_label = dist_label
+
+	# ---- 地形笔刷区 ----
+	var tools_row: HBoxContainer = HBoxContainer.new()
+	tools_row.add_theme_constant_override("separation", 6)
+	vbox.add_child(tools_row)
+	for tool_def in [["raise", "抬升"], ["lower", "下压"], ["smooth", "平滑"], ["paint", "涂刷"]]:
+		var btn: Button = Button.new()
+		btn.text = tool_def[1]
+		btn.toggle_mode = true
+		btn.focus_mode = Control.FOCUS_NONE		# 防 Tab 焦点切换吃掉按键
+		btn.pressed.connect(_on_tool_pressed.bind(tool_def[0]))
+		tools_row.add_child(btn)
+		_tool_buttons[tool_def[0]] = btn
+
+	# 涂刷目标：草 / 泥 / 沙 / 石
+	var paint_row: HBoxContainer = HBoxContainer.new()
+	paint_row.add_theme_constant_override("separation", 6)
+	vbox.add_child(paint_row)
+	for paint_def in [["grass", "草地"], ["dirt", "泥地"], ["sand", "沙地"], ["stone", "石头"]]:
+		var btn: Button = Button.new()
+		btn.text = paint_def[1]
+		btn.toggle_mode = true
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.pressed.connect(_on_paint_pressed.bind(paint_def[0]))
+		paint_row.add_child(btn)
+		_tool_buttons[paint_def[0]] = btn
+
+	# 笔刷半径
+	var radius_row: HBoxContainer = HBoxContainer.new()
+	vbox.add_child(radius_row)
+	var radius_label: Label = Label.new()
+	radius_label.text = "半径 %d" % int(brush_radius)
+	radius_row.add_child(radius_label)
+	var radius_slider: HSlider = HSlider.new()
+	radius_slider.min_value = 2.0
+	radius_slider.max_value = 15.0
+	radius_slider.step = 1.0
+	radius_slider.value = brush_radius
+	radius_slider.custom_minimum_size = Vector2(180, 20)
+	radius_slider.focus_mode = Control.FOCUS_NONE
+	radius_slider.value_changed.connect(func(v: float) -> void:
+		brush_radius = v
+		radius_label.text = "半径 %d" % int(v))
+	radius_row.add_child(radius_slider)
+
+	# 笔刷强度
+	var strength_row: HBoxContainer = HBoxContainer.new()
+	vbox.add_child(strength_row)
+	var strength_label: Label = Label.new()
+	strength_label.text = "强度 %.1f" % brush_strength
+	strength_row.add_child(strength_label)
+	var strength_slider: HSlider = HSlider.new()
+	strength_slider.min_value = 0.1
+	strength_slider.max_value = 1.0
+	strength_slider.step = 0.05
+	strength_slider.value = brush_strength
+	strength_slider.custom_minimum_size = Vector2(180, 20)
+	strength_slider.focus_mode = Control.FOCUS_NONE
+	strength_slider.value_changed.connect(func(v: float) -> void:
+		brush_strength = v
+		strength_label.text = "强度 %.1f" % v)
+	strength_row.add_child(strength_slider)
+
+	# 初始按钮状态
+	_refresh_tool_buttons()
+
+
+func _refresh_tool_buttons() -> void:
+	for tool_name in ["raise", "lower", "smooth", "paint"]:
+		var btn: Button = _tool_buttons.get(tool_name, null)
+		if btn != null:
+			btn.button_pressed = (tool_name == brush_tool)
+	for paint_name in ["grass", "dirt", "sand", "stone"]:
+		var btn: Button = _tool_buttons.get(paint_name, null)
+		if btn != null:
+			btn.button_pressed = (paint_name == brush_paint)
+
+
+func _on_tool_pressed(tool_name: String) -> void:
+	brush_tool = tool_name
+	_refresh_tool_buttons()
+
+
+func _on_paint_pressed(paint_name: String) -> void:
+	brush_paint = paint_name
+	_refresh_tool_buttons()
+
+
+# ---------- 模式切换与鼠标指令 ----------
+
+func _input(event: InputEvent) -> void:
+	## Esc 优先级：暂停菜单开 → 关 | 面板开 → 关面板 | 编辑/建造模式 → 退出 | 否则 → 暂停菜单
+	if event.is_action_pressed("pause"):
+		if pause_menu != null and pause_menu.is_open():
+			pause_menu.close()
+		elif edit_mode:
+			_set_edit_mode(false)
+		elif build_mode:
+			_set_build_mode(false)
+		elif inventory_ui.is_open() or crafting_ui.is_open() or talent_ui.is_open() or character_ui.is_open():
+			_close_all_panels()
+			player.input_enabled = true
+		else:
+			pause_menu.open()
+			player.input_enabled = false
+		get_viewport().set_input_as_handled()
+		return
+	## 暂停时屏蔽其余游戏输入
+	if pause_menu != null and pause_menu.is_open():
+		return
+	## 用 _input 优先处理 Tab（编辑模式下面板控件会吃掉 Tab 的焦点切换）
+	if event.is_action_pressed("toggle_edit"):
+		_set_edit_mode(not edit_mode)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("inventory"):
+		# B：背包开关（策划 §2.9.1）
+		_close_all_panels()
+		if inventory_ui.is_open():
+			inventory_ui.close()
+			_set_build_mode(false)
+		else:
+			inventory_ui.open()
+			player.input_enabled = false
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("craft"):
+		# C：制作面板（需工作台 3.5m 内）
+		_close_all_panels()
+		if crafting_ui.is_open():
+			crafting_ui.close()
+			player.input_enabled = not (inventory_ui.is_open() or edit_mode or build_mode)
+		elif _find_nearby_workbench() != null:
+			inventory_ui.close()
+			_set_build_mode(false)
+			crafting_ui.open()
+			player.input_enabled = false
+			_refresh_build_panel()
+		else:
+			_show_toast("需要靠近工作台（3.5 格内）才能制作")
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("toggle_talents"):
+		# J：天赋面板（重复按关闭）
+		_toggle_panel(talent_ui)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("toggle_character"):
+		# G：角色数据面板（重复按关闭）
+		_toggle_panel(character_ui)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("toggle_build"):
+		_close_all_panels()
+		_set_build_mode(not build_mode)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("map"):
+		# M：大地图开关
+		if large_map.is_open():
+			large_map.close()
+		elif not (edit_mode or build_mode) and not pause_menu.is_open():
+			_close_all_panels()
+			large_map.open()
+			player.input_enabled = false
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("time_speed_toggle"):
+		# T：昼夜演示变速 1x ↔ 60x（Phase 2 验证用）
+		var scale_now: float = GameManager.game_time_scale
+		GameManager.game_time_scale = 60.0 if scale_now < 2.0 else 1.0
+		_hint_label.text = "时间流速 ×%d" % int(GameManager.game_time_scale)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("quicksave"):
+		_save_game()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("quickload"):
+		_load_game()
+		get_viewport().set_input_as_handled()
+
+
+func _on_panel_closed() -> void:
+	## 面板关闭：若无其他面板打开则恢复操作
+	if inventory_ui.is_open() or crafting_ui.is_open() or talent_ui.is_open() or character_ui.is_open():
+		return
+	player.input_enabled = not (edit_mode or build_mode)
+
+
+func _toggle_panel(panel: CanvasLayer) -> void:
+	## 面板开关语义：重复点击/按快捷键关闭（用户反馈 1）
+	if panel == null:
+		return
+	if panel.is_open():
+		panel.close()
+		return
+	_close_all_panels()
+	panel.open()
+	player.input_enabled = false
+
+
+func _close_all_panels() -> void:
+	## 面板互斥：关闭全部 UI 面板（开新面板前调用）
+	if inventory_ui != null and inventory_ui.is_open():
+		inventory_ui.close()
+	if crafting_ui != null and crafting_ui.is_open():
+		crafting_ui.close()
+	if talent_ui != null and talent_ui.is_open():
+		talent_ui.close()
+	if character_ui != null and character_ui.is_open():
+		character_ui.close()
+
+
+func _return_to_main_menu() -> void:
+	## 暂停菜单返回：回主菜单（Game 状态复位由 GameManager.return_to_main_menu 处理）
+	GameManager.return_to_main_menu()
+	SceneSwitcher.change_scene_to_file("res://Scenes/MainMenu.tscn")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	## 正常模式左键路由（策划 ⚡.2 / Phase 5）：
+	## 建造选择激活 → 放置；点丧尸 → 攻击；点树石 → 采集；点掉落物拾取；点耕地+种子选择 → 播种；点成熟作物 → 收获；点地面 → 移动
+	if edit_mode or player == null or terrain_world == null:
+		return
+	if inventory_ui != null and (inventory_ui.is_open() or crafting_ui.is_open()):
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if get_viewport().gui_get_hovered_control() != null:
+			return
+		var camera: Camera3D = player.get_camera()
+		if camera == null:
+			return
+		var origin: Vector3 = camera.project_ray_origin(event.position)
+		var dir: Vector3 = camera.project_ray_normal(event.position)
+		var hit: Dictionary = terrain_world.raycast_terrain(origin, dir, 200.0, player.get_rid())
+		if hit.is_empty():
+			return
+		var collider: Object = hit.get("collider")
+		# 选中食物 → 左键食用（§2.11 状态系统：饱食/饥渴恢复）
+		var selected_item: Dictionary = player.get_hotbar_selected_item()
+		if str(selected_item.get("category", "")) == "food":
+			player.consume_food(selected_item)
+			player.consume_item(str(selected_item.get("id", "")), 1)
+			AudioManager.play_sfx("eat")
+			get_viewport().set_input_as_handled()
+			return
+		# 选中主动技能 → 点击施放（策划 §2.9.2：左键 = 当前快捷栏物品主动作）
+		if player.is_active_skill_item(selected_item):
+			var target_pos: Vector3 = hit["position"]
+			var target_node: Node3D = null
+			if collider is NPC3D:
+				target_node = collider
+				target_pos = (collider as NPC3D).global_position
+			var cast_ok: bool = player.cast_skill_at(selected_item, target_pos, target_node)
+			if not cast_ok:
+				_show_toast("能量不足或技能冷却中")
+			get_viewport().set_input_as_handled()
+			return
+		# 建造模式：点地面放置
+		if build_mode and _build_selection != "":
+			if collider is WorldProp and (collider as WorldProp).kind == WorldProp.Kind.PLOT and str(_build_selection).ends_with("_seed"):
+				if try_plant_seed(collider, _build_selection):
+					_refresh_build_panel()
+				return
+			if collider is WorldProp:
+				return	# 点在物件上不放置
+			_place_from_selection(hit["position"])
+			return
+		if collider is NPC3D and not (collider as NPC3D).is_dead():
+			player.set_attack_target(collider)
+			_show_move_marker((collider as NPC3D).global_position, Color(0.9, 0.25, 0.2))
+		elif collider is ItemPickup:
+			# 拾取掉落物：近处直接拾，远处走过去自动拾取
+			var pickup: ItemPickup = collider
+			if pickup.global_position.distance_to(player.global_position) <= 3.0:
+				_pickup_item(pickup)
+			else:
+				player.move_to(pickup.global_position)
+				_pending_pickup = pickup
+				_show_move_marker(pickup.global_position, Color(0.95, 0.85, 0.3))
+		elif collider is BuildingProp:
+			# 建筑交互：复活点（spawn_point）靠近点击 → 设置复活位置（§2.12）
+			var building: BuildingProp = collider as BuildingProp
+			if str(building.building_data.get("id", "")) == "building.spawn_point" \
+					and building.global_position.distance_to(player.global_position) <= 3.5:
+				player.respawn_point = building.global_position + Vector3(0, 0.2, 0)
+				_show_toast("复活点已设置（死亡后将在此复活）")
+				AudioManager.play_sfx("levelup")
+			else:
+				_show_toast(str(building.building_data.get("name", "建筑")))
+		elif collider is WorldProp:
+			_handle_prop_click(collider as WorldProp)
+		else:
+			# 点空地：取消目标（WASD 接管移动，策划 ⚡.4）
+			player.clear_target()
+		get_viewport().set_input_as_handled()
+
+
+func _handle_prop_click(prop: WorldProp) -> void:
+	match prop.kind:
+		WorldProp.Kind.TREE, WorldProp.Kind.ROCK, WorldProp.Kind.STUMP:
+			# 采集：走近自动挥击（与战斗同一 attack move 流程）
+			player.set_attack_target(prop)
+			_show_move_marker(prop.global_position, Color(0.9, 0.7, 0.2))
+		WorldProp.Kind.PLOT:
+			if build_mode and _build_selection.ends_with("_seed"):
+				if try_plant_seed(prop, _build_selection):
+					_refresh_build_panel()
+			else:
+				_show_toast("先用 B 面板选种子再点耕地播种")
+		WorldProp.Kind.CROP:
+			if prop.is_mature:
+				_harvest_crop(prop)
+			else:
+				_show_toast("%s 生长中 %d%%" % [str(prop.plant_data.get("name", "作物")), int(prop.growth_progress / prop.growth_time * 100.0)])
+		_:
+			pass
+
+
+func _place_from_selection(pos: Vector3) -> void:
+	if _build_selection == "farm_plot":
+		create_farm_plot(pos)
+		_show_toast("已开垦耕地（点它播种）")
+		return
+	var building: Dictionary = DataRegistry.get_data("buildings", _build_selection)
+	if not building.is_empty():
+		try_place_building(building, pos)
+
+
+func _set_edit_mode(enabled: bool) -> void:
+	edit_mode = enabled
+	_edit_panel.visible = enabled
+	player.input_enabled = not enabled
+	if enabled:
+		player.cancel_move()
+		_hint_label.text = HINT_EDIT
+	else:
+		_hint_label.text = HINT_NORMAL
+
+
+func _show_move_marker(pos: Vector3, color: Color = Color(0.3, 0.85, 0.4)) -> void:
+	_move_marker.visible = true
+	_move_marker.global_position = Vector3(pos.x, pos.y + 0.05, pos.z)
+	(_move_marker.material_override as StandardMaterial3D).albedo_color = color
+	_marker_timer = MOVE_MARKER_LIFE
+
+
+func _pickup_item(pickup: ItemPickup) -> void:
+	player.add_item(str(pickup.item_data.get("id", "")), int(pickup.item_data.get("quantity", 1)))
+	_show_toast("拾取 %s ×%d" % [str(pickup.item_data.get("name", "?")), int(pickup.item_data.get("quantity", 1))])
+	if _pending_pickup == pickup:
+		_pending_pickup = null
+	pickup.queue_free()
+
+
+func _process(delta: float) -> void:
+	if _marker_timer > 0.0:
+		_marker_timer -= delta
+		if _marker_timer <= 0.0:
+			_move_marker.visible = false
+	if _toast_timer > 0.0:
+		_toast_timer -= delta
+		if _toast_timer <= 0.0:
+			_toast_label.text = ""
+	# 游戏时钟
+	if time_system != null:
+		_clock_label.text = "第 %d 天  %s" % [time_system.get_day(), time_system.get_game_time_string()]
+		_weather_label.text = "%s · %s · %d°C" % [
+			time_system.get_season_name(),
+			time_system.get_weather_name(),
+			int(time_system.get_current_temperature()),
+		]
+		# §2.5 环境温度效果：严寒蓝调/酷热橙调（屏幕色调 + 玩家缓慢掉血）
+		if player != null:
+			var temp: float = time_system.get_current_temperature()
+			player.environment_temperature = temp
+			if temp < 0.0:
+				_tint_rect.color = Color(0.3, 0.55, 1.0, 0.12)
+			elif temp > 40.0:
+				_tint_rect.color = Color(1.0, 0.45, 0.1, 0.12)
+			else:
+				_tint_rect.color = Color(0, 0, 0, 0)
+	# 作物生长标签刷新（可视化进度）
+	for prop in get_tree().get_nodes_in_group("world_props"):
+		if prop is WorldProp and (prop as WorldProp).kind == WorldProp.Kind.CROP and (prop as WorldProp).is_planted:
+			(prop as WorldProp)._refresh_label()
+	_refresh_attr_panel()
+	# 走近自动拾取
+	if _pending_pickup != null:
+		if not is_instance_valid(_pending_pickup):
+			_pending_pickup = null
+		elif _pending_pickup.global_position.distance_to(player.global_position) <= 2.0:
+			_pickup_item(_pending_pickup)
+	# NavMesh 重建去抖（地形编辑后）
+	if _nav_rebake_timer > 0.0:
+		_nav_rebake_timer -= delta
+		if _nav_rebake_timer <= 0.0:
+			_rebake_navmesh()
+	if not edit_mode or player == null or terrain_world == null:
+		return
+	if not Input.is_action_pressed("attack"):
+		return
+	# 鼠标悬停在面板等 UI 上时不施加笔刷
+	if get_viewport().gui_get_hovered_control() != null:
+		return
+	var mouse_pos: Vector2 = get_viewport().get_mouse_position()
+	var camera: Camera3D = player.get_camera()
+	if camera == null:
+		return
+	var origin: Vector3 = camera.project_ray_origin(mouse_pos)
+	var dir: Vector3 = camera.project_ray_normal(mouse_pos)
+	var hit: Dictionary = terrain_world.raycast_terrain(origin, dir, 200.0, player.get_rid())
+	if hit.is_empty():
+		return
+	terrain_world.apply_brush(hit["position"], brush_tool, brush_radius, brush_strength, brush_paint if brush_tool == "paint" else "", delta)

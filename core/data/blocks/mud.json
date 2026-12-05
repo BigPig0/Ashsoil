@@ -1,0 +1,15 @@
+{
+  "id": "block.mud",
+  "name": "泥浆方块",
+  "voxel_id": 5,
+  "color": [95, 75, 50],
+  "solid": true,
+  "liquid": false,
+  "transparent": false,
+  "hardness": 1,
+  "dig_drop": "block.mud",
+  "walk_speed": 0.7,
+  "plantable": true,
+  "flammable": false,
+  "source_terrain": "terrain.mud"
+}

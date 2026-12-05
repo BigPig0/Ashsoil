@@ -35,6 +35,8 @@ var current_state: int = GameState.MAIN_MENU
 var world_data: Dictionary = {}
 var player_data: Dictionary = {}
 var game_time: float = 0.0
+## 时间流速倍率（默认 1.0；演示/调试可加速，亦为 MOD 注入点）
+var game_time_scale: float = 1.0
 var is_paused: bool = false
 
 # 当前选中的角色与世界（§8.1.1 流程链）
@@ -359,6 +361,9 @@ func load_game(slot: int = 0) -> bool:
 # 加载存档时缓存的玩家+世界快照，Main 在初始化时消费后清空
 var current_save_data: Dictionary = {}
 
+## V4.0：主菜单读档 → Main3D 场景读取 3D 自动存档（旧 2D 存档格式已废弃）
+var load_3d_quicksave: bool = false
+
 func _find_player() -> Node:
 	## 通过 group 查找 Player 节点（reparent 后路径不固定）
 	var tree: SceneTree = get_tree()
@@ -395,4 +400,4 @@ func _on_day_changed(_data: Variant) -> void:
 # ============================================================
 func _process(delta: float) -> void:
 	if current_state == GameState.PLAYING and not is_paused:
-		game_time += delta
+		game_time += delta * game_time_scale

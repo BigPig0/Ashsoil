@@ -1,0 +1,15 @@
+{
+  "id": "block.planks",
+  "name": "木板",
+  "voxel_id": 8,
+  "color": [168, 133, 84],
+  "solid": true,
+  "liquid": false,
+  "transparent": false,
+  "hardness": 2,
+  "dig_drop": "block.planks",
+  "walk_speed": 1.0,
+  "plantable": false,
+  "flammable": true,
+  "source_terrain": null
+}

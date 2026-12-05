@@ -1,0 +1,15 @@
+{
+  "id": "block.dirt",
+  "name": "泥方块",
+  "voxel_id": 2,
+  "color": [140, 110, 70],
+  "solid": true,
+  "liquid": false,
+  "transparent": false,
+  "hardness": 1,
+  "dig_drop": "block.dirt",
+  "walk_speed": 1.0,
+  "plantable": true,
+  "flammable": false,
+  "source_terrain": "terrain.dirt"
+}

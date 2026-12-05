@@ -21,7 +21,10 @@ var _selected_index: int = -1
 
 # UI 节点
 var _char_list: ItemList
-var _preview_visual: SkeletonCharacter
+var _preview_model: CharacterModel = null
+var _preview_subviewport: SubViewport = null
+var _preview_svp_container: SubViewportContainer = null
+var _preview_dragging: bool = false
 var _name_label: Label
 var _created_label: Label
 var _last_world_label: Label
@@ -29,8 +32,6 @@ var _play_time_label: Label
 var _attr_labels: Dictionary = {}  # { attr_key: Label }（与创建页一致：力量/敏捷/速度）
 var _skill_name_label: Label
 var _skill_desc_label: Label
-var _preview_direction: int = 0  # 0=down, 1=left, 2=up, 3=right
-var _direction_buttons: Array = []  # 4 个方向按钮（与创建页一致）
 
 # 属性显示名（与 CharacterCreationUI 一致）
 const ATTR_NAMES: Dictionary = {
@@ -74,35 +75,50 @@ func _build_ui() -> void:
 	_char_list.item_selected.connect(_on_character_selected)
 	layout.add_child(_char_list)
 
-	# 中：角色预览 + 方向切换
+	# 中：角色 3D 预览（鼠标拖动转向，通用交互）
 	var preview_container: Control = Control.new()
 	preview_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	preview_container.custom_minimum_size = Vector2(300, 0)
 	layout.add_child(preview_container)
 
-	_preview_visual = SkeletonCharacter.new()
-	_preview_visual.position = Vector2(150, 300)
-	_preview_visual.scale = Vector2(2.5, 2.5)
-	preview_container.add_child(_preview_visual)
-
-	# 四方向切换按钮（与创建角色页一致）
-	var dir_row: HBoxContainer = HBoxContainer.new()
-	dir_row.position = Vector2(105, 470)
-	dir_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	dir_row.add_theme_constant_override("separation", 12)
-	preview_container.add_child(dir_row)
-	var dir_labels: Array = ["↓", "←", "↑", "→"]
-	var dir_tips: Array = ["正面", "左侧", "背面", "右侧"]
-	for i in range(4):
-		var dir_btn: Button = Button.new()
-		dir_btn.text = dir_labels[i]
-		dir_btn.tooltip_text = dir_tips[i]
-		dir_btn.toggle_mode = true
-		dir_btn.custom_minimum_size = Vector2(56, 40)
-		dir_btn.pressed.connect(_on_direction_pressed.bind(i))
-		dir_row.add_child(dir_btn)
-		_direction_buttons.append(dir_btn)
-	_set_direction(_preview_direction)
+	var preview_svp_container: SubViewportContainer = SubViewportContainer.new()
+	preview_svp_container.position = Vector2(0, 20)
+	preview_svp_container.size = Vector2(300, 480)
+	preview_svp_container.stretch = true
+	preview_container.add_child(preview_svp_container)
+	_preview_subviewport = SubViewport.new()
+	_preview_subviewport.size = Vector2(300, 480)
+	_preview_subviewport.own_world_3d = true
+	preview_svp_container.add_child(_preview_subviewport)
+	var preview_world: Node3D = Node3D.new()
+	_preview_subviewport.add_child(preview_world)
+	_preview_model = CharacterModel.new()
+	preview_world.add_child(_preview_model)
+	var light: DirectionalLight3D = DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-50, 30, 0)
+	light.light_energy = 1.1
+	preview_world.add_child(light)
+	var cam: Camera3D = Camera3D.new()
+	cam.look_at_from_position(Vector3(0, 1.4, 2.4), Vector3(0, 1.0, 0))
+	cam.fov = 45
+	preview_world.add_child(cam)
+	var env: WorldEnvironment = WorldEnvironment.new()
+	var e: Environment = Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.12, 0.13, 0.16)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.8, 0.8, 0.85)
+	e.ambient_light_energy = 0.7
+	env.environment = e
+	preview_world.add_child(env)
+	# 鼠标拖动转向（通用交互：按住左键水平拖）
+	preview_svp_container.gui_input.connect(_on_preview_drag)
+	var drag_hint: Label = Label.new()
+	drag_hint.text = "按住鼠标拖动转向"
+	drag_hint.position = Vector2(80, 510)
+	drag_hint.add_theme_font_size_override("font_size", 13)
+	drag_hint.modulate = Color(0.7, 0.75, 0.85)
+	preview_container.add_child(drag_hint)
 
 	# 右：信息显示
 	var info_panel: VBoxContainer = VBoxContainer.new()
@@ -196,12 +212,12 @@ func _on_character_selected(index: int) -> void:
 		return
 	_selected_index = index
 	var char_data: Dictionary = _characters[index]
-	# 更新预览（重置为正面，避免切换角色时残留上一朝向）
-	_preview_visual.visible = true
-	_set_direction(0)
+	# 更新预览（3D 模型，恢复该角色存档外观）
+	_preview_model.visible = true
+	_preview_model.rotation.y = 0.0
 	var appearance_val: Variant = char_data.get("appearance", {})
 	if appearance_val != null and appearance_val is Dictionary and not (appearance_val as Dictionary).is_empty():
-		_preview_visual.import_appearance(appearance_val as Dictionary)
+		_preview_model.import_2d_appearance(appearance_val as Dictionary)
 	# 更新信息
 	var name_val: Variant = char_data.get("name", "-")
 	_name_label.text = "名称: %s" % (String(name_val) if name_val != null else "-")
@@ -326,27 +342,22 @@ func _do_delete_character(char_id: String) -> void:
 				attr_label.text = "%s: -" % String(ATTR_NAMES.get(attr_key, attr_key))
 		_skill_name_label.text = "-"
 		_skill_desc_label.text = ""
-		_preview_visual.visible = false
+		if _preview_model != null:
+			_preview_model.visible = false
 	_selected_index = -1
 
 func _on_back_pressed() -> void:
 	back_pressed.emit()
 
 # ============================================================
-# Direction Preview（与创建角色页一致）
+# Preview Drag（鼠标拖动转向，通用交互）
 # ============================================================
-func _on_direction_pressed(index: int) -> void:
-	_set_direction(index)
-
-func _set_direction(index: int) -> void:
-	_preview_direction = index
-	match index:
-		1: _preview_visual.set_direction(Vector2(-1, 0))
-		2: _preview_visual.set_direction(Vector2(0, -1))
-		3: _preview_visual.set_direction(Vector2(1, 0))
-		_: _preview_visual.set_direction(Vector2(0, 1))
-	for i in range(_direction_buttons.size()):
-		_direction_buttons[i].button_pressed = (i == index)
+func _on_preview_drag(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_preview_dragging = event.pressed
+	elif event is InputEventMouseMotion and _preview_dragging:
+		_preview_model.rotation.y -= event.relative.x * 0.01
+	_preview_svp_container.accept_event()
 
 # ============================================================
 # Public API

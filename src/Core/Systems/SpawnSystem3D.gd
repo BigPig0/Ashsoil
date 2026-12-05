@@ -1,0 +1,121 @@
+extends Node
+class_name SpawnSystem3D
+## 3D 敌人生成系统（Phase 3，策划 §2.1.4 / ⚡.6 Phase 3）
+##
+## 数据驱动：enemies 类别（当前用 enemy.zombie.normal，其余丧尸待 abilities 迁移）
+## 规则：玩家周围按上限维持敌人数；夜晚生成上限提升（黑暗环境生成率提升，策划 §2.1.4）
+## 范围：出生距离 25~40 m，超出 90 m 回收（不清理玩家身边战斗）
+
+const SPAWN_INTERVAL: float = 3.0
+const DAY_CAP: int = 4
+const NIGHT_CAP: int = 10
+const SPAWN_MIN_DIST: float = 25.0
+const SPAWN_MAX_DIST: float = 40.0
+const DESPAWN_DIST: float = 90.0
+
+const ENEMY_POOL_IDS: Array[String] = [
+	"enemy.zombie.normal", "enemy.zombie.runner", "enemy.zombie.spitter",
+	"enemy.zombie.burster", "enemy.zombie.giant",
+]
+
+var terrain_world: TerrainWorld = null
+var player: Player3D = null
+var time_system: TimeSystem = null
+var combat_system: CombatSystem = null
+var npc_root: Node3D = null
+var nav_region: NavigationRegion3D = null
+
+signal blood_moon_toast
+
+var _timer: float = SPAWN_INTERVAL
+
+func _blood_moon_notify() -> void:
+	blood_moon_toast.emit()
+var _enemy_pool: Array[Dictionary] = []
+var _day_at_last_night: int = -1		## 血月判定：每第 3 天的夜晚触发
+
+
+func _is_blood_moon_night() -> bool:
+	## 血月（§事件框架简化）：每第 3 天的夜晚，丧尸上限 ×2
+	if time_system == null or time_system.is_daytime():
+		return false
+	var day: int = time_system.get_day()
+	return day % 3 == 0
+
+
+func _ready() -> void:
+	_refresh_enemy_pool()
+
+
+func _refresh_enemy_pool() -> void:
+	## 敌人池：enemies 数据驱动（按 spawn.time 过滤昼夜在生成时判断）
+	_enemy_pool.clear()
+	for enemy_id in ENEMY_POOL_IDS:
+		var result = DataRegistry.get_data("enemies", enemy_id)
+		if result is Dictionary and not result.is_empty():
+			_enemy_pool.append(result)
+
+
+func _pick_enemy_data() -> Dictionary:
+	## 按 spawn.time 与当前昼夜过滤（any / night / day），随机取一种
+	var is_day: bool = time_system == null or time_system.is_daytime()
+	var pool: Array[Dictionary] = []
+	for enemy in _enemy_pool:
+		var spawn_time: String = str((enemy.get("spawn", {}) as Dictionary).get("time", "any"))
+		if spawn_time == "any" or (spawn_time == "night" and not is_day) or (spawn_time == "day" and is_day):
+			pool.append(enemy)
+	if pool.is_empty():
+		return {}
+	return pool[randi() % pool.size()]
+
+
+func _process(delta: float) -> void:
+	if terrain_world == null or player == null or _enemy_pool.is_empty():
+		return
+	_timer -= delta
+	if _timer > 0.0:
+		return
+	_timer = SPAWN_INTERVAL
+	_despawn_far()
+	_try_spawn()
+
+
+func _try_spawn() -> void:
+	var cap: int = DAY_CAP if time_system == null or time_system.is_daytime() else NIGHT_CAP
+	if _is_blood_moon_night():
+		cap *= 2
+		if time_system != null and time_system.get_game_hour() > 19.0 and time_system.get_day() != _day_at_last_night:
+			_day_at_last_night = time_system.get_day()
+			EventBus.emit("blood_moon_started", {"day": time_system.get_day()})
+			_blood_moon_notify()
+	var count: int = get_tree().get_nodes_in_group("npc3d").size()
+	if count >= cap:
+		return
+	var enemy_data: Dictionary = _pick_enemy_data()
+	# 夜晚小概率首领（alpha）夜袭
+	if not time_system.is_daytime() and randf() < 0.12:
+		var alpha_result = DataRegistry.get_data("enemies", "enemy.zombie.alpha")
+		if alpha_result is Dictionary and not alpha_result.is_empty():
+			enemy_data = alpha_result
+	if enemy_data.is_empty():
+		return
+	# 玩家周围随机方向生成于地表
+	var angle: float = randf() * TAU
+	var dist: float = randf_range(SPAWN_MIN_DIST, SPAWN_MAX_DIST)
+	var pos: Vector3 = player.global_position + Vector3(cos(angle) * dist, 0, sin(angle) * dist)
+	pos.y = terrain_world.get_height(pos.x, pos.z) + 0.2
+	var npc: NPC3D = NPC3D.new()
+	npc.name = "NPC3D"
+	npc.setup(enemy_data, terrain_world, player)
+	npc.combat_system = combat_system
+	npc.use_navigation()
+	npc_root.add_child(npc)
+	npc.global_position = pos
+	EventBus.emit("enemy_spawned", {"npc_id": npc.npc_id, "position": pos})
+
+
+func _despawn_far() -> void:
+	## 超出回收距离的敌人直接释放（远距敌人生成上限由生成频率自然控制）
+	for npc in get_tree().get_nodes_in_group("npc3d"):
+		if npc is NPC3D and npc.global_position.distance_to(player.global_position) > DESPAWN_DIST:
+			npc.queue_free()

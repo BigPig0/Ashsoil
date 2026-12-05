@@ -1,0 +1,46 @@
+extends StaticBody3D
+class_name ItemPickup
+## 地面掉落物（Phase 5 后期，策划 §2.12 死亡掉落）：低模方块 + 名字标签，点击拾取入包
+
+var item_data: Dictionary = {}
+
+var _label: Label3D = null
+var _mesh: MeshInstance3D = null
+
+
+func setup(item: Dictionary) -> void:
+	item_data = item
+
+
+func _ready() -> void:
+	add_to_group("item_pickups")
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = Color(0.85, 0.75, 0.4)
+	mat.roughness = 0.8
+	_mesh = MeshInstance3D.new()
+	var box: BoxMesh = BoxMesh.new()
+	box.size = Vector3(0.32, 0.32, 0.32)
+	_mesh.mesh = box
+	_mesh.position = Vector3(0, 0.25, 0)
+	_mesh.material_override = mat
+	add_child(_mesh)
+	var col: CollisionShape3D = CollisionShape3D.new()
+	var shape: BoxShape3D = BoxShape3D.new()
+	shape.size = Vector3(0.5, 0.6, 0.5)
+	col.shape = shape
+	col.position = Vector3(0, 0.3, 0)
+	add_child(col)
+	_label = Label3D.new()
+	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_label.font_size = 18
+	_label.outline_size = 5
+	_label.position = Vector3(0, 0.75, 0)
+	_label.text = "%s ×%d" % [str(item_data.get("name", "?")), int(item_data.get("quantity", 1))]
+	add_child(_label)
+
+
+func _process(delta: float) -> void:
+	# 上下浮动 + 自旋（拾取目标显眼）
+	if _mesh != null:
+		_mesh.rotation.y += delta * 1.5
+		_mesh.position.y = 0.25 + sin(Time.get_ticks_msec() / 1000.0 * 2.0) * 0.05

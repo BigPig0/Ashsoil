@@ -1,0 +1,129 @@
+extends Node
+## 临时校验脚本（用后删除）：异能施法——火球 AoE/治愈/护盾减伤/冷却能量门禁
+
+var _main: Main3D = null
+var _fails: int = 0
+
+
+func _check(name: String, ok: bool, detail: String = "") -> void:
+	if ok:
+		print("PASS  %s %s" % [name, detail])
+	else:
+		_fails += 1
+		print("FAIL  %s %s" % [name, detail])
+
+
+func _ready() -> void:
+	EventBus.subscribe("mods_loaded", _on_mods_loaded)
+
+
+func _on_mods_loaded(_data = null) -> void:
+	_main = Main3D.new()
+	add_child(_main)
+	for i in 10:
+		await get_tree().process_frame
+	_run_checks()
+
+
+func _run_checks() -> void:
+	var player: Player3D = _main.player
+	var world: TerrainWorld = _main.terrain_world
+
+	# ① 起始技能在快捷栏 0（火球）
+	print("DBG skills_count=", DataRegistry.get_count("skills"), " abilities_count=", DataRegistry.get_count("abilities"), " cats=", DataRegistry.get_categories())
+	var fb_data = _main._get_skill_data("ability.fire.fireball")
+	print("DBG fb_data=", fb_data)
+	var fireball: Dictionary = player.get_hotbar_selected_item()
+	_check("fireball in hotbar slot 0", player.is_active_skill_item(fireball), str(fireball.get("id")))
+
+	# ② 火球 AoE：3m 外自爆者（25HP），点击其位置 → 弹射命中爆炸带走
+	var data_result = DataRegistry.get_data("enemies", "enemy.zombie.burster")
+	var npc_a: NPC3D = NPC3D.new()
+	add_child(npc_a)
+	npc_a.setup(data_result if data_result is Dictionary else {}, world, player)
+	npc_a.combat_system = _main.combat_system
+	var target_pos: Vector3 = player.global_position + Vector3(4, 0, 0)
+	target_pos.y = world.get_height(target_pos.x, target_pos.z)
+	npc_a.global_position = target_pos
+	# 把自爆者钉在原地（避免它自爆/近战干扰断言）
+	npc_a.state = NPC3D.AIState.IDLE
+	npc_a.aggro_range = 0.1
+	await get_tree().physics_frame
+	var cast_ok: bool = player.cast_skill_at(fireball, target_pos, npc_a)
+	_check("cast fireball accepted", cast_ok, "energy=%.0f" % player.energy)
+	_check("energy consumed", player.energy == Player3D.ENERGY_MAX - float(fireball.get("energy_cost", 15)), "%.0f" % player.energy)
+	var second: bool = player.cast_skill_at(fireball, target_pos)
+	_check("cooldown gates recast", not second, "")
+	var proj_dbg: Array = []
+	for i in 60:
+		await get_tree().physics_frame
+		if i % 20 == 0:
+			var samples: Array = []
+			for node in get_tree().get_nodes_in_group("projectiles3d"):
+				if node is Projectile3D:
+					samples.append([node.global_position, node._direction])
+			proj_dbg.append(samples)
+	print("DBG projectile samples=", proj_dbg)
+	var aoe_hit: bool = false
+	for i in 240:
+		await get_tree().physics_frame
+		if not is_instance_valid(npc_a) or npc_a.hp < npc_a.max_hp:
+			aoe_hit = true
+			break
+	_check("fireball aoe damages npc", aoe_hit, "npc_hp=%.0f/%.0f" % [(npc_a.hp if is_instance_valid(npc_a) else 0.0), (npc_a.max_hp if is_instance_valid(npc_a) else 0.0)])
+
+	# ④ 治愈之光：扣血后施放回复 30%
+	player.hp = 40.0
+	var heal: Dictionary = _main._get_skill_data("ability.healing.healing_light")
+	var heal_ok: bool = player.cast_skill_at(heal, player.global_position)
+	_check("heal restores 30%", heal_ok and player.hp >= 65.0, "hp=%.0f" % player.hp)
+
+	# ⑤ 护甲增益：钢铁皮肤 → 受伤减半
+	var iron: Dictionary = _main._get_skill_data("ability.body.iron_skin")
+	player.energy = Player3D.ENERGY_MAX
+	var iron_ok: bool = player.cast_skill_at(iron, player.global_position)
+	var hp_shielded: float = player.hp
+	player.take_damage(20.0)
+	var lost: float = hp_shielded - player.hp
+	_check("shield halves damage", iron_ok and is_equal_approx(lost, 10.0), "lost=%.0f" % lost)
+
+	# ⑥ 能量不足拒绝
+	player.energy = 5.0
+	var poor_cast: bool = player.cast_skill_at(_main._get_skill_data("ability.fire.fireball"), player.global_position + Vector3(2, 0, 0))
+	_check("insufficient energy rejected", not poor_cast, "energy=%.0f" % player.energy)
+
+	# ⑦ 专属原型：雷击（落雷打击单体）/ 冰锥（锥体弹）
+	var lightning: Dictionary = _main._get_skill_data("ability.lightning.lightning_strike")
+	var ice: Dictionary = _main._get_skill_data("ability.ice.ice_spike")
+	var npc_b: NPC3D = NPC3D.new()
+	add_child(npc_b)
+	npc_b.setup(DataRegistry.get_data("enemies", "enemy.zombie.normal"), world, player)
+	npc_b.combat_system = _main.combat_system
+	var pos_b: Vector3 = player.global_position + Vector3(3, 0, 2)
+	pos_b.y = world.get_height(pos_b.x, pos_b.z)
+	npc_b.global_position = pos_b
+	npc_b.aggro_range = 0.1
+	var npc_b_hp_before: float = npc_b.hp
+	player.energy = Player3D.ENERGY_MAX
+	player.cast_skill_at(lightning, pos_b, npc_b)
+	_check("lightning strike damages target", npc_b.hp < npc_b_hp_before, "%.0f→%.0f" % [npc_b_hp_before, npc_b.hp])
+	await get_tree().process_frame
+	player.energy = Player3D.ENERGY_MAX
+	var ice_before: float = npc_b.hp
+	player.cast_skill_at(ice, pos_b, npc_b)
+	_check("ice spike projectile fired", player._skill_cooldowns.get("ability.ice.ice_spike", 0.0) > 0.0, "")
+	var ice_hit: bool = false
+	var proj_trace: Array = []
+	for i in 180:
+		await get_tree().physics_frame
+		for node in get_tree().get_nodes_in_group("projectiles3d"):
+			if node is Projectile3D:
+				proj_trace.append([node.global_position, node.point_target])
+		if npc_b.hp < ice_before:
+			ice_hit = true
+			break
+	print("DBG ice trace=", proj_trace)
+	_check("ice spike projectile hits", ice_hit, "%.0f→%.0f" % [ice_before, npc_b.hp])
+
+	print("RESULT: %s (%d fails)" % ["ALL PASS" if _fails == 0 else "HAS FAILS", _fails])
+	get_tree().quit(0 if _fails == 0 else 1)

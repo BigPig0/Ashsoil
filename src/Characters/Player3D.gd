@@ -1,0 +1,1078 @@
+extends CharacterBody3D
+class_name Player3D
+## 第三人称点击移动玩家控制器（策划 ⚡.2 / ⚡.4 / §2.9.1 V4.0 键位）
+##
+## 移动：鼠标点击地面 → move_to() 自动走向目标点（与原 2D 操作一致，非 WASD）
+## 视角：方向键环绕旋转相机（左右 yaw / 上下 pitch）；鼠标不锁定，始终用于 UI 点击
+## 视角切换：V 键仅切换相机位置（第三人称环绕 ↔ 第一人称眼位），操作方式不变
+## 跳跃：空格（点击移动途中可跳）；角色面向移动方向平滑转身
+
+const WALK_SPEED: float = 4.3
+const GRAVITY: float = 20.0
+const JUMP_VELOCITY: float = 7.0		# g=20 → 跳高 ≈1.22 m（策划 ⚡.4）
+const ARRIVE_DISTANCE: float = 0.25		# 攻击/采集接近判定距离
+const TURN_SPEED: float = 10.0			# 转身速度（rad/s，指数平滑）
+## 相机（策划 ⚡.2 V4.0：固定俯视 + 死区滚动 + 方向键微调 + Home 复位；数值可经调试面板调整并存入配置文件）
+var cam_distance: float = 9.0				## 相机距离（m），调试面板可调
+var cam_base_pitch: float = -0.7854			## 俯视基准角（rotation.x，-π/4 = 45° 俯视）
+var cam_pitch_limit: float = 0.2618			## ↑↓ 微调限位（±15°）
+const CAM_YAW_SPEED: float = 2.2			## 方向键 yaw 速度（rad/s）
+const CAM_PITCH_SPEED: float = 1.2			## 方向键俯仰速度（rad/s）
+const CAM_DEADZONE_TOP: float = 0.20		## 死区：屏幕上缘 20%（角色保持 20%~80% 高度带）
+const CAM_DEADZONE_BOTTOM: float = 0.20	## 死区：屏幕下缘 20%
+const CAM_DEADZONE_LEFT: float = 0.30	## 死区：屏幕左右各 30%
+var _cam_yaw: float = 0.0
+var _cam_pitch: float = -0.7854			# 初始为基准 45°（_ready 读配置后覆盖）
+const BODY_HEIGHT: float = 1.8
+const EYE_HEIGHT: float = 1.62
+
+signal view_mode_changed(is_first_person: bool)
+signal hp_changed(hp: float, max_hp: float)
+signal died
+signal inventory_changed
+
+## 战斗（Phase 3）：点击敌人 → 走近自动近战攻击
+const ATTACK_RANGE: float = 2.1
+const ATTACK_COOLDOWN: float = 0.8
+const FIST_DAMAGE: float = 5.0
+const PLAYER_MAX_HP: float = 100.0
+
+var is_first_person: bool = false
+var input_enabled: bool = true
+var hp: float = PLAYER_MAX_HP
+
+var _cam_pivot: Node3D = null
+var _camera: Camera3D = null
+var _cam_anchor: Vector3 = Vector3.ZERO		## 相机死区锚点（地图滚动位置）
+var _cam_anchor_ready: bool = false
+var _move_target: Vector3 = Vector3.ZERO
+var _has_move_target: bool = false
+var _model: CharacterModel = null
+var _attack_target: Node3D = null
+var _attack_timer: float = 0.0
+var _flash_timer: float = 0.0
+var _body_material: StandardMaterial3D = null
+var combat_system: CombatSystem = null		## 战斗系统（Main3D 注入，走 entity_damaged MOD 钩子）
+
+## 导航（Phase 5 后期）：NavMesh 可用时绕障寻路，否则直线 + 地形滑行兜底
+var _nav_agent: NavigationAgent3D = null
+var terrain_ref: TerrainWorld = null
+var environment_temperature: float = 20.0	## 环境温度（Main3D 每帧注入，§2.5 效果）
+
+## 完整背包（Phase 5 后期：从 2D Character.gd 物品语义移植的纯数据层，100 格 + 快捷栏）
+var inv: InventoryData = InventoryData.new()
+
+## 异能施法（Phase 5 后期迁移）：能量池 + 技能冷却 + 增益计时
+var energy: float = 100.0
+const ENERGY_MAX: float = 100.0
+const ENERGY_REGEN: float = 6.0
+var _skill_cooldowns: Dictionary = {}		## skill_id → 剩余冷却
+var _shield_timer: float = 0.0
+var _speed_buff_timer: float = 0.0
+
+## 属性（§2.11 创建界面 B2 随机生成，V4.0 移植接入）
+var attributes: Dictionary = {"strength": 10, "agility": 10, "speed": 10, "defense": 10, "intelligence": 10, "ability": 10, "charisma": 10, "luck": 10}
+
+## 天赋（§2.18.12 被动天赋移植：attr_boosts/stat_bonus 加成）
+var talents: Array = []
+var max_hp: float = PLAYER_MAX_HP
+var player_armor: float = 0.0
+
+## 装备六槽（§2.19 移植：head/body_top/body_bottom/shoes/left_hand/right_hand → 物品字典）
+var equipment: Dictionary = {}
+
+## 状态条（§2.11 移植：饱食/饥渴/体力）
+var hunger: float = 100.0
+var thirst: float = 100.0
+var stamina: float = 100.0
+
+## 复活点（§2.12：复活点建筑可设置；默认出生点）
+var respawn_point: Vector3 = Vector3.ZERO
+
+signal equipment_changed
+signal status_changed
+
+signal talents_changed
+
+signal notify_toast(text: String)
+signal tool_broken(tool_name: String)
+
+signal energy_changed(current: float, max_value: float)
+signal hotbar_changed(slot: int)
+
+
+func _ready() -> void:
+	_build_collision()
+	_build_camera_rig()
+	_build_body_mesh()
+	# 玩家与敌人（layer 2）碰撞，与地形（layer 1）碰撞
+	collision_layer = 1
+	collision_mask = 3
+
+
+func setup(_world: Node3D) -> void:
+	pass	# 预留：地形世界绑定（出生点由 Main3D 直接摆放）
+
+
+func _build_collision() -> void:
+	var shape: CapsuleShape3D = CapsuleShape3D.new()
+	shape.radius = 0.3
+	shape.height = BODY_HEIGHT
+	var col: CollisionShape3D = CollisionShape3D.new()
+	col.shape = shape
+	col.position = Vector3(0, BODY_HEIGHT * 0.5, 0)
+	add_child(col)
+
+
+func _build_camera_rig() -> void:
+	## 相机枢轴 top_level：挂死区锚点（地图滚动位置），视角仅由方向键主动改变（策划 ⚡.2）
+	_cam_pivot = Node3D.new()
+	_cam_pivot.name = "CamPivot"
+	_cam_pivot.position = Vector3(0, 1.5, 0)
+	add_child(_cam_pivot)
+	_cam_pivot.top_level = true
+	_camera = Camera3D.new()
+	_camera.name = "Camera"
+	_camera.fov = 55.0
+	_camera.near = 0.1
+	_camera.current = true
+	_cam_pivot.add_child(_camera)
+	_apply_camera_mode()
+
+
+func _update_camera_rig() -> void:
+	## 死区滚动：锚点默认不动；玩家在屏幕上越过死区边缘时锚点跟随；第一人称直接跟随
+	## 先应用枢轴变换，保证死区换算使用本帧相机位置（避免重锚定帧用旧相机产生跳变）
+	if _cam_pivot == null:
+		return
+	if not _cam_anchor_ready:
+		_cam_anchor = global_position
+		_cam_anchor_ready = true
+	if is_first_person or _camera == null:
+		_cam_anchor = global_position
+	_cam_pivot.global_position = _cam_anchor + Vector3(0, 1.5, 0)
+	_cam_pivot.rotation = Vector3(_cam_pitch, _cam_yaw, 0.0)
+	if is_first_person or _camera == null:
+		return
+	_apply_camera_deadzone()
+	_cam_pivot.global_position = _cam_anchor + Vector3(0, 1.5, 0)
+	_cam_pivot.rotation = Vector3(_cam_pitch, _cam_yaw, 0.0)
+
+
+func _apply_camera_deadzone() -> void:
+	## 2D 式死区滚动（屏幕比例定义边界，透视正确）：
+	## 用屏幕采样线与地面求交得到"内窗"世界边界——角色保持在屏幕高度 20%~80%、宽度 30%~70% 的带内
+	## 越界量直接推锚点（一步收敛，无震荡）
+	var ground_y: float = global_position.y
+	var vp_size: Vector2 = get_viewport().get_visible_rect().size
+	# 屏幕采样线 → 地面交点（水平线定前后界，垂直线定左右界）
+	var far_hit: Vector3 = _ground_hit_at_screen(Vector2(vp_size.x * 0.5, vp_size.y * CAM_DEADZONE_TOP))
+	var near_hit: Vector3 = _ground_hit_at_screen(Vector2(vp_size.x * 0.5, vp_size.y * (1.0 - CAM_DEADZONE_BOTTOM)))
+	var left_hit: Vector3 = _ground_hit_at_screen(Vector2(vp_size.x * CAM_DEADZONE_LEFT, vp_size.y * 0.5))
+	var right_hit: Vector3 = _ground_hit_at_screen(Vector2(vp_size.x * (1.0 - CAM_DEADZONE_LEFT), vp_size.y * 0.5))
+	if far_hit == Vector3.INF or near_hit == Vector3.INF or left_hit == Vector3.INF or right_hit == Vector3.INF:
+		return
+	# 相机 yaw 决定前后/左右的世界轴投影（yaw 旋转下沿视线平面采样即得正确轴界）
+	var forward: Vector3 = -_camera.global_transform.basis.z
+	forward.y = 0.0
+	forward = forward.normalized() if forward.length() > 0.01 else Vector3.BACK
+	var right_axis: Vector3 = _camera.global_transform.basis.x
+	right_axis.y = 0.0
+	right_axis = right_axis.normalized() if right_axis.length() > 0.01 else Vector3.RIGHT
+	# 前后界：沿 forward 投影
+	var far_dist: float = (far_hit - global_position).dot(forward)
+	var near_dist: float = (near_hit - global_position).dot(forward)
+	var left_dist: float = (left_hit - global_position).dot(right_axis)
+	var right_dist: float = (right_hit - global_position).dot(right_axis)
+	# 玩家相对锚点在同一轴向的投影 → 越界量 → 锚点位移
+	var player_offset: Vector3 = global_position - _cam_anchor
+	var player_fwd: float = player_offset.dot(forward)
+	var player_right: float = player_offset.dot(right_axis)
+	var excess_fwd: float = player_fwd - clampf(player_fwd, minf(far_dist, near_dist), maxf(far_dist, near_dist))
+	var excess_right: float = player_right - clampf(player_right, minf(left_dist, right_dist), maxf(left_dist, right_dist))
+	if excess_fwd == 0.0 and excess_right == 0.0:
+		return
+	_cam_anchor += forward * excess_fwd + right_axis * excess_right
+
+
+func _ground_hit_at_screen(screen_pos: Vector2) -> Vector3:
+	## 屏幕点射线与玩家所在地面高度求交；失败返回 INF
+	var ground_y: float = global_position.y
+	var ray_origin: Vector3 = _camera.project_ray_origin(screen_pos)
+	var ray_dir: Vector3 = _camera.project_ray_normal(screen_pos)
+	if absf(ray_dir.y) < 0.05:
+		return Vector3.INF
+	var t: float = (ground_y - ray_origin.y) / ray_dir.y
+	if t <= 0.0:
+		return Vector3.INF
+	return ray_origin + ray_dir * t
+
+
+func reset_view() -> void:
+	## Home 一键复位：yaw 归零、俯角回 45°（策划 ⚡.2）
+	_cam_yaw = 0.0
+	_cam_pitch = cam_base_pitch
+	_update_camera_rig()
+
+
+func get_camera() -> Camera3D:
+	return _camera
+
+
+func _build_body_mesh() -> void:
+	## §2.19 V4.0：模块化 Low-Poly 角色模型（部件组合 + 染色，程序化动画）
+	_model = CharacterModel.new()
+	_model.name = "CharacterModel"
+	add_child(_model)
+	_apply_camera_mode()
+
+
+func get_model() -> CharacterModel:
+	return _model
+
+
+func set_appearance(data: Dictionary) -> void:
+	## 设置外观（§2.19 schema，创建界面/存档恢复调用）
+	if _model != null:
+		_model.set_appearance_all(data)
+
+
+func get_appearance_snapshot() -> Dictionary:
+	## 外观快照（存档）：颜色转数组，JSON 友好
+	if _model == null:
+		return {}
+	return _model.get_appearance_snapshot()
+
+
+func restore_appearance(data: Dictionary) -> void:
+	if _model != null:
+		_model.restore_appearance(data)
+
+
+func import_2d_appearance(data: Dictionary) -> void:
+	## 2D 格式外观导入（#RRGGBB 颜色字符串），创建界面/旧存档共用
+	if _model != null:
+		_model.import_2d_appearance(data)
+
+
+func _apply_camera_mode() -> void:
+	## 第三人称：相机在枢轴后方 CAM_DIST、显示身体；第一人称：相机移到眼位、隐藏身体
+	if _camera == null:
+		return
+	if is_first_person:
+		_camera.position = Vector3(0, EYE_HEIGHT - 1.5, 0.0)
+		if _model != null:
+			_model.visible = false
+	else:
+		_camera.position = Vector3(0, 0.6, cam_distance)
+		if _model != null:
+			_model.visible = true
+
+
+# ---------- 点击移动 ----------
+
+func move_to(world_pos: Vector3) -> void:
+	## 设置移动目标（鼠标点击地面驱动）；y 取地面查询由 Main3D 命中点提供
+	_move_target = Vector3(world_pos.x, world_pos.y, world_pos.z)
+	_has_move_target = true
+
+
+func cancel_move() -> void:
+	_has_move_target = false
+
+
+func has_move_target() -> bool:
+	return _has_move_target
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not input_enabled:
+		return
+	## V 切换相机位置（第三人称 ↔ 第一人称，操作方式不变，策划 ⚡.2）
+	if event.is_action_pressed("toggle_view"):
+		is_first_person = not is_first_person
+		_apply_camera_mode()
+		view_mode_changed.emit(is_first_person)
+	elif event.is_action_pressed("reset_view"):
+		## Home 一键复位视角（策划 ⚡.2）
+		reset_view()
+	# 快捷栏选择（数字键 1~0，策划 §2.9.1）
+	for n in 10:
+		if event.is_action_pressed("hotbar_%d" % n):
+			inv.hotbar_index = (n + 9) % 10
+			hotbar_changed.emit(inv.hotbar_index)
+
+
+func _process(delta: float) -> void:
+	_update_camera_rig()
+	## 方向键旋转相机（环绕角色，鼠标不锁定；移动/转身不影响视角）
+	if not input_enabled:
+		return
+	var yaw_input: float = Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left")
+	var pitch_input: float = Input.get_action_strength("ui_up") - Input.get_action_strength("ui_down")
+	_cam_yaw -= yaw_input * CAM_YAW_SPEED * delta
+	_cam_pitch = clampf(_cam_pitch + pitch_input * CAM_PITCH_SPEED * delta, cam_base_pitch - cam_pitch_limit, cam_base_pitch + cam_pitch_limit)
+	_update_camera_rig()
+
+
+func _physics_process(delta: float) -> void:
+	_update_camera_rig()
+	if not is_on_floor():
+		velocity.y -= GRAVITY * delta
+	elif input_enabled and Input.is_action_just_pressed("jump") and can_jump():
+		velocity.y = JUMP_VELOCITY
+		_consume_stamina_jump()
+	_handle_combat(delta)
+	if not _handle_attack_move(delta):
+		_handle_click_move(delta)
+	move_and_slide()
+	# 能量回复 + 冷却 + 增益计时 + 状态条 + 环境温度伤害
+	energy = minf(ENERGY_MAX, energy + ENERGY_REGEN * delta)
+	energy_changed.emit(energy, ENERGY_MAX)
+	for skill_id in _skill_cooldowns.keys():
+		_skill_cooldowns[skill_id] = maxf(float(_skill_cooldowns[skill_id]) - delta, 0.0)
+	_shield_timer = maxf(_shield_timer - delta, 0.0)
+	_speed_buff_timer = maxf(_speed_buff_timer - delta, 0.0)
+	_update_status(delta)
+	_apply_temperature_damage(delta)
+	# 程序化动画（§2.19 V4.0）
+	if _model != null:
+		_model.animate(delta, Vector2(velocity.x, velocity.z).length(), _attack_timer > 0.25 and _attack_target != null)
+
+
+func _apply_temperature_damage(delta: float) -> void:
+	## 环境温度（§2.5 移植）：严寒(<0°C)/酷热(>40°C) 缓慢掉血（护甲不减，最低保留 1）
+	if environment_temperature < 0.0 or environment_temperature > 40.0:
+		hp = maxf(1.0, hp - delta * 0.6)
+		hp_changed.emit(hp, max_hp)
+
+
+func take_damage(amount: float, source: Node = null) -> void:
+	## 受击（CombatSystem.deal_damage → entity_damaged MOD 钩子后调用）；护盾减半 + 护甲减伤（≥1）
+	var final_amount: float = amount * (0.5 if _shield_timer > 0.0 else 1.0)
+	final_amount = maxf(1.0, final_amount - player_armor)
+	hp = maxf(0.0, hp - final_amount)
+	if _model != null:
+		_model.play_flash()
+	hp_changed.emit(hp, max_hp)
+	if hp <= 0.0:
+		died.emit()
+
+
+func revive_at(pos: Vector3) -> void:
+	## 复活（Phase 3 简化版：回出生点满血；正式死亡机制 §2.12 于 Phase 4/5 接通）
+	hp = max_hp
+	global_position = pos
+	velocity = Vector3.ZERO
+	_attack_target = null
+	cancel_move()
+	hp_changed.emit(hp, max_hp)
+
+
+func set_attack_target(target: Node3D) -> void:
+	## 点击敌人/采集物：走向它并自动攻击（点击选中式交互，策划 ⚡.4）
+	_attack_target = target
+	_has_move_target = false
+
+
+func clear_target() -> void:
+	## 点空地：停止攻击/采集目标（WASD 接管移动）
+	_attack_target = null
+	_has_move_target = false
+
+
+func _handle_combat(delta: float) -> void:
+	# 攻击目标失效（死亡/被回收）则清除
+	if _attack_target != null and not is_instance_valid(_attack_target):
+		_attack_target = null
+	elif _attack_target != null and _attack_target.has_method("is_dead") and _attack_target.is_dead():
+		_attack_target = null
+
+
+func _handle_attack_move(delta: float) -> bool:
+	## 有攻击目标时：走近至攻击距离 → 定身自动攻击（面向目标）
+	## 攻击上下文由快捷栏选中工具决定（V4.0 工具系统移植：attack_types/power/durability/弓箭）
+	if _attack_target == null:
+		return false
+	if not input_enabled:
+		return true
+	var to_target: Vector3 = _attack_target.global_position - global_position
+	to_target.y = 0.0
+	var dist: float = to_target.length()
+	if dist > ATTACK_RANGE:
+		var dir: Vector3 = _nav_dir_to(_attack_target.global_position)
+		velocity.x = dir.x * WALK_SPEED
+		velocity.z = dir.z * WALK_SPEED
+		rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), minf(TURN_SPEED * delta, 1.0))
+	else:
+		velocity.x = move_toward(velocity.x, 0, WALK_SPEED * delta * 10.0)
+		velocity.z = move_toward(velocity.z, 0, WALK_SPEED * delta * 10.0)
+		rotation.y = lerp_angle(rotation.y, atan2(-to_target.x, -to_target.z), minf(TURN_SPEED * delta, 1.0))
+		_attack_timer -= delta
+		if _attack_timer <= 0.0:
+			var ctx: Dictionary = _attack_context(_attack_target)
+			if not bool(ctx.get("ok", true)):
+				notify_toast.emit(str(ctx.get("reason", "")))
+				_attack_target = null
+				return true
+			_attack_timer = float(ctx.get("cooldown", ATTACK_COOLDOWN))
+			if _model != null:
+				_model.play_attack()
+			AudioManager.play_sfx("attack")
+			if bool(ctx.get("ranged", false)):
+				_fire_player_arrow(_attack_target, ctx)
+			elif _attack_target is NPC3D:
+				if combat_system != null:
+					combat_system.deal_damage(self, _attack_target, int(ctx.get("damage", FIST_DAMAGE)))
+				else:
+					_attack_target.take_damage(ctx.get("damage", FIST_DAMAGE), self)
+			elif _attack_target is WorldProp:
+				var err: String = (_attack_target as WorldProp).hit_by_tool(ctx.get("attack_types", []), ctx.get("damage", FIST_DAMAGE), self)
+				if err != "":
+					notify_toast.emit(err)
+					_attack_target = null
+					return true
+			_consume_durability()
+	return true
+
+
+func _attack_context(target: Node3D) -> Dictionary:
+	## 攻击上下文：从选中工具取 attack_types 条目（V4.0 移植 §2.7 工具系统）
+	var tool: Dictionary = get_selected_tool()
+	if tool.is_empty():
+		# 空手：只能攻击（attack）
+		if target is WorldProp:
+			return {"ok": false, "reason": "空手无法采集，请装备工具（B 背包查看）", "cooldown": ATTACK_COOLDOWN}
+		return {"ok": true, "attack_types": [{"attack_type": "attack"}], "damage": FIST_DAMAGE, "cooldown": ATTACK_COOLDOWN, "method": "melee"}
+	var entries: Array = tool.get("attack_types", [])
+	var method: String = str(tool.get("attack_method", "melee"))
+	# 目标是生物 → 用 attack 条目；目标是物件 → 物件侧按 attack_types 匹配（此处只取方法与冷却）
+	var entry: Dictionary = {}
+	for e in entries:
+		if str((e as Dictionary).get("attack_type", "")) == "attack":
+			entry = e
+			break
+	var damage: float = float(entry.get("damage", tool.get("damage", 5)))
+	var cooldown: float = float(entry.get("cooldown", 0.8))
+	if cooldown <= 0.0:
+		cooldown = maxf(1.0 / maxf(float(tool.get("attack_speed", 1.0)), 0.1), 0.2)
+	if target is WorldProp:
+		# 远程武器不能采集物件（对齐 2D：采集需近战工具）
+		if method == "arrow":
+			return {"ok": false, "reason": "远程武器无法采集，请切换近战工具", "cooldown": cooldown}
+		return {"ok": true, "attack_types": entries, "damage": damage, "cooldown": cooldown, "method": method}
+	# 生物目标
+	if method == "arrow":
+		# 弓：消耗箭矢，远程弹射
+		if get_item_count("item.arrow") < 1:
+			return {"ok": false, "reason": "需要箭矢（item.arrow）", "cooldown": cooldown}
+		consume_item("item.arrow", 1)
+		return {"ok": true, "ranged": true, "damage": damage, "cooldown": cooldown, "method": method, "tool": tool}
+	return {"ok": true, "attack_types": entries, "damage": damage, "cooldown": cooldown, "method": method}
+
+
+func _fire_player_arrow(target: Node3D, ctx: Dictionary) -> void:
+	## 弓箭射击：projectiles 数据速度/时长（2D 450px/s → 3D ÷16）
+	var tool: Dictionary = ctx.get("tool", {})
+	var proj_data: Dictionary = {}
+	var proj_result = DataRegistry.get_data("projectiles", str(tool.get("projectile", "")))
+	if proj_result is Dictionary:
+		proj_data = proj_result
+	var arrow: Projectile3D = Projectile3D.new()
+	arrow.setup(self, target, float(ctx.get("damage", 8)), float(proj_data.get("speed", 450)) / 16.0, float(proj_data.get("lifetime", 2.0)), Color(1.0, 0.8, 0.0))
+	arrow.mesh_shape = "bolt"
+	arrow.set_combat_system(combat_system)
+	# 出生位置必须在 add_child 之前设置——Projectile3D._ready 依据该位置计算瞄准方向
+	arrow.global_position = global_position + Vector3(0, 1.3, 0)
+	get_parent().add_child(arrow)
+
+
+func _consume_durability() -> void:
+	## 工具耐久（§6）：每次挥击 -1，归零损坏移除（耐久存于物品实例；右手装备优先）
+	var source_slot: Dictionary = get_hotbar_selected_item()
+	var hand: Dictionary = equipment.get("right_hand", {})
+	var use_hand: bool = not hand.is_empty() and str(hand.get("id", "")) == str(get_selected_tool().get("id", ""))
+	var slot: Dictionary = hand if use_hand else source_slot
+	if slot.is_empty():
+		return
+	var item_id: String = str(slot.get("id", ""))
+	if not item_id.begins_with("tool."):
+		return
+	var data_result = DataRegistry.get_data("tools", item_id)
+	if not (data_result is Dictionary):
+		return
+	var tool_data: Dictionary = data_result
+	if not tool_data.has("durability"):
+		return
+	if not slot.has("durability"):
+		slot["durability"] = int(tool_data.get("durability", 100))
+	slot["durability"] = int(slot["durability"]) - 1
+	inventory_changed.emit()
+	if int(slot["durability"]) <= 0:
+		var tool_name: String = str(tool_data.get("name", item_id))
+		if use_hand:
+			equipment["right_hand"] = null
+			equipment.erase("right_hand")
+		else:
+			inv.hotbar[inv.hotbar_index] = null
+		_apply_equipment_visuals()
+		inventory_changed.emit()
+		tool_broken.emit(tool_name)
+
+
+# ---------- 天赋与属性（§2.11 / §2.18.12 移植） ----------
+
+func learn_talent(talent_data: Dictionary) -> bool:
+	## 学习被动天赋：去重 → 记录 → 重算加成
+	var talent_id: String = str(talent_data.get("id", ""))
+	for t in talents:
+		if str((t as Dictionary).get("id", "")) == talent_id:
+			return false
+	talents.append({"id": talent_id, "seed": int(talent_data.get("seed", 0))})
+	_recalc_talent_bonus()
+	talents_changed.emit()
+	return true
+
+
+func grant_starter_talents() -> void:
+	## 开局随机授予天赋（§2.18.12：创建时随机生成；特殊事件获取留作 MOD 注入点）
+	if not talents.is_empty():
+		return
+	var pool: Array = []
+	for t in DataRegistry.get_all("talents"):
+		if t is Dictionary and bool(t.get("starter_eligible", false)):
+			pool.append(t)
+	pool.shuffle()
+	for i in mini(2, pool.size()):
+		learn_talent(pool[i])
+	talents_changed.emit()
+
+
+func has_talent(talent_id: String) -> bool:
+	for t in talents:
+		if str((t as Dictionary).get("id", "")) == talent_id:
+			return true
+	return false
+
+
+func get_talent_stat_bonus() -> Dictionary:
+	## 已装备天赋提供的属性加成（移植 2D Character.get_talent_stat_bonus）：
+	## attr_boost 原型按 attr_boosts 列表；旧版 stat_bonus 字段按 {属性ID: 值} 兼容
+	var total: Dictionary = {"strength": 0, "agility": 0, "speed": 0, "max_health": 0, "armor": 0, "defense": 0, "intelligence": 0, "ability": 0, "charisma": 0, "luck": 0}
+	for t in talents:
+		var data_v = DataRegistry.get_talent(str((t as Dictionary).get("id", "")))
+		if not (data_v is Dictionary):
+			continue
+		var data: Dictionary = data_v
+		var origin: String = str(data.get("origin", ""))
+		if origin == "attr_boost":
+			for boost in data.get("attr_boosts", []):
+				var attr: String = str((boost as Dictionary).get("attr", ""))
+				if total.has(attr):
+					total[attr] = int(total[attr]) + int((boost as Dictionary).get("value", 0))
+		elif data.has("stat_bonus") and (data["stat_bonus"] is Dictionary):
+			for attr in (data["stat_bonus"] as Dictionary).keys():
+				if total.has(attr):
+					total[attr] = int(total[attr]) + int((data["stat_bonus"] as Dictionary)[attr])
+	return total
+
+
+func _recalc_talent_bonus() -> void:
+	## 重算天赋派生：生命上限（护甲由 _recalc_equipment 统一汇总）
+	var bonus: Dictionary = get_talent_stat_bonus()
+	var old_max: float = max_hp
+	max_hp = PLAYER_MAX_HP + float(int(bonus.get("max_health", 0)))
+	for attr in ["strength", "agility", "speed"]:
+		attributes[attr] = int(attributes.get(attr, 10))
+	if max_hp != old_max:
+		hp = clampf(hp, 0.0, max_hp)
+		hp_changed.emit(hp, max_hp)
+
+
+func get_display_attribute(attr: String) -> int:
+	## 显示用属性值 = 基础 + 天赋加成
+	var bonus: Dictionary = get_talent_stat_bonus()
+	return int(attributes.get(attr, 10)) + int(bonus.get(attr, 0))
+
+
+func get_save_snapshot() -> Dictionary:
+	return inv.get_save_snapshot()
+
+
+# ---------- 装备六槽（§2.19 移植） ----------
+
+## 物品 type → 装备槽位映射
+const EQUIP_SLOT_MAP: Dictionary = {
+	"helmet": "head", "equipment": "body_top", "chest": "body_top",
+	"legs": "body_bottom", "pants": "body_bottom", "boots": "shoes", "shoes": "shoes",
+	"sword": "right_hand", "axe": "right_hand", "pickaxe": "right_hand", "bow": "right_hand",
+	"shield": "left_hand",
+}
+
+func _slot_for_item(item: Dictionary) -> String:
+	var item_type: String = str(item.get("type", ""))
+	if EQUIP_SLOT_MAP.has(item_type):
+		return str(EQUIP_SLOT_MAP[item_type])
+	# 武器类目：category tool/weapon 且 id 前缀 tool. → 右手
+	if str(item.get("id", "")).begins_with("tool."):
+		return "right_hand"
+	return ""
+
+
+func equip_item(item: Dictionary) -> bool:
+	## 装备：按 type 定槽，原装备回背包；武器装备后成为攻击上下文
+	var slot: String = _slot_for_item(item)
+	if slot == "":
+		return false
+	if not inv.consume_item(str(item.get("id", "")), 1):
+		return false
+	var previous: Dictionary = equipment.get(slot, {})
+	equipment[slot] = item.duplicate(true)
+	if not previous.is_empty():
+		add_item(str(previous.get("id", "")), 1)
+	_recalc_equipment()
+	_apply_equipment_visuals()
+	equipment_changed.emit()
+	return true
+
+
+func unequip_slot(slot: String) -> bool:
+	var item: Dictionary = equipment.get(slot, {})
+	if item.is_empty():
+		return false
+	# 卸下武器时先清攻击上下文引用
+	inv.store_item(item, 1)
+	equipment[slot] = null
+	equipment.erase(slot)
+	_recalc_equipment()
+	_apply_equipment_visuals()
+	equipment_changed.emit()
+	return true
+
+
+func _recalc_equipment() -> void:
+	## 装备加成：护甲 = 天赋护甲 + 装备护甲累加
+	var bonus: Dictionary = get_talent_stat_bonus()
+	var equip_armor: float = 0.0
+	for slot in equipment.keys():
+		var item: Dictionary = equipment[slot]
+		if not item.is_empty():
+			equip_armor += float(item.get("armor", 0))
+	player_armor = float(int(bonus.get("armor", 0))) + equip_armor
+
+
+func _apply_equipment_visuals() -> void:
+	## 装备外观：胸甲/腿甲/鞋/盔染色到模型对应部件（Low-Poly 染色方案）
+	if _model == null:
+		return
+	var appearance_delta: Dictionary = {}
+	var chest: Dictionary = equipment.get("body_top", {})
+	if not chest.is_empty():
+		var c: Array = chest.get("color", [])
+		if c.size() == 3:
+			appearance_delta["upper_color"] = Color(c[0], c[1], c[2])
+	var legs: Dictionary = equipment.get("body_bottom", {})
+	if not legs.is_empty():
+		var c: Array = legs.get("color", [])
+		if c.size() == 3:
+			appearance_delta["lower_color"] = Color(c[0], c[1], c[2])
+	var boots: Dictionary = equipment.get("shoes", {})
+	if not boots.is_empty():
+		var c: Array = boots.get("color", [])
+		if c.size() == 3:
+			appearance_delta["shoe_color"] = Color(c[0], c[1], c[2])
+	if not appearance_delta.is_empty():
+		_model.set_appearance_all(appearance_delta)
+
+
+func get_equipment_snapshot() -> Dictionary:
+	var out: Dictionary = {}
+	for slot in equipment.keys():
+		out[slot] = equipment[slot]
+	return out
+
+
+func restore_equipment(data: Dictionary) -> void:
+	equipment = data.duplicate(true)
+	_recalc_equipment()
+	_apply_equipment_visuals()
+	equipment_changed.emit()
+
+
+# ---------- 状态条（§2.11 移植：饱食/饥渴/体力） ----------
+
+func _update_status(delta: float) -> void:
+	## 状态衰减：饱食 -0.5/分 / 饥渴 -0.8/分（现实时间）；归零 → 缓慢掉血
+	var before: Vector3 = Vector3(hunger, thirst, stamina)
+	hunger = maxf(0.0, hunger - delta * (0.5 / 60.0))
+	thirst = maxf(0.0, thirst - delta * (0.8 / 60.0))
+	stamina = minf(100.0, stamina + delta * 12.0)		# 体力快速回复
+	if hunger <= 0.0 or thirst <= 0.0:
+		hp = maxf(1.0, hp - delta * 0.8)		# 饿/渴不掉到死（保留 1 HP，死亡交由战斗）
+		hp_changed.emit(hp, max_hp)
+	if before != Vector3(hunger, thirst, stamina) or randf() < 0.01:
+		status_changed.emit()
+
+
+func consume_food(item: Dictionary) -> void:
+	## 食用：饱食 +30 / 饥渴 +15 / 回血 5
+	hunger = minf(100.0, hunger + 30.0)
+	thirst = minf(100.0, thirst + 15.0)
+	hp = minf(max_hp, hp + 5.0)
+	hp_changed.emit(hp, max_hp)
+	status_changed.emit()
+	var food_name: String = str(item.get("name", "食物"))
+	notify_toast.emit("食用了 %s（饱食+30 饥渴+15）" % food_name)
+
+
+func can_jump() -> bool:
+	return stamina >= 10.0
+
+
+func _consume_stamina_jump() -> void:
+	stamina = maxf(0.0, stamina - 10.0)
+	status_changed.emit()
+
+
+func get_combat_system() -> CombatSystem:
+	return combat_system
+
+
+func set_combat_system(system: CombatSystem) -> void:
+	combat_system = system
+
+
+# ---------- 背包（InventoryData 数据层 + 便捷接口） ----------
+
+func add_item(item_id: String, count: int = 1) -> void:
+	## 按 items/tools 数据构建物品字典入包（堆叠语义在 InventoryData）
+	var item = DataRegistry.get_item(item_id)
+	if not (item is Dictionary) or item.is_empty():
+		var tool_result = DataRegistry.get_data("tools", item_id)
+		item = tool_result if tool_result is Dictionary else {}
+	if not (item is Dictionary) or item.is_empty():
+		item = {}
+	item = item.duplicate(true)
+	if str(item.get("id", "")) != item_id:
+		item["id"] = item_id
+	if str(item.get("name", "")) == "":
+		item["name"] = item_id
+	inv.store_item(item, count)
+
+
+func get_selected_tool() -> Dictionary:
+	## 攻击上下文工具来源：右手装备武器优先，其次快捷栏选中工具（§2.19 六槽）
+	var hand: Dictionary = equipment.get("right_hand", {})
+	if not hand.is_empty():
+		var hand_result = DataRegistry.get_data("tools", str(hand.get("id", "")))
+		if hand_result is Dictionary and not (hand_result as Dictionary).is_empty():
+			return hand_result
+		return hand
+	var slot: Dictionary = get_hotbar_selected_item()
+	if slot.is_empty():
+		return {}
+	var item_id: String = str(slot.get("id", ""))
+	if not item_id.begins_with("tool."):
+		return {}
+	var data_result = DataRegistry.get_data("tools", item_id)
+	return data_result if data_result is Dictionary else {}
+
+
+func get_selected_tool_slot() -> Dictionary:
+	return get_hotbar_selected_item()
+
+
+func consume_item(item_id: String, count: int = 1) -> bool:
+	return inv.consume_item(item_id, count)
+
+
+func get_item_count(item_id: String) -> int:
+	return inv.count_item(item_id)
+
+
+func has_materials(costs: Array) -> bool:
+	for cost in costs:
+		if get_item_count(str(cost.get("id", ""))) < int(cost.get("count", 1)):
+			return false
+	return true
+
+
+func consume_materials(costs: Array) -> bool:
+	if not has_materials(costs):
+		return false
+	for cost in costs:
+		consume_item(str(cost.get("id", "")), int(cost.get("count", 1)))
+	return true
+
+
+func get_hotbar_selected_item() -> Dictionary:
+	## 当前快捷栏选中格物品（攻击/交互动作的物品来源，Phase 5 后期接工具/武器）
+	if inv.hotbar_index < 0 or inv.hotbar_index >= inv.hotbar.size():
+		return {}
+	var slot = inv.hotbar[inv.hotbar_index]
+	return slot if slot is Dictionary else {}
+
+
+func is_active_skill_item(item: Dictionary) -> bool:
+	## 主动技能物品判定（对齐 2D 语义：category=skill 或 ability.* 前缀且 type=active）
+	var category: String = str(item.get("category", ""))
+	if category == "skill":
+		return true
+	return String(item.get("id", "")).begins_with("ability.") and String(item.get("type", "")) == "active"
+
+
+# ---------- 异能施法（Phase 5 后期迁移，effects 数据驱动分发） ----------
+
+func cast_skill_at(skill_item: Dictionary, target_pos: Vector3, target_node: Node3D = null) -> bool:
+	## 施放选中异能：能量/冷却门禁 → 按 effects 分发 → 视觉反馈
+	if not is_active_skill_item(skill_item):
+		return false
+	var skill_id: String = str(skill_item.get("id", ""))
+	var cd: float = float(skill_item.get("base_cooldown", 3.0))
+	var cost: float = float(skill_item.get("energy_cost", 0))
+	if float(_skill_cooldowns.get(skill_id, 0.0)) > 0.0:
+		return false
+	if energy < cost:
+		return false
+	energy -= cost
+	_skill_cooldowns[skill_id] = cd
+	energy_changed.emit(energy, ENERGY_MAX)
+	var damage: float = float(skill_item.get("base_damage", 0)) * (1.0 + randf_range(-0.15, 0.15))		# seed ±15%
+	var effects: Array = skill_item.get("effects", [])
+	if _model != null:
+		_model.play_attack()
+	var dispatched: bool = _dispatch_skill_effects(skill_item, effects, damage, target_pos, target_node)
+	return dispatched
+
+
+func _dispatch_skill_effects(skill_item: Dictionary, effects: Array, damage: float, target_pos: Vector3, target_node: Node3D) -> bool:
+	## effects 原型分发：projectile（有 range 且 aoe≤2 → 弹射物）/ aoe 点爆 / heal / shield / speed / dash
+	var base_range: float = float(skill_item.get("base_range", 0))
+	var aoe: float = float(skill_item.get("aoe", 0))
+	var dmg_type: String = str(skill_item.get("damage_type", "physical"))
+	var skill_color: Color = _skill_color(dmg_type)
+	var animation: String = str(skill_item.get("animation", ""))
+	var dispatched: bool = false
+	for effect in effects:
+		match String(effect):
+			"heal":
+				hp = minf(max_hp, hp + max_hp * 0.3)
+				hp_changed.emit(hp, max_hp)
+				_spawn_skill_ring(global_position, 1.2, Color(0.3, 0.9, 0.4))
+				dispatched = true
+			"armor", "shield":
+				_shield_timer = 8.0
+				_spawn_skill_ring(global_position, 1.4, Color(0.7, 0.5, 0.9))
+				dispatched = true
+			"speed_boost", "haste", "swift":
+				_speed_buff_timer = 6.0
+				_spawn_skill_ring(global_position, 1.2, Color(0.4, 0.9, 0.9))
+				dispatched = true
+			"teleport":
+				_teleport_to(target_pos)
+				dispatched = true
+			_:
+				pass
+	# 伤害型：专属视觉原型（雷击=落雷 / 地刺=尖刺）→ 通用弹射物 → 点爆
+	if damage > 0.0:
+		if animation == "lightning_strike":
+			_instant_strike(target_pos, target_node, damage, skill_color, "bolt")
+			dispatched = true
+		elif animation == "earth_spike":
+			_instant_strike(target_pos, target_node, damage, skill_color, "spike")
+			dispatched = true
+		elif base_range > 0.0:
+			var proj: Projectile3D = Projectile3D.new()
+			proj.point_mode = true
+			proj.point_target = target_pos
+			proj.aoe = aoe
+			proj.mesh_shape = _projectile_shape(animation, dmg_type)
+			proj.setup(self, null, damage, 14.0, maxf(base_range / 14.0 + 0.5, 1.0), skill_color)
+			proj.set_combat_system(combat_system)
+			get_parent().add_child(proj)
+			var origin: Vector3 = global_position + Vector3(0, 1.3, 0)
+			var aim: Vector3 = target_pos + Vector3(0, 0.6, 0) - origin
+			proj.global_position = origin
+			proj._direction = aim.normalized()
+			dispatched = true
+		elif aoe > 0.0:
+			_instant_aoe(target_pos, aoe, damage, skill_color)
+			dispatched = true
+	return dispatched
+
+
+func _projectile_shape(animation: String, damage_type: String) -> String:
+	## 弹体形状原型：冰锥=锥体 / 雷矢=长条 / 其余=球体
+	if animation == "ice_spike" or damage_type == "ice":
+		return "cone"
+	if animation == "lightning_bolt" or damage_type == "lightning":
+		return "bolt"
+	return "sphere"
+
+
+func _instant_strike(target_pos: Vector3, target_node: Node3D, damage: float, skill_color: Color, style: String) -> void:
+	## 落地打击原型：雷击（垂直光柱） / 地刺（尖刺群），单目标或小范围
+	var radius: float = 1.5
+	_spawn_skill_ring(target_pos, radius, skill_color)
+	if style == "bolt":
+		var beam: MeshInstance3D = MeshInstance3D.new()
+		var box: BoxMesh = BoxMesh.new()
+		box.size = Vector3(0.25, 6.0, 0.25)
+		beam.mesh = box
+		beam.position = Vector3(0, 3.0, 0)
+		var mat: StandardMaterial3D = StandardMaterial3D.new()
+		mat.albedo_color = Color(skill_color.r, skill_color.g, skill_color.b, 0.8)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		beam.material_override = mat
+		get_parent().add_child(beam)
+		beam.global_position = Vector3(target_pos.x, target_pos.y, target_pos.z)
+		var tween: Tween = create_tween()
+		tween.tween_property(mat, "albedo_color:a", 0.0, 0.3)
+		tween.tween_callback(beam.queue_free)
+	else:
+		for i in 5:
+			var spike: MeshInstance3D = MeshInstance3D.new()
+			var cone: CylinderMesh = CylinderMesh.new()
+			cone.top_radius = 0.02
+			cone.bottom_radius = 0.3
+			cone.height = 1.2
+			spike.mesh = cone
+			var mat2: StandardMaterial3D = StandardMaterial3D.new()
+			mat2.albedo_color = Color(skill_color.r, skill_color.g, skill_color.b)
+			mat2.roughness = 1.0
+			spike.material_override = mat2
+			get_parent().add_child(spike)
+			var off: Vector3 = Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8))
+			var base_y: float = target_pos.y if terrain_ref == null else terrain_ref.get_height(target_pos.x + off.x, target_pos.z + off.z)
+			spike.global_position = Vector3(target_pos.x + off.x, base_y + 0.6, target_pos.z + off.z)
+			var tween2: Tween = create_tween()
+			tween2.tween_property(spike, "scale", Vector3.ONE, 0.2).from(Vector3.ONE * 0.2)
+			tween2.tween_interval(0.4)
+			tween2.tween_callback(spike.queue_free)
+	# 伤害：点中单体优先，否则小范围
+	var cs: CombatSystem = combat_system
+	if target_node != null and target_node.has_method("take_damage"):
+		if cs != null:
+			cs.deal_damage(self, target_node, int(damage))
+		else:
+			target_node.take_damage(damage, self)
+		return
+	for node in get_tree().get_nodes_in_group("npc3d"):
+		if node is NPC3D and not (node as NPC3D).is_dead():
+			if (node as NPC3D).global_position.distance_to(target_pos) <= radius:
+				if cs != null:
+					cs.deal_damage(self, node, int(damage))
+				elif node.has_method("take_damage"):
+					node.take_damage(damage, self)
+
+
+func _instant_aoe(pos: Vector3, radius: float, damage: float, skill_color: Color) -> void:
+	## 无弹道 AoE（如冰霜新星/地刺）：范围内全部敌人受击
+	_spawn_skill_ring(pos, radius, skill_color)
+	var cs: CombatSystem = combat_system
+	for node in get_tree().get_nodes_in_group("npc3d"):
+		if node is NPC3D and not (node as NPC3D).is_dead():
+			if (node as NPC3D).global_position.distance_to(pos) <= radius:
+				if cs != null:
+					cs.deal_damage(self, node, int(damage))
+				elif node.has_method("take_damage"):
+					node.take_damage(damage, self)
+
+
+func _teleport_to(target_pos: Vector3) -> void:
+	## 瞬移（spatial 系）：限制 8m 内，落点贴地
+	var offset: Vector3 = target_pos - global_position
+	offset.y = 0.0
+	if offset.length() > 8.0:
+		offset = offset.normalized() * 8.0
+	var dest: Vector3 = global_position + offset
+	if terrain_ref != null:
+		dest.y = terrain_ref.get_height(dest.x, dest.z) + 0.2
+	_spawn_skill_ring(global_position, 1.0, Color(0.7, 0.4, 0.9))
+	global_position = dest
+	_spawn_skill_ring(global_position, 1.0, Color(0.7, 0.4, 0.9))
+
+
+func _spawn_skill_ring(pos: Vector3, radius: float, skill_color: Color) -> void:
+	var ring: MeshInstance3D = MeshInstance3D.new()
+	var torus: TorusMesh = TorusMesh.new()
+	torus.inner_radius = radius * 0.85
+	torus.outer_radius = radius
+	ring.mesh = torus
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = Color(skill_color.r, skill_color.g, skill_color.b, 0.7)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring.material_override = mat
+	get_parent().add_child(ring)
+	ring.global_position = Vector3(pos.x, pos.y + 0.1, pos.z)
+	var tween: Tween = create_tween()
+	tween.tween_property(ring, "scale", Vector3.ONE * 1.7, 0.35)
+	tween.parallel().tween_property(mat, "albedo_color:a", 0.0, 0.35)
+	tween.tween_callback(ring.queue_free)
+
+
+func _skill_color(damage_type: String) -> Color:
+	match damage_type:
+		"fire":
+			return Color(1.0, 0.45, 0.1)
+		"ice":
+			return Color(0.4, 0.75, 1.0)
+		"lightning":
+			return Color(0.9, 0.85, 0.25)
+		"poison":
+			return Color(0.4, 0.8, 0.25)
+		_:
+			return Color(0.7, 0.7, 0.8)
+
+
+func terrain_ref_world(world: TerrainWorld) -> void:
+	terrain_ref = world
+
+
+func use_navigation(region: NavigationRegion3D) -> void:
+	## 绑定导航区域（Main3D 烘焙 NavMesh 后启用绕障）
+	if _nav_agent == null:
+		_nav_agent = NavigationAgent3D.new()
+		_nav_agent.path_desired_distance = 0.6
+		_nav_agent.target_desired_distance = 0.6
+		_nav_agent.radius = 0.35
+		add_child(_nav_agent)
+
+
+func _nav_dir_to(target: Vector3) -> Vector3:
+	## 朝 target 的移动方向：NavMesh 可用走路径，否则直线
+	var straight: Vector3 = target - global_position
+	straight.y = 0.0
+	if straight.length() < 0.01:
+		return Vector3.ZERO
+	if _nav_agent == null or not _nav_agent.is_target_reachable():
+		return straight.normalized()
+	_nav_agent.target_position = target
+	if _nav_agent.is_navigation_finished():
+		return straight.normalized()
+	var next: Vector3 = _nav_agent.get_next_path_position()
+	var d: Vector3 = next - global_position
+	d.y = 0.0
+	if d.length() < 0.1:
+		return straight.normalized()
+	return d.normalized()
+
+
+func _handle_click_move(delta: float) -> void:
+	## WASD 平面移动（策划 ⚡.4：按屏幕方向，相机 yaw 基准）+ 跳跃；空输入减速停止
+	var input_dir: Vector2 = Vector2.ZERO
+	if input_enabled:
+		input_dir = Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var flat_velocity: Vector2 = Vector2.ZERO
+	if input_dir != Vector2.ZERO:
+		var speed: float = WALK_SPEED * (1.5 if _speed_buff_timer > 0.0 else 1.0)
+		var move_basis: Basis = Basis(Vector3.UP, _cam_yaw)
+		var direction: Vector3 = (move_basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
+		flat_velocity = Vector2(direction.x, direction.z) * speed
+		# 面向移动方向平滑转身
+		var target_yaw: float = atan2(-direction.x, -direction.z)
+		rotation.y = lerp_angle(rotation.y, target_yaw, minf(TURN_SPEED * delta, 1.0))
+	velocity.x = flat_velocity.x
+	velocity.z = flat_velocity.y

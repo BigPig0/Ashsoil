@@ -325,6 +325,13 @@ func _register_mod_data_file(mod_id: String, category: String, json_path: String
 			if not DataRegistry.register_data(mod_id, String(data.get("id", "")), data, category):
 				var full_id: String = "core:%s" % String(data.get("id", ""))
 				DataRegistry.override_data(mod_id, full_id, data, [])
+		elif data.has("skills"):
+			# 亲和系包裹结构（{"affinity": ..., "skills": [...]}，如 ashsoil.ability）：注册嵌套技能数组
+			for skill in data.get("skills", []):
+				if skill is Dictionary and skill.has("id"):
+					if not DataRegistry.register_data(mod_id, String(skill.get("id", "")), skill, category):
+						var full_id: String = "core:%s" % String(skill.get("id", ""))
+						DataRegistry.override_data(mod_id, full_id, skill, [])
 		else:
 			for value in data.values():
 				if value is Dictionary and value.has("id"):

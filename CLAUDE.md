@@ -5,9 +5,9 @@
 ## 项目概述
 
 - **项目名称**：Ashsoil: Awakening Land
-- **类型**：3D voxel（体素）沙盒生存游戏（Low-Poly 风格；丧尸生存 + 种田耕战一体）。**V4.0（2026-12）起全面 3D 化**：第一人称默认、`V` 切第三人称越肩；主分支 2D 功能冻结，3D 改造在独立分支渐进替换
+- **类型**：3D 沙盒生存游戏（平滑高度场地形 + Low-Poly 风格；丧尸生存 + 种田耕战一体）。**V4.0（2026-12）起全面 3D 化**：第三人称固定 45° 俯视（死区滚动）、WASD + 空格跳跃、左键点选交互、方向键微调视角 + Home 复位、`V` 仅切相机位置、`Tab` 地形编辑面板；主分支 2D 功能冻结，3D 改造在独立分支渐进替换
 - **引擎**：Godot 4.7（GDScript，禁用 .NET）位于`d:\Godot\Godot-4.7`
-- **渲染**：gl_compatibility（3D voxel 地形，Low-Poly 单位，实时阴影白天开夜晚关）
+- **渲染**：gl_compatibility（平滑高度场地形 + Low-Poly 单位，实时阴影白天开夜晚关）
 - **视口**：1920×1080（UI 走 CanvasLayer，与 3D 世界渲染解耦）
 - **主语言**：代码注释与文档使用中文，标识符使用英文（snake_case / PascalCase 按场景）
 - **策划案**：`doc/策划案.md`（约 3600 行，是功能实现的唯一权威）
@@ -116,6 +116,8 @@ DataRegistry.override("items", "core:item.wood", override_data, "ashsoil.zombie"
 - **私有成员**：以 `_` 开头（`var _internal_state: int = 0`）
 - **信号声明**：`signal name_changed(new_name: String)`
 
+- **Godot 正面缠绕**：Godot 4 正面三角形为**顺时针（CW）**缠绕（与 OpenGL 的 CCW 相反）。自绘网格的渲染索引与 `ConcavePolygonShape3D.set_faces` 碰撞面必须同向，否则正面全被背面剔除（世界"看穿成雾色"）且碰撞全成背面（角色穿地）——V4.0 Phase 1 踩坑
+
 ### 字符串转换
 
 - **Godot 4 已移除** `String(int)` / `String(float)` / `String(Variant)` 构造函数
@@ -135,7 +137,7 @@ DataRegistry.override("items", "core:item.wood", override_data, "ashsoil.zombie"
 - **距离判定**：优先 `position.distance_squared_to(target)` 避免 sqrt
 - **AI tick 降频**：远距单位每 N 帧 tick 一次（参见 NPC._process 的 `_ai_tick_counter`）
 - **Chunk 流式加载**：仅加载玩家周围 3×3 区块，超出范围的 tile 不渲染
-- **Chunk 网格化**：voxel 地形按 Chunk（16×64×16）合并网格渲染，只生成/加载玩家周围 Chunk，超出视距卸载；避免逐方块实例化 Node3D
+- **Chunk 网格化**：地形为高度场 Chunk（32×32 m，33×33 顶点，平滑网格 + 顶点色），只生成/加载玩家周围 Chunk，超出视距卸载；地形改造经编辑面板笔刷按 Chunk 重建
 
 ## 关键系统入口
 
@@ -155,7 +157,7 @@ DataRegistry.override("items", "core:item.wood", override_data, "ashsoil.zombie"
 
 ## 玩家偏好与设计约束
 
-- **美术风格**：Low-Poly 3D voxel（低多边形 + 纯色/顶点色材质，低饱和灰烬色调），第一人称默认、可切第三人称越肩；单位模型 ≤2,000 三角形（详见策划案 §8.8 / V4.0 变更总纲）
+- **美术风格**：Low-Poly 3D（低多边形 + 纯色/顶点色材质，低饱和灰烬色调），第三人称点击移动式操作（方向键转视角，鼠标不锁定）；单位模型 ≤2,000 三角形（详见策划案 §8.8 / V4.0 变更总纲）
 - **角色外观**：由模型部件组合 + 材质染色（不写死整体模型）；定制维度 schema 沿用旧版
 - **数据存储**：所有单位/物品/配方数据存 JSON，启动时加载，禁止写死在代码中
 - **夜晚可见性**：无光源处几乎不可见（WorldEnvironment 夜晚环境光压至接近全黑），仅 OmniLight3D 光源（火把/营火）附近可见
