@@ -5,10 +5,10 @@
 ## 项目概述
 
 - **项目名称**：Ashsoil: Awakening Land
-- **类型**：2D 俯视角沙盒生存游戏（类 Stardew Valley + 丧尸生存）
+- **类型**：3D voxel（体素）沙盒生存游戏（Low-Poly 风格；丧尸生存 + 种田耕战一体）。**V4.0（2026-12）起全面 3D 化**：第一人称默认、`V` 切第三人称越肩；主分支 2D 功能冻结，3D 改造在独立分支渐进替换
 - **引擎**：Godot 4.7（GDScript，禁用 .NET）位于`d:\Godot\Godot-4.7`
-- **渲染**：gl_compatibility（NEAREST 像素过滤，复古像素风）
-- **视口**：1920×1080，CanvasItems stretch mode
+- **渲染**：gl_compatibility（3D voxel 地形，Low-Poly 单位，实时阴影白天开夜晚关）
+- **视口**：1920×1080（UI 走 CanvasLayer，与 3D 世界渲染解耦）
 - **主语言**：代码注释与文档使用中文，标识符使用英文（snake_case / PascalCase 按场景）
 - **策划案**：`doc/策划案.md`（约 3600 行，是功能实现的唯一权威）
 - **进度跟踪**：`doc/实现进度.md`（每次完成功能必须同步更新对应章节完成度）
@@ -135,7 +135,7 @@ DataRegistry.override("items", "core:item.wood", override_data, "ashsoil.zombie"
 - **距离判定**：优先 `position.distance_squared_to(target)` 避免 sqrt
 - **AI tick 降频**：远距单位每 N 帧 tick 一次（参见 NPC._process 的 `_ai_tick_counter`）
 - **Chunk 流式加载**：仅加载玩家周围 3×3 区块，超出范围的 tile 不渲染
-- **像素对齐**：玩家/NPC 移动后位置 snap 到整数像素（避免 NEAREST 过滤的子像素抖动）
+- **Chunk 网格化**：voxel 地形按 Chunk（16×64×16）合并网格渲染，只生成/加载玩家周围 Chunk，超出视距卸载；避免逐方块实例化 Node3D
 
 ## 关键系统入口
 
@@ -155,10 +155,10 @@ DataRegistry.override("items", "core:item.wood", override_data, "ashsoil.zombie"
 
 ## 玩家偏好与设计约束
 
-- **美术风格**：3/4 俯视角，类 Stardew Valley
-- **角色外观**：由各部件组合（不写死整体贴图）
+- **美术风格**：Low-Poly 3D voxel（低多边形 + 纯色/顶点色材质，低饱和灰烬色调），第一人称默认、可切第三人称越肩；单位模型 ≤2,000 三角形（详见策划案 §8.8 / V4.0 变更总纲）
+- **角色外观**：由模型部件组合 + 材质染色（不写死整体模型）；定制维度 schema 沿用旧版
 - **数据存储**：所有单位/物品/配方数据存 JSON，启动时加载，禁止写死在代码中
-- **夜晚可见性**：无光源处完全不可见（CanvasModulate 全黑），仅光源附近可见
+- **夜晚可见性**：无光源处几乎不可见（WorldEnvironment 夜晚环境光压至接近全黑），仅 OmniLight3D 光源（火把/营火）附近可见
 - **难度扩展**：通过模块化架构支持（分离 core 与 MODs）
 - 文案更新：当对话中提出的要求和策划文档不一致时，需要更新策划。
 - CLAUDE.md进化：当用户在会话中提出原则性的要求时，将其更新到CLAUDE.md中。如果总是有同样的错误修改，出现超过3次，也要将其记录在该文档中。
