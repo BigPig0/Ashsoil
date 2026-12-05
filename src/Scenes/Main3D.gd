@@ -1,17 +1,18 @@
 extends Node3D
 class_name Main3D
-## V4.0 3D 主场景入口（Phase 1）：平滑高度场地形 + 第一人称玩家 + 地形编辑面板
+## V4.0 3D 主场景入口（Phase 1）：平滑高度场地形 + 第三人称点击移动玩家 + 地形编辑面板
 ##
 ## 职责：
-## ① 构建 WorldEnvironment（天空/环境光/雾）+ DirectionalLight3D（太阳，实时阴影）
+## ① 构建 WorldEnvironment（天空/环境光/雾）+ DirectionalLight3D（太阳，实时阴影）+ 海平面水面
 ## ② 创建 TerrainWorld 与 Player3D，出生点取地形高度
-## ③ 水面：海平面半透明平面网格
-## ④ 编辑模式（Tab）：鼠标释放 + 显示地形编辑面板，左键施加笔刷（策划 ⚡.4）
-## ⑤ HUD：准星 + 操作提示（CanvasLayer 解耦）
+## ③ 正常模式：左键点地面 = 移动指令（带移动标记）；鼠标不锁定，始终用于 UI 点击
+## ④ 编辑模式（Tab）：显示地形编辑面板，左键施加笔刷（策划 ⚡.4）
+## ⑤ HUD：操作提示（CanvasLayer 解耦）
 
 const WORLD_SEED: int = 20261205
 const BRUSH_RADIUS_DEFAULT: float = 6.0
 const BRUSH_STRENGTH_DEFAULT: float = 0.6
+const MOVE_MARKER_LIFE: float = 0.6
 
 var terrain_world: TerrainWorld = null
 var player: Player3D = null
@@ -24,10 +25,14 @@ var brush_paint: String = "grass"		# 涂刷模式的地表类型
 var brush_radius: float = BRUSH_RADIUS_DEFAULT
 var brush_strength: float = BRUSH_STRENGTH_DEFAULT
 
-var _crosshair: Control = null
 var _hint_label: Label = null
 var _edit_panel: PanelContainer = null
-var _tool_buttons: Dictionary = {}		# tool 名 → Button
+var _tool_buttons: Dictionary = {}		# tool/paint 名 → Button
+var _move_marker: MeshInstance3D = null
+var _marker_timer: float = 0.0
+
+const HINT_NORMAL: String = "左键点地面移动 / 空格跳跃 / 方向键转视角 / V 切相机 / Tab 地形编辑"
+const HINT_EDIT: String = "编辑模式：左键在地面施加笔刷（按住连续）· Tab/Esc 退出"
 
 
 func _ready() -> void:
@@ -97,6 +102,7 @@ func _build_world_and_player() -> void:
 	spawn.y = terrain_world.get_height(spawn.x, spawn.z) + 0.2
 	player.global_position = spawn
 	player.velocity = Vector3.ZERO
+	_build_move_marker()
 
 
 func _build_water() -> void:
@@ -118,6 +124,25 @@ func _build_water() -> void:
 	add_child(water)
 
 
+func _build_move_marker() -> void:
+	## 点击移动标记：贴地圆环，淡出
+	_move_marker = MeshInstance3D.new()
+	_move_marker.name = "MoveMarker"
+	var torus: TorusMesh = TorusMesh.new()
+	torus.inner_radius = 0.32
+	torus.outer_radius = 0.4
+	_move_marker.mesh = torus
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = Color(0.3, 0.85, 0.4, 0.8)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.no_depth_test = false
+	_move_marker.material_override = mat
+	_move_marker.visible = false
+	_move_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_move_marker)
+
+
 # ---------- HUD 与编辑面板 ----------
 
 func _build_hud() -> void:
@@ -126,27 +151,11 @@ func _build_hud() -> void:
 	canvas.name = "HUD"
 	add_child(canvas)
 
-	_crosshair = Control.new()
-	_crosshair.name = "Crosshair"
-	_crosshair.set_anchors_preset(Control.PRESET_CENTER)
-	_crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var h_line: ColorRect = ColorRect.new()
-	h_line.color = Color(1, 1, 1, 0.85)
-	h_line.position = Vector2(-8, -1)
-	h_line.size = Vector2(16, 2)
-	_crosshair.add_child(h_line)
-	var v_line: ColorRect = ColorRect.new()
-	v_line.color = Color(1, 1, 1, 0.85)
-	v_line.position = Vector2(-1, -8)
-	v_line.size = Vector2(2, 16)
-	_crosshair.add_child(v_line)
-	canvas.add_child(_crosshair)
-
 	_hint_label = Label.new()
 	_hint_label.name = "Hint"
-	_hint_label.position = Vector2(24, 1000)
+	_hint_label.position = Vector2(24, 1020)
 	_hint_label.add_theme_font_size_override("font_size", 18)
-	_hint_label.text = "WASD 移动 / 空格跳跃 / V 切视角 / Tab 地形编辑"
+	_hint_label.text = HINT_NORMAL
 	canvas.add_child(_hint_label)
 
 	_build_edit_panel(canvas)
@@ -165,7 +174,7 @@ func _build_edit_panel(canvas: CanvasLayer) -> void:
 	_edit_panel.add_child(vbox)
 
 	var title: Label = Label.new()
-	title.text = "地形编辑器（Tab 关闭）"
+	title.text = "地形编辑器（Tab/Esc 关闭）"
 	title.add_theme_font_size_override("font_size", 20)
 	vbox.add_child(title)
 
@@ -256,7 +265,7 @@ func _on_paint_pressed(paint_name: String) -> void:
 	_refresh_tool_buttons()
 
 
-# ---------- 编辑模式 ----------
+# ---------- 模式切换与鼠标指令 ----------
 
 func _input(event: InputEvent) -> void:
 	## 用 _input 优先处理 Tab（编辑模式下面板控件会吃掉 Tab 的焦点切换）
@@ -269,20 +278,47 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	## 正常模式：左键点地面 = 移动指令（点击移动，策划 ⚡.2）
+	if edit_mode or player == null or terrain_world == null:
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if get_viewport().gui_get_hovered_control() != null:
+			return
+		var camera: Camera3D = player.get_camera()
+		if camera == null:
+			return
+		var origin: Vector3 = camera.project_ray_origin(event.position)
+		var dir: Vector3 = camera.project_ray_normal(event.position)
+		var hit: Dictionary = terrain_world.raycast_terrain(origin, dir, 200.0, player.get_rid())
+		if not hit.is_empty():
+			player.move_to(hit["position"])
+			_show_move_marker(hit["position"])
+			get_viewport().set_input_as_handled()
+
+
 func _set_edit_mode(enabled: bool) -> void:
 	edit_mode = enabled
 	_edit_panel.visible = enabled
-	_crosshair.visible = not enabled
 	player.input_enabled = not enabled
 	if enabled:
-		_hint_label.text = "编辑模式：左键在地面施加笔刷（按住连续）"
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		player.cancel_move()
+		_hint_label.text = HINT_EDIT
 	else:
-		_hint_label.text = "WASD 移动 / 空格跳跃 / V 切视角 / Tab 地形编辑"
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		_hint_label.text = HINT_NORMAL
+
+
+func _show_move_marker(pos: Vector3) -> void:
+	_move_marker.visible = true
+	_move_marker.global_position = Vector3(pos.x, pos.y + 0.05, pos.z)
+	_marker_timer = MOVE_MARKER_LIFE
 
 
 func _process(delta: float) -> void:
+	if _marker_timer > 0.0:
+		_marker_timer -= delta
+		if _marker_timer <= 0.0:
+			_move_marker.visible = false
 	if not edit_mode or player == null or terrain_world == null:
 		return
 	if not Input.is_action_pressed("attack"):

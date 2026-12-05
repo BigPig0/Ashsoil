@@ -102,10 +102,10 @@ func _run_checks(host: Node3D) -> void:
 	var h_b: float = _world.get_height(32.1, 16.0)
 	_check("chunk border continuity", absf(h_a - h_b) < 0.6, "left=%.3f right=%.3f" % [h_a, h_b])
 
-	# ⑨ Player3D 可实例化
+	# ⑨ Player3D 可实例化（V4.0：相机枢轴 CamPivot，无 Head）
 	var player: Player3D = Player3D.new()
 	add_child(player)
-	_check("player3d instantiable", player.get_node_or_null("Head") != null and player.get_camera() != null, "")
+	_check("player3d instantiable", player.get_node_or_null("CamPivot") != null and player.get_camera() != null, "")
 	player.queue_free()
 
 	# ⑩ Main3D 脚本编译
