@@ -20,6 +20,7 @@ var player: Player3D = null
 var time_system: TimeSystem = null
 var combat_system: CombatSystem = null
 var npc_root: Node3D = null
+var nav_region: NavigationRegion3D = null
 
 var _timer: float = SPAWN_INTERVAL
 var _enemy_data: Dictionary = {}
@@ -55,6 +56,7 @@ func _try_spawn() -> void:
 	npc.name = "NPC3D"
 	npc.setup(_enemy_data, terrain_world, player)
 	npc.combat_system = combat_system
+	npc.use_navigation()
 	npc_root.add_child(npc)
 	npc.global_position = pos
 	EventBus.emit("enemy_spawned", {"npc_id": npc.npc_id, "position": pos})

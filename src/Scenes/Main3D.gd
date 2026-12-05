@@ -34,6 +34,7 @@ var _edit_panel: PanelContainer = null
 var _tool_buttons: Dictionary = {}		# tool/paint 名 → Button
 var _move_marker: MeshInstance3D = null
 var _marker_timer: float = 0.0
+var _pending_pickup: ItemPickup = null
 var _hp_bar: ProgressBar = null
 var _hp_text: Label = null
 var _toast_label: Label = null
@@ -47,7 +48,15 @@ var _build_panel: PanelContainer = null
 var _build_buttons_box: VBoxContainer = null
 var _build_selection: String = ""		## "" / 建筑数据 id / "farm_plot" / 种子物品 id
 
-const HINT_NORMAL: String = "左键点地面移动 / 点树石采集 / 点丧尸攻击 / Tab 地形编辑 / B 建造种植 / T 加速 / F5 存 F9 读"
+## 背包 / 制作 UI（Phase 5 后期迁移）
+var inventory_ui: InventoryUI3D = null
+var crafting_ui: CraftingUI3D = null
+
+## 导航（Phase 5 后期）
+var nav_region: NavigationRegion3D = null
+var _nav_rebake_timer: float = 0.0
+
+const HINT_NORMAL: String = "左键点地面移动 / 点树石采集 / 点丧尸攻击 / B 背包 / C 制作 / N 建造 / Tab 地形 / T 加速 / F5 F9 存读"
 const HINT_BUILD: String = "建造模式：左键放置所选条目（Esc 取消）"
 const HINT_EDIT: String = "编辑模式：左键在地面施加笔刷（按住连续）· Tab/Esc 退出"
 
@@ -153,10 +162,33 @@ func _build_world_and_player() -> void:
 	spawn_system.combat_system = combat_system
 	spawn_system.npc_root = self
 	add_child(spawn_system)
+	spawn_system.nav_region = nav_region
 	player.died.connect(_on_player_died)
 	player.hp_changed.connect(_on_player_hp_changed)
 	player.inventory_changed.connect(_refresh_inventory_hud)
 	_on_player_hp_changed(player.hp, Player3D.PLAYER_MAX_HP)
+	# 背包 / 制作 UI
+	inventory_ui = InventoryUI3D.new()
+	inventory_ui.name = "InventoryUI"
+	inventory_ui.setup(player)
+	add_child(inventory_ui)
+	crafting_ui = CraftingUI3D.new()
+	crafting_ui.name = "CraftUI"
+	crafting_ui.setup(player)
+	add_child(crafting_ui)
+	# NavMesh 导航（Phase 5 后期）
+	nav_region = NavigationRegion3D.new()
+	nav_region.name = "NavRegion"
+	var nav_mesh: NavigationMesh = NavigationMesh.new()
+	nav_mesh.agent_radius = 0.4
+	nav_mesh.agent_height = 1.8
+	nav_mesh.agent_max_climb = 0.6
+	nav_region.navigation_mesh = nav_mesh
+	add_child(nav_region)
+	_nav_rebake_timer = 2.0
+	player.use_navigation(nav_region)
+	terrain_world.terrain_edited.connect(func(_pos: Vector3, _mode: String) -> void:
+		_nav_rebake_timer = 3.0)
 	# Phase 5：初始物资 + 采集物散布
 	player.add_item("item.wood", 12)
 	player.add_item("item.stone", 8)
@@ -164,6 +196,22 @@ func _build_world_and_player() -> void:
 	player.add_item("item.cabbage_seed", 3)
 	_scatter_gather_props(spawn)
 	_refresh_inventory_hud()
+
+
+func _rebake_navmesh() -> void:
+	## 地形编辑/世界构建后异步烘焙导航网格（绕障寻路数据源）
+	if nav_region == null:
+		return
+	nav_region.bake_navigation_mesh(true)
+
+
+func _find_nearby_workbench() -> BuildingProp:
+	## 3.5m 内的工作台（内容体系：T2+ 制作需工作台 3 格内）
+	for node in get_tree().get_nodes_in_group("buildings3d"):
+		if node is BuildingProp and str((node as BuildingProp).building_data.get("id", "")) == "building.workbench":
+			if (node as BuildingProp).global_position.distance_to(player.global_position) <= 3.5:
+				return node
+	return null
 
 
 func _show_toast(text: String) -> void:
@@ -178,12 +226,13 @@ const DEMO_WORLD_ID: String = "world3d_demo"
 func _save_game() -> void:
 	## 快存：玩家状态 + 游戏时间 + 季节档案 + 地形编辑（策划 ⚡.6 Phase 4）
 	var state: Dictionary = {
-		"version": 1,
+		"version": 2,
 		"seed": WORLD_SEED,
 		"game_time": GameManager.game_time,
 		"player": {
 			"position": [player.global_position.x, player.global_position.y, player.global_position.z],
 			"hp": player.hp,
+			"inventory": player.inv.get_save_snapshot(),
 		},
 		"time": time_system.get_season_archive_snapshot(),
 		"terrain": terrain_world.get_save_snapshot(),
@@ -210,6 +259,7 @@ func _load_game() -> void:
 		player.cancel_move()
 	player.hp = float(player_state.get("hp", Player3D.PLAYER_MAX_HP))
 	player.hp_changed.emit(player.hp, Player3D.PLAYER_MAX_HP)
+	player.inv.restore_from_snapshot(player_state.get("inventory", {}))
 	_show_toast("已读取存档")
 
 
@@ -224,11 +274,25 @@ func _on_player_hp_changed(hp: float, max_hp: float) -> void:
 
 
 func _on_player_died() -> void:
-	## Phase 3 简化复活：回出生点满血（正式死亡机制 §2.12 于 Phase 4/5 接通）
+	## 死亡机制（策划 §2.12 默认全部掉落）：背包+快捷栏全部掉落为地面拾取物，复活回出生点
+	var dropped: Array = player.inv.drop_all()
+	var death_pos: Vector3 = player.global_position
+	var index: int = 0
+	for item in dropped:
+		var pickup: ItemPickup = ItemPickup.new()
+		pickup.setup(item)
+		add_child(pickup)
+		var offset: Vector3 = Vector3(randf_range(-1.2, 1.2), 0, randf_range(-1.2, 1.2))
+		var ppos: Vector3 = death_pos + offset
+		pickup.global_position = Vector3(ppos.x, terrain_world.get_height(ppos.x, ppos.z), ppos.z)
+		index += 1
 	var spawn: Vector3 = Vector3(16.5, 0, 16.5)
 	spawn.y = terrain_world.get_height(spawn.x, spawn.z) + 0.2
 	player.revive_at(spawn)
-	_show_toast("你被击倒了，已在出生点复活（正式死亡机制 Phase 4/5 接通）")
+	if dropped.is_empty():
+		_show_toast("你被击倒了，已在出生点复活")
+	else:
+		_show_toast("你被击倒了！全部物品掉落在死亡地点，回去拾取（回出生点已复活）")
 
 
 # ---------- 采集物散布（Phase 5） ----------
@@ -477,13 +541,22 @@ func _refresh_inventory_hud() -> void:
 	## 物品栏摘要：全部非零条目（名字取自 items 数据）
 	if _inv_label == null:
 		return
+	var counts: Dictionary = {}
+	for slot in player.inv.inventory:
+		if slot is Dictionary and int(slot.get("quantity", 0)) > 0:
+			var id: String = str(slot.get("id", ""))
+			counts[id] = int(counts.get(id, 0)) + int(slot.get("quantity", 0))
+	for slot in player.inv.hotbar:
+		if slot is Dictionary and int(slot.get("quantity", 0)) > 0:
+			var id: String = str(slot.get("id", ""))
+			counts[id] = int(counts.get(id, 0)) + int(slot.get("quantity", 0))
 	var parts: PackedStringArray = PackedStringArray()
-	for item_id in player.inventory.keys():
-		var count: int = int(player.inventory[item_id])
-		if count <= 0:
-			continue
-		var item: Dictionary = DataRegistry.get_item(item_id)
-		parts.append("%s×%d" % [str(item.get("name", item_id)), count])
+	for item_id in counts.keys():
+		var item = DataRegistry.get_item(item_id)
+		var item_name: String = item_id
+		if item is Dictionary:
+			item_name = str(item.get("name", item_id))
+		parts.append("%s×%d" % [item_name, counts[item_id]])
 	_inv_label.text = "\n".join(parts)
 
 
@@ -533,17 +606,20 @@ func _refresh_build_panel() -> void:
 	plot_btn.pressed.connect(_on_build_entry_pressed.bind("farm_plot"))
 	_build_buttons_box.add_child(plot_btn)
 	# 背包中的种子
-	for item_id in player.inventory.keys():
-		if int(player.inventory[item_id]) <= 0 or not str(item_id).ends_with("_seed"):
-			continue
-		var seed_btn: Button = Button.new()
-		seed_btn.focus_mode = Control.FOCUS_NONE
-		var item: Dictionary = DataRegistry.get_item(item_id)
-		seed_btn.text = "播种 %s ×%d（点耕地）" % [str(item.get("name", item_id)), int(player.inventory[item_id])]
-		seed_btn.toggle_mode = true
-		seed_btn.button_pressed = (_build_selection == item_id)
-		seed_btn.pressed.connect(_on_build_entry_pressed.bind(item_id))
-		_build_buttons_box.add_child(seed_btn)
+	for slot in player.inv.inventory:
+		if slot is Dictionary and int(slot.get("quantity", 0)) > 0 and str(slot.get("id", "")).ends_with("_seed"):
+			var item_id: String = str(slot.get("id", ""))
+			var seed_btn: Button = Button.new()
+			seed_btn.focus_mode = Control.FOCUS_NONE
+			var item = DataRegistry.get_item(item_id)
+			var seed_name: String = item_id
+			if item is Dictionary:
+				seed_name = str(item.get("name", item_id))
+			seed_btn.text = "播种 %s ×%d（点耕地）" % [seed_name, int(slot.get("quantity", 0))]
+			seed_btn.toggle_mode = true
+			seed_btn.button_pressed = (_build_selection == item_id)
+			seed_btn.pressed.connect(_on_build_entry_pressed.bind(item_id))
+			_build_buttons_box.add_child(seed_btn)
 
 
 func _on_build_entry_pressed(entry: String) -> void:
@@ -683,7 +759,36 @@ func _input(event: InputEvent) -> void:
 		# Esc 双保险退出编辑模式
 		_set_edit_mode(false)
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("inventory"):
+		# B：背包开关（策划 §2.9.1）
+		if crafting_ui.is_open():
+			crafting_ui.close()
+		if inventory_ui.is_open():
+			inventory_ui.close()
+			_set_build_mode(false)
+		else:
+			inventory_ui.open()
+			player.input_enabled = false
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("craft"):
+		# C：制作面板（需工作台 3.5m 内）
+		if crafting_ui.is_open():
+			crafting_ui.close()
+			player.input_enabled = not (inventory_ui.is_open() or edit_mode or build_mode)
+		elif _find_nearby_workbench() != null:
+			inventory_ui.close()
+			_set_build_mode(false)
+			crafting_ui.open()
+			player.input_enabled = false
+			_refresh_build_panel()
+		else:
+			_show_toast("需要靠近工作台（3.5 格内）才能制作")
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_build"):
+		if inventory_ui.is_open():
+			inventory_ui.close()
+		if crafting_ui.is_open():
+			crafting_ui.close()
 		_set_build_mode(not build_mode)
 		get_viewport().set_input_as_handled()
 	elif build_mode and event.is_action_pressed("pause"):
@@ -705,8 +810,10 @@ func _input(event: InputEvent) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	## 正常模式左键路由（策划 ⚡.2 / Phase 5）：
-	## 建造选择激活 → 放置；点丧尸 → 攻击；点树石 → 采集；点耕地+种子选择 → 播种；点成熟作物 → 收获；点地面 → 移动
+	## 建造选择激活 → 放置；点丧尸 → 攻击；点树石 → 采集；点掉落物拾取；点耕地+种子选择 → 播种；点成熟作物 → 收获；点地面 → 移动
 	if edit_mode or player == null or terrain_world == null:
+		return
+	if inventory_ui != null and (inventory_ui.is_open() or crafting_ui.is_open()):
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if get_viewport().gui_get_hovered_control() != null:
@@ -733,6 +840,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		if collider is NPC3D and not (collider as NPC3D).is_dead():
 			player.set_attack_target(collider)
 			_show_move_marker((collider as NPC3D).global_position, Color(0.9, 0.25, 0.2))
+		elif collider is ItemPickup:
+			# 拾取掉落物：近处直接拾，远处走过去自动拾取
+			var pickup: ItemPickup = collider
+			if pickup.global_position.distance_to(player.global_position) <= 3.0:
+				_pickup_item(pickup)
+			else:
+				player.move_to(pickup.global_position)
+				_pending_pickup = pickup
+				_show_move_marker(pickup.global_position, Color(0.95, 0.85, 0.3))
 		elif collider is WorldProp:
 			_handle_prop_click(collider as WorldProp)
 		else:
@@ -790,6 +906,14 @@ func _show_move_marker(pos: Vector3, color: Color = Color(0.3, 0.85, 0.4)) -> vo
 	_marker_timer = MOVE_MARKER_LIFE
 
 
+func _pickup_item(pickup: ItemPickup) -> void:
+	player.add_item(str(pickup.item_data.get("id", "")), int(pickup.item_data.get("quantity", 1)))
+	_show_toast("拾取 %s ×%d" % [str(pickup.item_data.get("name", "?")), int(pickup.item_data.get("quantity", 1))])
+	if _pending_pickup == pickup:
+		_pending_pickup = null
+	pickup.queue_free()
+
+
 func _process(delta: float) -> void:
 	if _marker_timer > 0.0:
 		_marker_timer -= delta
@@ -806,6 +930,17 @@ func _process(delta: float) -> void:
 	for prop in get_tree().get_nodes_in_group("world_props"):
 		if prop is WorldProp and (prop as WorldProp).kind == WorldProp.Kind.CROP and (prop as WorldProp).is_planted:
 			(prop as WorldProp)._refresh_label()
+	# 走近自动拾取
+	if _pending_pickup != null:
+		if not is_instance_valid(_pending_pickup):
+			_pending_pickup = null
+		elif _pending_pickup.global_position.distance_to(player.global_position) <= 2.0:
+			_pickup_item(_pending_pickup)
+	# NavMesh 重建去抖（地形编辑后）
+	if _nav_rebake_timer > 0.0:
+		_nav_rebake_timer -= delta
+		if _nav_rebake_timer <= 0.0:
+			_rebake_navmesh()
 	if not edit_mode or player == null or terrain_world == null:
 		return
 	if not Input.is_action_pressed("attack"):

@@ -259,9 +259,9 @@ func _on_load_save_slot_selected(world_id: String, slot: int) -> void:
 	if not ok:
 		push_error("[MainMenu] 加载槽位 %d 失败" % slot)
 		return
-	# 进入游戏（切换到 Main.tscn）
+	# 进入游戏（V4.0：新游戏进入 3D 世界）
 	GameManager.enter_game(GameManager.current_character, GameManager.current_world_meta)
-	SceneSwitcher.change_scene_to_file("res://Scenes/Main.tscn")
+	SceneSwitcher.change_scene_to_file("res://Scenes/Main3D.tscn")
 
 ## 查找与该世界最近关联的角色（遍历角色数据 last_played_world 匹配）
 func _find_character_for_world(world_id: String) -> Dictionary:
@@ -302,9 +302,9 @@ func _on_character_created(appearance: Dictionary, name: String, attributes: Dic
 	_show_character_selection()
 
 func _on_world_selected(_world_meta: Dictionary) -> void:
-	# 世界选中并进入游戏 → GameManager.enter_game → 切换 Main.tscn
+	# 世界选中并进入游戏 → GameManager.enter_game → 切换 Main3D.tscn（V4.0 3D 世界）
 	GameManager.enter_game(GameManager.current_character, GameManager.current_world_meta)
-	SceneSwitcher.change_scene_to_file("res://Scenes/Main.tscn")
+	SceneSwitcher.change_scene_to_file("res://Scenes/Main3D.tscn")
 
 func _on_create_new_world() -> void:
 	# 新建世界 → 进入世界创建

@@ -29,6 +29,7 @@ var aggro_range: float = 12.0
 var state: AIState = AIState.IDLE
 var player_ref: Player3D = null
 var combat_system: CombatSystem = null		## 由 Main3D 注入（战斗走 entity_damaged MOD 钩子）
+var _nav_agent: NavigationAgent3D = null
 
 var _wander_target: Vector3 = Vector3.ZERO
 var _wander_timer: float = 0.0
@@ -51,6 +52,34 @@ func setup(data: Dictionary, world: TerrainWorld, p_player: Player3D) -> void:
 	move_speed = float(data.get("speed", 1.5))
 	damage = float(data.get("damage", 10))
 	aggro_range = float(data.get("aggro_range", 12))
+
+
+func use_navigation() -> void:
+	## 绑定导航代理（Main3D 注入，NavMesh 可用时绕障）
+	if _nav_agent == null:
+		_nav_agent = NavigationAgent3D.new()
+		_nav_agent.path_desired_distance = 0.6
+		_nav_agent.target_desired_distance = 0.6
+		_nav_agent.radius = 0.35
+		add_child(_nav_agent)
+
+
+func _nav_dir_to(target: Vector3) -> Vector3:
+	var straight: Vector3 = target - global_position
+	straight.y = 0.0
+	if straight.length() < 0.01:
+		return Vector3.ZERO
+	if _nav_agent == null or not _nav_agent.is_target_reachable():
+		return straight.normalized()
+	_nav_agent.target_position = target
+	if _nav_agent.is_navigation_finished():
+		return straight.normalized()
+	var next: Vector3 = _nav_agent.get_next_path_position()
+	var d: Vector3 = next - global_position
+	d.y = 0.0
+	if d.length() < 0.1:
+		return straight.normalized()
+	return d.normalized()
 
 
 func _ready() -> void:
@@ -161,7 +190,7 @@ func _run_fsm(delta: float) -> void:
 			elif dist > aggro_range * 1.8:
 				state = AIState.IDLE
 			else:
-				flat = _steer_toward(to_player / dist, delta)
+				flat = _steer_toward(_nav_dir_to(player_ref.global_position).limit_length(1.0), delta)
 		AIState.ATTACK:
 			if not player_valid:
 				state = AIState.IDLE

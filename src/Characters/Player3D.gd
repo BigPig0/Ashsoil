@@ -48,8 +48,11 @@ var _flash_timer: float = 0.0
 var _body_material: StandardMaterial3D = null
 var combat_system: CombatSystem = null		## 战斗系统（Main3D 注入，走 entity_damaged MOD 钩子）
 
-## 轻量背包（Phase 5 演示：item_id → 数量；完整 100 格背包 UI 迁移 Phase 5 后期）
-var inventory: Dictionary = {}
+## 导航（Phase 5 后期）：NavMesh 可用时绕障寻路，否则直线 + 地形滑行兜底
+var _nav_agent: NavigationAgent3D = null
+
+## 完整背包（Phase 5 后期：从 2D Character.gd 物品语义移植的纯数据层，100 格 + 快捷栏）
+var inv: InventoryData = InventoryData.new()
 
 
 func _ready() -> void:
@@ -237,7 +240,7 @@ func _handle_attack_move(delta: float) -> bool:
 	to_target.y = 0.0
 	var dist: float = to_target.length()
 	if dist > ATTACK_RANGE:
-		var dir: Vector3 = to_target / dist
+		var dir: Vector3 = _nav_dir_to(_attack_target.global_position)
 		velocity.x = dir.x * WALK_SPEED
 		velocity.z = dir.z * WALK_SPEED
 		rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), minf(TURN_SPEED * delta, 1.0))
@@ -263,24 +266,27 @@ func set_combat_system(system: CombatSystem) -> void:
 	combat_system = system
 
 
-# ---------- 轻量背包（Phase 5） ----------
+# ---------- 背包（InventoryData 数据层 + 便捷接口） ----------
 
 func add_item(item_id: String, count: int = 1) -> void:
-	inventory[item_id] = int(inventory.get(item_id, 0)) + count
-	inventory_changed.emit()
+	## 按 items 数据构建物品字典入包（堆叠语义在 InventoryData）
+	var item = DataRegistry.get_item(item_id)
+	if not (item is Dictionary):
+		item = {}
+	item = item.duplicate(true)
+	if str(item.get("id", "")) != item_id:
+		item["id"] = item_id
+	if str(item.get("name", "")) == "":
+		item["name"] = item_id
+	inv.store_item(item, count)
 
 
 func consume_item(item_id: String, count: int = 1) -> bool:
-	var have: int = int(inventory.get(item_id, 0))
-	if have < count:
-		return false
-	inventory[item_id] = have - count
-	inventory_changed.emit()
-	return true
+	return inv.consume_item(item_id, count)
 
 
 func get_item_count(item_id: String) -> int:
-	return int(inventory.get(item_id, 0))
+	return inv.count_item(item_id)
 
 
 func has_materials(costs: Array) -> bool:
@@ -298,6 +304,43 @@ func consume_materials(costs: Array) -> bool:
 	return true
 
 
+func get_hotbar_selected_item() -> Dictionary:
+	## 当前快捷栏选中格物品（攻击/交互动作的物品来源，Phase 5 后期接工具/武器）
+	if inv.hotbar_index < 0 or inv.hotbar_index >= inv.hotbar.size():
+		return {}
+	var slot = inv.hotbar[inv.hotbar_index]
+	return slot if slot is Dictionary else {}
+
+
+func use_navigation(region: NavigationRegion3D) -> void:
+	## 绑定导航区域（Main3D 烘焙 NavMesh 后启用绕障）
+	if _nav_agent == null:
+		_nav_agent = NavigationAgent3D.new()
+		_nav_agent.path_desired_distance = 0.6
+		_nav_agent.target_desired_distance = 0.6
+		_nav_agent.radius = 0.35
+		add_child(_nav_agent)
+
+
+func _nav_dir_to(target: Vector3) -> Vector3:
+	## 朝 target 的移动方向：NavMesh 可用走路径，否则直线
+	var straight: Vector3 = target - global_position
+	straight.y = 0.0
+	if straight.length() < 0.01:
+		return Vector3.ZERO
+	if _nav_agent == null or not _nav_agent.is_target_reachable():
+		return straight.normalized()
+	_nav_agent.target_position = target
+	if _nav_agent.is_navigation_finished():
+		return straight.normalized()
+	var next: Vector3 = _nav_agent.get_next_path_position()
+	var d: Vector3 = next - global_position
+	d.y = 0.0
+	if d.length() < 0.1:
+		return straight.normalized()
+	return d.normalized()
+
+
 func _handle_click_move(delta: float) -> void:
 	## 朝目标点水平移动，接近后停下；面向移动方向平滑转身
 	var flat_velocity: Vector2 = Vector2.ZERO
@@ -308,7 +351,7 @@ func _handle_click_move(delta: float) -> void:
 		if dist <= ARRIVE_DISTANCE:
 			_has_move_target = false
 		else:
-			var dir: Vector3 = to_target / dist
+			var dir: Vector3 = _nav_dir_to(_move_target)
 			flat_velocity = Vector2(dir.x, dir.z) * WALK_SPEED
 			# 平滑转身面向移动方向
 			var target_yaw: float = atan2(-dir.x, -dir.z)
