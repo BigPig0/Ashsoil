@@ -23,6 +23,7 @@ const EYE_HEIGHT: float = 1.62
 signal view_mode_changed(is_first_person: bool)
 signal hp_changed(hp: float, max_hp: float)
 signal died
+signal inventory_changed
 
 ## 战斗（Phase 3）：点击敌人 → 走近自动近战攻击
 const ATTACK_RANGE: float = 2.1
@@ -41,11 +42,14 @@ var _cam_pitch: float = 0.28			# 初始俯角（俯视角色）
 var _move_target: Vector3 = Vector3.ZERO
 var _has_move_target: bool = false
 var _body_mesh: MeshInstance3D = null
-var _attack_target: NPC3D = null
+var _attack_target: Node3D = null
 var _attack_timer: float = 0.0
 var _flash_timer: float = 0.0
 var _body_material: StandardMaterial3D = null
 var combat_system: CombatSystem = null		## 战斗系统（Main3D 注入，走 entity_damaged MOD 钩子）
+
+## 轻量背包（Phase 5 演示：item_id → 数量；完整 100 格背包 UI 迁移 Phase 5 后期）
+var inventory: Dictionary = {}
 
 
 func _ready() -> void:
@@ -209,15 +213,17 @@ func revive_at(pos: Vector3) -> void:
 	hp_changed.emit(hp, PLAYER_MAX_HP)
 
 
-func set_attack_target(npc: NPC3D) -> void:
-	## 点击敌人：走向它并自动攻击（点击选中式交互，策划 ⚡.2）
-	_attack_target = npc
+func set_attack_target(target: Node3D) -> void:
+	## 点击敌人/采集物：走向它并自动攻击（点击选中式交互，策划 ⚡.2）
+	_attack_target = target
 	_has_move_target = false
 
 
 func _handle_combat(delta: float) -> void:
 	# 攻击目标失效（死亡/被回收）则清除
-	if _attack_target != null and (not is_instance_valid(_attack_target) or _attack_target.is_dead()):
+	if _attack_target != null and not is_instance_valid(_attack_target):
+		_attack_target = null
+	elif _attack_target != null and _attack_target.has_method("is_dead") and _attack_target.is_dead():
 		_attack_target = null
 
 
@@ -255,6 +261,41 @@ func get_combat_system() -> CombatSystem:
 
 func set_combat_system(system: CombatSystem) -> void:
 	combat_system = system
+
+
+# ---------- 轻量背包（Phase 5） ----------
+
+func add_item(item_id: String, count: int = 1) -> void:
+	inventory[item_id] = int(inventory.get(item_id, 0)) + count
+	inventory_changed.emit()
+
+
+func consume_item(item_id: String, count: int = 1) -> bool:
+	var have: int = int(inventory.get(item_id, 0))
+	if have < count:
+		return false
+	inventory[item_id] = have - count
+	inventory_changed.emit()
+	return true
+
+
+func get_item_count(item_id: String) -> int:
+	return int(inventory.get(item_id, 0))
+
+
+func has_materials(costs: Array) -> bool:
+	for cost in costs:
+		if get_item_count(str(cost.get("id", ""))) < int(cost.get("count", 1)):
+			return false
+	return true
+
+
+func consume_materials(costs: Array) -> bool:
+	if not has_materials(costs):
+		return false
+	for cost in costs:
+		consume_item(str(cost.get("id", "")), int(cost.get("count", 1)))
+	return true
 
 
 func _handle_click_move(delta: float) -> void:

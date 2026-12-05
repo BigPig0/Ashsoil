@@ -16,6 +16,7 @@ const FLAME_BASE_ENERGY: float = 2.6
 
 
 func _ready() -> void:
+	add_to_group("buildings3d")
 	var data_result = DataRegistry.get_data("buildings", "building.campfire")
 	building_data = data_result if data_result is Dictionary else {}
 	light_radius = float(building_data.get("light_radius", 6.0))

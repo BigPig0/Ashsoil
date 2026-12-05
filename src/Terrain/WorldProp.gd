@@ -1,0 +1,314 @@
+extends StaticBody3D
+class_name WorldProp
+## 世界物件（Phase 5）：树/石/树桩/耕地/作物——数据驱动（objects/plants JSON）+ Low-Poly 占位视觉
+##
+## 采集：玩家点击攻击（chop/mine）→ 扣血 → 破坏时按 drops 掉落入包，transform_to 变树桩
+## 耕作：PLOT 耕地块（点击播种）→ CROP 作物（growth_time 生长，成熟点击收获）
+
+signal prop_destroyed(prop: WorldProp)
+
+enum Kind { TREE, ROCK, STUMP, PLOT, CROP }
+
+const FLASH_TIME: float = 0.15
+
+var kind: int = Kind.TREE
+var object_data: Dictionary = {}
+var plant_data: Dictionary = {}
+var hp: float = 30.0
+var max_hp: float = 30.0
+var destroyed: bool = false
+
+## 作物状态
+var growth_time: float = 60.0
+var growth_progress: float = 0.0
+var is_mature: bool = false
+var is_planted: bool = false
+
+var _visual: Node3D = null
+var _material: StandardMaterial3D = null
+var _label: Label3D = null
+var _flash_timer: float = 0.0
+
+
+func setup_object(data: Dictionary, prop_kind: int) -> void:
+	object_data = data
+	kind = prop_kind
+	hp = float(data.get("hp", 30))
+	max_hp = hp
+
+
+func setup_plant(data: Dictionary) -> void:
+	plant_data = data
+	kind = Kind.CROP
+	growth_time = float(data.get("growth_time", 60))
+	hp = float(data.get("hp", 10))
+	max_hp = hp
+
+
+func _ready() -> void:
+	_material = StandardMaterial3D.new()
+	_material.roughness = 1.0
+	add_to_group("world_props")
+	match kind:
+		Kind.TREE:
+			_build_tree()
+		Kind.ROCK:
+			_build_rock()
+		Kind.STUMP:
+			_build_stump()
+		Kind.PLOT:
+			_build_plot()
+		Kind.CROP:
+			_build_crop()
+
+
+func _physics_process(delta: float) -> void:
+	if kind == Kind.CROP and is_planted and not is_mature:
+		# 生长按游戏时间流速（T 加速也加速生长）
+		growth_progress += delta * GameManager.game_time_scale
+		if growth_progress >= growth_time:
+			is_mature = true
+			_refresh_crop_visual()
+			_refresh_label()
+		else:
+			_refresh_crop_visual()
+	if _flash_timer > 0.0:
+		_flash_timer = maxf(_flash_timer - delta, 0.0)
+		_material.emission_enabled = _flash_timer > 0.0
+		_material.emission = Color(0.7, 0.1, 0.1)
+
+
+func take_damage(amount: float, source: Node = null) -> void:
+	if destroyed:
+		return
+	hp = maxf(0.0, hp - amount)
+	_flash_timer = FLASH_TIME
+	if _label != null and kind != Kind.CROP:
+		_label.text = "%s %d" % [str(object_data.get("name", "")), int(ceili(hp))]
+	if hp <= 0.0:
+		destroyed = true
+		prop_destroyed.emit(self)
+
+
+# ---------- 视觉 ----------
+
+func _build_tree() -> void:
+	_material.albedo_color = Color(0.35, 0.52, 0.25)
+	_visual = Node3D.new()
+	add_child(_visual)
+	var trunk: MeshInstance3D = MeshInstance3D.new()
+	var cyl: CylinderMesh = CylinderMesh.new()
+	cyl.top_radius = 0.22
+	cyl.bottom_radius = 0.32
+	cyl.height = 2.6
+	trunk.mesh = cyl
+	trunk.position = Vector3(0, 1.3, 0)
+	var bark_mat: StandardMaterial3D = StandardMaterial3D.new()
+	bark_mat.albedo_color = Color(0.4, 0.28, 0.16)
+	bark_mat.roughness = 1.0
+	trunk.material_override = bark_mat
+	_visual.add_child(trunk)
+	for i in 2:
+		var cone: MeshInstance3D = MeshInstance3D.new()
+		var cone_mesh: CylinderMesh = CylinderMesh.new()
+		cone_mesh.top_radius = 0.05
+		cone_mesh.bottom_radius = 1.5 - i * 0.55
+		cone_mesh.height = 1.6
+		cone.mesh = cone_mesh
+		cone.position = Vector3(0, 2.8 + i * 1.1, 0)
+		cone.material_override = _material
+		_visual.add_child(cone)
+	var col: CollisionShape3D = CollisionShape3D.new()
+	var shape: CylinderShape3D = CylinderShape3D.new()
+	shape.radius = 0.45
+	shape.height = 4.5
+	col.shape = shape
+	col.position = Vector3(0, 2.25, 0)
+	add_child(col)
+	_add_label(4.8)
+
+
+func _build_rock() -> void:
+	_material.albedo_color = Color(0.52, 0.52, 0.52)
+	var rock: MeshInstance3D = MeshInstance3D.new()
+	var sphere: SphereMesh = SphereMesh.new()
+	sphere.radius = 0.7
+	sphere.height = 1.1
+	rock.mesh = sphere
+	rock.position = Vector3(0, 0.4, 0)
+	rock.scale = Vector3(1.0, 0.7, 1.0)
+	rock.material_override = _material
+	add_child(rock)
+	var col: CollisionShape3D = CollisionShape3D.new()
+	var shape: BoxShape3D = BoxShape3D.new()
+	shape.size = Vector3(1.2, 0.9, 1.2)
+	col.shape = shape
+	col.position = Vector3(0, 0.45, 0)
+	add_child(col)
+	_add_label(1.4)
+
+
+func _build_stump() -> void:
+	_material.albedo_color = Color(0.4, 0.28, 0.16)
+	var stump: MeshInstance3D = MeshInstance3D.new()
+	var cyl: CylinderMesh = CylinderMesh.new()
+	cyl.top_radius = 0.3
+	cyl.bottom_radius = 0.36
+	cyl.height = 0.5
+	stump.mesh = cyl
+	stump.position = Vector3(0, 0.25, 0)
+	stump.material_override = _material
+	add_child(stump)
+	var col: CollisionShape3D = CollisionShape3D.new()
+	var shape: CylinderShape3D = CylinderShape3D.new()
+	shape.radius = 0.4
+	shape.height = 0.6
+	col.shape = shape
+	col.position = Vector3(0, 0.3, 0)
+	add_child(col)
+
+
+func _build_plot() -> void:
+	## 耕地块：棕色圆盘 + 点击目标碰撞体
+	_material.albedo_color = Color(0.45, 0.32, 0.18)
+	var disc: MeshInstance3D = MeshInstance3D.new()
+	var cyl: CylinderMesh = CylinderMesh.new()
+	cyl.top_radius = 0.9
+	cyl.bottom_radius = 0.95
+	cyl.height = 0.12
+	disc.mesh = cyl
+	disc.position = Vector3(0, 0.06, 0)
+	disc.material_override = _material
+	add_child(disc)
+	var col: CollisionShape3D = CollisionShape3D.new()
+	var shape: CylinderShape3D = CylinderShape3D.new()
+	shape.radius = 1.0
+	shape.height = 0.8
+	col.shape = shape
+	col.position = Vector3(0, 0.3, 0)
+	add_child(col)
+	_add_label(1.2)
+	_refresh_label()
+
+
+func _build_crop() -> void:
+	_material.albedo_color = Color(0.4, 0.7, 0.3)
+	var sprout: MeshInstance3D = MeshInstance3D.new()
+	var cone: CylinderMesh = CylinderMesh.new()
+	cone.top_radius = 0.02
+	cone.bottom_radius = 0.16
+	cone.height = 0.4
+	sprout.mesh = cone
+	sprout.position = Vector3(0, 0.2, 0)
+	sprout.material_override = _material
+	add_child(sprout)
+	_visual = sprout
+	var col: CollisionShape3D = CollisionShape3D.new()
+	var shape: CylinderShape3D = CylinderShape3D.new()
+	shape.radius = 0.4
+	shape.height = 1.0
+	col.shape = shape
+	col.position = Vector3(0, 0.4, 0)
+	add_child(col)
+	_add_label(1.0)
+	_refresh_label()
+
+
+func _add_label(height: float) -> void:
+	_label = Label3D.new()
+	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_label.font_size = 20
+	_label.outline_size = 5
+	_label.position = Vector3(0, height, 0)
+	add_child(_label)
+	_refresh_label()
+
+
+func _refresh_label() -> void:
+	if _label == null:
+		return
+	match kind:
+		Kind.TREE, Kind.ROCK:
+			_label.text = "%s %d" % [str(object_data.get("name", "?")), int(ceili(hp))]
+		Kind.STUMP:
+			_label.text = str(object_data.get("name", "树桩"))
+		Kind.PLOT:
+			_label.text = "耕地（空）"
+		Kind.CROP:
+			if not is_planted:
+				_label.text = "耕地（空）"
+			elif is_mature:
+				_label.text = "%s（可收获）" % str(plant_data.get("name", "作物"))
+			else:
+				_label.text = "%s %d%%" % [str(plant_data.get("name", "作物")), int(growth_progress / growth_time * 100.0)]
+
+
+func _refresh_crop_visual() -> void:
+	## 作物生长视觉：随进度放大，成熟结果（黄绿色小球）
+	if _visual == null:
+		return
+	var t: float = clampf(growth_progress / growth_time, 0.0, 1.0)
+	_visual.scale = Vector3.ONE * lerpf(0.4, 1.0, t)
+	if is_mature and _visual.get_child_count() == 0:
+		var fruit: MeshInstance3D = MeshInstance3D.new()
+		var sphere: SphereMesh = SphereMesh.new()
+		sphere.radius = 0.18
+		sphere.height = 0.36
+		fruit.mesh = sphere
+		fruit.position = Vector3(0, 0.45, 0)
+		var fruit_mat: StandardMaterial3D = StandardMaterial3D.new()
+		fruit_mat.albedo_color = Color(0.85, 0.75, 0.25)
+		fruit_mat.roughness = 1.0
+		fruit.material_override = fruit_mat
+		_visual.add_child(fruit)
+
+
+func plant_crop(plant: Dictionary) -> void:
+	## 耕地块播种：切换为作物行为（保留耕地碰撞位置）
+	plant_data = plant
+	kind = Kind.CROP
+	is_planted = true
+	growth_time = float(plant.get("growth_time", 60))
+	growth_progress = 0.0
+	is_mature = false
+	hp = float(plant.get("hp", 10))
+	max_hp = hp
+	# 移除耕地视觉，重建作物
+	for child in get_children():
+		if child is CollisionShape3D or child is Label3D:
+			continue
+		child.queue_free()
+	_material = StandardMaterial3D.new()
+	_material.roughness = 1.0
+	_material.albedo_color = Color(0.4, 0.7, 0.3)
+	var sprout: MeshInstance3D = MeshInstance3D.new()
+	var cone: CylinderMesh = CylinderMesh.new()
+	cone.top_radius = 0.02
+	cone.bottom_radius = 0.16
+	cone.height = 0.4
+	sprout.mesh = cone
+	sprout.position = Vector3(0, 0.2, 0)
+	sprout.material_override = _material
+	add_child(sprout)
+	_visual = sprout
+	_refresh_label()
+
+
+func harvest_crop() -> Array:
+	## 收获成熟作物：返回 drops 表（由调用方发放到背包），作物节点由调用方释放
+	var drops: Array = plant_data.get("harvest", [])
+	drops = drops.duplicate(true)
+	_refresh_label()
+	return drops
+
+
+func is_dead() -> bool:
+	return destroyed
+
+
+func get_drops() -> Array:
+	## 采集掉落表（objects interactions[0].drops）
+	for interaction in object_data.get("interactions", []):
+		if interaction.has("drops"):
+			return interaction.get("drops", [])
+	return []

@@ -39,8 +39,16 @@ var _hp_text: Label = null
 var _toast_label: Label = null
 var _toast_timer: float = 0.0
 var _clock_label: Label = null
+var _inv_label: Label = null
 
-const HINT_NORMAL: String = "左键点地面移动 / 空格跳跃 / 方向键转视角 / V 切相机 / Tab 地形编辑 / T 加速时间 / F5 存档 F9 读档"
+## 建造/种植（Phase 5）
+var build_mode: bool = false
+var _build_panel: PanelContainer = null
+var _build_buttons_box: VBoxContainer = null
+var _build_selection: String = ""		## "" / 建筑数据 id / "farm_plot" / 种子物品 id
+
+const HINT_NORMAL: String = "左键点地面移动 / 点树石采集 / 点丧尸攻击 / Tab 地形编辑 / B 建造种植 / T 加速 / F5 存 F9 读"
+const HINT_BUILD: String = "建造模式：左键放置所选条目（Esc 取消）"
 const HINT_EDIT: String = "编辑模式：左键在地面施加笔刷（按住连续）· Tab/Esc 退出"
 
 
@@ -147,7 +155,15 @@ func _build_world_and_player() -> void:
 	add_child(spawn_system)
 	player.died.connect(_on_player_died)
 	player.hp_changed.connect(_on_player_hp_changed)
+	player.inventory_changed.connect(_refresh_inventory_hud)
 	_on_player_hp_changed(player.hp, Player3D.PLAYER_MAX_HP)
+	# Phase 5：初始物资 + 采集物散布
+	player.add_item("item.wood", 12)
+	player.add_item("item.stone", 8)
+	player.add_item("item.carrot_seed", 3)
+	player.add_item("item.cabbage_seed", 3)
+	_scatter_gather_props(spawn)
+	_refresh_inventory_hud()
 
 
 func _show_toast(text: String) -> void:
@@ -213,6 +229,144 @@ func _on_player_died() -> void:
 	spawn.y = terrain_world.get_height(spawn.x, spawn.z) + 0.2
 	player.revive_at(spawn)
 	_show_toast("你被击倒了，已在出生点复活（正式死亡机制 Phase 4/5 接通）")
+
+
+# ---------- 采集物散布（Phase 5） ----------
+
+func _scatter_gather_props(spawn: Vector3) -> void:
+	## 世界生成时在出生点周围散布可采集的树/石（objects 数据驱动掉落表）
+	var tree_data: Dictionary = DataRegistry.get_data("objects", "object.tree.oak")
+	var rock_data: Dictionary = DataRegistry.get_data("objects", "object.rock")
+	var tree_count: int = 26
+	var rock_count: int = 12
+	var attempts: int = 0
+	var placed_trees: int = 0
+	var placed_rocks: int = 0
+	while (placed_trees < tree_count or placed_rocks < rock_count) and attempts < 400:
+		attempts += 1
+		var angle: float = randf() * TAU
+		var dist: float = randf_range(10.0, 60.0)
+		var pos: Vector3 = spawn + Vector3(cos(angle) * dist, 0, sin(angle) * dist)
+		var h: float = terrain_world.get_height(pos.x, pos.z)
+		if h < TerrainWorld.SEA_LEVEL + 0.4:
+			continue	# 水里不放置
+		pos.y = h
+		var tree_first: bool = placed_trees < tree_count and (placed_rocks >= rock_count or randf() < 0.7)
+		var data: Dictionary = tree_data if tree_first else rock_data
+		if data.is_empty():
+			continue
+		var prop: WorldProp = WorldProp.new()
+		prop.setup_object(data, WorldProp.Kind.TREE if tree_first else WorldProp.Kind.ROCK)
+		prop.prop_destroyed.connect(_on_prop_destroyed)
+		add_child(prop)
+		prop.global_position = pos
+		if tree_first:
+			placed_trees += 1
+		else:
+			placed_rocks += 1
+
+
+func _on_prop_destroyed(prop: WorldProp) -> void:
+	## 采集物破坏：掉落入包 + transform_to 变树桩
+	if prop.kind == WorldProp.Kind.CROP:
+		return	# 作物走收获流程
+	_apply_drops_to_player(prop.get_drops())
+	var transform_to: String = str(prop.object_data.get("transform_to", ""))
+	var pos: Vector3 = prop.global_position
+	if transform_to != "":
+		var stump_data: Dictionary = DataRegistry.get_data("objects", transform_to)
+		if not stump_data.is_empty():
+			var stump: WorldProp = WorldProp.new()
+			stump.setup_object(stump_data, WorldProp.Kind.STUMP)
+			stump.prop_destroyed.connect(_on_prop_destroyed)
+			add_child(stump)
+			stump.global_position = Vector3(pos.x, terrain_world.get_height(pos.x, pos.z), pos.z)
+	prop.queue_free()
+
+
+func _apply_drops_to_player(drops: Array) -> void:
+	for drop in drops:
+		if randf() <= float(drop.get("chance", 1.0)):
+			player.add_item(str(drop.get("id", "")), int(drop.get("count", 1)))
+			_show_toast("获得 %s ×%d" % [str(DataRegistry.get_item(str(drop.get("id", ""))).get("name", drop.get("id"))), int(drop.get("count", 1))])
+
+
+# ---------- 建造与耕作（Phase 5） ----------
+
+func try_place_building(building: Dictionary, pos: Vector3) -> bool:
+	## 数据驱动放置：材料校验 → 扣除 → 实体化（campfire 特例用 CampfireProp）
+	var costs: Array = building.get("material_cost", [])
+	if not player.has_materials(costs):
+		_show_toast("材料不足：需要 %s" % _format_costs(costs))
+		return false
+	var max_placed: int = int(building.get("max_placed", 99))
+	var placed_count: int = 0
+	for node in get_tree().get_nodes_in_group("buildings3d"):
+		if node is BuildingProp and str((node as BuildingProp).building_data.get("id", "")) == str(building.get("id", "")):
+			placed_count += 1
+	if placed_count >= max_placed:
+		_show_toast("已达放置上限（%d）" % max_placed)
+		return false
+	player.consume_materials(costs)
+	if str(building.get("id", "")) == "building.campfire":
+		var fire: CampfireProp = CampfireProp.new()
+		add_child(fire)
+		fire.global_position = pos
+	else:
+		var prop: BuildingProp = BuildingProp.new()
+		prop.setup(building)
+		add_child(prop)
+		prop.global_position = pos
+	_show_toast("已建造 %s" % str(building.get("name", "")))
+	return true
+
+
+func _format_costs(costs: Array) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for cost in costs:
+		var item: Dictionary = DataRegistry.get_item(str(cost.get("id", "")))
+		parts.append("%s×%d" % [str(item.get("name", cost.get("id"))), int(cost.get("count", 1))])
+	return " ".join(parts)
+
+
+func create_farm_plot(pos: Vector3) -> WorldProp:
+	var plot: WorldProp = WorldProp.new()
+	plot.setup_object({"id": "farm.plot", "name": "耕地"}, WorldProp.Kind.PLOT)
+	add_child(plot)
+	plot.global_position = Vector3(pos.x, terrain_world.get_height(pos.x, pos.z), pos.z)
+	return plot
+
+
+func try_plant_seed(plot: WorldProp, seed_item: String) -> bool:
+	## 播种：背包扣种子 → 作物数据（plants 按 seed_item 匹配）
+	for plant in DataRegistry.get_all("plants"):
+		if str(plant.get("seed_item", "")) == seed_item:
+			if not player.consume_item(seed_item, 1):
+				return false
+			plot.plant_crop(plant)
+			_show_toast("已播种 %s" % str(plant.get("name", "")))
+			return true
+	_show_toast("未找到该种子的作物数据")
+	return false
+
+
+func _harvest_crop(prop: WorldProp) -> void:
+	## 收获成熟作物：掉落入包，耕地恢复空置
+	var crop_name: String = str(prop.plant_data.get("name", "作物"))
+	_apply_drops_to_player(prop.harvest_crop())
+	prop.kind = WorldProp.Kind.PLOT
+	prop.setup_object({"id": "farm.plot", "name": "耕地"}, WorldProp.Kind.PLOT)
+	prop.plant_data = {}
+	prop.is_planted = false
+	prop.is_mature = false
+	prop.growth_progress = 0.0
+	prop._refresh_label()
+	# 移除作物视觉节点（保留碰撞与标签）
+	for child in prop.get_children():
+		if child is CollisionShape3D or child is Label3D:
+			continue
+		child.queue_free()
+	_show_toast("收获了 %s" % crop_name)
 
 
 func _place_demo_campfires(spawn: Vector3) -> void:
@@ -308,7 +462,110 @@ func _build_hud() -> void:
 	_toast_label.modulate = Color(1, 1, 0.8)
 	canvas.add_child(_toast_label)
 
+	# 物品栏摘要（Phase 5 演示；完整背包 UI 迁移后续接通）
+	_inv_label = Label.new()
+	_inv_label.name = "Inventory"
+	_inv_label.position = Vector2(1650, 60)
+	_inv_label.add_theme_font_size_override("font_size", 16)
+	canvas.add_child(_inv_label)
+
 	_build_edit_panel(canvas)
+	_build_build_panel(canvas)
+
+
+func _refresh_inventory_hud() -> void:
+	## 物品栏摘要：全部非零条目（名字取自 items 数据）
+	if _inv_label == null:
+		return
+	var parts: PackedStringArray = PackedStringArray()
+	for item_id in player.inventory.keys():
+		var count: int = int(player.inventory[item_id])
+		if count <= 0:
+			continue
+		var item: Dictionary = DataRegistry.get_item(item_id)
+		parts.append("%s×%d" % [str(item.get("name", item_id)), count])
+	_inv_label.text = "\n".join(parts)
+
+
+func _build_build_panel(canvas: CanvasLayer) -> void:
+	## 建造/种植面板（B 键开关，策划 ⚡.2 点击交互）
+	_build_panel = PanelContainer.new()
+	_build_panel.name = "BuildPanel"
+	_build_panel.position = Vector2(280, 120)
+	_build_panel.visible = false
+	canvas.add_child(_build_panel)
+	var vbox: VBoxContainer = VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 6)
+	_build_panel.add_child(vbox)
+	var title: Label = Label.new()
+	title.text = "建造与种植（B/Esc 关闭）"
+	title.add_theme_font_size_override("font_size", 20)
+	vbox.add_child(title)
+	_build_buttons_box = VBoxContainer.new()
+	_build_buttons_box.add_theme_constant_override("separation", 4)
+	vbox.add_child(_build_buttons_box)
+
+
+func _refresh_build_panel() -> void:
+	## 面板条目：建造（buildings 数据）+ 耕地 + 背包内种子
+	if _build_buttons_box == null:
+		return
+	for child in _build_buttons_box.get_children():
+		child.queue_free()
+	# 建造条目
+	var buildings: Array = DataRegistry.get_all("buildings")
+	for building in buildings:
+		if not (building is Dictionary) or str(building.get("id", "")) == "building.spawn_point":
+			continue
+		var btn: Button = Button.new()
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.text = "%s  [%s]" % [str(building.get("name", "?")), _format_costs(building.get("material_cost", []))]
+		btn.toggle_mode = true
+		btn.button_pressed = (_build_selection == str(building.get("id", "")))
+		btn.pressed.connect(_on_build_entry_pressed.bind(str(building.get("id", ""))))
+		_build_buttons_box.add_child(btn)
+	# 耕地
+	var plot_btn: Button = Button.new()
+	plot_btn.focus_mode = Control.FOCUS_NONE
+	plot_btn.text = "耕地（免费，播种用）"
+	plot_btn.toggle_mode = true
+	plot_btn.button_pressed = (_build_selection == "farm_plot")
+	plot_btn.pressed.connect(_on_build_entry_pressed.bind("farm_plot"))
+	_build_buttons_box.add_child(plot_btn)
+	# 背包中的种子
+	for item_id in player.inventory.keys():
+		if int(player.inventory[item_id]) <= 0 or not str(item_id).ends_with("_seed"):
+			continue
+		var seed_btn: Button = Button.new()
+		seed_btn.focus_mode = Control.FOCUS_NONE
+		var item: Dictionary = DataRegistry.get_item(item_id)
+		seed_btn.text = "播种 %s ×%d（点耕地）" % [str(item.get("name", item_id)), int(player.inventory[item_id])]
+		seed_btn.toggle_mode = true
+		seed_btn.button_pressed = (_build_selection == item_id)
+		seed_btn.pressed.connect(_on_build_entry_pressed.bind(item_id))
+		_build_buttons_box.add_child(seed_btn)
+
+
+func _on_build_entry_pressed(entry: String) -> void:
+	_build_selection = entry
+	if _build_selection == "":
+		_set_build_mode(false)
+	else:
+		_hint_label.text = HINT_BUILD
+	_refresh_build_panel()
+
+
+func _set_build_mode(enabled: bool) -> void:
+	build_mode = enabled
+	_build_panel.visible = enabled
+	if enabled:
+		_refresh_build_panel()
+		_hint_label.text = HINT_BUILD
+		if _build_selection == "":
+			_hint_label.text = HINT_BUILD + "（先选一个条目）"
+	else:
+		_build_selection = ""
+		_hint_label.text = HINT_NORMAL
 
 
 func _build_edit_panel(canvas: CanvasLayer) -> void:
@@ -426,6 +683,12 @@ func _input(event: InputEvent) -> void:
 		# Esc 双保险退出编辑模式
 		_set_edit_mode(false)
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("toggle_build"):
+		_set_build_mode(not build_mode)
+		get_viewport().set_input_as_handled()
+	elif build_mode and event.is_action_pressed("pause"):
+		_set_build_mode(false)
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("time_speed_toggle"):
 		# T：昼夜演示变速 1x ↔ 60x（Phase 2 验证用）
 		var scale_now: float = GameManager.game_time_scale
@@ -441,7 +704,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	## 正常模式：左键点地面 = 移动指令；点敌人 = 攻击目标（走近自动攻击，策划 ⚡.2）
+	## 正常模式左键路由（策划 ⚡.2 / Phase 5）：
+	## 建造选择激活 → 放置；点丧尸 → 攻击；点树石 → 采集；点耕地+种子选择 → 播种；点成熟作物 → 收获；点地面 → 移动
 	if edit_mode or player == null or terrain_world == null:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -456,13 +720,56 @@ func _unhandled_input(event: InputEvent) -> void:
 		if hit.is_empty():
 			return
 		var collider: Object = hit.get("collider")
+		# 建造模式：点地面放置
+		if build_mode and _build_selection != "":
+			if collider is WorldProp and (collider as WorldProp).kind == WorldProp.Kind.PLOT and str(_build_selection).ends_with("_seed"):
+				if try_plant_seed(collider, _build_selection):
+					_refresh_build_panel()
+				return
+			if collider is WorldProp:
+				return	# 点在物件上不放置
+			_place_from_selection(hit["position"])
+			return
 		if collider is NPC3D and not (collider as NPC3D).is_dead():
 			player.set_attack_target(collider)
 			_show_move_marker((collider as NPC3D).global_position, Color(0.9, 0.25, 0.2))
+		elif collider is WorldProp:
+			_handle_prop_click(collider as WorldProp)
 		else:
 			player.move_to(hit["position"])
 			_show_move_marker(hit["position"], Color(0.3, 0.85, 0.4))
 		get_viewport().set_input_as_handled()
+
+
+func _handle_prop_click(prop: WorldProp) -> void:
+	match prop.kind:
+		WorldProp.Kind.TREE, WorldProp.Kind.ROCK, WorldProp.Kind.STUMP:
+			# 采集：走近自动挥击（与战斗同一 attack move 流程）
+			player.set_attack_target(prop)
+			_show_move_marker(prop.global_position, Color(0.9, 0.7, 0.2))
+		WorldProp.Kind.PLOT:
+			if build_mode and _build_selection.ends_with("_seed"):
+				if try_plant_seed(prop, _build_selection):
+					_refresh_build_panel()
+			else:
+				_show_toast("先用 B 面板选种子再点耕地播种")
+		WorldProp.Kind.CROP:
+			if prop.is_mature:
+				_harvest_crop(prop)
+			else:
+				_show_toast("%s 生长中 %d%%" % [str(prop.plant_data.get("name", "作物")), int(prop.growth_progress / prop.growth_time * 100.0)])
+		_:
+			pass
+
+
+func _place_from_selection(pos: Vector3) -> void:
+	if _build_selection == "farm_plot":
+		create_farm_plot(pos)
+		_show_toast("已开垦耕地（点它播种）")
+		return
+	var building: Dictionary = DataRegistry.get_data("buildings", _build_selection)
+	if not building.is_empty():
+		try_place_building(building, pos)
 
 
 func _set_edit_mode(enabled: bool) -> void:
@@ -495,6 +802,10 @@ func _process(delta: float) -> void:
 	# 游戏时钟
 	if time_system != null:
 		_clock_label.text = "第 %d 天  %s" % [time_system.get_day(), time_system.get_game_time_string()]
+	# 作物生长标签刷新（可视化进度）
+	for prop in get_tree().get_nodes_in_group("world_props"):
+		if prop is WorldProp and (prop as WorldProp).kind == WorldProp.Kind.CROP and (prop as WorldProp).is_planted:
+			(prop as WorldProp)._refresh_label()
 	if not edit_mode or player == null or terrain_world == null:
 		return
 	if not Input.is_action_pressed("attack"):
