@@ -12,15 +12,17 @@ const GRAVITY: float = 20.0
 const JUMP_VELOCITY: float = 7.0		# g=20 → 跳高 ≈1.22 m（策划 ⚡.4）
 const ARRIVE_DISTANCE: float = 0.25		# 攻击/采集接近判定距离
 const TURN_SPEED: float = 10.0			# 转身速度（rad/s，指数平滑）
-## 相机（策划 ⚡.2 V4.0：固定 45° 俯视 + 死区滚动 + 方向键微调 + Home 复位）
-const CAM_BASE_PITCH: float = -0.7854	# 固定俯视基准 45°（rotation.x 符号约定：负值=相机在上方）
-const CAM_PITCH_LIMIT: float = 0.2618	# ↑↓ 微调限位 ±15°
-const CAM_YAW_SPEED: float = 2.2		# 方向键 yaw 速度（rad/s）
-const CAM_PITCH_SPEED: float = 1.2		# 方向键俯仰速度（rad/s）
-const CAM_DIST: float = 9.0				# 第三人称相机距离（45° 俯视）
-const CAM_DEADZONE_TOP: float = 0.20		# 死区：屏幕上缘 20%（角色保持 20%~80% 高度带）
-const CAM_DEADZONE_BOTTOM: float = 0.20	# 死区：屏幕下缘 20%
-const CAM_DEADZONE_LEFT: float = 0.30	# 死区：屏幕左右各 30%
+## 相机（策划 ⚡.2 V4.0：固定俯视 + 死区滚动 + 方向键微调 + Home 复位；数值可经调试面板调整并存入配置文件）
+var cam_distance: float = 9.0				## 相机距离（m），调试面板可调
+var cam_base_pitch: float = -0.7854			## 俯视基准角（rotation.x，-π/4 = 45° 俯视）
+var cam_pitch_limit: float = 0.2618			## ↑↓ 微调限位（±15°）
+const CAM_YAW_SPEED: float = 2.2			## 方向键 yaw 速度（rad/s）
+const CAM_PITCH_SPEED: float = 1.2			## 方向键俯仰速度（rad/s）
+const CAM_DEADZONE_TOP: float = 0.20		## 死区：屏幕上缘 20%（角色保持 20%~80% 高度带）
+const CAM_DEADZONE_BOTTOM: float = 0.20	## 死区：屏幕下缘 20%
+const CAM_DEADZONE_LEFT: float = 0.30	## 死区：屏幕左右各 30%
+var _cam_yaw: float = 0.0
+var _cam_pitch: float = -0.7854			# 初始为基准 45°（_ready 读配置后覆盖）
 const BODY_HEIGHT: float = 1.8
 const EYE_HEIGHT: float = 1.62
 
@@ -41,8 +43,6 @@ var hp: float = PLAYER_MAX_HP
 
 var _cam_pivot: Node3D = null
 var _camera: Camera3D = null
-var _cam_yaw: float = 0.0
-var _cam_pitch: float = CAM_BASE_PITCH		# 固定俯视基准 45°
 var _cam_anchor: Vector3 = Vector3.ZERO		## 相机死区锚点（地图滚动位置）
 var _cam_anchor_ready: bool = false
 var _move_target: Vector3 = Vector3.ZERO
@@ -68,6 +68,12 @@ const ENERGY_REGEN: float = 6.0
 var _skill_cooldowns: Dictionary = {}		## skill_id → 剩余冷却
 var _shield_timer: float = 0.0
 var _speed_buff_timer: float = 0.0
+
+## 属性（§2.11 创建界面 B2 随机生成，V4.0 移植接入）
+var attributes: Dictionary = {"strength": 10, "agility": 10, "speed": 10}
+
+signal notify_toast(text: String)
+signal tool_broken(tool_name: String)
 
 signal energy_changed(current: float, max_value: float)
 signal hotbar_changed(slot: int)
@@ -183,7 +189,7 @@ func _ground_hit_at_screen(screen_pos: Vector2) -> Vector3:
 func reset_view() -> void:
 	## Home 一键复位：yaw 归零、俯角回 45°（策划 ⚡.2）
 	_cam_yaw = 0.0
-	_cam_pitch = CAM_BASE_PITCH
+	_cam_pitch = cam_base_pitch
 	_update_camera_rig()
 
 
@@ -236,7 +242,7 @@ func _apply_camera_mode() -> void:
 		if _model != null:
 			_model.visible = false
 	else:
-		_camera.position = Vector3(0, 0.6, CAM_DIST)
+		_camera.position = Vector3(0, 0.6, cam_distance)
 		if _model != null:
 			_model.visible = true
 
@@ -283,7 +289,7 @@ func _process(delta: float) -> void:
 	var yaw_input: float = Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left")
 	var pitch_input: float = Input.get_action_strength("ui_up") - Input.get_action_strength("ui_down")
 	_cam_yaw -= yaw_input * CAM_YAW_SPEED * delta
-	_cam_pitch = clampf(_cam_pitch + pitch_input * CAM_PITCH_SPEED * delta, CAM_BASE_PITCH - CAM_PITCH_LIMIT, CAM_BASE_PITCH + CAM_PITCH_LIMIT)
+	_cam_pitch = clampf(_cam_pitch + pitch_input * CAM_PITCH_SPEED * delta, cam_base_pitch - cam_pitch_limit, cam_base_pitch + cam_pitch_limit)
 	_update_camera_rig()
 
 
@@ -352,6 +358,7 @@ func _handle_combat(delta: float) -> void:
 
 func _handle_attack_move(delta: float) -> bool:
 	## 有攻击目标时：走近至攻击距离 → 定身自动攻击（面向目标）
+	## 攻击上下文由快捷栏选中工具决定（V4.0 工具系统移植：attack_types/power/durability/弓箭）
 	if _attack_target == null:
 		return false
 	if not input_enabled:
@@ -370,14 +377,105 @@ func _handle_attack_move(delta: float) -> bool:
 		rotation.y = lerp_angle(rotation.y, atan2(-to_target.x, -to_target.z), minf(TURN_SPEED * delta, 1.0))
 		_attack_timer -= delta
 		if _attack_timer <= 0.0:
-			_attack_timer = ATTACK_COOLDOWN
+			var ctx: Dictionary = _attack_context(_attack_target)
+			if not bool(ctx.get("ok", true)):
+				notify_toast.emit(str(ctx.get("reason", "")))
+				_attack_target = null
+				return true
+			_attack_timer = float(ctx.get("cooldown", ATTACK_COOLDOWN))
 			if _model != null:
 				_model.play_attack()
-			if combat_system != null:
-				combat_system.deal_damage(self, _attack_target, int(FIST_DAMAGE))
-			else:
-				_attack_target.take_damage(FIST_DAMAGE, self)
+			if bool(ctx.get("ranged", false)):
+				_fire_player_arrow(_attack_target, ctx)
+			elif _attack_target is NPC3D:
+				if combat_system != null:
+					combat_system.deal_damage(self, _attack_target, int(ctx.get("damage", FIST_DAMAGE)))
+				else:
+					_attack_target.take_damage(ctx.get("damage", FIST_DAMAGE), self)
+			elif _attack_target is WorldProp:
+				var err: String = (_attack_target as WorldProp).hit_by_tool(ctx.get("attack_types", []), ctx.get("damage", FIST_DAMAGE), self)
+				if err != "":
+					notify_toast.emit(err)
+					_attack_target = null
+					return true
+			_consume_durability()
 	return true
+
+
+func _attack_context(target: Node3D) -> Dictionary:
+	## 攻击上下文：从选中工具取 attack_types 条目（V4.0 移植 §2.7 工具系统）
+	var tool: Dictionary = get_selected_tool()
+	if tool.is_empty():
+		# 空手：只能攻击（attack）
+		if target is WorldProp:
+			return {"ok": false, "reason": "空手无法采集，请装备工具（B 背包查看）", "cooldown": ATTACK_COOLDOWN}
+		return {"ok": true, "attack_types": [{"attack_type": "attack"}], "damage": FIST_DAMAGE, "cooldown": ATTACK_COOLDOWN, "method": "melee"}
+	var entries: Array = tool.get("attack_types", [])
+	var method: String = str(tool.get("attack_method", "melee"))
+	# 目标是生物 → 用 attack 条目；目标是物件 → 物件侧按 attack_types 匹配（此处只取方法与冷却）
+	var entry: Dictionary = {}
+	for e in entries:
+		if str((e as Dictionary).get("attack_type", "")) == "attack":
+			entry = e
+			break
+	var damage: float = float(entry.get("damage", tool.get("damage", 5)))
+	var cooldown: float = float(entry.get("cooldown", 0.8))
+	if cooldown <= 0.0:
+		cooldown = maxf(1.0 / maxf(float(tool.get("attack_speed", 1.0)), 0.1), 0.2)
+	if target is WorldProp:
+		# 远程武器不能采集物件（对齐 2D：采集需近战工具）
+		if method == "arrow":
+			return {"ok": false, "reason": "远程武器无法采集，请切换近战工具", "cooldown": cooldown}
+		return {"ok": true, "attack_types": entries, "damage": damage, "cooldown": cooldown, "method": method}
+	# 生物目标
+	if method == "arrow":
+		# 弓：消耗箭矢，远程弹射
+		if get_item_count("item.arrow") < 1:
+			return {"ok": false, "reason": "需要箭矢（item.arrow）", "cooldown": cooldown}
+		consume_item("item.arrow", 1)
+		return {"ok": true, "ranged": true, "damage": damage, "cooldown": cooldown, "method": method, "tool": tool}
+	return {"ok": true, "attack_types": entries, "damage": damage, "cooldown": cooldown, "method": method}
+
+
+func _fire_player_arrow(target: Node3D, ctx: Dictionary) -> void:
+	## 弓箭射击：projectiles 数据速度/时长（2D 450px/s → 3D ÷16）
+	var tool: Dictionary = ctx.get("tool", {})
+	var proj_data: Dictionary = {}
+	var proj_result = DataRegistry.get_data("projectiles", str(tool.get("projectile", "")))
+	if proj_result is Dictionary:
+		proj_data = proj_result
+	var arrow: Projectile3D = Projectile3D.new()
+	arrow.setup(self, target, float(ctx.get("damage", 8)), float(proj_data.get("speed", 450)) / 16.0, float(proj_data.get("lifetime", 2.0)), Color(1.0, 0.8, 0.0))
+	arrow.mesh_shape = "bolt"
+	arrow.set_combat_system(combat_system)
+	# 出生位置必须在 add_child 之前设置——Projectile3D._ready 依据该位置计算瞄准方向
+	arrow.global_position = global_position + Vector3(0, 1.3, 0)
+	get_parent().add_child(arrow)
+
+
+func _consume_durability() -> void:
+	## 工具耐久（§6）：每次挥击 -1，归零损坏移除（耐久存于快捷栏物品实例）
+	var slot: Dictionary = get_hotbar_selected_item()
+	if slot.is_empty():
+		return
+	var item_id: String = str(slot.get("id", ""))
+	if not item_id.begins_with("tool."):
+		return
+	var data_result = DataRegistry.get_data("tools", item_id)
+	if not (data_result is Dictionary):
+		return
+	var tool_data: Dictionary = data_result
+	if not tool_data.has("durability"):
+		return
+	if not slot.has("durability"):
+		slot["durability"] = int(tool_data.get("durability", 100))
+	slot["durability"] = int(slot["durability"]) - 1
+	inventory_changed.emit()
+	if int(slot["durability"]) <= 0:
+		var tool_name: String = str(tool_data.get("name", item_id))
+		inv.hotbar[inv.hotbar_index] = null
+		inventory_changed.emit()
+		tool_broken.emit(tool_name)
 
 
 func get_combat_system() -> CombatSystem:
@@ -391,9 +489,12 @@ func set_combat_system(system: CombatSystem) -> void:
 # ---------- 背包（InventoryData 数据层 + 便捷接口） ----------
 
 func add_item(item_id: String, count: int = 1) -> void:
-	## 按 items 数据构建物品字典入包（堆叠语义在 InventoryData）
+	## 按 items/tools 数据构建物品字典入包（堆叠语义在 InventoryData）
 	var item = DataRegistry.get_item(item_id)
-	if not (item is Dictionary):
+	if not (item is Dictionary) or item.is_empty():
+		var tool_result = DataRegistry.get_data("tools", item_id)
+		item = tool_result if tool_result is Dictionary else {}
+	if not (item is Dictionary) or item.is_empty():
 		item = {}
 	item = item.duplicate(true)
 	if str(item.get("id", "")) != item_id:
@@ -401,6 +502,22 @@ func add_item(item_id: String, count: int = 1) -> void:
 	if str(item.get("name", "")) == "":
 		item["name"] = item_id
 	inv.store_item(item, count)
+
+
+func get_selected_tool() -> Dictionary:
+	## 快捷栏选中格的工具/武器注册表数据；非工具返回 {}
+	var slot: Dictionary = get_hotbar_selected_item()
+	if slot.is_empty():
+		return {}
+	var item_id: String = str(slot.get("id", ""))
+	if not item_id.begins_with("tool."):
+		return {}
+	var data_result = DataRegistry.get_data("tools", item_id)
+	return data_result if data_result is Dictionary else {}
+
+
+func get_selected_tool_slot() -> Dictionary:
+	return get_hotbar_selected_item()
 
 
 func consume_item(item_id: String, count: int = 1) -> bool:

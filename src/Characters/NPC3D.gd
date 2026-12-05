@@ -21,6 +21,7 @@ const DEAD_FADE_TIME: float = 1.5
 var npc_id: String = ""
 var npc_name: String = "未知生物"
 var enemy_data: Dictionary = {}
+var armor: float = 0.0
 var max_hp: float = 50.0
 var hp: float = 50.0
 var move_speed: float = 1.5
@@ -62,6 +63,7 @@ func setup(data: Dictionary, world: TerrainWorld, p_player: Player3D) -> void:
 	hp = max_hp
 	move_speed = float(data.get("speed", 1.5))
 	damage = float(data.get("damage", 10))
+	armor = float(data.get("armor", 0))
 	aggro_range = float(data.get("aggro_range", 12))
 	_load_abilities(data.get("abilities", []))
 
@@ -283,8 +285,9 @@ func _fire_spit(dir: Vector3) -> void:
 		float(projectile_data.get("lifetime", 2.0)),
 		Color(0.4, 0.75, 0.2)
 	)
-	get_parent().add_child(spit)
+	# 出生位置必须在 add_child 之前设置——Projectile3D._ready 依据该位置计算瞄准方向
 	spit.global_position = global_position + Vector3(0, 1.3, 0) + dir * 0.5
+	get_parent().add_child(spit)
 	spit.set_combat_system(combat_system)
 	if _visual != null:
 		_visual.play_attack()
@@ -293,7 +296,9 @@ func _fire_spit(dir: Vector3) -> void:
 func take_damage(amount: float, source: Node = null) -> void:
 	if state == AIState.DEAD:
 		return
-	hp = maxf(0.0, hp - amount)
+	# 护甲减伤（§6.4：最终伤害 ≥1）
+	var final_amount: float = maxf(1.0, amount - armor)
+	hp = maxf(0.0, hp - final_amount)
 	if _visual != null:
 		_visual.play_flash()
 	_refresh_label()

@@ -28,6 +28,7 @@ var _visual: Node3D = null
 var _material: StandardMaterial3D = null
 var _label: Label3D = null
 var _flash_timer: float = 0.0
+var _last_drops: Array = []
 
 
 func setup_object(data: Dictionary, prop_kind: int) -> void:
@@ -76,6 +77,33 @@ func _physics_process(delta: float) -> void:
 		_flash_timer = maxf(_flash_timer - delta, 0.0)
 		_material.emission_enabled = _flash_timer > 0.0
 		_material.emission = Color(0.7, 0.1, 0.1)
+
+
+func hit_by_tool(attack_types: Array, damage: float, source: Node) -> String:
+	## 工具门控（V4.0 移植 §2.7/§2.6）：物件交互按 attack_type 匹配工具的 attack_types
+	## 匹配成功 → 扣血并记录该交互的掉落表；不匹配 → 返回提示文案
+	for interaction in object_data.get("interactions", []):
+		var it_type: String = str(interaction.get("attack_type", ""))
+		for at in attack_types:
+			if at is Dictionary and str((at as Dictionary).get("attack_type", "")) == it_type:
+				hp = maxf(0.0, hp - damage)
+				_flash_timer = FLASH_TIME
+				if _label != null:
+					_label.text = "%s %d" % [str(object_data.get("name", "")), int(ceili(hp))]
+				if hp <= 0.0:
+					_last_drops = interaction.get("drops", []).duplicate(true)
+					destroyed = true
+					prop_destroyed.emit(self)
+				return ""
+	var required: String = ""
+	for interaction in object_data.get("interactions", []):
+		required = str(interaction.get("attack_type", ""))
+		break
+	var need_name: String = required
+	var at_data = DataRegistry.get_data("attack_types", "attack_type." + required)
+	if at_data is Dictionary and not at_data.is_empty():
+		need_name = str(at_data.get("name", required))
+	return "需要能进行「%s」的工具" % need_name
 
 
 func take_damage(amount: float, source: Node = null) -> void:
@@ -307,7 +335,9 @@ func is_dead() -> bool:
 
 
 func get_drops() -> Array:
-	## 采集掉落表（objects interactions[0].drops）
+	## 采集掉落表：优先最近一次匹配交互的 drops
+	if not _last_drops.is_empty():
+		return _last_drops
 	for interaction in object_data.get("interactions", []):
 		if interaction.has("drops"):
 			return interaction.get("drops", [])

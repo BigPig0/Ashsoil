@@ -29,7 +29,7 @@ func _run_checks() -> void:
 	var player: Player3D = _main.player
 	var world: TerrainWorld = _main.terrain_world
 
-	# ① 采集：攻击 2m 外的树 → 走近砍倒 → 木头入包
+	# ① 采集：装备石斧 → 攻击 2m 外的树 → 走近砍倒 → 木头入包
 	var tree_data: Dictionary = DataRegistry.get_data("objects", "object.tree.oak")
 	var wood_before: int = player.get_item_count("item.wood")
 	var pos: Vector3 = player.global_position + Vector3(2.0, 0, 0)
@@ -38,6 +38,16 @@ func _run_checks() -> void:
 	tree.prop_destroyed.connect(_main._on_prop_destroyed)
 	_main.add_child(tree)
 	tree.global_position = Vector3(pos.x, world.get_height(pos.x, pos.z), pos.z)
+	# 装备石斧（V4.0 工具门控：空手不能砍树）
+	var axe_slot: int = -1
+	for i in player.inv.inventory.size():
+		if player.inv.inventory[i] is Dictionary and str(player.inv.inventory[i].get("id", "")) == "tool.axe.stone":
+			var item: Dictionary = player.inv.pickup_slot(i, false)
+			player.inv.place_slot(item, 5, true)
+			axe_slot = 5
+			break
+	_check("axe equipped", axe_slot == 5, "")
+	player.inv.hotbar_index = axe_slot
 	player.set_attack_target(tree)
 	var destroyed: bool = false
 	for i in 1200:

@@ -42,6 +42,15 @@ var _toast_timer: float = 0.0
 var _clock_label: Label = null
 var _inv_label: Label = null
 var _hud_canvas: CanvasLayer = null
+var _cam_height_label: Label = null
+var _pitch_deg_label: Label = null
+var _dist_slider: HSlider = null
+var _dist_label: Label = null
+var _pitch_slider: HSlider = null
+var _camera_cfg: Dictionary = {}
+
+## 相机配置（user://config/game_config.json，调试面板保存后固化）
+const CONFIG_PATH: String = "user://config/game_config.json"
 
 ## 技能 HUD（Phase 5 后期）
 var _hotbar_cells: Array = []
@@ -61,7 +70,7 @@ var crafting_ui: CraftingUI3D = null
 var nav_region: NavigationRegion3D = null
 var _nav_rebake_timer: float = 0.0
 
-const HINT_NORMAL: String = "WASD 移动 / 空格跳跃 / 左键点怪攻击·点树采集 / B 背包 / C 制作 / N 建造 / Tab 地形 / 方向键调视角 / Home 复位 / T 加速 / F5 F9 存读"
+const HINT_NORMAL: String = "WASD 移动 / 空格跳跃 / 左键点怪·树·石交互（数字键选工具：斧砍树/镐挖石/剑战斗/弓远程） / B 背包 / C 制作 / N 建造 / Tab 调试 / Home 复位 / F5 F9 存读"
 const HINT_BUILD: String = "建造模式：左键放置所选条目（Esc 取消）"
 const HINT_EDIT: String = "编辑模式：左键在地面施加笔刷（按住连续）· Tab/Esc 退出"
 
@@ -70,6 +79,7 @@ func _ready() -> void:
 	_build_time_system()
 	_build_environment()
 	_build_hud()
+	_load_camera_config()
 	# ModManager 数据为延迟加载（call_deferred）：等待 mods_loaded 后再建世界与玩家
 	if DataRegistry.is_ready():
 		_build_world_and_player()
@@ -201,6 +211,15 @@ func _build_world_and_player() -> void:
 	player.add_item("item.stone", 8)
 	player.add_item("item.carrot_seed", 3)
 	player.add_item("item.cabbage_seed", 3)
+	# V4.0 工具系统移植：起始工具组（斧/镐/剑/弓+箭）
+	player.add_item("tool.axe.stone")
+	player.add_item("tool.pickaxe.stone")
+	player.add_item("tool.sword.stone")
+	player.add_item("tool.bow.wood")
+	player.add_item("item.arrow", 20)
+	player.notify_toast.connect(_show_toast)
+	player.tool_broken.connect(func(tool_name: String) -> void:
+		_show_toast("%s 已损坏！" % tool_name))
 	# 起始异能：火球术/治愈之光 直接放入快捷栏 0/1（主动技能=普通物品，§2.18.12；异能 MOD 技能在 skills 类别）
 	var fireball: Dictionary = _get_skill_data("ability.fire.fireball")
 	if not fireball.is_empty():
@@ -209,6 +228,7 @@ func _build_world_and_player() -> void:
 	if not heal.is_empty():
 		player.inv.hotbar[1] = heal.duplicate(true)
 	player.terrain_ref_world(terrain_world)
+	_sync_camera_ui()
 	# 应用创建界面/角色存档的外观（§2.19 V4.0：创建流程打通 3D）
 	if GameManager.current_character is Dictionary and not GameManager.current_character.is_empty():
 		var char_appearance = GameManager.current_character.get("appearance", {})
@@ -237,6 +257,60 @@ func _get_skill_data(skill_id: String) -> Dictionary:
 		if result is Dictionary and not result.is_empty():
 			return result
 	return {}
+
+
+func _save_camera_config() -> void:
+	## 相机配置写入 game_config.json（固化用户调试值）
+	var cfg: Dictionary = {
+		"cam_distance": player.cam_distance,
+		"cam_pitch_deg": -rad_to_deg(player.cam_base_pitch),
+	}
+	DirAccess.make_dir_recursive_absolute(CONFIG_PATH.get_base_dir())
+	var file: FileAccess = FileAccess.open(CONFIG_PATH, FileAccess.WRITE)
+	if file == null:
+		_show_toast("配置写入失败")
+		return
+	file.store_string(JSON.stringify(cfg, "\t"))
+	file.close()
+	_show_toast("相机配置已保存（下次启动生效）")
+
+
+func _load_camera_config() -> void:
+	## 读取相机配置（启动时调用，存入 _camera_cfg 待玩家创建后应用）
+	if not FileAccess.file_exists(CONFIG_PATH):
+		return
+	var file: FileAccess = FileAccess.open(CONFIG_PATH, FileAccess.READ)
+	if file == null:
+		return
+	var parsed = JSON.parse_string(file.get_as_text())
+	file.close()
+	if parsed is Dictionary:
+		_camera_cfg = parsed
+
+
+func _sync_camera_ui() -> void:
+	## 玩家创建后：应用配置到玩家并同步调试面板滑条/标签
+	if player == null:
+		return
+	if not _camera_cfg.is_empty():
+		player.cam_distance = clampf(float(_camera_cfg.get("cam_distance", player.cam_distance)), 4.0, 24.0)
+		player.cam_base_pitch = -deg_to_rad(clampf(float(_camera_cfg.get("cam_pitch_deg", 45.0)), 25.0, 80.0))
+		player.cam_pitch_limit = 0.2618
+		player._cam_pitch = player.cam_base_pitch
+	if _dist_slider != null:
+		_dist_slider.value = player.cam_distance
+	if _pitch_slider != null:
+		_pitch_slider.value = -rad_to_deg(player.cam_base_pitch)
+	_sync_cam_labels()
+
+
+func _sync_cam_labels() -> void:
+	if _dist_label != null:
+		_dist_label.text = "距离 %.1f" % player.cam_distance
+	if _pitch_deg_label != null:
+		_pitch_deg_label.text = "俯角 %d°" % int(-rad_to_deg(player.cam_base_pitch))
+	if _cam_height_label != null:
+		_cam_height_label.text = "相机高度：%.1f m（= 距离 × sin 俯角 + 1.5）" % (player.cam_distance * absf(sin(player.cam_base_pitch)) + 1.5)
 
 
 func _find_nearby_workbench() -> BuildingProp:
@@ -745,7 +819,7 @@ func _set_build_mode(enabled: bool) -> void:
 
 
 func _build_edit_panel(canvas: CanvasLayer) -> void:
-	## 地形编辑面板（策划 ⚡.3：类魔兽地图编辑器，非方块拆格）
+	## 调试面板（Tab 开关：地形笔刷 + 相机调试 + 配置存取）
 	_edit_panel = PanelContainer.new()
 	_edit_panel.name = "EditPanel"
 	_edit_panel.position = Vector2(24, 120)
@@ -757,11 +831,65 @@ func _build_edit_panel(canvas: CanvasLayer) -> void:
 	_edit_panel.add_child(vbox)
 
 	var title: Label = Label.new()
-	title.text = "地形编辑器（Tab/Esc 关闭）"
+	title.text = "调试面板（Tab/Esc 关闭）"
 	title.add_theme_font_size_override("font_size", 20)
 	vbox.add_child(title)
 
-	# 笔刷工具：抬升 / 下压 / 平滑 / 涂刷
+	# ---- 相机调试区 ----
+	var cam_title: Label = Label.new()
+	cam_title.text = "相机"
+	cam_title.add_theme_font_size_override("font_size", 16)
+	vbox.add_child(cam_title)
+	var dist_row: HBoxContainer = HBoxContainer.new()
+	vbox.add_child(dist_row)
+	var dist_label: Label = Label.new()
+	_dist_label = dist_label
+	dist_row.add_child(dist_label)
+	var dist_slider: HSlider = HSlider.new()
+	_dist_slider = dist_slider
+	dist_slider.min_value = 4.0
+	dist_slider.max_value = 24.0
+	dist_slider.step = 0.5
+	dist_slider.custom_minimum_size = Vector2(200, 20)
+	dist_slider.focus_mode = Control.FOCUS_NONE
+	dist_slider.value_changed.connect(func(v: float) -> void:
+		player.cam_distance = v
+		player._apply_camera_mode()
+		_sync_cam_labels())
+	dist_row.add_child(dist_slider)
+	var pitch_row: HBoxContainer = HBoxContainer.new()
+	vbox.add_child(pitch_row)
+	var pitch_label: Label = Label.new()
+	_pitch_deg_label = pitch_label
+	pitch_row.add_child(pitch_label)
+	var pitch_slider: HSlider = HSlider.new()
+	_pitch_slider = pitch_slider
+	pitch_slider.min_value = 25.0
+	pitch_slider.max_value = 80.0
+	pitch_slider.step = 1.0
+	pitch_slider.custom_minimum_size = Vector2(200, 20)
+	pitch_slider.focus_mode = Control.FOCUS_NONE
+	pitch_slider.value_changed.connect(func(v: float) -> void:
+		player.cam_base_pitch = -deg_to_rad(v)
+		player._cam_pitch = player.cam_base_pitch
+		player._update_camera_rig()
+		_sync_cam_labels())
+	pitch_row.add_child(pitch_slider)
+	_pitch_deg_label.text = "俯角 45°"
+	var cam_height_label: Label = Label.new()
+	cam_height_label.name = "CamHeight"
+	cam_height_label.add_theme_font_size_override("font_size", 14)
+	cam_height_label.text = "相机高度：9.4 m"
+	vbox.add_child(cam_height_label)
+	var cam_save_btn: Button = Button.new()
+	cam_save_btn.text = "保存相机配置到 game_config.json"
+	cam_save_btn.focus_mode = Control.FOCUS_NONE
+	cam_save_btn.pressed.connect(_save_camera_config)
+	vbox.add_child(cam_save_btn)
+	_cam_height_label = cam_height_label
+	_dist_label = dist_label
+
+	# ---- 地形笔刷区 ----
 	var tools_row: HBoxContainer = HBoxContainer.new()
 	tools_row.add_theme_constant_override("separation", 6)
 	vbox.add_child(tools_row)
