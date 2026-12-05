@@ -18,9 +18,9 @@ class_name MainMenu
 # ============================================================
 var _home_panel: Control  # 主菜单按钮页
 var _character_selection: CharacterSelectionUI
-var _character_creation: CharacterCreationUI
+var _character_creation: CharacterCreationUI3D
 var _world_selection: WorldSelectionUI
-var _world_creation: WorldCreationUI
+var _world_creation: WorldCreationUI3D
 var _settings_panel: SettingsPanel
 var _load_save_ui: SaveSlotsUI  # 加载存档界面（槽位选择）
 var _mods_panel: ModsPanel  # §2.15.11 MOD 管理界面
@@ -116,8 +116,7 @@ func _create_sub_uis() -> void:
 	add_child(_character_selection)
 
 	# 角色创建
-	_character_creation = CharacterCreationUI.new()
-	_character_creation.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_character_creation = CharacterCreationUI3D.new()
 	_character_creation.confirmed.connect(_on_character_created)
 	_character_creation.cancelled.connect(_show_character_selection)
 	add_child(_character_creation)
@@ -131,8 +130,7 @@ func _create_sub_uis() -> void:
 	add_child(_world_selection)
 
 	# 世界创建
-	_world_creation = WorldCreationUI.new()
-	_world_creation.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_world_creation = WorldCreationUI3D.new()
 	_world_creation.confirmed.connect(_on_world_created)
 	_world_creation.cancelled.connect(_show_world_selection)
 	add_child(_world_creation)
@@ -196,8 +194,7 @@ func _show_character_creation() -> void:
 	_hide_all_panels()
 	# CharacterCreationUI 自身 queue_free 后需要重新创建
 	if not is_instance_valid(_character_creation):
-		_character_creation = CharacterCreationUI.new()
-		_character_creation.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_character_creation = CharacterCreationUI3D.new()
 		_character_creation.confirmed.connect(_on_character_created)
 		_character_creation.cancelled.connect(_show_character_selection)
 		add_child(_character_creation)
@@ -220,8 +217,7 @@ func _show_world_selection() -> void:
 func _show_world_creation() -> void:
 	_hide_all_panels()
 	if not is_instance_valid(_world_creation):
-		_world_creation = WorldCreationUI.new()
-		_world_creation.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_world_creation = WorldCreationUI3D.new()
 		_world_creation.confirmed.connect(_on_world_created)
 		_world_creation.cancelled.connect(_show_world_selection)
 		add_child(_world_creation)

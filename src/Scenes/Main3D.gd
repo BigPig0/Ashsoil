@@ -313,6 +313,30 @@ func _build_world_and_player() -> void:
 		var char_appearance = GameManager.current_character.get("appearance", {})
 		if char_appearance is Dictionary and not char_appearance.is_empty():
 			player.import_2d_appearance(char_appearance)
+		# 创建属性（B2 随机）应用
+		var char_attrs = GameManager.current_character.get("attributes", {})
+		if char_attrs is Dictionary:
+			for attr_key in ["strength", "agility", "speed"]:
+				if (char_attrs as Dictionary).has(attr_key):
+					player.attributes[attr_key] = int((char_attrs as Dictionary)[attr_key])
+		# 先天候选发放（创建时选定的 talent/skill/item/tool，§2.11 移植 2D Main 分发逻辑）
+		var innate_list = GameManager.current_character.get("skills", [])
+		if innate_list is Array:
+			for innate in innate_list:
+				if not (innate is Dictionary):
+					continue
+				var innate_cat: String = str((innate as Dictionary).get("category", ""))
+				var innate_id: String = str((innate as Dictionary).get("id", ""))
+				var innate_qty: int = int((innate as Dictionary).get("quantity", 1))
+				match innate_cat:
+					"talent":
+						var talent_data = DataRegistry.get_talent(innate_id)
+						if talent_data is Dictionary:
+							player.learn_talent(talent_data)
+					"skill":
+						player.add_item(innate_id, innate_qty)
+					"item", "tool":
+						player.add_item(innate_id, innate_qty)
 	# 世界名/难度显示（创建流程消费）
 	var world_name: String = str(world_meta.get("world_name", ""))
 	if world_name != "" and _clock_label != null:
