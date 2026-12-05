@@ -5,9 +5,9 @@
 ## 项目概述
 
 - **项目名称**：Ashsoil: Awakening Land
-- **类型**：3D voxel（体素）沙盒生存游戏（Low-Poly 风格；丧尸生存 + 种田耕战一体）。**V4.0（2026-12）起全面 3D 化**：第一人称默认、`V` 切第三人称越肩；主分支 2D 功能冻结，3D 改造在独立分支渐进替换
+- **类型**：3D 沙盒生存游戏（平滑高度场地形 + Low-Poly 风格；丧尸生存 + 种田耕战一体）。**V4.0（2026-12）起全面 3D 化**：第一人称默认、`V` 切第三人称越肩、`Tab` 地形编辑面板（类魔兽地图编辑器，非方块拼接）；主分支 2D 功能冻结，3D 改造在独立分支渐进替换
 - **引擎**：Godot 4.7（GDScript，禁用 .NET）位于`d:\Godot\Godot-4.7`
-- **渲染**：gl_compatibility（3D voxel 地形，Low-Poly 单位，实时阴影白天开夜晚关）
+- **渲染**：gl_compatibility（平滑高度场地形 + Low-Poly 单位，实时阴影白天开夜晚关）
 - **视口**：1920×1080（UI 走 CanvasLayer，与 3D 世界渲染解耦）
 - **主语言**：代码注释与文档使用中文，标识符使用英文（snake_case / PascalCase 按场景）
 - **策划案**：`doc/策划案.md`（约 3600 行，是功能实现的唯一权威）
@@ -137,7 +137,7 @@ DataRegistry.override("items", "core:item.wood", override_data, "ashsoil.zombie"
 - **距离判定**：优先 `position.distance_squared_to(target)` 避免 sqrt
 - **AI tick 降频**：远距单位每 N 帧 tick 一次（参见 NPC._process 的 `_ai_tick_counter`）
 - **Chunk 流式加载**：仅加载玩家周围 3×3 区块，超出范围的 tile 不渲染
-- **Chunk 网格化**：voxel 地形按 Chunk（16×64×16）合并网格渲染，只生成/加载玩家周围 Chunk，超出视距卸载；避免逐方块实例化 Node3D
+- **Chunk 网格化**：地形为高度场 Chunk（32×32 m，33×33 顶点，平滑网格 + 顶点色），只生成/加载玩家周围 Chunk，超出视距卸载；地形改造经编辑面板笔刷按 Chunk 重建
 
 ## 关键系统入口
 

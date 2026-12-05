@@ -1,24 +1,33 @@
 extends Node3D
 class_name Main3D
-## V4.0 3D 主场景入口（Phase 1 竖切）：voxel 世界 + 第一人称玩家 + 昼夜光照骨架
+## V4.0 3D 主场景入口（Phase 1）：平滑高度场地形 + 第一人称玩家 + 地形编辑面板
 ##
 ## 职责：
 ## ① 构建 WorldEnvironment（天空/环境光/雾）+ DirectionalLight3D（太阳，实时阴影）
-## ② 创建 VoxelWorld 并按种子生成地形，出生点取地表高度
-## ③ 创建 Player3D 并接线：方块选择/挖/放信号 → HUD 反馈
-## ④ HUD：准星 + 选中方块提示 + 事件 Toast（暂用 Label）
+## ② 创建 TerrainWorld 与 Player3D，出生点取地形高度
+## ③ 水面：海平面半透明平面网格
+## ④ 编辑模式（Tab）：鼠标释放 + 显示地形编辑面板，左键施加笔刷（策划 ⚡.4）
+## ⑤ HUD：准星 + 操作提示（CanvasLayer 解耦）
 
 const WORLD_SEED: int = 20261205
+const BRUSH_RADIUS_DEFAULT: float = 6.0
+const BRUSH_STRENGTH_DEFAULT: float = 0.6
 
-var voxel_world: VoxelWorld = null
+var terrain_world: TerrainWorld = null
 var player: Player3D = null
 var sun_light: DirectionalLight3D = null
 var world_environment: WorldEnvironment = null
 
+var edit_mode: bool = false
+var brush_tool: String = "raise"		# raise / lower / smooth / paint
+var brush_paint: String = "grass"		# 涂刷模式的地表类型
+var brush_radius: float = BRUSH_RADIUS_DEFAULT
+var brush_strength: float = BRUSH_STRENGTH_DEFAULT
+
 var _crosshair: Control = null
-var _block_label: Label = null
-var _toast_label: Label = null
-var _toast_timer: float = 0.0
+var _hint_label: Label = null
+var _edit_panel: PanelContainer = null
+var _tool_buttons: Dictionary = {}		# tool 名 → Button
 
 
 func _ready() -> void:
@@ -58,7 +67,7 @@ func _build_environment() -> void:
 	# 距离雾：压缩视距并掩盖 Chunk 加载边界（策划 §8.8.4）
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.62, 0.65, 0.68)
-	env.fog_density = 0.008
+	env.fog_density = 0.004
 	world_environment.environment = env
 	add_child(world_environment)
 
@@ -71,27 +80,45 @@ func _build_environment() -> void:
 
 
 func _build_world_and_player() -> void:
-	voxel_world = VoxelWorld.new()
-	voxel_world.name = "VoxelWorld"
-	voxel_world.set_world_seed(WORLD_SEED)
-	add_child(voxel_world)
+	terrain_world = TerrainWorld.new()
+	terrain_world.name = "TerrainWorld"
+	terrain_world.set_world_seed(WORLD_SEED)
+	add_child(terrain_world)
+	_build_water()
 
 	player = Player3D.new()
 	player.name = "Player3D"
 	add_child(player)
-	player.setup(voxel_world)
 	# 同步生成出生点周围 3×3 区块，保证出生地面存在（其余区块由流式加载补全）
 	for dz in range(-1, 2):
 		for dx in range(-1, 2):
-			voxel_world.create_chunk(Vector3i(dx, 0, dz))
-	var spawn: Vector3 = Vector3(8.5, 0, 8.5)
-	var surface_y: int = voxel_world.get_surface_height(int(spawn.x), int(spawn.z))
-	spawn.y = float(surface_y) + 0.2
+			terrain_world.create_chunk(Vector2i(dx, dz))
+	var spawn: Vector3 = Vector3(16.5, 0, 16.5)
+	spawn.y = terrain_world.get_height(spawn.x, spawn.z) + 0.2
 	player.global_position = spawn
 	player.velocity = Vector3.ZERO
-	_connect_events()
-	_refresh_selected_block()
 
+
+func _build_water() -> void:
+	## 海平面半透明水面（策划 ⚡.5：水体下方为海床地形）
+	var water: MeshInstance3D = MeshInstance3D.new()
+	water.name = "WaterPlane"
+	var plane: PlaneMesh = PlaneMesh.new()
+	plane.size = Vector2(4096, 4096)
+	water.mesh = plane
+	water.position = Vector3(0, TerrainWorld.SEA_LEVEL - 0.15, 0)
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = Color(0.16, 0.4, 0.75, 0.55)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.roughness = 0.15
+	mat.metallic = 0.1
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	water.mesh.surface_set_material(0, mat)
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(water)
+
+
+# ---------- HUD 与编辑面板 ----------
 
 func _build_hud() -> void:
 	## HUD 挂 CanvasLayer，与 3D 世界渲染解耦（策划 ⚡.7）
@@ -115,56 +142,151 @@ func _build_hud() -> void:
 	_crosshair.add_child(v_line)
 	canvas.add_child(_crosshair)
 
-	_block_label = Label.new()
-	_block_label.name = "SelectedBlock"
-	_block_label.position = Vector2(24, 964)
-	_block_label.add_theme_font_size_override("font_size", 22)
-	canvas.add_child(_block_label)
+	_hint_label = Label.new()
+	_hint_label.name = "Hint"
+	_hint_label.position = Vector2(24, 1000)
+	_hint_label.add_theme_font_size_override("font_size", 18)
+	_hint_label.text = "WASD 移动 / 空格跳跃 / V 切视角 / Tab 地形编辑"
+	canvas.add_child(_hint_label)
 
-	_toast_label = Label.new()
-	_toast_label.name = "Toast"
-	_toast_label.position = Vector2(24, 920)
-	_toast_label.add_theme_font_size_override("font_size", 18)
-	_toast_label.modulate = Color(1, 1, 0.8)
-	canvas.add_child(_toast_label)
+	_build_edit_panel(canvas)
 
 
-func _connect_events() -> void:
-	player.selected_block_changed.connect(_on_selected_block_changed)
-	player.block_broken_by_player.connect(_on_block_broken)
-	player.block_placed_by_player.connect(_on_block_placed)
-	# 初始刷新选中方块提示
-	_refresh_selected_block()
+func _build_edit_panel(canvas: CanvasLayer) -> void:
+	## 地形编辑面板（策划 ⚡.3：类魔兽地图编辑器，非方块拆格）
+	_edit_panel = PanelContainer.new()
+	_edit_panel.name = "EditPanel"
+	_edit_panel.position = Vector2(24, 120)
+	_edit_panel.visible = false
+	canvas.add_child(_edit_panel)
+
+	var vbox: VBoxContainer = VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 8)
+	_edit_panel.add_child(vbox)
+
+	var title: Label = Label.new()
+	title.text = "地形编辑器（Tab 关闭）"
+	title.add_theme_font_size_override("font_size", 20)
+	vbox.add_child(title)
+
+	# 笔刷工具：抬升 / 下压 / 平滑 / 涂刷
+	var tools_row: HBoxContainer = HBoxContainer.new()
+	tools_row.add_theme_constant_override("separation", 6)
+	vbox.add_child(tools_row)
+	for tool_def in [["raise", "抬升"], ["lower", "下压"], ["smooth", "平滑"], ["paint", "涂刷"]]:
+		var btn: Button = Button.new()
+		btn.text = tool_def[1]
+		btn.toggle_mode = true
+		btn.pressed.connect(_on_tool_pressed.bind(tool_def[0]))
+		tools_row.add_child(btn)
+		_tool_buttons[tool_def[0]] = btn
+
+	# 涂刷目标：草 / 泥 / 沙 / 石
+	var paint_row: HBoxContainer = HBoxContainer.new()
+	paint_row.add_theme_constant_override("separation", 6)
+	vbox.add_child(paint_row)
+	for paint_def in [["grass", "草地"], ["dirt", "泥地"], ["sand", "沙地"], ["stone", "石头"]]:
+		var btn: Button = Button.new()
+		btn.text = paint_def[1]
+		btn.toggle_mode = true
+		btn.pressed.connect(_on_paint_pressed.bind(paint_def[0]))
+		paint_row.add_child(btn)
+		_tool_buttons[paint_def[0]] = btn
+
+	# 笔刷半径
+	var radius_row: HBoxContainer = HBoxContainer.new()
+	vbox.add_child(radius_row)
+	var radius_label: Label = Label.new()
+	radius_label.text = "半径 %d" % int(brush_radius)
+	radius_row.add_child(radius_label)
+	var radius_slider: HSlider = HSlider.new()
+	radius_slider.min_value = 2.0
+	radius_slider.max_value = 15.0
+	radius_slider.step = 1.0
+	radius_slider.value = brush_radius
+	radius_slider.custom_minimum_size = Vector2(180, 20)
+	radius_slider.value_changed.connect(func(v: float) -> void:
+		brush_radius = v
+		radius_label.text = "半径 %d" % int(v))
+	radius_row.add_child(radius_slider)
+
+	# 笔刷强度
+	var strength_row: HBoxContainer = HBoxContainer.new()
+	vbox.add_child(strength_row)
+	var strength_label: Label = Label.new()
+	strength_label.text = "强度 %.1f" % brush_strength
+	strength_row.add_child(strength_label)
+	var strength_slider: HSlider = HSlider.new()
+	strength_slider.min_value = 0.1
+	strength_slider.max_value = 1.0
+	strength_slider.step = 0.05
+	strength_slider.value = brush_strength
+	strength_slider.custom_minimum_size = Vector2(180, 20)
+	strength_slider.value_changed.connect(func(v: float) -> void:
+		brush_strength = v
+		strength_label.text = "强度 %.1f" % v)
+	strength_row.add_child(strength_slider)
+
+	# 初始按钮状态
+	_refresh_tool_buttons()
 
 
-func _refresh_selected_block() -> void:
-	var placeable: Array[int] = voxel_world.get_placeable_block_ids()
-	if placeable.is_empty():
-		_block_label.text = "无可放置方块"
-		return
-	var block_id: int = placeable[0]
-	_block_label.text = "手持：%s（滚轮/数字键切换）" % voxel_world.get_block_name(block_id)
+func _refresh_tool_buttons() -> void:
+	for tool_name in ["raise", "lower", "smooth", "paint"]:
+		var btn: Button = _tool_buttons.get(tool_name, null)
+		if btn != null:
+			btn.button_pressed = (tool_name == brush_tool)
+	for paint_name in ["grass", "dirt", "sand", "stone"]:
+		var btn: Button = _tool_buttons.get(paint_name, null)
+		if btn != null:
+			btn.button_pressed = (paint_name == brush_paint)
 
 
-func _on_selected_block_changed(block_id: int, block_name: String) -> void:
-	_block_label.text = "手持：%s（滚轮/数字键切换）" % block_name
+func _on_tool_pressed(tool_name: String) -> void:
+	brush_tool = tool_name
+	_refresh_tool_buttons()
 
 
-func _on_block_broken(_world_pos: Vector3i, block_name: String) -> void:
-	_show_toast("挖掉了 %s" % block_name)
+func _on_paint_pressed(paint_name: String) -> void:
+	brush_paint = paint_name
+	_refresh_tool_buttons()
 
 
-func _on_block_placed(_world_pos: Vector3i, block_name: String) -> void:
-	_show_toast("放置了 %s" % block_name)
+# ---------- 编辑模式 ----------
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("toggle_edit"):
+		_set_edit_mode(not edit_mode)
 
 
-func _show_toast(text: String) -> void:
-	_toast_label.text = text
-	_toast_timer = 2.0
+func _set_edit_mode(enabled: bool) -> void:
+	edit_mode = enabled
+	_edit_panel.visible = enabled
+	_crosshair.visible = not enabled
+	player.input_enabled = not enabled
+	if enabled:
+		_hint_label.text = "编辑模式：左键在地面施加笔刷（按住连续）"
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	else:
+		_hint_label.text = "WASD 移动 / 空格跳跃 / V 切视角 / Tab 地形编辑"
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _process(delta: float) -> void:
-	if _toast_timer > 0.0:
-		_toast_timer -= delta
-		if _toast_timer <= 0.0:
-			_toast_label.text = ""
+	if not edit_mode or player == null or terrain_world == null:
+		return
+	if not Input.is_action_pressed("attack"):
+		return
+	# 鼠标悬停在面板等 UI 上时不施加笔刷
+	if get_viewport().gui_get_hovered_control() != null:
+		return
+	var mouse_pos: Vector2 = get_viewport().get_mouse_position()
+	var camera: Camera3D = player.get_camera()
+	if camera == null:
+		return
+	var origin: Vector3 = camera.project_ray_origin(mouse_pos)
+	var dir: Vector3 = camera.project_ray_normal(mouse_pos)
+	var hit: Dictionary = terrain_world.raycast_terrain(origin, dir, 200.0, player.get_rid())
+	if hit.is_empty():
+		return
+	terrain_world.apply_brush(hit["position"], brush_tool, brush_radius, brush_strength, brush_paint if brush_tool == "paint" else "", delta)
