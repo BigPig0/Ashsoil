@@ -174,6 +174,17 @@ func drop_all() -> Array:
 	return dropped
 
 
+func drop_inventory_only() -> Array:
+	## 死亡掉落规则 hotbar：只掉落背包格（快捷栏保留）
+	var dropped: Array = []
+	for i in inventory.size():
+		if inventory[i] is Dictionary:
+			dropped.append(inventory[i])
+			inventory[i] = null
+	changed()
+	return dropped
+
+
 func is_empty() -> bool:
 	for slot in inventory:
 		if slot is Dictionary:

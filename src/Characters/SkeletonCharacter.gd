@@ -819,8 +819,9 @@ func _mount_parts() -> void:
 	_apply_flip()
 
 func _part_mount_meta(part_id: String) -> Dictionary:
-	## 部件挂载元数据：JSON 声明优先，回退 PART_MOUNT_DEFAULTS
-	var meta: Dictionary = Dictionary(PART_MOUNT_DEFAULTS.get(part_id, {}))
+	## 部件挂载元数据：JSON 声明优先，回退 PART_MOUNT_DEFAULTS（深拷贝防只读常量被写）
+	var fallback: Variant = PART_MOUNT_DEFAULTS.get(part_id, {})
+	var meta: Dictionary = (fallback as Dictionary).duplicate(true) if fallback is Dictionary else {}
 	var cfg_v: Variant = DataRegistry.get_data("character_parts", part_id)
 	if cfg_v is Dictionary:
 		for key in (cfg_v as Dictionary):

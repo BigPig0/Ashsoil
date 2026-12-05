@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Ashsoil: Awakening Land"
 config/description="A 3D voxel first-person/third-person sandbox survival game with MOD system (V4.0)"
-run/main_scene="res://Scenes/Main3D.tscn"
+run/main_scene="res://Scenes/MainMenu.tscn"
 config/features=PackedStringArray("4.7")
 config/icon="res://icon.svg"
 

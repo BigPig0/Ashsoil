@@ -102,11 +102,23 @@ func _on_mods_loaded(_data = null) -> void:
 
 
 func _build_time_system() -> void:
-	## TimeSystem 作为 Main 子节点（架构规则），空配置走默认（日长 600s/夜长 300s/日出 6:00 日落 18:00）
+	## TimeSystem 作为 Main 子节点（架构规则），配置来自创建世界表单（昼夜时长/日出日落/过渡）
 	time_system = TimeSystem.new()
 	time_system.name = "TimeSystem"
 	add_child(time_system)
-	time_system.init_from_world_config({"seed": WORLD_SEED})
+	var world_meta: Dictionary = GameManager.current_world_meta if GameManager.current_world_meta is Dictionary else {}
+	var time_config: Dictionary = {
+		"seed": int(world_meta.get("seed", WORLD_SEED)),
+	}
+	if world_meta.has("cycle_duration_seconds"):
+		time_config["cycle_duration_seconds"] = float(world_meta["cycle_duration_seconds"])
+	if world_meta.has("sunrise_time"):
+		time_config["sunrise_time"] = str(world_meta["sunrise_time"])
+	if world_meta.has("sunset_time"):
+		time_config["sunset_time"] = str(world_meta["sunset_time"])
+	if world_meta.has("transition_duration"):
+		time_config["transition_duration"] = float(world_meta["transition_duration"])
+	time_system.init_from_world_config(time_config)
 
 
 func _build_environment() -> void:
@@ -149,7 +161,12 @@ func _build_environment() -> void:
 func _build_world_and_player() -> void:
 	terrain_world = TerrainWorld.new()
 	terrain_world.name = "TerrainWorld"
-	terrain_world.set_world_seed(WORLD_SEED)
+	# 世界配置（主菜单创建世界流程传入：seed/昼夜时长/死亡规则/世界名，与 2D 流程一致）
+	var world_meta: Dictionary = GameManager.current_world_meta if GameManager.current_world_meta is Dictionary else {}
+	var world_seed: int = int(world_meta.get("seed", WORLD_SEED))
+	if world_seed <= 0:
+		world_seed = WORLD_SEED
+	terrain_world.set_world_seed(world_seed)
 	add_child(terrain_world)
 	_build_water()
 
@@ -271,6 +288,10 @@ func _build_world_and_player() -> void:
 		var char_appearance = GameManager.current_character.get("appearance", {})
 		if char_appearance is Dictionary and not char_appearance.is_empty():
 			player.import_2d_appearance(char_appearance)
+	# 世界名/难度显示（创建流程消费）
+	var world_name: String = str(world_meta.get("world_name", ""))
+	if world_name != "" and _clock_label != null:
+		_clock_label.tooltip_text = "%s · 难度 %s" % [world_name, DifficultyManager.get_difficulty_name()]
 	_scatter_gather_props(spawn)
 	_refresh_inventory_hud()
 	_build_skill_hud(_hud_canvas)
@@ -483,9 +504,21 @@ func _on_player_hp_changed(hp: float, max_hp: float) -> void:
 
 
 func _on_player_died() -> void:
-	## 死亡机制（策划 §2.12 默认全部掉落）：背包+快捷栏全部掉落为地面拾取物，复活回出生点
-	var dropped: Array = player.inv.drop_all()
+	## 死亡机制（策划 §2.12 死亡掉落规则由创建世界时选择）：
+	## all=全部掉落 / hotbar=保留快捷栏 / none=全部保留
+	var death_rule: String = "all"
+	if GameManager.current_world_meta is Dictionary:
+		death_rule = str(GameManager.current_world_meta.get("death_rule", "all"))
 	var death_pos: Vector3 = player.global_position
+	var dropped: Array = []
+	match death_rule:
+		"hotbar":
+			# 保留快捷栏：只掉背包格
+			dropped = player.inv.drop_inventory_only()
+		"none":
+			pass		# 全部保留
+		_:
+			dropped = player.inv.drop_all()
 	var index: int = 0
 	for item in dropped:
 		var pickup: ItemPickup = ItemPickup.new()
@@ -501,7 +534,7 @@ func _on_player_died() -> void:
 	if dropped.is_empty():
 		_show_toast("你被击倒了，已在出生点复活")
 	else:
-		_show_toast("你被击倒了！全部物品掉落在死亡地点，回去拾取（回出生点已复活）")
+		_show_toast("你被击倒了！%d 组物品掉落在死亡地点，回去拾取" % dropped.size())
 
 
 # ---------- 采集物散布（Phase 5） ----------
