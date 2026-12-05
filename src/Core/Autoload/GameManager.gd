@@ -361,6 +361,9 @@ func load_game(slot: int = 0) -> bool:
 # 加载存档时缓存的玩家+世界快照，Main 在初始化时消费后清空
 var current_save_data: Dictionary = {}
 
+## V4.0：主菜单读档 → Main3D 场景读取 3D 自动存档（旧 2D 存档格式已废弃）
+var load_3d_quicksave: bool = false
+
 func _find_player() -> Node:
 	## 通过 group 查找 Player 节点（reparent 后路径不固定）
 	var tree: SceneTree = get_tree()

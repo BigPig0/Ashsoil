@@ -259,8 +259,9 @@ func _on_load_save_slot_selected(world_id: String, slot: int) -> void:
 	if not ok:
 		push_error("[MainMenu] 加载槽位 %d 失败" % slot)
 		return
-	# 进入游戏（V4.0：读档流程进入 3D 世界并执行存档迁移）
+	# 进入游戏（V4.0：读档 → 3D 世界读取 3D 自动存档；旧 2D 存档格式已废弃，无需迁移）
 	GameManager.enter_game(GameManager.current_character, GameManager.current_world_meta)
+	GameManager.load_3d_quicksave = true
 	SceneSwitcher.change_scene_to_file("res://Scenes/Main3D.tscn")
 
 ## 查找与该世界最近关联的角色（遍历角色数据 last_played_world 匹配）

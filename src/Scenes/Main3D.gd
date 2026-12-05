@@ -61,7 +61,7 @@ var crafting_ui: CraftingUI3D = null
 var nav_region: NavigationRegion3D = null
 var _nav_rebake_timer: float = 0.0
 
-const HINT_NORMAL: String = "左键点地面移动 / 点树石采集 / 点丧尸攻击 / B 背包 / C 制作 / N 建造 / Tab 地形 / T 加速 / F5 F9 存读"
+const HINT_NORMAL: String = "WASD 移动 / 空格跳跃 / 左键点怪攻击·点树采集 / B 背包 / C 制作 / N 建造 / Tab 地形 / 方向键调视角 / Home 复位 / T 加速 / F5 F9 存读"
 const HINT_BUILD: String = "建造模式：左键放置所选条目（Esc 取消）"
 const HINT_EDIT: String = "编辑模式：左键在地面施加笔刷（按住连续）· Tab/Esc 退出"
 
@@ -135,13 +135,7 @@ func _build_environment() -> void:
 func _build_world_and_player() -> void:
 	terrain_world = TerrainWorld.new()
 	terrain_world.name = "TerrainWorld"
-	# V4.0 存档迁移：主菜单读档流程携带 2D 存档 → 换种子 + tiles→涂刷迁移 + 玩家状态迁移
-	var migration_save: Dictionary = GameManager.current_save_data
-	var is_migrating: bool = (not migration_save.is_empty()) and migration_save.has("player") and migration_save.has("world")
-	var world_state: Dictionary = (migration_save.get("world", {}) as Dictionary) if is_migrating else {}
-	terrain_world.set_world_seed(int(world_state.get("seed", WORLD_SEED)) if is_migrating else WORLD_SEED)
-	if is_migrating:
-		terrain_world.migrate_paint_from_tiles(world_state.get("tiles", {}))
+	terrain_world.set_world_seed(WORLD_SEED)
 	add_child(terrain_world)
 	_build_water()
 
@@ -223,48 +217,10 @@ func _build_world_and_player() -> void:
 	_scatter_gather_props(spawn)
 	_refresh_inventory_hud()
 	_build_skill_hud(_hud_canvas)
-	# 迁移最后应用（覆盖初始物资/出生点/背包/外观）
-	if is_migrating:
-		_apply_2d_save_migration(migration_save)
-		GameManager.current_save_data = {}
-
-
-func _apply_2d_save_migration(migration_save: Dictionary) -> void:
-	## V4.0 存档格式迁移：2D 存档 player_data → 3D 玩家状态（策划 §11 存档格式迁移）
-	var player_data: Dictionary = migration_save.get("player", {})
-	# 位置：2D 像素坐标 (x, y) → 世界 (x/32, y/32)，y 取地表
-	var pos_arr: Array = player_data.get("position", [])
-	if pos_arr is Array and pos_arr.size() >= 2:
-		var wx: float = float(pos_arr[0]) / 32.0
-		var wz: float = float(pos_arr[1]) / 32.0
-		player.global_position = Vector3(wx, terrain_world.get_height(wx, wz) + 0.2, wz)
-	# HP / 属性
-	player.hp = float(player_data.get("current_health", Player3D.PLAYER_MAX_HP))
-	player.hp_changed.emit(player.hp, Player3D.PLAYER_MAX_HP)
-	# 背包：物品字典数组（旧 30 格自动补齐到 100 格）+ 快捷栏
-	var inv_arr: Array = (player_data.get("inventory", []) as Array).duplicate(true) if player_data.get("inventory", []) is Array else []
-	while inv_arr.size() < InventoryData.INVENTORY_SIZE:
-		inv_arr.append(null)
-	if inv_arr.size() > InventoryData.INVENTORY_SIZE:
-		inv_arr = inv_arr.slice(0, InventoryData.INVENTORY_SIZE)
-	var hotbar_arr: Array = (player_data.get("hotbar", []) as Array).duplicate(true) if player_data.get("hotbar", []) is Array else []
-	while hotbar_arr.size() < InventoryData.HOTBAR_SIZE:
-		hotbar_arr.append(null)
-	if hotbar_arr.size() > InventoryData.HOTBAR_SIZE:
-		hotbar_arr = hotbar_arr.slice(0, InventoryData.HOTBAR_SIZE)
-	player.inv.restore_from_snapshot({
-		"inventory": inv_arr,
-		"hotbar": hotbar_arr,
-		"hotbar_index": int(player_data.get("hotbar_index", 0)),
-	})
-	# 外观（player_data 或角色档案）
-	var appearance = player_data.get("appearance", {})
-	if not (appearance is Dictionary) or appearance.is_empty():
-		if GameManager.current_character is Dictionary:
-			appearance = GameManager.current_character.get("appearance", {})
-	if appearance is Dictionary and not appearance.is_empty():
-		player.import_2d_appearance(appearance)
-	_show_toast("已从 2D 存档迁移世界与角色（tiles→地形涂刷）")
+	# 主菜单读档流程：读 3D 自动存档（V4.0，2D 存档格式已废弃）
+	if GameManager.load_3d_quicksave:
+		GameManager.load_3d_quicksave = false
+		_load_game()
 
 
 func _rebake_navmesh() -> void:
@@ -293,25 +249,25 @@ func _find_nearby_workbench() -> BuildingProp:
 
 
 func _build_skill_hud(canvas: CanvasLayer) -> void:
-	## 快捷栏条（10 格，底中）+ 能量条：数字键选中，技能冷却灰显
+	## 快捷栏条（10 格，底部居中，绝对定位）+ 能量条：数字键选中，技能冷却灰显
 	var hotbar_box: HBoxContainer = HBoxContainer.new()
 	hotbar_box.name = "SkillHotbar"
-	hotbar_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	hotbar_box.position = Vector2(660, 940)
+	# 绝对定位（不用锚点预设，避免定位漂移到屏幕外）
+	hotbar_box.position = Vector2(560, 990)
 	hotbar_box.add_theme_constant_override("separation", 4)
 	canvas.add_child(hotbar_box)
 	for i in 10:
 		var slot_btn: Button = Button.new()
-		slot_btn.custom_minimum_size = Vector2(56, 56)
+		slot_btn.custom_minimum_size = Vector2(72, 60)
 		slot_btn.focus_mode = Control.FOCUS_NONE
 		slot_btn.clip_text = true
 		slot_btn.text = str((i + 1) % 10)
-		slot_btn.add_theme_font_size_override("font_size", 12)
+		slot_btn.add_theme_font_size_override("font_size", 13)
 		hotbar_box.add_child(slot_btn)
 		_hotbar_cells.append(slot_btn)
 	var energy_row: HBoxContainer = HBoxContainer.new()
 	energy_row.name = "EnergyRow"
-	energy_row.position = Vector2(24, 912)
+	energy_row.position = Vector2(24, 996)
 	canvas.add_child(energy_row)
 	var energy_icon: Label = Label.new()
 	energy_icon.text = "异能"
@@ -321,7 +277,7 @@ func _build_skill_hud(canvas: CanvasLayer) -> void:
 	_energy_bar.min_value = 0
 	_energy_bar.max_value = 100
 	_energy_bar.value = 100
-	_energy_bar.size = Vector2(200, 14)
+	_energy_bar.size = Vector2(200, 16)
 	_energy_bar.show_percentage = false
 	energy_row.add_child(_energy_bar)
 	player.energy_changed.connect(_on_energy_changed)
@@ -330,6 +286,8 @@ func _build_skill_hud(canvas: CanvasLayer) -> void:
 
 
 func _refresh_skill_hud() -> void:
+	if _hotbar_cells.is_empty() or player == null:
+		return
 	for i in _hotbar_cells.size():
 		var btn: Button = _hotbar_cells[i]
 		var slot = player.inv.hotbar[i]
@@ -337,7 +295,15 @@ func _refresh_skill_hud() -> void:
 			btn.text = "%d %s" % [(i + 1) % 10, str((slot as Dictionary).get("name", "?"))]
 		else:
 			btn.text = str((i + 1) % 10)
-		btn.self_modulate = Color(0.7, 1.0, 0.7, 1) if i == player.inv.hotbar_index else Color(1, 1, 1, 1)
+		# 冷却中的技能灰显
+		var skill_id: String = str((slot as Dictionary).get("id", "")) if slot is Dictionary else ""
+		var cooling: bool = skill_id != "" and float(player._skill_cooldowns.get(skill_id, 0.0)) > 0.0
+		if i == player.inv.hotbar_index:
+			btn.self_modulate = Color(0.6, 1.0, 0.6, 1)
+		elif cooling:
+			btn.self_modulate = Color(0.5, 0.5, 0.5, 1)
+		else:
+			btn.self_modulate = Color(1, 1, 1, 1)
 
 
 func _on_energy_changed(current: float, max_value: float) -> void:
@@ -999,8 +965,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif collider is WorldProp:
 			_handle_prop_click(collider as WorldProp)
 		else:
-			player.move_to(hit["position"])
-			_show_move_marker(hit["position"], Color(0.3, 0.85, 0.4))
+			# 点空地：取消目标（WASD 接管移动，策划 ⚡.4）
+			player.clear_target()
 		get_viewport().set_input_as_handled()
 
 

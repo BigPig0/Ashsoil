@@ -10,13 +10,16 @@ class_name Player3D
 const WALK_SPEED: float = 4.3
 const GRAVITY: float = 20.0
 const JUMP_VELOCITY: float = 7.0		# g=20 → 跳高 ≈1.22 m（策划 ⚡.4）
-const ARRIVE_DISTANCE: float = 0.25		# 到达判定距离
+const ARRIVE_DISTANCE: float = 0.25		# 攻击/采集接近判定距离
 const TURN_SPEED: float = 10.0			# 转身速度（rad/s，指数平滑）
+## 相机（策划 ⚡.2 V4.0：固定 45° 俯视 + 死区滚动 + 方向键微调 + Home 复位）
+const CAM_BASE_PITCH: float = -0.7854	# 固定俯视基准 45°（rotation.x 符号约定：负值=相机在上方）
+const CAM_PITCH_LIMIT: float = 0.2618	# ↑↓ 微调限位 ±15°
 const CAM_YAW_SPEED: float = 2.2		# 方向键 yaw 速度（rad/s）
-const CAM_PITCH_SPEED: float = 1.6		# 方向键 pitch 速度（rad/s）
-const CAM_DIST_THIRD: float = 5.5		# 第三人称相机距离
-const CAM_PITCH_MIN: float = -0.9
-const CAM_PITCH_MAX: float = 0.45
+const CAM_PITCH_SPEED: float = 1.2		# 方向键俯仰速度（rad/s）
+const CAM_DIST: float = 9.0				# 第三人称相机距离（45° 俯视）
+const CAM_DEADZONE_X: float = 0.34		# 死区：屏幕中心左右 34% 内不滚屏
+const CAM_DEADZONE_Y: float = 0.30		# 死区：上下 30%
 const BODY_HEIGHT: float = 1.8
 const EYE_HEIGHT: float = 1.62
 
@@ -38,7 +41,9 @@ var hp: float = PLAYER_MAX_HP
 var _cam_pivot: Node3D = null
 var _camera: Camera3D = null
 var _cam_yaw: float = 0.0
-var _cam_pitch: float = 0.28			# 初始俯角（俯视角色）
+var _cam_pitch: float = CAM_BASE_PITCH		# 固定俯视基准 45°
+var _cam_anchor: Vector3 = Vector3.ZERO		## 相机死区锚点（地图滚动位置）
+var _cam_anchor_ready: bool = false
 var _move_target: Vector3 = Vector3.ZERO
 var _has_move_target: bool = false
 var _model: CharacterModel = null
@@ -91,7 +96,7 @@ func _build_collision() -> void:
 
 
 func _build_camera_rig() -> void:
-	## 相机枢轴 top_level：只跟随玩家位置，不继承角色转向——移动转身不影响视角（用户要求：视角仅方向键主动切换）
+	## 相机枢轴 top_level：挂死区锚点（地图滚动位置），视角仅由方向键主动改变（策划 ⚡.2）
 	_cam_pivot = Node3D.new()
 	_cam_pivot.name = "CamPivot"
 	_cam_pivot.position = Vector3(0, 1.5, 0)
@@ -107,11 +112,63 @@ func _build_camera_rig() -> void:
 
 
 func _update_camera_rig() -> void:
-	## 每帧把枢轴贴到玩家头顶并应用方向键控制的 yaw/pitch（世界坐标系，独立于角色朝向）
+	## 死区滚动：锚点默认不动；玩家在屏幕上越过死区边缘时锚点跟随；第一人称直接跟随
+	## 先应用枢轴变换，保证死区换算使用本帧相机位置（避免重锚定帧用旧相机产生跳变）
 	if _cam_pivot == null:
 		return
-	_cam_pivot.global_position = global_position + Vector3(0, 1.5, 0)
+	if not _cam_anchor_ready:
+		_cam_anchor = global_position
+		_cam_anchor_ready = true
+	if is_first_person or _camera == null:
+		_cam_anchor = global_position
+	_cam_pivot.global_position = _cam_anchor + Vector3(0, 1.5, 0)
 	_cam_pivot.rotation = Vector3(_cam_pitch, _cam_yaw, 0.0)
+	if is_first_person or _camera == null:
+		return
+	_apply_camera_deadzone()
+	_cam_pivot.global_position = _cam_anchor + Vector3(0, 1.5, 0)
+	_cam_pivot.rotation = Vector3(_cam_pitch, _cam_yaw, 0.0)
+
+
+func _apply_camera_deadzone() -> void:
+	## 2D 式死区滚动：角色投影到屏幕，越过死区边缘的部分换算成世界位移推锚点
+	var viewport_size: Vector2 = get_viewport().get_visible_rect().size
+	var center: Vector2 = viewport_size * 0.5
+	var screen_pos: Vector2 = _camera.unproject_position(global_position + Vector3(0, 1.0, 0))
+	var margin_x: float = viewport_size.x * CAM_DEADZONE_X
+	var margin_y: float = viewport_size.y * CAM_DEADZONE_Y
+	var overflow: Vector2 = Vector2.ZERO
+	if screen_pos.x < center.x - margin_x:
+		overflow.x = screen_pos.x - (center.x - margin_x)
+	elif screen_pos.x > center.x + margin_x:
+		overflow.x = screen_pos.x - (center.x + margin_x)
+	if screen_pos.y < center.y - margin_y:
+		overflow.y = screen_pos.y - (center.y - margin_y)
+	elif screen_pos.y > center.y + margin_y:
+		overflow.y = screen_pos.y - (center.y + margin_y)
+	if overflow == Vector2.ZERO:
+		return
+	# 屏幕像素位移 → 世界位移：以相机 right/down 平面轴按像素比例换算
+	var cam_basis: Basis = _camera.global_transform.basis
+	var right: Vector3 = cam_basis.x
+	right.y = 0.0
+	right = right.normalized() if right.length() > 0.01 else Vector3.RIGHT
+	var screen_down: Vector3 = -cam_basis.z		# 相机前向的地面投影 = 屏幕"下方"对应的世界方向
+	screen_down.y = 0.0
+	screen_down = screen_down.normalized() if screen_down.length() > 0.01 else Vector3.BACK
+	var probe_a: Vector2 = _camera.unproject_position(global_position + Vector3(0, 1.0, 0))
+	var probe_b: Vector2 = _camera.unproject_position(global_position + Vector3(0, 1.0, 0) + right)
+	var pixels_per_meter: float = (probe_b - probe_a).length()
+	if pixels_per_meter < 1.0:
+		return
+	_cam_anchor += (right * overflow.x + screen_down * overflow.y) / pixels_per_meter
+
+
+func reset_view() -> void:
+	## Home 一键复位：yaw 归零、俯角回 45°（策划 ⚡.2）
+	_cam_yaw = 0.0
+	_cam_pitch = CAM_BASE_PITCH
+	_update_camera_rig()
 
 
 func get_camera() -> Camera3D:
@@ -155,7 +212,7 @@ func import_2d_appearance(data: Dictionary) -> void:
 
 
 func _apply_camera_mode() -> void:
-	## 第三人称：相机在枢轴后方 CAM_DIST_THIRD、显示身体；第一人称：相机移到眼位、隐藏身体
+	## 第三人称：相机在枢轴后方 CAM_DIST、显示身体；第一人称：相机移到眼位、隐藏身体
 	if _camera == null:
 		return
 	if is_first_person:
@@ -163,7 +220,7 @@ func _apply_camera_mode() -> void:
 		if _model != null:
 			_model.visible = false
 	else:
-		_camera.position = Vector3(0, 0.6, CAM_DIST_THIRD)
+		_camera.position = Vector3(0, 0.6, CAM_DIST)
 		if _model != null:
 			_model.visible = true
 
@@ -192,6 +249,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		is_first_person = not is_first_person
 		_apply_camera_mode()
 		view_mode_changed.emit(is_first_person)
+	elif event.is_action_pressed("reset_view"):
+		## Home 一键复位视角（策划 ⚡.2）
+		reset_view()
 	# 快捷栏选择（数字键 1~0，策划 §2.9.1）
 	for n in 10:
 		if event.is_action_pressed("hotbar_%d" % n):
@@ -207,7 +267,7 @@ func _process(delta: float) -> void:
 	var yaw_input: float = Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left")
 	var pitch_input: float = Input.get_action_strength("ui_up") - Input.get_action_strength("ui_down")
 	_cam_yaw -= yaw_input * CAM_YAW_SPEED * delta
-	_cam_pitch = clampf(_cam_pitch + pitch_input * CAM_PITCH_SPEED * delta, CAM_PITCH_MIN, CAM_PITCH_MAX)
+	_cam_pitch = clampf(_cam_pitch + pitch_input * CAM_PITCH_SPEED * delta, CAM_BASE_PITCH - CAM_PITCH_LIMIT, CAM_BASE_PITCH + CAM_PITCH_LIMIT)
 	_update_camera_rig()
 
 
@@ -255,8 +315,14 @@ func revive_at(pos: Vector3) -> void:
 
 
 func set_attack_target(target: Node3D) -> void:
-	## 点击敌人/采集物：走向它并自动攻击（点击选中式交互，策划 ⚡.2）
+	## 点击敌人/采集物：走向它并自动攻击（点击选中式交互，策划 ⚡.4）
 	_attack_target = target
+	_has_move_target = false
+
+
+func clear_target() -> void:
+	## 点空地：停止攻击/采集目标（WASD 接管移动）
+	_attack_target = null
 	_has_move_target = false
 
 
@@ -600,20 +666,18 @@ func _nav_dir_to(target: Vector3) -> Vector3:
 
 
 func _handle_click_move(delta: float) -> void:
-	## 朝目标点水平移动，接近后停下；面向移动方向平滑转身
+	## WASD 平面移动（策划 ⚡.4：按屏幕方向，相机 yaw 基准）+ 跳跃；空输入减速停止
+	var input_dir: Vector2 = Vector2.ZERO
+	if input_enabled:
+		input_dir = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var flat_velocity: Vector2 = Vector2.ZERO
-	if _has_move_target:
-		var to_target: Vector3 = _move_target - global_position
-		to_target.y = 0.0
-		var dist: float = to_target.length()
-		if dist <= ARRIVE_DISTANCE:
-			_has_move_target = false
-		else:
-			var speed: float = WALK_SPEED * (1.5 if _speed_buff_timer > 0.0 else 1.0)
-			var dir: Vector3 = _nav_dir_to(_move_target)
-			flat_velocity = Vector2(dir.x, dir.z) * speed
-			# 平滑转身面向移动方向
-			var target_yaw: float = atan2(-dir.x, -dir.z)
-			rotation.y = lerp_angle(rotation.y, target_yaw, minf(TURN_SPEED * delta, 1.0))
+	if input_dir != Vector2.ZERO:
+		var speed: float = WALK_SPEED * (1.5 if _speed_buff_timer > 0.0 else 1.0)
+		var move_basis: Basis = Basis(Vector3.UP, _cam_yaw)
+		var direction: Vector3 = (move_basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
+		flat_velocity = Vector2(direction.x, direction.z) * speed
+		# 面向移动方向平滑转身
+		var target_yaw: float = atan2(-direction.x, -direction.z)
+		rotation.y = lerp_angle(rotation.y, target_yaw, minf(TURN_SPEED * delta, 1.0))
 	velocity.x = flat_velocity.x
 	velocity.z = flat_velocity.y

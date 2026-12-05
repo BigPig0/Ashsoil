@@ -1,5 +1,5 @@
 extends Node
-## 临时校验脚本（用后删除）：点击移动 / 方向键视角 / V 切相机 / Tab 编辑模式（注入真实事件）
+## 临时校验脚本（用后删除）：WASD 移动 / 固定 45° 俯视相机 / 死区滚动 / Home 复位 / 快捷栏 HUD
 
 var _main: Main3D = null
 var _fails: int = 0
@@ -28,77 +28,74 @@ func _on_mods_loaded(_data = null) -> void:
 func _inject_key(physical_keycode: int, pressed: bool = true) -> void:
 	var ev: InputEventKey = InputEventKey.new()
 	ev.physical_keycode = physical_keycode as Key
-	ev.keycode = physical_keycode as Key	# 内置 ui_* 动作按 keycode 匹配，注入须两者都带
+	ev.keycode = physical_keycode as Key
 	ev.pressed = pressed
 	Input.parse_input_event(ev)
-
-
-func _inject_click(screen_pos: Vector2) -> void:
-	var down: InputEventMouseButton = InputEventMouseButton.new()
-	down.button_index = MOUSE_BUTTON_LEFT
-	down.pressed = true
-	down.position = screen_pos
-	Input.parse_input_event(down)
-	var up: InputEventMouseButton = InputEventMouseButton.new()
-	up.button_index = MOUSE_BUTTON_LEFT
-	up.pressed = false
-	up.position = screen_pos
-	Input.parse_input_event(up)
 
 
 func _run_checks() -> void:
 	var player: Player3D = _main.player
 
-	# ① 点击地面 → 产生移动指令并实际位移（先切到空快捷栏格，避开起始技能的施法路由）
-	_inject_key(KEY_9, true)
-	_inject_key(KEY_9, false)
-	await get_tree().process_frame
-	var pos_before: Vector3 = player.global_position
-	_inject_click(Vector2(960, 540))
-	await get_tree().process_frame
-	_check("click issues move target", player.has_move_target(), "")
-	for i in 40:
-		await get_tree().physics_frame
-	var moved: float = (player.global_position - pos_before).length()
-	_check("player moved after click", moved > 1.0, "moved=%.2f" % moved)
+	# ① 相机基准：固定 45° 俯视（rotation.x ≈ -π/4）
+	var pitch: float = player._cam_pitch
+	_check("camera base pitch 45°", absf(pitch - (-PI / 4.0)) < 0.01, "pitch=%.3f" % pitch)
 
-	# ② 方向键旋转相机（按住左箭头注入）
-	var pivot_before: Vector3 = _main.player.get_node("CamPivot").rotation
+	# ② WASD 移动（屏幕方向）：注入 W（前进）
+	var pos_before: Vector3 = player.global_position
+	_inject_key(KEY_W, true)
+	for i in 60:
+		await get_tree().physics_frame
+	_inject_key(KEY_W, false)
+	await get_tree().process_frame
+	var moved: Vector3 = player.global_position - pos_before
+	moved.y = 0.0
+	_check("wasd moves player", moved.length() > 1.0, "moved=%.2f" % moved.length())
+
+	# ③ 死区滚动：先归位（重置锚点）→ 小距离横移后相机锚点不动
+	player.global_position = pos_before
+	player._cam_anchor_ready = false
+	player.cancel_move()
+	await get_tree().process_frame
+	await get_tree().physics_frame
+	var anchor_before: Vector3 = player._cam_anchor
+	_inject_key(KEY_D, true)
+	for i in 30:
+		await get_tree().physics_frame
+	_inject_key(KEY_D, false)
+	await get_tree().process_frame
+	var anchor_moved: float = (player._cam_anchor - anchor_before).length()
+	_check("camera deadzone holds on small move", anchor_moved < 0.5, "anchor_moved=%.2f" % anchor_moved)
+
+	# ④ 俯仰限位：长按 ↑ 到顶不超过 45°+15°
+	_inject_key(KEY_UP, true)
+	for i in 180:
+		await get_tree().process_frame
+	_inject_key(KEY_UP, false)
+	await get_tree().process_frame
+	var pitch_max: float = player._cam_pitch
+	_check("pitch clamped within ±15°", pitch_max <= -PI / 4.0 + 0.27, "pitch=%.3f" % pitch_max)
+
+	# ⑤ Home 复位：yaw/pitch 回基准
 	_inject_key(KEY_LEFT, true)
-	await get_tree().process_frame
-	await get_tree().process_frame
-	print("DBG ui_left strength=", Input.get_action_strength("ui_left"), " cam_yaw=", player._cam_yaw)
+	for i in 30:
+		await get_tree().process_frame
 	_inject_key(KEY_LEFT, false)
 	await get_tree().process_frame
-	var pivot_after: Vector3 = _main.player.get_node("CamPivot").rotation
-	_check("arrow rotates camera yaw", not is_equal_approx(pivot_before.y, pivot_after.y), "%.3f→%.3f" % [pivot_before.y, pivot_after.y])
+	_inject_key(KEY_HOME, true)
+	_inject_key(KEY_HOME, false)
+	await get_tree().process_frame
+	_check("home resets view", absf(player._cam_yaw) < 0.01 and absf(player._cam_pitch - (-PI / 4.0)) < 0.01, "yaw=%.3f pitch=%.3f" % [player._cam_yaw, player._cam_pitch])
 
-	# ③ V 切换第一人称（仅相机位置）
-	_inject_key(KEY_V)
-	await get_tree().process_frame
-	_check("v toggles first person", player.is_first_person == true, "")
-	var cam: Camera3D = player.get_camera()
-	_check("fp camera at eye", cam.position.length() < 0.5, str(cam.position))
-	_inject_key(KEY_V)
-	await get_tree().process_frame
-	_check("v toggles back third person", player.is_first_person == false, "")
-
-	# ④ Tab 进出编辑模式 + 编辑模式下点击不发移动指令
-	await _inject_tab()
-	_check("tab enters edit mode", _main.edit_mode == true, "")
-	var pos_in_edit: Vector3 = player.global_position
-	_inject_click(Vector2(960, 300))
-	await get_tree().process_frame
-	_check("no move command in edit mode", not player.has_move_target() and player.global_position.distance_to(pos_in_edit) < 0.5, "")
-	await _inject_tab()
-	_check("tab exits edit mode", _main.edit_mode == false, "")
+	# ⑥ 快捷栏 HUD：10 格存在、第 0 格显示火球术、位于视口内
+	var hotbar: HBoxContainer = _main.get_node("HUD/SkillHotbar") as HBoxContainer
+	_check("skill hotbar exists", hotbar != null and hotbar.get_child_count() == 10, "children=%d" % (hotbar.get_child_count() if hotbar else 0))
+	if hotbar != null:
+		var cell0: Button = hotbar.get_child(0) as Button
+		_check("hotbar shows fireball", str(cell0.text).contains("火球"), cell0.text)
+		var rect: Rect2 = hotbar.get_global_rect()
+		var viewport_size: Vector2 = get_viewport().get_visible_rect().size
+		var in_view: bool = rect.position.x >= 0 and rect.position.y >= 0 and rect.end.x <= viewport_size.x and rect.end.y <= viewport_size.y
+		_check("hotbar within viewport", in_view, str(rect))
 
 	print("RESULT: %s (%d fails)" % ["ALL PASS" if _fails == 0 else "HAS FAILS", _fails])
 	get_tree().quit(0 if _fails == 0 else 1)
-
-
-func _inject_tab() -> void:
-	_inject_key(KEY_TAB, true)
-	await get_tree().process_frame
-	_inject_key(KEY_TAB, false)
-	await get_tree().process_frame
