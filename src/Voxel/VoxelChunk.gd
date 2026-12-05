@@ -1,7 +1,8 @@
-extends Node3D
+extends StaticBody3D
 class_name VoxelChunk
 ## voxel 区块：16×64×16 方块数据 + 合并网格渲染 + 三角网格碰撞（V4.0 变更总纲 ⚡.5）
 ##
+## 继承 StaticBody3D：区块自身即静态物理体，CollisionShape3D 直接生效
 ## 数据层：PackedByteArray 存储 voxel_id（0=空气），索引布局 x + z*16 + y*256
 ## 渲染层：仅生成与空气/液体交界的面，顶点色着色（Low-Poly），含简易逐顶点 AO
 ## 碰撞层：仅 solid 方块生成 ConcavePolygonShape3D（水不参与碰撞）
@@ -122,13 +123,14 @@ func rebuild_mesh() -> void:
 						var brightness: float = shade_base * ao * water_tint
 						colors.append(Color(block_color.r * brightness, block_color.g * brightness, block_color.b * brightness))
 					indices.append(base)
+					indices.append(base + 2)
 					indices.append(base + 1)
-					indices.append(base + 2)
 					indices.append(base)
-					indices.append(base + 2)
 					indices.append(base + 3)
+					indices.append(base + 2)
 					if is_solid:
-						for vi in [0, 1, 2, 0, 2, 3]:
+						# Godot 正面为顺时针缠绕（与 OpenGL 相反），碰撞面须与渲染面同向
+						for vi in [0, 2, 1, 0, 3, 2]:
 							var v: Vector3i = vlist[vi]
 							collision_faces.append(Vector3(x + v.x, y + v.y, z + v.z))
 

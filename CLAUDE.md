@@ -116,6 +116,8 @@ DataRegistry.override("items", "core:item.wood", override_data, "ashsoil.zombie"
 - **私有成员**：以 `_` 开头（`var _internal_state: int = 0`）
 - **信号声明**：`signal name_changed(new_name: String)`
 
+- **Godot 正面缠绕**：Godot 4 正面三角形为**顺时针（CW）**缠绕（与 OpenGL 的 CCW 相反）。自绘网格的渲染索引与 `ConcavePolygonShape3D.set_faces` 碰撞面必须同向，否则正面全被背面剔除（世界"看穿成雾色"）且碰撞全成背面（角色穿地）——V4.0 Phase 1 踩坑
+
 ### 字符串转换
 
 - **Godot 4 已移除** `String(int)` / `String(float)` / `String(Variant)` 构造函数
