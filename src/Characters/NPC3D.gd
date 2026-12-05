@@ -50,6 +50,7 @@ var _trigger_ability: Dictionary = {}	## trigger 异能（死亡爆炸等）
 var _charge_ability: Dictionary = {}	## 冲刺异能
 var _charge_timer: float = 0.0
 var _is_charging: bool = false
+var is_boss_unit: bool = false		## 首领（alpha/giant），追击带狂暴（zombie_rage：HP<50% 加速）
 
 
 func setup(data: Dictionary, world: TerrainWorld, p_player: Player3D) -> void:
@@ -140,6 +141,10 @@ func _build_visuals() -> void:
 	_visual.name = "CharacterModel"
 	add_child(_visual)
 	_visual.set_arms_forward(true)
+	# 首领体型（alpha/giant）：1.6× 放大
+	if npc_id.contains("alpha") or npc_id.contains("giant"):
+		_visual.scale = Vector3.ONE * 1.6
+		is_boss_unit = true
 	# 按 enemy id 派生配色差异（同种族不同个体可辨识）
 	var tint: float = 0.85 + fmod(absf(float(npc_id.hash())) / 1000000.0, 0.3)
 	_visual.set_appearance_all({
@@ -230,7 +235,7 @@ func _run_fsm(delta: float) -> void:
 					elif dist < 2.0:
 						flat = _steer_toward(-to_player / maxf(dist, 0.1), delta)
 					else:
-						flat = _steer_toward(_nav_dir_to(player_ref.global_position).limit_length(1.0), delta)
+						flat = _steer_toward(_nav_dir_to(player_ref.global_position).limit_length(1.0), delta) * _rage_speed_mult()
 					state = AIState.CHASE
 				else:
 					# 冲刺型：中距离触发冲锋
@@ -242,7 +247,7 @@ func _run_fsm(delta: float) -> void:
 							_charge_timer = 0.45
 							EventBus.emit("npc_ability", {"npc": npc_id, "ability": charge_id})
 					var speed_mult: float = 1.9 if _is_charging else 1.0
-					flat = _steer_toward(_nav_dir_to(player_ref.global_position).limit_length(1.0), delta) * speed_mult
+					flat = _steer_toward(_nav_dir_to(player_ref.global_position).limit_length(1.0), delta) * speed_mult * _rage_speed_mult()
 		AIState.ATTACK:
 			if not player_valid:
 				state = AIState.IDLE
@@ -261,6 +266,15 @@ func _run_fsm(delta: float) -> void:
 						player_ref.take_damage(damage, self)
 	velocity.x = flat.x
 	velocity.z = flat.y
+
+
+func _rage_speed_mult() -> float:
+	## 狂暴（zombie_rage）：HP < 50% 时移速 ×1.5（alpha 首领）
+	if not _abilities.is_empty():
+		for ability in _abilities:
+			if str(ability.get("id", "")) == "ability.zombie_rage" and hp < max_hp * 0.5:
+				return 1.5
+	return 1.0
 
 
 func _steer_toward(dir: Vector3, delta: float) -> Vector2:

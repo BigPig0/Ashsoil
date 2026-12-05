@@ -57,6 +57,7 @@ var combat_system: CombatSystem = null		## 战斗系统（Main3D 注入，走 en
 ## 导航（Phase 5 后期）：NavMesh 可用时绕障寻路，否则直线 + 地形滑行兜底
 var _nav_agent: NavigationAgent3D = null
 var terrain_ref: TerrainWorld = null
+var environment_temperature: float = 20.0	## 环境温度（Main3D 每帧注入，§2.5 效果）
 
 ## 完整背包（Phase 5 后期：从 2D Character.gd 物品语义移植的纯数据层，100 格 + 快捷栏）
 var inv: InventoryData = InventoryData.new()
@@ -76,6 +77,20 @@ var attributes: Dictionary = {"strength": 10, "agility": 10, "speed": 10, "defen
 var talents: Array = []
 var max_hp: float = PLAYER_MAX_HP
 var player_armor: float = 0.0
+
+## 装备六槽（§2.19 移植：head/body_top/body_bottom/shoes/left_hand/right_hand → 物品字典）
+var equipment: Dictionary = {}
+
+## 状态条（§2.11 移植：饱食/饥渴/体力）
+var hunger: float = 100.0
+var thirst: float = 100.0
+var stamina: float = 100.0
+
+## 复活点（§2.12：复活点建筑可设置；默认出生点）
+var respawn_point: Vector3 = Vector3.ZERO
+
+signal equipment_changed
+signal status_changed
 
 signal talents_changed
 
@@ -304,22 +319,32 @@ func _physics_process(delta: float) -> void:
 	_update_camera_rig()
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
-	elif input_enabled and Input.is_action_just_pressed("jump"):
+	elif input_enabled and Input.is_action_just_pressed("jump") and can_jump():
 		velocity.y = JUMP_VELOCITY
+		_consume_stamina_jump()
 	_handle_combat(delta)
 	if not _handle_attack_move(delta):
 		_handle_click_move(delta)
 	move_and_slide()
-	# 能量回复 + 冷却 + 增益计时
+	# 能量回复 + 冷却 + 增益计时 + 状态条 + 环境温度伤害
 	energy = minf(ENERGY_MAX, energy + ENERGY_REGEN * delta)
 	energy_changed.emit(energy, ENERGY_MAX)
 	for skill_id in _skill_cooldowns.keys():
 		_skill_cooldowns[skill_id] = maxf(float(_skill_cooldowns[skill_id]) - delta, 0.0)
 	_shield_timer = maxf(_shield_timer - delta, 0.0)
 	_speed_buff_timer = maxf(_speed_buff_timer - delta, 0.0)
+	_update_status(delta)
+	_apply_temperature_damage(delta)
 	# 程序化动画（§2.19 V4.0）
 	if _model != null:
 		_model.animate(delta, Vector2(velocity.x, velocity.z).length(), _attack_timer > 0.25 and _attack_target != null)
+
+
+func _apply_temperature_damage(delta: float) -> void:
+	## 环境温度（§2.5 移植）：严寒(<0°C)/酷热(>40°C) 缓慢掉血（护甲不减，最低保留 1）
+	if environment_temperature < 0.0 or environment_temperature > 40.0:
+		hp = maxf(1.0, hp - delta * 0.6)
+		hp_changed.emit(hp, max_hp)
 
 
 func take_damage(amount: float, source: Node = null) -> void:
@@ -393,6 +418,7 @@ func _handle_attack_move(delta: float) -> bool:
 			_attack_timer = float(ctx.get("cooldown", ATTACK_COOLDOWN))
 			if _model != null:
 				_model.play_attack()
+			AudioManager.play_sfx("attack")
 			if bool(ctx.get("ranged", false)):
 				_fire_player_arrow(_attack_target, ctx)
 			elif _attack_target is NPC3D:
@@ -462,8 +488,11 @@ func _fire_player_arrow(target: Node3D, ctx: Dictionary) -> void:
 
 
 func _consume_durability() -> void:
-	## 工具耐久（§6）：每次挥击 -1，归零损坏移除（耐久存于快捷栏物品实例）
-	var slot: Dictionary = get_hotbar_selected_item()
+	## 工具耐久（§6）：每次挥击 -1，归零损坏移除（耐久存于物品实例；右手装备优先）
+	var source_slot: Dictionary = get_hotbar_selected_item()
+	var hand: Dictionary = equipment.get("right_hand", {})
+	var use_hand: bool = not hand.is_empty() and str(hand.get("id", "")) == str(get_selected_tool().get("id", ""))
+	var slot: Dictionary = hand if use_hand else source_slot
 	if slot.is_empty():
 		return
 	var item_id: String = str(slot.get("id", ""))
@@ -481,7 +510,12 @@ func _consume_durability() -> void:
 	inventory_changed.emit()
 	if int(slot["durability"]) <= 0:
 		var tool_name: String = str(tool_data.get("name", item_id))
-		inv.hotbar[inv.hotbar_index] = null
+		if use_hand:
+			equipment["right_hand"] = null
+			equipment.erase("right_hand")
+		else:
+			inv.hotbar[inv.hotbar_index] = null
+		_apply_equipment_visuals()
 		inventory_changed.emit()
 		tool_broken.emit(tool_name)
 
@@ -544,11 +578,10 @@ func get_talent_stat_bonus() -> Dictionary:
 
 
 func _recalc_talent_bonus() -> void:
-	## 重算天赋派生：生命上限 / 护甲
+	## 重算天赋派生：生命上限（护甲由 _recalc_equipment 统一汇总）
 	var bonus: Dictionary = get_talent_stat_bonus()
 	var old_max: float = max_hp
 	max_hp = PLAYER_MAX_HP + float(int(bonus.get("max_health", 0)))
-	player_armor = float(int(bonus.get("armor", 0)))
 	for attr in ["strength", "agility", "speed"]:
 		attributes[attr] = int(attributes.get(attr, 10))
 	if max_hp != old_max:
@@ -564,6 +597,141 @@ func get_display_attribute(attr: String) -> int:
 
 func get_save_snapshot() -> Dictionary:
 	return inv.get_save_snapshot()
+
+
+# ---------- 装备六槽（§2.19 移植） ----------
+
+## 物品 type → 装备槽位映射
+const EQUIP_SLOT_MAP: Dictionary = {
+	"helmet": "head", "equipment": "body_top", "chest": "body_top",
+	"legs": "body_bottom", "pants": "body_bottom", "boots": "shoes", "shoes": "shoes",
+	"sword": "right_hand", "axe": "right_hand", "pickaxe": "right_hand", "bow": "right_hand",
+	"shield": "left_hand",
+}
+
+func _slot_for_item(item: Dictionary) -> String:
+	var item_type: String = str(item.get("type", ""))
+	if EQUIP_SLOT_MAP.has(item_type):
+		return str(EQUIP_SLOT_MAP[item_type])
+	# 武器类目：category tool/weapon 且 id 前缀 tool. → 右手
+	if str(item.get("id", "")).begins_with("tool."):
+		return "right_hand"
+	return ""
+
+
+func equip_item(item: Dictionary) -> bool:
+	## 装备：按 type 定槽，原装备回背包；武器装备后成为攻击上下文
+	var slot: String = _slot_for_item(item)
+	if slot == "":
+		return false
+	if not inv.consume_item(str(item.get("id", "")), 1):
+		return false
+	var previous: Dictionary = equipment.get(slot, {})
+	equipment[slot] = item.duplicate(true)
+	if not previous.is_empty():
+		add_item(str(previous.get("id", "")), 1)
+	_recalc_equipment()
+	_apply_equipment_visuals()
+	equipment_changed.emit()
+	return true
+
+
+func unequip_slot(slot: String) -> bool:
+	var item: Dictionary = equipment.get(slot, {})
+	if item.is_empty():
+		return false
+	# 卸下武器时先清攻击上下文引用
+	inv.store_item(item, 1)
+	equipment[slot] = null
+	equipment.erase(slot)
+	_recalc_equipment()
+	_apply_equipment_visuals()
+	equipment_changed.emit()
+	return true
+
+
+func _recalc_equipment() -> void:
+	## 装备加成：护甲 = 天赋护甲 + 装备护甲累加
+	var bonus: Dictionary = get_talent_stat_bonus()
+	var equip_armor: float = 0.0
+	for slot in equipment.keys():
+		var item: Dictionary = equipment[slot]
+		if not item.is_empty():
+			equip_armor += float(item.get("armor", 0))
+	player_armor = float(int(bonus.get("armor", 0))) + equip_armor
+
+
+func _apply_equipment_visuals() -> void:
+	## 装备外观：胸甲/腿甲/鞋/盔染色到模型对应部件（Low-Poly 染色方案）
+	if _model == null:
+		return
+	var appearance_delta: Dictionary = {}
+	var chest: Dictionary = equipment.get("body_top", {})
+	if not chest.is_empty():
+		var c: Array = chest.get("color", [])
+		if c.size() == 3:
+			appearance_delta["upper_color"] = Color(c[0], c[1], c[2])
+	var legs: Dictionary = equipment.get("body_bottom", {})
+	if not legs.is_empty():
+		var c: Array = legs.get("color", [])
+		if c.size() == 3:
+			appearance_delta["lower_color"] = Color(c[0], c[1], c[2])
+	var boots: Dictionary = equipment.get("shoes", {})
+	if not boots.is_empty():
+		var c: Array = boots.get("color", [])
+		if c.size() == 3:
+			appearance_delta["shoe_color"] = Color(c[0], c[1], c[2])
+	if not appearance_delta.is_empty():
+		_model.set_appearance_all(appearance_delta)
+
+
+func get_equipment_snapshot() -> Dictionary:
+	var out: Dictionary = {}
+	for slot in equipment.keys():
+		out[slot] = equipment[slot]
+	return out
+
+
+func restore_equipment(data: Dictionary) -> void:
+	equipment = data.duplicate(true)
+	_recalc_equipment()
+	_apply_equipment_visuals()
+	equipment_changed.emit()
+
+
+# ---------- 状态条（§2.11 移植：饱食/饥渴/体力） ----------
+
+func _update_status(delta: float) -> void:
+	## 状态衰减：饱食 -0.5/分 / 饥渴 -0.8/分（现实时间）；归零 → 缓慢掉血
+	var before: Vector3 = Vector3(hunger, thirst, stamina)
+	hunger = maxf(0.0, hunger - delta * (0.5 / 60.0))
+	thirst = maxf(0.0, thirst - delta * (0.8 / 60.0))
+	stamina = minf(100.0, stamina + delta * 12.0)		# 体力快速回复
+	if hunger <= 0.0 or thirst <= 0.0:
+		hp = maxf(1.0, hp - delta * 0.8)		# 饿/渴不掉到死（保留 1 HP，死亡交由战斗）
+		hp_changed.emit(hp, max_hp)
+	if before != Vector3(hunger, thirst, stamina) or randf() < 0.01:
+		status_changed.emit()
+
+
+func consume_food(item: Dictionary) -> void:
+	## 食用：饱食 +30 / 饥渴 +15 / 回血 5
+	hunger = minf(100.0, hunger + 30.0)
+	thirst = minf(100.0, thirst + 15.0)
+	hp = minf(max_hp, hp + 5.0)
+	hp_changed.emit(hp, max_hp)
+	status_changed.emit()
+	var food_name: String = str(item.get("name", "食物"))
+	notify_toast.emit("食用了 %s（饱食+30 饥渴+15）" % food_name)
+
+
+func can_jump() -> bool:
+	return stamina >= 10.0
+
+
+func _consume_stamina_jump() -> void:
+	stamina = maxf(0.0, stamina - 10.0)
+	status_changed.emit()
 
 
 func get_combat_system() -> CombatSystem:
@@ -593,7 +761,13 @@ func add_item(item_id: String, count: int = 1) -> void:
 
 
 func get_selected_tool() -> Dictionary:
-	## 快捷栏选中格的工具/武器注册表数据；非工具返回 {}
+	## 攻击上下文工具来源：右手装备武器优先，其次快捷栏选中工具（§2.19 六槽）
+	var hand: Dictionary = equipment.get("right_hand", {})
+	if not hand.is_empty():
+		var hand_result = DataRegistry.get_data("tools", str(hand.get("id", "")))
+		if hand_result is Dictionary and not (hand_result as Dictionary).is_empty():
+			return hand_result
+		return hand
 	var slot: Dictionary = get_hotbar_selected_item()
 	if slot.is_empty():
 		return {}

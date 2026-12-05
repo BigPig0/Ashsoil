@@ -50,7 +50,9 @@ var _dist_slider: HSlider = null
 var _dist_label: Label = null
 var _pitch_slider: HSlider = null
 var _camera_cfg: Dictionary = {}
-
+var _status_bars: Dictionary = {}
+var _tint_rect: ColorRect = null
+var large_map: LargeMapUI3D = null
 ## 相机配置（user://config/game_config.json，调试面板保存后固化）
 const CONFIG_PATH: String = "user://config/game_config.json"
 
@@ -201,6 +203,9 @@ func _build_world_and_player() -> void:
 	spawn_system.npc_root = self
 	add_child(spawn_system)
 	spawn_system.nav_region = nav_region
+	spawn_system.blood_moon_toast.connect(func() -> void:
+		_show_toast("血月之夜！丧尸狂潮来袭（生成上限 ×2）")
+		AudioManager.play_sfx("blood_moon"))
 	player.died.connect(_on_player_died)
 	player.hp_changed.connect(_on_player_hp_changed)
 	player.inventory_changed.connect(_refresh_inventory_hud)
@@ -235,6 +240,13 @@ func _build_world_and_player() -> void:
 					player.attributes[attr_key] = int((char_attrs as Dictionary)[attr_key])
 	character_ui.setup(player, char_name)
 	add_child(character_ui)
+	# 大地图（M 键）
+	large_map = LargeMapUI3D.new()
+	large_map.name = "LargeMap"
+	large_map.terrain_world = terrain_world
+	large_map.player = player
+	add_child(large_map)
+	large_map.closed.connect(_on_panel_closed)
 	# 暂停菜单（Esc）：回调注入
 	pause_menu = PauseMenu3D.new()
 	pause_menu.name = "PauseMenu"
@@ -250,6 +262,8 @@ func _build_world_and_player() -> void:
 	player.talents_changed.connect(func() -> void:
 		_refresh_attr_panel()
 		character_ui.refresh())
+	player.status_changed.connect(_refresh_status_bars)
+	_refresh_status_bars()
 	# NavMesh 导航（Phase 5 后期）
 	nav_region = NavigationRegion3D.new()
 	nav_region.name = "NavRegion"
@@ -424,6 +438,15 @@ func _refresh_attr_panel() -> void:
 	]
 
 
+func _refresh_status_bars() -> void:
+	if player == null:
+		return
+	for key in _status_bars.keys():
+		(_status_bars[key] as ProgressBar).value = {
+			"hunger": player.hunger, "thirst": player.thirst, "stamina": player.stamina,
+		}.get(key, 0.0)
+
+
 func _refresh_skill_hud() -> void:
 	if _hotbar_cells.is_empty() or player == null:
 		return
@@ -477,6 +500,9 @@ func _save_game(slot: int = SaveSystem.AUTO_SLOT) -> void:
 			"inventory": player.inv.get_save_snapshot(),
 			"appearance": player.get_appearance_snapshot(),
 			"talents": player.talents.duplicate(true),
+			"equipment": player.get_equipment_snapshot(),
+			"status": {"hunger": player.hunger, "thirst": player.thirst},
+			"respawn_point": [player.respawn_point.x, player.respawn_point.y, player.respawn_point.z],
 		},
 		"time": time_system.get_season_archive_snapshot(),
 		"terrain": terrain_world.get_save_snapshot(),
@@ -508,6 +534,14 @@ func _load_game(slot: int = SaveSystem.AUTO_SLOT) -> void:
 	# 天赋迁移（存档 v2）
 	player.talents = (player_state.get("talents", []) as Array).duplicate(true)
 	player._recalc_talent_bonus()
+	player.restore_equipment(player_state.get("equipment", {}))
+	var status: Dictionary = player_state.get("status", {})
+	if status is Dictionary:
+		player.hunger = float(status.get("hunger", 100.0))
+		player.thirst = float(status.get("thirst", 100.0))
+	var respawn_arr: Array = player_state.get("respawn_point", [])
+	if respawn_arr is Array and respawn_arr.size() == 3:
+		player.respawn_point = Vector3(float(respawn_arr[0]), float(respawn_arr[1]), float(respawn_arr[2]))
 	player.hp = minf(player.hp, player.max_hp)
 	player.hp_changed.emit(player.hp, player.max_hp)
 	_show_toast("已读取存档")
@@ -545,13 +579,16 @@ func _on_player_died() -> void:
 		var ppos: Vector3 = death_pos + offset
 		pickup.global_position = Vector3(ppos.x, terrain_world.get_height(ppos.x, ppos.z), ppos.z)
 		index += 1
-	var spawn: Vector3 = Vector3(16.5, 0, 16.5)
+	var spawn: Vector3 = player.respawn_point
+	if spawn == Vector3.ZERO:
+		spawn = Vector3(16.5, 0, 16.5)
 	spawn.y = terrain_world.get_height(spawn.x, spawn.z) + 0.2
 	player.revive_at(spawn)
 	if dropped.is_empty():
-		_show_toast("你被击倒了，已在出生点复活")
+		_show_toast("你被击倒了，已在复活点复活")
 	else:
 		_show_toast("你被击倒了！%d 组物品掉落在死亡地点，回去拾取" % dropped.size())
+	AudioManager.play_sfx("player_death")
 
 
 # ---------- 采集物散布（Phase 5） ----------
@@ -799,6 +836,38 @@ func _build_hud() -> void:
 	_inv_label.add_theme_font_size_override("font_size", 14)
 	canvas.add_child(_inv_label)
 
+	# 状态条（§2.11 移植：饱食/饥渴/体力）
+	_status_bars = {}
+	var status_defs: Array = [["hunger", "饱食", Color(0.9, 0.6, 0.2)], ["thirst", "饥渴", Color(0.3, 0.6, 0.9)], ["stamina", "体力", Color(0.4, 0.85, 0.4)]]
+	var sy: float = 210.0
+	for def in status_defs:
+		var slabel: Label = Label.new()
+		slabel.text = def[1]
+		slabel.position = Vector2(24, sy)
+		slabel.add_theme_font_size_override("font_size", 12)
+		canvas.add_child(slabel)
+		var sbar: ProgressBar = ProgressBar.new()
+		sbar.position = Vector2(60, sy + 2)
+		sbar.size = Vector2(150, 8)
+		sbar.min_value = 0
+		sbar.max_value = 100
+		sbar.value = 100
+		sbar.show_percentage = false
+		var fill: StyleBoxFlat = StyleBoxFlat.new()
+		fill.bg_color = def[2]
+		sbar.add_theme_stylebox_override("fill", fill)
+		canvas.add_child(sbar)
+		_status_bars[def[0]] = sbar
+		sy += 18.0
+
+	# 全屏色调层（§2.5 移植：严寒蓝/酷热橙屏幕效果）
+	_tint_rect = ColorRect.new()
+	_tint_rect.name = "TempTint"
+	_tint_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_tint_rect.color = Color(0, 0, 0, 0)
+	_tint_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.add_child(_tint_rect)
+
 	# 顶部居中：时钟 + 天气（2D 式金色时间）
 	var top_box: VBoxContainer = VBoxContainer.new()
 	top_box.name = "TopCenter"
@@ -960,7 +1029,7 @@ func _refresh_build_panel() -> void:
 	# 建造条目
 	var buildings: Array = DataRegistry.get_all("buildings")
 	for building in buildings:
-		if not (building is Dictionary) or str(building.get("id", "")) == "building.spawn_point":
+		if not (building is Dictionary) or building.is_empty():
 			continue
 		var btn: Button = Button.new()
 		btn.focus_mode = Control.FOCUS_NONE
@@ -1237,6 +1306,15 @@ func _input(event: InputEvent) -> void:
 		_close_all_panels()
 		_set_build_mode(not build_mode)
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("map"):
+		# M：大地图开关
+		if large_map.is_open():
+			large_map.close()
+		elif not (edit_mode or build_mode) and not pause_menu.is_open():
+			_close_all_panels()
+			large_map.open()
+			player.input_enabled = false
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("time_speed_toggle"):
 		# T：昼夜演示变速 1x ↔ 60x（Phase 2 验证用）
 		var scale_now: float = GameManager.game_time_scale
@@ -1307,15 +1385,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		if hit.is_empty():
 			return
 		var collider: Object = hit.get("collider")
+		# 选中食物 → 左键食用（§2.11 状态系统：饱食/饥渴恢复）
+		var selected_item: Dictionary = player.get_hotbar_selected_item()
+		if str(selected_item.get("category", "")) == "food":
+			player.consume_food(selected_item)
+			player.consume_item(str(selected_item.get("id", "")), 1)
+			AudioManager.play_sfx("eat")
+			get_viewport().set_input_as_handled()
+			return
 		# 选中主动技能 → 点击施放（策划 §2.9.2：左键 = 当前快捷栏物品主动作）
-		var selected: Dictionary = player.get_hotbar_selected_item()
-		if player.is_active_skill_item(selected):
+		if player.is_active_skill_item(selected_item):
 			var target_pos: Vector3 = hit["position"]
 			var target_node: Node3D = null
 			if collider is NPC3D:
 				target_node = collider
 				target_pos = (collider as NPC3D).global_position
-			var cast_ok: bool = player.cast_skill_at(selected, target_pos, target_node)
+			var cast_ok: bool = player.cast_skill_at(selected_item, target_pos, target_node)
 			if not cast_ok:
 				_show_toast("能量不足或技能冷却中")
 			get_viewport().set_input_as_handled()
@@ -1342,6 +1427,16 @@ func _unhandled_input(event: InputEvent) -> void:
 				player.move_to(pickup.global_position)
 				_pending_pickup = pickup
 				_show_move_marker(pickup.global_position, Color(0.95, 0.85, 0.3))
+		elif collider is BuildingProp:
+			# 建筑交互：复活点（spawn_point）靠近点击 → 设置复活位置（§2.12）
+			var building: BuildingProp = collider as BuildingProp
+			if str(building.building_data.get("id", "")) == "building.spawn_point" \
+					and building.global_position.distance_to(player.global_position) <= 3.5:
+				player.respawn_point = building.global_position + Vector3(0, 0.2, 0)
+				_show_toast("复活点已设置（死亡后将在此复活）")
+				AudioManager.play_sfx("levelup")
+			else:
+				_show_toast(str(building.building_data.get("name", "建筑")))
 		elif collider is WorldProp:
 			_handle_prop_click(collider as WorldProp)
 		else:
@@ -1424,6 +1519,16 @@ func _process(delta: float) -> void:
 			time_system.get_weather_name(),
 			int(time_system.get_current_temperature()),
 		]
+		# §2.5 环境温度效果：严寒蓝调/酷热橙调（屏幕色调 + 玩家缓慢掉血）
+		if player != null:
+			var temp: float = time_system.get_current_temperature()
+			player.environment_temperature = temp
+			if temp < 0.0:
+				_tint_rect.color = Color(0.3, 0.55, 1.0, 0.12)
+			elif temp > 40.0:
+				_tint_rect.color = Color(1.0, 0.45, 0.1, 0.12)
+			else:
+				_tint_rect.color = Color(0, 0, 0, 0)
 	# 作物生长标签刷新（可视化进度）
 	for prop in get_tree().get_nodes_in_group("world_props"):
 		if prop is WorldProp and (prop as WorldProp).kind == WorldProp.Kind.CROP and (prop as WorldProp).is_planted:

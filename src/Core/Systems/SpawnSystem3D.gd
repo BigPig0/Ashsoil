@@ -25,8 +25,22 @@ var combat_system: CombatSystem = null
 var npc_root: Node3D = null
 var nav_region: NavigationRegion3D = null
 
+signal blood_moon_toast
+
 var _timer: float = SPAWN_INTERVAL
+
+func _blood_moon_notify() -> void:
+	blood_moon_toast.emit()
 var _enemy_pool: Array[Dictionary] = []
+var _day_at_last_night: int = -1		## 血月判定：每第 3 天的夜晚触发
+
+
+func _is_blood_moon_night() -> bool:
+	## 血月（§事件框架简化）：每第 3 天的夜晚，丧尸上限 ×2
+	if time_system == null or time_system.is_daytime():
+		return false
+	var day: int = time_system.get_day()
+	return day % 3 == 0
 
 
 func _ready() -> void:
@@ -68,10 +82,21 @@ func _process(delta: float) -> void:
 
 func _try_spawn() -> void:
 	var cap: int = DAY_CAP if time_system == null or time_system.is_daytime() else NIGHT_CAP
+	if _is_blood_moon_night():
+		cap *= 2
+		if time_system != null and time_system.get_game_hour() > 19.0 and time_system.get_day() != _day_at_last_night:
+			_day_at_last_night = time_system.get_day()
+			EventBus.emit("blood_moon_started", {"day": time_system.get_day()})
+			_blood_moon_notify()
 	var count: int = get_tree().get_nodes_in_group("npc3d").size()
 	if count >= cap:
 		return
 	var enemy_data: Dictionary = _pick_enemy_data()
+	# 夜晚小概率首领（alpha）夜袭
+	if not time_system.is_daytime() and randf() < 0.12:
+		var alpha_result = DataRegistry.get_data("enemies", "enemy.zombie.alpha")
+		if alpha_result is Dictionary and not alpha_result.is_empty():
+			enemy_data = alpha_result
 	if enemy_data.is_empty():
 		return
 	# 玩家周围随机方向生成于地表
