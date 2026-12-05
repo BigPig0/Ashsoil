@@ -177,6 +177,7 @@ func _build_edit_panel(canvas: CanvasLayer) -> void:
 		var btn: Button = Button.new()
 		btn.text = tool_def[1]
 		btn.toggle_mode = true
+		btn.focus_mode = Control.FOCUS_NONE		# 防 Tab 焦点切换吃掉按键
 		btn.pressed.connect(_on_tool_pressed.bind(tool_def[0]))
 		tools_row.add_child(btn)
 		_tool_buttons[tool_def[0]] = btn
@@ -189,6 +190,7 @@ func _build_edit_panel(canvas: CanvasLayer) -> void:
 		var btn: Button = Button.new()
 		btn.text = paint_def[1]
 		btn.toggle_mode = true
+		btn.focus_mode = Control.FOCUS_NONE
 		btn.pressed.connect(_on_paint_pressed.bind(paint_def[0]))
 		paint_row.add_child(btn)
 		_tool_buttons[paint_def[0]] = btn
@@ -205,6 +207,7 @@ func _build_edit_panel(canvas: CanvasLayer) -> void:
 	radius_slider.step = 1.0
 	radius_slider.value = brush_radius
 	radius_slider.custom_minimum_size = Vector2(180, 20)
+	radius_slider.focus_mode = Control.FOCUS_NONE
 	radius_slider.value_changed.connect(func(v: float) -> void:
 		brush_radius = v
 		radius_label.text = "半径 %d" % int(v))
@@ -222,6 +225,7 @@ func _build_edit_panel(canvas: CanvasLayer) -> void:
 	strength_slider.step = 0.05
 	strength_slider.value = brush_strength
 	strength_slider.custom_minimum_size = Vector2(180, 20)
+	strength_slider.focus_mode = Control.FOCUS_NONE
 	strength_slider.value_changed.connect(func(v: float) -> void:
 		brush_strength = v
 		strength_label.text = "强度 %.1f" % v)
@@ -254,9 +258,11 @@ func _on_paint_pressed(paint_name: String) -> void:
 
 # ---------- 编辑模式 ----------
 
-func _unhandled_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
+	## 用 _input 优先处理 Tab（编辑模式下面板控件会吃掉 Tab 的焦点切换）
 	if event.is_action_pressed("toggle_edit"):
 		_set_edit_mode(not edit_mode)
+		get_viewport().set_input_as_handled()
 
 
 func _set_edit_mode(enabled: bool) -> void:

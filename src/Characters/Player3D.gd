@@ -29,6 +29,7 @@ func _ready() -> void:
 	_build_collision()
 	_build_head_and_camera()
 	_build_body_mesh()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func setup(_world: Node3D) -> void:
