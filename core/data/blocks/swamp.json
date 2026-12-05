@@ -1,0 +1,15 @@
+{
+  "id": "block.swamp",
+  "name": "沼泽方块",
+  "voxel_id": 6,
+  "color": [60, 90, 55],
+  "solid": true,
+  "liquid": false,
+  "transparent": false,
+  "hardness": 1,
+  "dig_drop": "block.swamp",
+  "walk_speed": 0.7,
+  "plantable": true,
+  "flammable": false,
+  "source_terrain": "terrain.swamp"
+}

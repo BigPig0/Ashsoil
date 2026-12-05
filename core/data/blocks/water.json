@@ -1,0 +1,15 @@
+{
+  "id": "block.water",
+  "name": "水",
+  "voxel_id": 7,
+  "color": [40, 100, 200],
+  "solid": false,
+  "liquid": true,
+  "transparent": true,
+  "hardness": -1,
+  "dig_drop": null,
+  "walk_speed": 0.0,
+  "plantable": false,
+  "flammable": false,
+  "source_terrain": "terrain.water"
+}
