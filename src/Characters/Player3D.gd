@@ -18,8 +18,9 @@ const CAM_PITCH_LIMIT: float = 0.2618	# ↑↓ 微调限位 ±15°
 const CAM_YAW_SPEED: float = 2.2		# 方向键 yaw 速度（rad/s）
 const CAM_PITCH_SPEED: float = 1.2		# 方向键俯仰速度（rad/s）
 const CAM_DIST: float = 9.0				# 第三人称相机距离（45° 俯视）
-const CAM_DEADZONE_X: float = 0.34		# 死区：屏幕中心左右 34% 内不滚屏
-const CAM_DEADZONE_Y: float = 0.30		# 死区：上下 30%
+const CAM_DEADZONE_TOP: float = 0.20		# 死区：屏幕上缘 20%（角色保持 20%~80% 高度带）
+const CAM_DEADZONE_BOTTOM: float = 0.20	# 死区：屏幕下缘 20%
+const CAM_DEADZONE_LEFT: float = 0.30	# 死区：屏幕左右各 30%
 const BODY_HEIGHT: float = 1.8
 const EYE_HEIGHT: float = 1.62
 
@@ -131,37 +132,52 @@ func _update_camera_rig() -> void:
 
 
 func _apply_camera_deadzone() -> void:
-	## 2D 式死区滚动：角色投影到屏幕，越过死区边缘的部分换算成世界位移推锚点
-	var viewport_size: Vector2 = get_viewport().get_visible_rect().size
-	var center: Vector2 = viewport_size * 0.5
-	var screen_pos: Vector2 = _camera.unproject_position(global_position + Vector3(0, 1.0, 0))
-	var margin_x: float = viewport_size.x * CAM_DEADZONE_X
-	var margin_y: float = viewport_size.y * CAM_DEADZONE_Y
-	var overflow: Vector2 = Vector2.ZERO
-	if screen_pos.x < center.x - margin_x:
-		overflow.x = screen_pos.x - (center.x - margin_x)
-	elif screen_pos.x > center.x + margin_x:
-		overflow.x = screen_pos.x - (center.x + margin_x)
-	if screen_pos.y < center.y - margin_y:
-		overflow.y = screen_pos.y - (center.y - margin_y)
-	elif screen_pos.y > center.y + margin_y:
-		overflow.y = screen_pos.y - (center.y + margin_y)
-	if overflow == Vector2.ZERO:
+	## 2D 式死区滚动（屏幕比例定义边界，透视正确）：
+	## 用屏幕采样线与地面求交得到"内窗"世界边界——角色保持在屏幕高度 20%~80%、宽度 30%~70% 的带内
+	## 越界量直接推锚点（一步收敛，无震荡）
+	var ground_y: float = global_position.y
+	var vp_size: Vector2 = get_viewport().get_visible_rect().size
+	# 屏幕采样线 → 地面交点（水平线定前后界，垂直线定左右界）
+	var far_hit: Vector3 = _ground_hit_at_screen(Vector2(vp_size.x * 0.5, vp_size.y * CAM_DEADZONE_TOP))
+	var near_hit: Vector3 = _ground_hit_at_screen(Vector2(vp_size.x * 0.5, vp_size.y * (1.0 - CAM_DEADZONE_BOTTOM)))
+	var left_hit: Vector3 = _ground_hit_at_screen(Vector2(vp_size.x * CAM_DEADZONE_LEFT, vp_size.y * 0.5))
+	var right_hit: Vector3 = _ground_hit_at_screen(Vector2(vp_size.x * (1.0 - CAM_DEADZONE_LEFT), vp_size.y * 0.5))
+	if far_hit == Vector3.INF or near_hit == Vector3.INF or left_hit == Vector3.INF or right_hit == Vector3.INF:
 		return
-	# 屏幕像素位移 → 世界位移：以相机 right/down 平面轴按像素比例换算
-	var cam_basis: Basis = _camera.global_transform.basis
-	var right: Vector3 = cam_basis.x
-	right.y = 0.0
-	right = right.normalized() if right.length() > 0.01 else Vector3.RIGHT
-	var screen_down: Vector3 = -cam_basis.z		# 相机前向的地面投影 = 屏幕"下方"对应的世界方向
-	screen_down.y = 0.0
-	screen_down = screen_down.normalized() if screen_down.length() > 0.01 else Vector3.BACK
-	var probe_a: Vector2 = _camera.unproject_position(global_position + Vector3(0, 1.0, 0))
-	var probe_b: Vector2 = _camera.unproject_position(global_position + Vector3(0, 1.0, 0) + right)
-	var pixels_per_meter: float = (probe_b - probe_a).length()
-	if pixels_per_meter < 1.0:
+	# 相机 yaw 决定前后/左右的世界轴投影（yaw 旋转下沿视线平面采样即得正确轴界）
+	var forward: Vector3 = -_camera.global_transform.basis.z
+	forward.y = 0.0
+	forward = forward.normalized() if forward.length() > 0.01 else Vector3.BACK
+	var right_axis: Vector3 = _camera.global_transform.basis.x
+	right_axis.y = 0.0
+	right_axis = right_axis.normalized() if right_axis.length() > 0.01 else Vector3.RIGHT
+	# 前后界：沿 forward 投影
+	var far_dist: float = (far_hit - global_position).dot(forward)
+	var near_dist: float = (near_hit - global_position).dot(forward)
+	var left_dist: float = (left_hit - global_position).dot(right_axis)
+	var right_dist: float = (right_hit - global_position).dot(right_axis)
+	# 玩家相对锚点在同一轴向的投影 → 越界量 → 锚点位移
+	var player_offset: Vector3 = global_position - _cam_anchor
+	var player_fwd: float = player_offset.dot(forward)
+	var player_right: float = player_offset.dot(right_axis)
+	var excess_fwd: float = player_fwd - clampf(player_fwd, minf(far_dist, near_dist), maxf(far_dist, near_dist))
+	var excess_right: float = player_right - clampf(player_right, minf(left_dist, right_dist), maxf(left_dist, right_dist))
+	if excess_fwd == 0.0 and excess_right == 0.0:
 		return
-	_cam_anchor += (right * overflow.x + screen_down * overflow.y) / pixels_per_meter
+	_cam_anchor += forward * excess_fwd + right_axis * excess_right
+
+
+func _ground_hit_at_screen(screen_pos: Vector2) -> Vector3:
+	## 屏幕点射线与玩家所在地面高度求交；失败返回 INF
+	var ground_y: float = global_position.y
+	var ray_origin: Vector3 = _camera.project_ray_origin(screen_pos)
+	var ray_dir: Vector3 = _camera.project_ray_normal(screen_pos)
+	if absf(ray_dir.y) < 0.05:
+		return Vector3.INF
+	var t: float = (ground_y - ray_origin.y) / ray_dir.y
+	if t <= 0.0:
+		return Vector3.INF
+	return ray_origin + ray_dir * t
 
 
 func reset_view() -> void:

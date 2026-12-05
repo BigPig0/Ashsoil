@@ -51,20 +51,36 @@ func _run_checks() -> void:
 	moved.y = 0.0
 	_check("wasd moves player", moved.length() > 1.0, "moved=%.2f" % moved.length())
 
-	# ③ 死区滚动：先归位（重置锚点）→ 小距离横移后相机锚点不动
+	# ③ 边缘滚动：走到屏幕上缘并继续向外 → 锚点平滑滚动，角色停在死区边界，无跳变/闪动
 	player.global_position = pos_before
 	player._cam_anchor_ready = false
 	player.cancel_move()
+	player.velocity = Vector3.ZERO
 	await get_tree().process_frame
 	await get_tree().physics_frame
 	var anchor_before: Vector3 = player._cam_anchor
-	_inject_key(KEY_D, true)
-	for i in 30:
+	_inject_key(KEY_W, true)
+	var max_step: float = 0.0
+	var scrolled: bool = false
+	for i in 300:
 		await get_tree().physics_frame
-	_inject_key(KEY_D, false)
+		var step: float = (player._cam_anchor - anchor_before).length()
+		anchor_before = player._cam_anchor
+		if step > 0.001:
+			scrolled = true
+		max_step = maxf(max_step, step)
+		if i % 60 == 0:
+			var ps: Vector2 = _main.player.get_camera().unproject_position(player.global_position + Vector3(0, 1.0, 0))
+			print("DBG scroll i=%d anchor=%s player_screen_y=%.0f player_pos=%s" % [i, str(player._cam_anchor), ps.y, str(player.global_position)])
+	_inject_key(KEY_W, false)
 	await get_tree().process_frame
-	var anchor_moved: float = (player._cam_anchor - anchor_before).length()
-	_check("camera deadzone holds on small move", anchor_moved < 0.5, "anchor_moved=%.2f" % anchor_moved)
+	_check("edge scroll activates", scrolled, "")
+	# 单帧锚点步长有界（无疯狂跳变/闪动）：45° 视野下滚动速率 ≈ 移动速度，上限给 1.5m 余量
+	_check("scroll stable (no flicker)", max_step < 1.5, "max_step=%.3f" % max_step)
+	# 角色在屏幕上不再越出上缘死区（收敛）
+	var vp_size: Vector2 = get_viewport().get_visible_rect().size
+	var player_screen: Vector2 = _main.player.get_camera().unproject_position(player.global_position + Vector3(0, 1.0, 0))
+	_check("player stays near top boundary", player_screen.y >= vp_size.y * (0.5 - 0.32) - 60.0, "screen_y=%.0f limit=%.0f" % [player_screen.y, vp_size.y * 0.18 - 60.0])
 
 	# ④ 俯仰限位：长按 ↑ 到顶不超过 45°+15°
 	_inject_key(KEY_UP, true)
