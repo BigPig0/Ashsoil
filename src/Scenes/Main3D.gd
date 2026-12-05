@@ -18,6 +18,8 @@ var terrain_world: TerrainWorld = null
 var player: Player3D = null
 var sun_light: DirectionalLight3D = null
 var world_environment: WorldEnvironment = null
+var time_system: TimeSystem = null
+var day_night: DayNightLighting = null
 
 var edit_mode: bool = false
 var brush_tool: String = "raise"		# raise / lower / smooth / paint
@@ -38,6 +40,7 @@ const HINT_EDIT: String = "编辑模式：左键在地面施加笔刷（按住�
 func _ready() -> void:
 	_build_environment()
 	_build_hud()
+	_build_time_system()
 	# ModManager 数据为延迟加载（call_deferred）：等待 mods_loaded 后再建世界与玩家
 	if DataRegistry.is_ready():
 		_build_world_and_player()
@@ -53,6 +56,14 @@ func _exit_tree() -> void:
 func _on_mods_loaded(_data = null) -> void:
 	EventBus.unsubscribe("mods_loaded", _on_mods_loaded)
 	_build_world_and_player()
+
+
+func _build_time_system() -> void:
+	## TimeSystem 作为 Main 子节点（架构规则），空配置走默认（日长 600s/夜长 300s/日出 6:00 日落 18:00）
+	time_system = TimeSystem.new()
+	time_system.name = "TimeSystem"
+	add_child(time_system)
+	time_system.init_from_world_config({"seed": WORLD_SEED})
 
 
 func _build_environment() -> void:
@@ -83,6 +94,14 @@ func _build_environment() -> void:
 	sun_light.shadow_enabled = true
 	add_child(sun_light)
 
+	# 昼夜光照驱动（策划 ⚡.5）：夜晚环境光压至接近全黑，仅篝火光源照明
+	day_night = DayNightLighting.new()
+	day_night.name = "DayNightLighting"
+	day_night.sun_light = sun_light
+	day_night.environment = env
+	day_night.time_system = time_system
+	add_child(day_night)
+
 
 func _build_world_and_player() -> void:
 	terrain_world = TerrainWorld.new()
@@ -103,6 +122,21 @@ func _build_world_and_player() -> void:
 	player.global_position = spawn
 	player.velocity = Vector3.ZERO
 	_build_move_marker()
+	_place_demo_campfires(spawn)
+	# 进入游玩状态（game_time 才会推进，昼夜循环生效）
+	GameManager.change_state(GameManager.GameState.PLAYING)
+
+
+func _place_demo_campfires(spawn: Vector3) -> void:
+	## Phase 2 验证用篝火（数据驱动：light_radius 等读自 buildings.building.campfire）
+	var offsets: Array[Vector2] = [Vector2(3.0, 2.5), Vector2(-2.5, 4.0), Vector2(-4.0, -3.0)]
+	for offset in offsets:
+		var pos: Vector3 = Vector3(spawn.x + offset.x, 0, spawn.z + offset.y)
+		pos.y = terrain_world.get_height(pos.x, pos.z)
+		var fire: CampfireProp = CampfireProp.new()
+		fire.name = "Campfire"
+		add_child(fire)
+		fire.global_position = pos
 
 
 func _build_water() -> void:
@@ -275,6 +309,12 @@ func _input(event: InputEvent) -> void:
 	elif edit_mode and event.is_action_pressed("pause"):
 		# Esc 双保险退出编辑模式
 		_set_edit_mode(false)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("time_speed_toggle"):
+		# T：昼夜演示变速 1x ↔ 60x（Phase 2 验证用）
+		var scale_now: float = GameManager.game_time_scale
+		GameManager.game_time_scale = 60.0 if scale_now < 2.0 else 1.0
+		_hint_label.text = "时间流速 ×%d" % int(GameManager.game_time_scale)
 		get_viewport().set_input_as_handled()
 
 

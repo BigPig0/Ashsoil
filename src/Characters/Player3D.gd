@@ -55,11 +55,12 @@ func _build_collision() -> void:
 
 
 func _build_camera_rig() -> void:
-	## 相机挂在角色上的环绕枢轴：yaw/pitch 由方向键驱动，相机位于枢轴 +Z 后方
+	## 相机枢轴 top_level：只跟随玩家位置，不继承角色转向——移动转身不影响视角（用户要求：视角仅方向键主动切换）
 	_cam_pivot = Node3D.new()
 	_cam_pivot.name = "CamPivot"
 	_cam_pivot.position = Vector3(0, 1.5, 0)
 	add_child(_cam_pivot)
+	_cam_pivot.top_level = true
 	_camera = Camera3D.new()
 	_camera.name = "Camera"
 	_camera.fov = 55.0
@@ -67,6 +68,14 @@ func _build_camera_rig() -> void:
 	_camera.current = true
 	_cam_pivot.add_child(_camera)
 	_apply_camera_mode()
+
+
+func _update_camera_rig() -> void:
+	## 每帧把枢轴贴到玩家头顶并应用方向键控制的 yaw/pitch（世界坐标系，独立于角色朝向）
+	if _cam_pivot == null:
+		return
+	_cam_pivot.global_position = global_position + Vector3(0, 1.5, 0)
+	_cam_pivot.rotation = Vector3(_cam_pitch, _cam_yaw, 0.0)
 
 
 func get_camera() -> Camera3D:
@@ -140,18 +149,19 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	## 方向键旋转相机（环绕角色，鼠标不锁定）
+	_update_camera_rig()
+	## 方向键旋转相机（环绕角色，鼠标不锁定；移动/转身不影响视角）
 	if not input_enabled:
 		return
 	var yaw_input: float = Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left")
 	var pitch_input: float = Input.get_action_strength("ui_up") - Input.get_action_strength("ui_down")
 	_cam_yaw -= yaw_input * CAM_YAW_SPEED * delta
 	_cam_pitch = clampf(_cam_pitch + pitch_input * CAM_PITCH_SPEED * delta, CAM_PITCH_MIN, CAM_PITCH_MAX)
-	if _cam_pivot != null:
-		_cam_pivot.rotation = Vector3(_cam_pitch, _cam_yaw, 0.0)
+	_update_camera_rig()
 
 
 func _physics_process(delta: float) -> void:
+	_update_camera_rig()
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	elif input_enabled and Input.is_action_just_pressed("jump"):

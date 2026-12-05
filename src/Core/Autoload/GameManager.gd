@@ -35,6 +35,8 @@ var current_state: int = GameState.MAIN_MENU
 var world_data: Dictionary = {}
 var player_data: Dictionary = {}
 var game_time: float = 0.0
+## 时间流速倍率（默认 1.0；演示/调试可加速，亦为 MOD 注入点）
+var game_time_scale: float = 1.0
 var is_paused: bool = false
 
 # 当前选中的角色与世界（§8.1.1 流程链）
@@ -395,4 +397,4 @@ func _on_day_changed(_data: Variant) -> void:
 # ============================================================
 func _process(delta: float) -> void:
 	if current_state == GameState.PLAYING and not is_paused:
-		game_time += delta
+		game_time += delta * game_time_scale
