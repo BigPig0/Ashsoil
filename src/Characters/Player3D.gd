@@ -70,7 +70,14 @@ var _shield_timer: float = 0.0
 var _speed_buff_timer: float = 0.0
 
 ## 属性（§2.11 创建界面 B2 随机生成，V4.0 移植接入）
-var attributes: Dictionary = {"strength": 10, "agility": 10, "speed": 10}
+var attributes: Dictionary = {"strength": 10, "agility": 10, "speed": 10, "defense": 10, "intelligence": 10, "ability": 10, "charisma": 10, "luck": 10}
+
+## 天赋（§2.18.12 被动天赋移植：attr_boosts/stat_bonus 加成）
+var talents: Array = []
+var max_hp: float = PLAYER_MAX_HP
+var player_armor: float = 0.0
+
+signal talents_changed
 
 signal notify_toast(text: String)
 signal tool_broken(tool_name: String)
@@ -316,24 +323,25 @@ func _physics_process(delta: float) -> void:
 
 
 func take_damage(amount: float, source: Node = null) -> void:
-	## 受击（CombatSystem.deal_damage → entity_damaged MOD 钩子后调用）；护盾增益减半
+	## 受击（CombatSystem.deal_damage → entity_damaged MOD 钩子后调用）；护盾减半 + 护甲减伤（≥1）
 	var final_amount: float = amount * (0.5 if _shield_timer > 0.0 else 1.0)
+	final_amount = maxf(1.0, final_amount - player_armor)
 	hp = maxf(0.0, hp - final_amount)
 	if _model != null:
 		_model.play_flash()
-	hp_changed.emit(hp, PLAYER_MAX_HP)
+	hp_changed.emit(hp, max_hp)
 	if hp <= 0.0:
 		died.emit()
 
 
 func revive_at(pos: Vector3) -> void:
 	## 复活（Phase 3 简化版：回出生点满血；正式死亡机制 §2.12 于 Phase 4/5 接通）
-	hp = PLAYER_MAX_HP
+	hp = max_hp
 	global_position = pos
 	velocity = Vector3.ZERO
 	_attack_target = null
 	cancel_move()
-	hp_changed.emit(hp, PLAYER_MAX_HP)
+	hp_changed.emit(hp, max_hp)
 
 
 func set_attack_target(target: Node3D) -> void:
@@ -478,6 +486,72 @@ func _consume_durability() -> void:
 		tool_broken.emit(tool_name)
 
 
+# ---------- 天赋与属性（§2.11 / §2.18.12 移植） ----------
+
+func learn_talent(talent_data: Dictionary) -> bool:
+	## 学习被动天赋：去重 → 记录 → 重算加成
+	var talent_id: String = str(talent_data.get("id", ""))
+	for t in talents:
+		if str((t as Dictionary).get("id", "")) == talent_id:
+			return false
+	talents.append({"id": talent_id, "seed": int(talent_data.get("seed", 0))})
+	_recalc_talent_bonus()
+	talents_changed.emit()
+	return true
+
+
+func has_talent(talent_id: String) -> bool:
+	for t in talents:
+		if str((t as Dictionary).get("id", "")) == talent_id:
+			return true
+	return false
+
+
+func get_talent_stat_bonus() -> Dictionary:
+	## 已装备天赋提供的属性加成（移植 2D Character.get_talent_stat_bonus）：
+	## attr_boost 原型按 attr_boosts 列表；旧版 stat_bonus 字段按 {属性ID: 值} 兼容
+	var total: Dictionary = {"strength": 0, "agility": 0, "speed": 0, "max_health": 0, "armor": 0, "defense": 0, "intelligence": 0, "ability": 0, "charisma": 0, "luck": 0}
+	for t in talents:
+		var data_v = DataRegistry.get_talent(str((t as Dictionary).get("id", "")))
+		if not (data_v is Dictionary):
+			continue
+		var data: Dictionary = data_v
+		var origin: String = str(data.get("origin", ""))
+		if origin == "attr_boost":
+			for boost in data.get("attr_boosts", []):
+				var attr: String = str((boost as Dictionary).get("attr", ""))
+				if total.has(attr):
+					total[attr] = int(total[attr]) + int((boost as Dictionary).get("value", 0))
+		elif data.has("stat_bonus") and (data["stat_bonus"] is Dictionary):
+			for attr in (data["stat_bonus"] as Dictionary).keys():
+				if total.has(attr):
+					total[attr] = int(total[attr]) + int((data["stat_bonus"] as Dictionary)[attr])
+	return total
+
+
+func _recalc_talent_bonus() -> void:
+	## 重算天赋派生：生命上限 / 护甲
+	var bonus: Dictionary = get_talent_stat_bonus()
+	var old_max: float = max_hp
+	max_hp = PLAYER_MAX_HP + float(int(bonus.get("max_health", 0)))
+	player_armor = float(int(bonus.get("armor", 0)))
+	for attr in ["strength", "agility", "speed"]:
+		attributes[attr] = int(attributes.get(attr, 10))
+	if max_hp != old_max:
+		hp = clampf(hp, 0.0, max_hp)
+		hp_changed.emit(hp, max_hp)
+
+
+func get_display_attribute(attr: String) -> int:
+	## 显示用属性值 = 基础 + 天赋加成
+	var bonus: Dictionary = get_talent_stat_bonus()
+	return int(attributes.get(attr, 10)) + int(bonus.get(attr, 0))
+
+
+func get_save_snapshot() -> Dictionary:
+	return inv.get_save_snapshot()
+
+
 func get_combat_system() -> CombatSystem:
 	return combat_system
 
@@ -594,8 +668,8 @@ func _dispatch_skill_effects(skill_item: Dictionary, effects: Array, damage: flo
 	for effect in effects:
 		match String(effect):
 			"heal":
-				hp = minf(PLAYER_MAX_HP, hp + PLAYER_MAX_HP * 0.3)
-				hp_changed.emit(hp, PLAYER_MAX_HP)
+				hp = minf(max_hp, hp + max_hp * 0.3)
+				hp_changed.emit(hp, max_hp)
 				_spawn_skill_ring(global_position, 1.2, Color(0.3, 0.9, 0.4))
 				dispatched = true
 			"armor", "shield":

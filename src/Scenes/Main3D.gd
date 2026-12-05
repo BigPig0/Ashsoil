@@ -42,6 +42,8 @@ var _toast_timer: float = 0.0
 var _clock_label: Label = null
 var _inv_label: Label = null
 var _hud_canvas: CanvasLayer = null
+var _weather_label: Label = null
+var _attr_panel_label: Label = null
 var _cam_height_label: Label = null
 var _pitch_deg_label: Label = null
 var _dist_slider: HSlider = null
@@ -65,12 +67,14 @@ var _build_selection: String = ""		## "" / 建筑数据 id / "farm_plot" / 种�
 ## 背包 / 制作 UI（Phase 5 后期迁移）
 var inventory_ui: InventoryUI3D = null
 var crafting_ui: CraftingUI3D = null
+var talent_ui: TalentUI3D = null
+var character_ui: CharacterUI3D = null
 
 ## 导航（Phase 5 后期）
 var nav_region: NavigationRegion3D = null
 var _nav_rebake_timer: float = 0.0
 
-const HINT_NORMAL: String = "WASD 移动 / 空格跳跃 / 左键点怪·树·石交互（数字键选工具：斧砍树/镐挖石/剑战斗/弓远程） / B 背包 / C 制作 / N 建造 / Tab 调试 / Home 复位 / F5 F9 存读"
+const HINT_NORMAL: String = "WASD 移动 / 空格跳跃 / 左键交互（数字键选工具）/ B 背包 / C 制作 / J 天赋 / G 角色 / N 建造 / Tab 调试 / Home 复位 / F5 F9 存读"
 const HINT_BUILD: String = "建造模式：左键放置所选条目（Esc 取消）"
 const HINT_EDIT: String = "编辑模式：左键在地面施加笔刷（按住连续）· Tab/Esc 退出"
 
@@ -193,6 +197,31 @@ func _build_world_and_player() -> void:
 	crafting_ui.name = "CraftUI"
 	crafting_ui.setup(player)
 	add_child(crafting_ui)
+	# 面板关闭时恢复操作
+	inventory_ui.closed.connect(_on_panel_closed)
+	crafting_ui.closed.connect(_on_panel_closed)
+	talent_ui = TalentUI3D.new()
+	talent_ui.name = "TalentUI"
+	talent_ui.setup(player)
+	add_child(talent_ui)
+	character_ui = CharacterUI3D.new()
+	character_ui.name = "CharacterUI"
+	var char_name: String = "旅人"
+	if GameManager.current_character is Dictionary and not GameManager.current_character.is_empty():
+		char_name = str(GameManager.current_character.get("name", "旅人"))
+		# 创建属性（B2 随机）应用
+		var char_attrs = GameManager.current_character.get("attributes", {})
+		if char_attrs is Dictionary:
+			for attr_key in ["strength", "agility", "speed"]:
+				if (char_attrs as Dictionary).has(attr_key):
+					player.attributes[attr_key] = int((char_attrs as Dictionary)[attr_key])
+	character_ui.setup(player, char_name)
+	add_child(character_ui)
+	talent_ui.closed.connect(_on_panel_closed)
+	character_ui.closed.connect(_on_panel_closed)
+	player.talents_changed.connect(func() -> void:
+		_refresh_attr_panel()
+		character_ui.refresh())
 	# NavMesh 导航（Phase 5 后期）
 	nav_region = NavigationRegion3D.new()
 	nav_region.name = "NavRegion"
@@ -359,6 +388,18 @@ func _build_skill_hud(canvas: CanvasLayer) -> void:
 	_refresh_skill_hud()
 
 
+func _refresh_attr_panel() -> void:
+	## 左上角色属性摘要（§2.11 移植 2D HUD _attr_label）
+	if _attr_panel_label == null or player == null:
+		return
+	var bonus: Dictionary = player.get_talent_stat_bonus()
+	_attr_panel_label.text = "力量 %d(+%d)  防御 %d(+%d)  移速 +%d  护甲 %d" % [
+		int(player.attributes.get("strength", 10)), int(bonus.get("strength", 0)),
+		int(player.attributes.get("defense", 10)), int(bonus.get("defense", 0)),
+		int(bonus.get("agility", 0)), int(bonus.get("armor", 0)),
+	]
+
+
 func _refresh_skill_hud() -> void:
 	if _hotbar_cells.is_empty() or player == null:
 		return
@@ -405,6 +446,7 @@ func _save_game() -> void:
 			"hp": player.hp,
 			"inventory": player.inv.get_save_snapshot(),
 			"appearance": player.get_appearance_snapshot(),
+			"talents": player.talents.duplicate(true),
 		},
 		"time": time_system.get_season_archive_snapshot(),
 		"terrain": terrain_world.get_save_snapshot(),
@@ -433,6 +475,11 @@ func _load_game() -> void:
 	player.hp_changed.emit(player.hp, Player3D.PLAYER_MAX_HP)
 	player.inv.restore_from_snapshot(player_state.get("inventory", {}))
 	player.restore_appearance(player_state.get("appearance", {}))
+	# 天赋迁移（存档 v2）
+	player.talents = (player_state.get("talents", []) as Array).duplicate(true)
+	player._recalc_talent_bonus()
+	player.hp = minf(player.hp, player.max_hp)
+	player.hp_changed.emit(player.hp, player.max_hp)
 	_show_toast("已读取存档")
 
 
@@ -674,9 +721,23 @@ func _build_hud() -> void:
 	# 游戏时钟（第 N 天 HH:MM，TimeSystem 数据驱动）
 	_clock_label = Label.new()
 	_clock_label.name = "Clock"
-	_clock_label.position = Vector2(1650, 24)
+	_clock_label.position = Vector2(1560, 24)
 	_clock_label.add_theme_font_size_override("font_size", 24)
 	canvas.add_child(_clock_label)
+
+	# 天气/季节/温度（TimeSystem 数据驱动，移植 2D HUD _season_weather_label）
+	_weather_label = Label.new()
+	_weather_label.name = "Weather"
+	_weather_label.position = Vector2(1560, 56)
+	_weather_label.add_theme_font_size_override("font_size", 17)
+	canvas.add_child(_weather_label)
+
+	# 角色属性面板（左上，HP 下方）
+	_attr_panel_label = Label.new()
+	_attr_panel_label.name = "Attrs"
+	_attr_panel_label.position = Vector2(24, 60)
+	_attr_panel_label.add_theme_font_size_override("font_size", 15)
+	canvas.add_child(_attr_panel_label)
 
 	# 玩家血条（Phase 3）
 	_hp_bar = ProgressBar.new()
@@ -989,8 +1050,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("inventory"):
 		# B：背包开关（策划 §2.9.1）
-		if crafting_ui.is_open():
-			crafting_ui.close()
+		_close_all_panels()
 		if inventory_ui.is_open():
 			inventory_ui.close()
 			_set_build_mode(false)
@@ -1000,6 +1060,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("craft"):
 		# C：制作面板（需工作台 3.5m 内）
+		_close_all_panels()
 		if crafting_ui.is_open():
 			crafting_ui.close()
 			player.input_enabled = not (inventory_ui.is_open() or edit_mode or build_mode)
@@ -1012,11 +1073,22 @@ func _input(event: InputEvent) -> void:
 		else:
 			_show_toast("需要靠近工作台（3.5 格内）才能制作")
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("toggle_talents"):
+		# J：天赋面板
+		_close_all_panels()
+		if not talent_ui.is_open():
+			talent_ui.open()
+			player.input_enabled = false
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("toggle_character"):
+		# G：角色数据面板
+		_close_all_panels()
+		if not character_ui.is_open():
+			character_ui.open()
+			player.input_enabled = false
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_build"):
-		if inventory_ui.is_open():
-			inventory_ui.close()
-		if crafting_ui.is_open():
-			crafting_ui.close()
+		_close_all_panels()
 		_set_build_mode(not build_mode)
 		get_viewport().set_input_as_handled()
 	elif build_mode and event.is_action_pressed("pause"):
@@ -1034,6 +1106,25 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("quickload"):
 		_load_game()
 		get_viewport().set_input_as_handled()
+
+
+func _on_panel_closed() -> void:
+	## 面板关闭：若无其他面板打开则恢复操作
+	if inventory_ui.is_open() or crafting_ui.is_open() or talent_ui.is_open() or character_ui.is_open():
+		return
+	player.input_enabled = not (edit_mode or build_mode)
+
+
+func _close_all_panels() -> void:
+	## 面板互斥：关闭全部 UI 面板（开新面板前调用）
+	if inventory_ui != null and inventory_ui.is_open():
+		inventory_ui.close()
+	if crafting_ui != null and crafting_ui.is_open():
+		crafting_ui.close()
+	if talent_ui != null and talent_ui.is_open():
+		talent_ui.close()
+	if character_ui != null and character_ui.is_open():
+		character_ui.close()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1167,10 +1258,16 @@ func _process(delta: float) -> void:
 	# 游戏时钟
 	if time_system != null:
 		_clock_label.text = "第 %d 天  %s" % [time_system.get_day(), time_system.get_game_time_string()]
+		_weather_label.text = "%s · %s · %d°C" % [
+			time_system.get_season_name(),
+			time_system.get_weather_name(),
+			int(time_system.get_current_temperature()),
+		]
 	# 作物生长标签刷新（可视化进度）
 	for prop in get_tree().get_nodes_in_group("world_props"):
 		if prop is WorldProp and (prop as WorldProp).kind == WorldProp.Kind.CROP and (prop as WorldProp).is_planted:
 			(prop as WorldProp)._refresh_label()
+	_refresh_attr_panel()
 	# 走近自动拾取
 	if _pending_pickup != null:
 		if not is_instance_valid(_pending_pickup):
