@@ -1,14 +1,16 @@
 extends CanvasLayer
 class_name TalentUI3D
-## 3D 天赋面板（移植 2D TalentPanel，§2.18.12 被动天赋）
+## 3D 天赋面板（2D 布局基准：左侧，标题"天赋 (N)" + 关闭 X + 格子列表）
 ##
-## J 键开关；列表声明驱动（talents 数据），学习 → Player3D.learn_talent（attr_boosts 加成生效）
+## 天赋来源：创建角色时随机生成（开局 2 个）；游戏中仅小概率特殊事件可习得（MOD 注入点）
+## 本面板只展示已获得天赋（格子 + tooltip），无学习列表
 
 signal closed
 
 var player: Player3D = null
 var _panel: PanelContainer = null
-var _list_box: VBoxContainer = null
+var _title_label: Label = null
+var _grid: GridContainer = null
 
 
 func setup(p_player: Player3D) -> void:
@@ -24,16 +26,27 @@ func _ready() -> void:
 	var vbox: VBoxContainer = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 8)
 	_panel.add_child(vbox)
-	var title: Label = Label.new()
-	title.text = "天赋（J/Esc 关闭）"
-	title.add_theme_font_size_override("font_size", 22)
-	vbox.add_child(title)
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(430, 420)
-	vbox.add_child(scroll)
-	_list_box = VBoxContainer.new()
-	_list_box.add_theme_constant_override("separation", 4)
-	scroll.add_child(_list_box)
+	# 标题行：天赋 (N) + 关闭 X
+	var title_row: HBoxContainer = HBoxContainer.new()
+	vbox.add_child(title_row)
+	_title_label = Label.new()
+	_title_label.text = "天赋 (0)"
+	_title_label.add_theme_font_size_override("font_size", 20)
+	title_row.add_child(_title_label)
+	var spacer: Control = Control.new()
+	spacer.custom_minimum_size = Vector2(90, 0)
+	title_row.add_child(spacer)
+	var close_btn: Button = Button.new()
+	close_btn.text = "X"
+	close_btn.focus_mode = Control.FOCUS_NONE
+	close_btn.pressed.connect(close)
+	title_row.add_child(close_btn)
+	# 天赋格子（5 列）
+	_grid = GridContainer.new()
+	_grid.columns = 5
+	_grid.add_theme_constant_override("h_separation", 6)
+	_grid.add_theme_constant_override("v_separation", 6)
+	vbox.add_child(_grid)
 	visible = false
 
 
@@ -52,30 +65,23 @@ func is_open() -> bool:
 
 
 func refresh() -> void:
-	for child in _list_box.get_children():
+	_title_label.text = "天赋 (%d)" % player.talents.size()
+	for child in _grid.get_children():
 		child.queue_free()
-	var talents: Array = DataRegistry.get_all("talents")
-	for talent in talents:
-		if not (talent is Dictionary) or talent.is_empty():
+	for t in player.talents:
+		var data_v = DataRegistry.get_talent(str((t as Dictionary).get("id", "")))
+		if not (data_v is Dictionary):
 			continue
-		var row: HBoxContainer = HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		_list_box.add_child(row)
-		var info: Label = Label.new()
-		info.custom_minimum_size = Vector2(280, 0)
-		info.text = "%s\n  %s" % [str(talent.get("name", "?")), str(talent.get("description", ""))]
-		info.add_theme_font_size_override("font_size", 14)
-		row.add_child(info)
-		var learned: bool = player.has_talent(str(talent.get("id", "")))
-		var btn: Button = Button.new()
-		btn.text = "已学习" if learned else "学习"
-		btn.disabled = learned
-		btn.focus_mode = Control.FOCUS_NONE
-		if not learned:
-			btn.pressed.connect(_on_learn_pressed.bind(talent))
-		row.add_child(btn)
-
-
-func _on_learn_pressed(talent: Dictionary) -> void:
-	if player.learn_talent(talent):
-		refresh()
+		var data: Dictionary = data_v
+		var cell: Button = Button.new()
+		cell.custom_minimum_size = Vector2(72, 72)
+		cell.focus_mode = Control.FOCUS_NONE
+		cell.text = "?"
+		cell.add_theme_font_size_override("font_size", 26)
+		var icon: Texture2D = AssetsPaths.get_icon_or_default(str(data.get("id", "")))
+		if icon != null and not icon.resource_path.ends_with("default_icon.png"):
+			cell.icon = icon
+			cell.expand_icon = true
+			cell.text = ""
+		cell.tooltip_text = "%s\n%s" % [str(data.get("name", "?")), str(data.get("description", ""))]
+		_grid.add_child(cell)

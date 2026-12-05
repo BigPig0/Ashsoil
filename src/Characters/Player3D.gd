@@ -500,6 +500,20 @@ func learn_talent(talent_data: Dictionary) -> bool:
 	return true
 
 
+func grant_starter_talents() -> void:
+	## 开局随机授予天赋（§2.18.12：创建时随机生成；特殊事件获取留作 MOD 注入点）
+	if not talents.is_empty():
+		return
+	var pool: Array = []
+	for t in DataRegistry.get_all("talents"):
+		if t is Dictionary and bool(t.get("starter_eligible", false)):
+			pool.append(t)
+	pool.shuffle()
+	for i in mini(2, pool.size()):
+		learn_talent(pool[i])
+	talents_changed.emit()
+
+
 func has_talent(talent_id: String) -> bool:
 	for t in talents:
 		if str((t as Dictionary).get("id", "")) == talent_id:

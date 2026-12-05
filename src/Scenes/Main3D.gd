@@ -254,6 +254,9 @@ func _build_world_and_player() -> void:
 	player.notify_toast.connect(_show_toast)
 	player.tool_broken.connect(func(tool_name: String) -> void:
 		_show_toast("%s 已损坏！" % tool_name))
+	# 开局随机天赋（§2.18.12：创建时随机生成 2 个；读档恢复的不重复授予）
+	if not GameManager.load_3d_quicksave:
+		player.grant_starter_talents()
 	# 起始异能：火球术/治愈之光 直接放入快捷栏 0/1（主动技能=普通物品，§2.18.12；异能 MOD 技能在 skills 类别）
 	var fireball: Dictionary = _get_skill_data("ability.fire.fireball")
 	if not fireball.is_empty():
@@ -789,9 +792,7 @@ func _build_hud() -> void:
 	talent_btn.custom_minimum_size = Vector2(120, 40)
 	talent_btn.focus_mode = Control.FOCUS_NONE
 	talent_btn.pressed.connect(func() -> void:
-		_close_all_panels()
-		talent_ui.open()
-		player.input_enabled = false)
+		_toggle_panel(talent_ui))
 	left_buttons.add_child(talent_btn)
 	var skill_btn: Button = Button.new()
 	skill_btn.text = "技能"
@@ -799,18 +800,14 @@ func _build_hud() -> void:
 	skill_btn.focus_mode = Control.FOCUS_NONE
 	skill_btn.tooltip_text = "主动技能与物品一样可直接存入背包/快捷栏"
 	skill_btn.pressed.connect(func() -> void:
-		_close_all_panels()
-		inventory_ui.open()
-		player.input_enabled = false)
+		_toggle_panel(inventory_ui))
 	left_buttons.add_child(skill_btn)
 	var bag_btn: Button = Button.new()
 	bag_btn.text = "背包 (B)"
 	bag_btn.custom_minimum_size = Vector2(120, 40)
 	bag_btn.focus_mode = Control.FOCUS_NONE
 	bag_btn.pressed.connect(func() -> void:
-		_close_all_panels()
-		inventory_ui.open()
-		player.input_enabled = false)
+		_toggle_panel(inventory_ui))
 	left_buttons.add_child(bag_btn)
 
 	# 右下按钮列：建造 / 制造 / 科研（未开放）
@@ -1164,18 +1161,12 @@ func _input(event: InputEvent) -> void:
 			_show_toast("需要靠近工作台（3.5 格内）才能制作")
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_talents"):
-		# J：天赋面板
-		_close_all_panels()
-		if not talent_ui.is_open():
-			talent_ui.open()
-			player.input_enabled = false
+		# J：天赋面板（重复按关闭）
+		_toggle_panel(talent_ui)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_character"):
-		# G：角色数据面板
-		_close_all_panels()
-		if not character_ui.is_open():
-			character_ui.open()
-			player.input_enabled = false
+		# G：角色数据面板（重复按关闭）
+		_toggle_panel(character_ui)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_build"):
 		_close_all_panels()
@@ -1203,6 +1194,18 @@ func _on_panel_closed() -> void:
 	if inventory_ui.is_open() or crafting_ui.is_open() or talent_ui.is_open() or character_ui.is_open():
 		return
 	player.input_enabled = not (edit_mode or build_mode)
+
+
+func _toggle_panel(panel: CanvasLayer) -> void:
+	## 面板开关语义：重复点击/按快捷键关闭（用户反馈 1）
+	if panel == null:
+		return
+	if panel.is_open():
+		panel.close()
+		return
+	_close_all_panels()
+	panel.open()
+	player.input_enabled = false
 
 
 func _close_all_panels() -> void:
