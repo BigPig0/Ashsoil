@@ -38,15 +38,16 @@ var _hp_bar: ProgressBar = null
 var _hp_text: Label = null
 var _toast_label: Label = null
 var _toast_timer: float = 0.0
+var _clock_label: Label = null
 
-const HINT_NORMAL: String = "左键点地面移动 / 空格跳跃 / 方向键转视角 / V 切相机 / Tab 地形编辑"
+const HINT_NORMAL: String = "左键点地面移动 / 空格跳跃 / 方向键转视角 / V 切相机 / Tab 地形编辑 / T 加速时间 / F5 存档 F9 读档"
 const HINT_EDIT: String = "编辑模式：左键在地面施加笔刷（按住连续）· Tab/Esc 退出"
 
 
 func _ready() -> void:
+	_build_time_system()
 	_build_environment()
 	_build_hud()
-	_build_time_system()
 	# ModManager 数据为延迟加载（call_deferred）：等待 mods_loaded 后再建世界与玩家
 	if DataRegistry.is_ready():
 		_build_world_and_player()
@@ -154,6 +155,48 @@ func _show_toast(text: String) -> void:
 	_toast_timer = 3.0
 
 
+# ---------- 存档 / 读档（Phase 4，SaveSystem 自动槽） ----------
+
+const DEMO_WORLD_ID: String = "world3d_demo"
+
+func _save_game() -> void:
+	## 快存：玩家状态 + 游戏时间 + 季节档案 + 地形编辑（策划 ⚡.6 Phase 4）
+	var state: Dictionary = {
+		"version": 1,
+		"seed": WORLD_SEED,
+		"game_time": GameManager.game_time,
+		"player": {
+			"position": [player.global_position.x, player.global_position.y, player.global_position.z],
+			"hp": player.hp,
+		},
+		"time": time_system.get_season_archive_snapshot(),
+		"terrain": terrain_world.get_save_snapshot(),
+	}
+	if SaveSystem.save_world_state_slot(DEMO_WORLD_ID, SaveSystem.AUTO_SLOT, state):
+		_show_toast("已保存（F9 读取）")
+	else:
+		_show_toast("保存失败")
+
+
+func _load_game() -> void:
+	## 快读：恢复地形编辑/时间/玩家
+	var state: Dictionary = SaveSystem.load_world_state_slot(DEMO_WORLD_ID, SaveSystem.AUTO_SLOT)
+	if state.is_empty():
+		_show_toast("没有存档（F5 保存）")
+		return
+	terrain_world.restore_from_snapshot(state.get("terrain", {}))
+	GameManager.game_time = float(state.get("game_time", 0.0))
+	time_system.restore_season_archive(state.get("time", {}))
+	var player_state: Dictionary = state.get("player", {})
+	var pos_arr: Array = player_state.get("position", [])
+	if pos_arr.size() == 3:
+		player.global_position = Vector3(float(pos_arr[0]), float(pos_arr[1]) + 0.2, float(pos_arr[2]))
+		player.cancel_move()
+	player.hp = float(player_state.get("hp", Player3D.PLAYER_MAX_HP))
+	player.hp_changed.emit(player.hp, Player3D.PLAYER_MAX_HP)
+	_show_toast("已读取存档")
+
+
 func _on_player_hp_changed(hp: float, max_hp: float) -> void:
 	_hp_bar.value = hp
 	_hp_bar.max_value = max_hp
@@ -236,6 +279,13 @@ func _build_hud() -> void:
 	_hint_label.add_theme_font_size_override("font_size", 18)
 	_hint_label.text = HINT_NORMAL
 	canvas.add_child(_hint_label)
+
+	# 游戏时钟（第 N 天 HH:MM，TimeSystem 数据驱动）
+	_clock_label = Label.new()
+	_clock_label.name = "Clock"
+	_clock_label.position = Vector2(1650, 24)
+	_clock_label.add_theme_font_size_override("font_size", 24)
+	canvas.add_child(_clock_label)
 
 	# 玩家血条（Phase 3）
 	_hp_bar = ProgressBar.new()
@@ -382,6 +432,12 @@ func _input(event: InputEvent) -> void:
 		GameManager.game_time_scale = 60.0 if scale_now < 2.0 else 1.0
 		_hint_label.text = "时间流速 ×%d" % int(GameManager.game_time_scale)
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("quicksave"):
+		_save_game()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("quickload"):
+		_load_game()
+		get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -436,6 +492,9 @@ func _process(delta: float) -> void:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0:
 			_toast_label.text = ""
+	# 游戏时钟
+	if time_system != null:
+		_clock_label.text = "第 %d 天  %s" % [time_system.get_day(), time_system.get_game_time_string()]
 	if not edit_mode or player == null or terrain_world == null:
 		return
 	if not Input.is_action_pressed("attack"):

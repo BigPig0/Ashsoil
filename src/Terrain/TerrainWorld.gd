@@ -25,6 +25,7 @@ var render_radius: int = LOAD_RADIUS
 const PAINT_TYPES: Array[String] = ["grass", "dirt", "sand", "stone", "mud", "swamp"]
 
 var _chunks: Dictionary = {}
+var _edited_chunks: Dictionary = {}		## 编辑过的区块数据（Vector2i → {heights, paint}），卸载不丢，供存档
 var _noise: FastNoiseLite = FastNoiseLite.new()
 var _paint_colors: PackedColorArray = PackedColorArray()
 var _paint_defaults: Dictionary = {}		# 地表类型索引 → 配色
@@ -121,12 +122,15 @@ func get_chunk(chunk_coords: Vector2i) -> TerrainChunk:
 
 
 func create_chunk(chunk_coords: Vector2i) -> TerrainChunk:
-	## 构建、注册并网格化一个区块（流式加载与出生点同步生成共用入口）
+	## 构建、注册并网格化一个区块（流式加载与出生点同步生成共用入口）；有编辑记录则恢复编辑
 	if _chunks.has(chunk_coords):
 		return _chunks[chunk_coords]
 	var chunk: TerrainChunk = TerrainChunk.new()
 	chunk.setup(self, chunk_coords)
 	chunk.generate_data()
+	if _edited_chunks.has(chunk_coords):
+		chunk.heights = (_edited_chunks[chunk_coords]["heights"] as PackedFloat32Array).duplicate()
+		chunk.paint = (_edited_chunks[chunk_coords]["paint"] as PackedByteArray).duplicate()
 	add_child(chunk)
 	chunk.rebuild_mesh()
 	_chunks[chunk_coords] = chunk
@@ -236,12 +240,53 @@ func apply_brush(center: Vector3, mode: String, radius: float, strength: float, 
 						"paint":
 							if falloff > 0.45:
 								chunk.set_paint_local(vx, vz, type_index)
-	# 立即重建受影响区块（笔刷交互需要即时反馈）
+	# 立即重建受影响区块并记录编辑数据（卸载后可恢复，存档可序列化）
 	for coords in affected:
 		var chunk: TerrainChunk = get_chunk(coords)
 		if chunk != null:
 			chunk.rebuild_mesh()
+			_edited_chunks[coords] = {
+				"heights": chunk.heights.duplicate(),
+				"paint": chunk.paint.duplicate(),
+			}
 	terrain_edited.emit(center, mode)
+
+
+# ---------- 编辑持久化（策划 ⚡.6 Phase 4） ----------
+
+func get_save_snapshot() -> Dictionary:
+	## 序列化全部地形编辑（JSON 友好：heights/paint 转 Array）
+	var out: Dictionary = {"seed": world_seed, "chunks": {}}
+	for coords in _edited_chunks:
+		var record: Dictionary = _edited_chunks[coords]
+		out["chunks"]["%d,%d" % [coords.x, coords.y]] = {
+			"heights": Array(record["heights"]),
+			"paint": Array(record["paint"]),
+		}
+	return out
+
+
+func restore_from_snapshot(snapshot: Dictionary) -> void:
+	## 从存档恢复地形编辑；已加载区块立即应用，未加载的由 create_chunk 恢复
+	_edited_chunks.clear()
+	var chunks: Dictionary = snapshot.get("chunks", {})
+	for key in chunks:
+		var parts: PackedStringArray = String(key).split(",")
+		if parts.size() != 2:
+			continue
+		var coords: Vector2i = Vector2i(int(parts[0]), int(parts[1]))
+		var record: Dictionary = chunks[key]
+		_edited_chunks[coords] = {
+			"heights": PackedFloat32Array(record.get("heights", [])),
+			"paint": PackedByteArray(record.get("paint", [])),
+		}
+	set_world_seed(int(snapshot.get("seed", world_seed)))
+	for coords in _chunks.keys():
+		if _edited_chunks.has(coords):
+			var chunk: TerrainChunk = _chunks[coords]
+			chunk.heights = (_edited_chunks[coords]["heights"] as PackedFloat32Array).duplicate()
+			chunk.paint = (_edited_chunks[coords]["paint"] as PackedByteArray).duplicate()
+			chunk.rebuild_mesh()
 
 
 # ---------- 射线 ----------
