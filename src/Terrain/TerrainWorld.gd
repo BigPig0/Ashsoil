@@ -292,6 +292,22 @@ func restore_from_snapshot(snapshot: Dictionary) -> void:
 			chunk.rebuild_mesh()
 
 
+# ---------- 小地图取色（移植 2D MiniMap 数据源） ----------
+
+func get_map_color(wx: float, wz: float) -> Color:
+	## 小地图采样：水面蓝色 / 地表涂刷色（按顶点色），供 MiniMap3D 绘制
+	var h: float = get_height(wx, wz)
+	if h < SEA_LEVEL:
+		return Color(0.16, 0.39, 0.75)
+	var chunk_coords: Vector2i = _chunk_coords_at(wx, wz)
+	var chunk: TerrainChunk = get_chunk(chunk_coords)
+	if chunk == null:
+		return Color(0.3, 0.45, 0.25)
+	var local_x: int = clampi(int(floor(wx - chunk_coords.x * CHUNK_SIZE)), 0, TerrainChunk.VERTS - 1)
+	var local_z: int = clampi(int(floor(wz - chunk_coords.y * CHUNK_SIZE)), 0, TerrainChunk.VERTS - 1)
+	return get_paint_color(int(chunk.paint[local_z * TerrainChunk.VERTS + local_x]))
+
+
 # ---------- 射线 ----------
 
 func raycast_terrain(from: Vector3, dir: Vector3, max_dist: float, exclude_rid: RID = RID()) -> Dictionary:

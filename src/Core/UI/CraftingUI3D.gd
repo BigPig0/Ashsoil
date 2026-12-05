@@ -19,6 +19,8 @@ func setup(p_player: Player3D) -> void:
 func _ready() -> void:
 	_panel = PanelContainer.new()
 	_panel.name = "CraftPanel"
+	# 右侧（2D 布局基准：制造面板在屏幕右下）
+	_panel.position = Vector2(1420, 320)
 	add_child(_panel)
 	var vbox: VBoxContainer = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 8)

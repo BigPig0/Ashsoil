@@ -33,6 +33,11 @@ func _ready() -> void:
 func _build_panel() -> void:
 	_panel = PanelContainer.new()
 	_panel.name = "InventoryPanel"
+	# 居中（2D 布局基准：背包在屏幕中央）
+	_panel.anchor_left = 0.5
+	_panel.anchor_right = 0.5
+	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_panel.position.y = 130
 	add_child(_panel)
 	var vbox: VBoxContainer = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 8)

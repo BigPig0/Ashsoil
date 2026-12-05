@@ -18,6 +18,8 @@ func setup(p_player: Player3D) -> void:
 func _ready() -> void:
 	_panel = PanelContainer.new()
 	_panel.name = "TalentPanel"
+	# 左侧（2D 布局基准：天赋面板在屏幕左上）
+	_panel.position = Vector2(24, 220)
 	add_child(_panel)
 	var vbox: VBoxContainer = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 8)

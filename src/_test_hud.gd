@@ -31,6 +31,11 @@ func _run_checks() -> void:
 	# ① 天气/季节/温度 HUD 文本（TimeSystem 数据驱动）
 	var weather_text: String = _main._weather_label.text
 	_check("weather hud populated", weather_text.contains("·") and weather_text.contains("°C"), weather_text)
+	# 布局对齐 2D：HP 文本在左上、小地图、按钮列
+	_check("hp text 2d format", _main._hp_text.text.contains("HP"), _main._hp_text.text)
+	_check("minimap exists", _main.get_node_or_null("HUD/MiniMap") != null, "")
+	_check("left buttons exist", _main.get_node_or_null("HUD/LeftButtons") != null and _main.get_node_or_null("HUD/LeftButtons").get_child_count() == 3, "")
+	_check("right buttons exist", _main.get_node_or_null("HUD/RightButtons") != null and _main.get_node_or_null("HUD/RightButtons").get_child_count() == 3, "")
 
 	# ② 天赋学习：attr_boosts 加成生效（大力士 +10 力量）
 	var strong: Dictionary = DataRegistry.get_talent("talent.core.strong")
