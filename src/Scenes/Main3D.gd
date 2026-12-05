@@ -58,7 +58,7 @@ func _build_environment() -> void:
 	# 距离雾：压缩视距并掩盖 Chunk 加载边界（策划 §8.8.4）
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.62, 0.65, 0.68)
-	env.fog_density = 0.012
+	env.fog_density = 0.008
 	world_environment.environment = env
 	add_child(world_environment)
 
@@ -80,11 +80,13 @@ func _build_world_and_player() -> void:
 	player.name = "Player3D"
 	add_child(player)
 	player.setup(voxel_world)
-	# 等待世界首帧生成后，把玩家放到出生点地表（出生点固定在世界原点附近）
-	await get_tree().process_frame
+	# 同步生成出生点周围 3×3 区块，保证出生地面存在（其余区块由流式加载补全）
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			voxel_world.create_chunk(Vector3i(dx, 0, dz))
 	var spawn: Vector3 = Vector3(8.5, 0, 8.5)
 	var surface_y: int = voxel_world.get_surface_height(int(spawn.x), int(spawn.z))
-	spawn.y = float(surface_y) + 0.1
+	spawn.y = float(surface_y) + 0.2
 	player.global_position = spawn
 	player.velocity = Vector3.ZERO
 	_connect_events()
