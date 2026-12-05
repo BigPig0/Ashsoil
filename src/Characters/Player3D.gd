@@ -41,7 +41,7 @@ var _cam_yaw: float = 0.0
 var _cam_pitch: float = 0.28			# 初始俯角（俯视角色）
 var _move_target: Vector3 = Vector3.ZERO
 var _has_move_target: bool = false
-var _body_mesh: MeshInstance3D = null
+var _model: CharacterModel = null
 var _attack_target: Node3D = null
 var _attack_timer: float = 0.0
 var _flash_timer: float = 0.0
@@ -59,6 +59,9 @@ func _ready() -> void:
 	_build_collision()
 	_build_camera_rig()
 	_build_body_mesh()
+	# 玩家与敌人（layer 2）碰撞，与地形（layer 1）碰撞
+	collision_layer = 1
+	collision_mask = 3
 
 
 func setup(_world: Node3D) -> void:
@@ -104,29 +107,33 @@ func get_camera() -> Camera3D:
 
 
 func _build_body_mesh() -> void:
-	## Low-Poly 占位身体：胶囊躯干 + 方形头部（正式模型由 §2.19 定制系统 Phase 3 提供）
-	_body_mesh = MeshInstance3D.new()
-	_body_mesh.name = "BodyPlaceholder"
-	var body_inst: MeshInstance3D = MeshInstance3D.new()
-	var body: CapsuleMesh = CapsuleMesh.new()
-	body.radius = 0.3
-	body.height = BODY_HEIGHT
-	body_inst.mesh = body
-	body_inst.position = Vector3(0, BODY_HEIGHT * 0.5, 0)
-	var head_inst: MeshInstance3D = MeshInstance3D.new()
-	var head_box: BoxMesh = BoxMesh.new()
-	head_box.size = Vector3(0.5, 0.5, 0.5)
-	head_inst.mesh = head_box
-	head_inst.position = Vector3(0, BODY_HEIGHT + 0.25, 0)
-	_body_material = StandardMaterial3D.new()
-	_body_material.albedo_color = Color(0.55, 0.42, 0.32)
-	_body_material.roughness = 1.0
-	body_inst.material_override = _body_material
-	head_inst.material_override = _body_material
-	_body_mesh.add_child(body_inst)
-	_body_mesh.add_child(head_inst)
-	add_child(_body_mesh)
+	## §2.19 V4.0：模块化 Low-Poly 角色模型（部件组合 + 染色，程序化动画）
+	_model = CharacterModel.new()
+	_model.name = "CharacterModel"
+	add_child(_model)
 	_apply_camera_mode()
+
+
+func get_model() -> CharacterModel:
+	return _model
+
+
+func set_appearance(data: Dictionary) -> void:
+	## 设置外观（§2.19 schema，创建界面/存档恢复调用）
+	if _model != null:
+		_model.set_appearance_all(data)
+
+
+func get_appearance_snapshot() -> Dictionary:
+	## 外观快照（存档）：颜色转数组，JSON 友好
+	if _model == null:
+		return {}
+	return _model.get_appearance_snapshot()
+
+
+func restore_appearance(data: Dictionary) -> void:
+	if _model != null:
+		_model.restore_appearance(data)
 
 
 func _apply_camera_mode() -> void:
@@ -135,12 +142,12 @@ func _apply_camera_mode() -> void:
 		return
 	if is_first_person:
 		_camera.position = Vector3(0, EYE_HEIGHT - 1.5, 0.0)
-		if _body_mesh != null:
-			_body_mesh.visible = false
+		if _model != null:
+			_model.visible = false
 	else:
 		_camera.position = Vector3(0, 0.6, CAM_DIST_THIRD)
-		if _body_mesh != null:
-			_body_mesh.visible = true
+		if _model != null:
+			_model.visible = true
 
 
 # ---------- 点击移动 ----------
@@ -191,16 +198,16 @@ func _physics_process(delta: float) -> void:
 	if not _handle_attack_move(delta):
 		_handle_click_move(delta)
 	move_and_slide()
-	if _flash_timer > 0.0:
-		_flash_timer = maxf(_flash_timer - delta, 0.0)
-		_body_material.emission_enabled = _flash_timer > 0.0
-		_body_material.emission = Color(0.7, 0.05, 0.05)
+	# 程序化动画（§2.19 V4.0）
+	if _model != null:
+		_model.animate(delta, Vector2(velocity.x, velocity.z).length(), _attack_timer > 0.25 and _attack_target != null)
 
 
 func take_damage(amount: float, source: Node = null) -> void:
 	## 受击（CombatSystem.deal_damage → entity_damaged MOD 钩子后调用）
 	hp = maxf(0.0, hp - amount)
-	_flash_timer = 0.15
+	if _model != null:
+		_model.play_flash()
 	hp_changed.emit(hp, PLAYER_MAX_HP)
 	if hp <= 0.0:
 		died.emit()
@@ -251,6 +258,8 @@ func _handle_attack_move(delta: float) -> bool:
 		_attack_timer -= delta
 		if _attack_timer <= 0.0:
 			_attack_timer = ATTACK_COOLDOWN
+			if _model != null:
+				_model.play_attack()
 			if combat_system != null:
 				combat_system.deal_damage(self, _attack_target, int(FIST_DAMAGE))
 			else:

@@ -233,6 +233,7 @@ func _save_game() -> void:
 			"position": [player.global_position.x, player.global_position.y, player.global_position.z],
 			"hp": player.hp,
 			"inventory": player.inv.get_save_snapshot(),
+			"appearance": player.get_appearance_snapshot(),
 		},
 		"time": time_system.get_season_archive_snapshot(),
 		"terrain": terrain_world.get_save_snapshot(),
@@ -260,6 +261,7 @@ func _load_game() -> void:
 	player.hp = float(player_state.get("hp", Player3D.PLAYER_MAX_HP))
 	player.hp_changed.emit(player.hp, Player3D.PLAYER_MAX_HP)
 	player.inv.restore_from_snapshot(player_state.get("inventory", {}))
+	player.restore_appearance(player_state.get("appearance", {}))
 	_show_toast("已读取存档")
 
 
