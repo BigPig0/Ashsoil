@@ -2,6 +2,5 @@
   "id": "damage_type.true",
   "name": "真实伤害",
   "armor_scale": 0.0,
-  "icon": "damage/true.png",
   "description": "无视护甲，直接扣除生命值"
 }

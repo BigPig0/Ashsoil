@@ -6,7 +6,7 @@
   "max_stack": 30,
   "rarity": 0,
   "description": "在所有水域均可钓到的鲤鱼，生吃可恢复8点饱食度",
-  "icon": "assets/textures/items/fish_carp.png",
+  "model": "models/items/fish_carp.glb",
   "sell_value": 3,
   "weight": 0.3,
   "use_effect": {

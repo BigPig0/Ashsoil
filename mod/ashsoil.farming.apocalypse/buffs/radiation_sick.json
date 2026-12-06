@@ -9,7 +9,6 @@
   },
   "stackable": false,
   "max_stacks": 1,
-  "icon": "res://Assets/Textures/effects/radiation_sick.png",
   "tick_interval": 2.0,
   "source": "辐射区暴露"
 }

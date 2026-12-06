@@ -5,7 +5,7 @@
   "max_stack": 99,
   "rarity": 0,
   "description": "蕴含雷电系异能的破碎晶核，能量值5，觉醒成功率5%",
-  "icon": "res://Assets/Textures/items/cores/lightning_0.png",
+  "model": "models/items/lightning_0.glb",
   "sell_value": 1,
   "weight": 0.3,
   "core_tier": 0,

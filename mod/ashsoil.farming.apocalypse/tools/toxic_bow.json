@@ -1,6 +1,6 @@
 {
   "id": "tool.toxic_bow",
-  "icon": "assets/textures/items/toxic_bow.png",
+  "model": "models/items/toxic_bow.glb",
   "name": "毒弓",
   "type": "bow",
   "level": 2,

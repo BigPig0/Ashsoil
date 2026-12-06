@@ -6,7 +6,6 @@
   "placeable_on": ["", "water", "grass"],
   "reverts_to": "",
   "noise_range": [-1.0, -0.1],
-  "texture": "assets/textures/tiles/water.png",
   "color": [40, 100, 200],
   "walk_speed": 0.0,
   "dig_hardness": "unbreakable",

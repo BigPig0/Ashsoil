@@ -1,6 +1,6 @@
 {
   "id": "building.core_lab",
-  "icon": "assets/textures/buildings/core_lab.png",
+  "model": "models/buildings/core_lab.glb",
   "name": "晶核研究室",
   "category": "crafting",
   "layer": 2,

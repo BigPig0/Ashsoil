@@ -9,7 +9,7 @@
   "max_stack": 1,
   "rarity": 1,
   "description": "皮革缝制的简易帽子，护甲 +1，保暖 +1",
-  "icon": "assets/textures/items/leather.png",
+  "model": "models/items/leather.glb",
   "sell_value": 4,
   "weight": 0.5,
   "warmth": 1,

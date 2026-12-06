@@ -5,7 +5,7 @@
   "max_stack": 99,
   "rarity": 1,
   "description": "食用后短暂发光10秒，可制作夜视药水",
-  "icon": "assets/textures/items/glow_berry.png",
+  "model": "models/items/glow_berry.glb",
   "consumable": true,
   "sell_value": 3,
   "weight": 0.1

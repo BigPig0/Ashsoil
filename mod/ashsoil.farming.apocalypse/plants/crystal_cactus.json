@@ -14,5 +14,5 @@
   "radiation_boost": 1.5,
   "mutant_seed_chance": 0.05,
   "description": "晶化的仙人掌，刺可用于制作箭矢和武器",
-  "icon": "plants/crystal_cactus.png"
+  "model": "models/items/crystal_cactus.glb"
 }

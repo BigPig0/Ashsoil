@@ -5,7 +5,7 @@
   "max_stack": 99,
   "rarity": 1,
   "description": "蕴含暗影系异能的普通晶核，能量值20，觉醒成功率15%",
-  "icon": "res://Assets/Textures/items/cores/shadow_1.png",
+  "model": "models/items/shadow_1.glb",
   "sell_value": 5,
   "weight": 0.3,
   "core_tier": 1,

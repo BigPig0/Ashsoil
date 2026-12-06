@@ -1,6 +1,6 @@
 {
   "id": "building.door",
-  "icon": "assets/textures/buildings/door.png",
+  "model": "models/buildings/door.glb",
   "name": "门",
   "category": "door",
   "layer": 2,

@@ -1,0 +1,10 @@
+{
+  "id": "item.carapace",
+  "name": "甲壳",
+  "type": "material",
+  "description": "岩甲蟹的坚硬外壳，可用于制作护甲。",
+  "rarity": 1,
+  "max_stack": 99,
+  "sell_value": 3,
+  "weight": 0.3
+}

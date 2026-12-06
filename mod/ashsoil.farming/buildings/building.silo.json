@@ -1,6 +1,6 @@
 {
   "id": "building.silo",
-  "icon": "assets/textures/buildings/silo.png",
+  "model": "models/buildings/silo.glb",
   "name": "粮仓",
   "category": "storage",
   "size": {"width": 2, "height": 2},

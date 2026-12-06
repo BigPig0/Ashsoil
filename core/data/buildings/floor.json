@@ -1,6 +1,6 @@
 {
   "id": "building.floor",
-  "icon": "assets/textures/buildings/floor.png",
+  "model": "models/buildings/floor.glb",
   "name": "地板",
   "category": "floor",
   "layer": 2,

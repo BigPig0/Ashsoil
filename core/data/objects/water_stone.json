@@ -14,7 +14,7 @@
       "consume": true
     }
   ],
-  "sprite": {"atlas": "assets/textures/objects/grass_things_atlas.png", "tile_size": 16, "name": "water_stone_small", "pos": [6, 4], "size": [1, 1]},
+  "sprite": {"model": "models/objects/water_stone_small.glb", "name": "water_stone_small", "size": [1, 1]},
   "variants": {
     "small": {"pos": [6, 4]},
     "large": {

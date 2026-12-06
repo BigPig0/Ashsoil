@@ -1,6 +1,6 @@
 {
   "id": "eyebrows",
-  "atlas_path": "assets/textures/character/eyebrows_gen.png",
+  "model_dir": "models/character/eyebrows_gen/",
   "cell_size": [
     16,
     2

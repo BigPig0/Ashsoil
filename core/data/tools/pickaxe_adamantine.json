@@ -1,10 +1,9 @@
 {
   "id": "tool.pickaxe.adamantine",
-  "icon": "assets/textures/items/pickaxe_adamantite.png",
+  "model": "models/items/pickaxe_adamantite.glb",
   "name": "精金镐",
   "type": "pickaxe",
   "category": "tool",
-  "in_hand": {"atlas": "assets/textures/items/weapon_pickaxe_adamantite.png", "region": [0, 0, 48, 32], "grip": [8, 16]},
   "weapon_length": 24,
   "level": 3,
   "damage": 12,

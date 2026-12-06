@@ -1,6 +1,6 @@
 {
   "id": "building.spawn_point",
-  "icon": "assets/textures/buildings/respawn_point.png",
+  "model": "models/buildings/respawn_point.glb",
   "name": "复活点",
   "category": "utility",
   "layer": 2,

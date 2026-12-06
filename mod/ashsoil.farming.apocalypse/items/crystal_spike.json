@@ -5,7 +5,7 @@
   "max_stack": 99,
   "rarity": 1,
   "description": "晶化仙人掌的刺，制作箭矢和武器的材料",
-  "icon": "assets/textures/items/crystal_spike.png",
+  "model": "models/items/crystal_spike.glb",
   "sell_value": 3,
   "weight": 0.1
 }

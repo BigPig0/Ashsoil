@@ -9,7 +9,7 @@
   "max_stack": 1,
   "rarity": 2,
   "description": "重甲战靴，护甲 +2，轻便 +1",
-  "icon": "assets/textures/items/iron_ingot.png",
+  "model": "models/items/iron_ingot.glb",
   "sell_value": 12,
   "weight": 2.0,
   "warmth": 0,

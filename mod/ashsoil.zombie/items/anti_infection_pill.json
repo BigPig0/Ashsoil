@@ -5,7 +5,7 @@
   "max_stack": 10,
   "rarity": 1,
   "description": "降低感染度30点，丧尸掉落或合成获得",
-  "icon": "assets/textures/items/anti_infection_pill.png",
+  "model": "models/items/anti_infection_pill.glb",
   "consumable": true,
   "sell_value": 5,
   "weight": 0.1

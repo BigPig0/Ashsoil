@@ -5,7 +5,7 @@
   "max_stack": 99,
   "rarity": 0,
   "description": "由腐肉和骨头制成的肥料，使作物生长速度×1.3，持续120秒",
-  "icon": "assets/textures/items/basic_fertilizer.png",
+  "model": "models/items/basic_fertilizer.glb",
   "sell_value": 2,
   "weight": 0.3
 }

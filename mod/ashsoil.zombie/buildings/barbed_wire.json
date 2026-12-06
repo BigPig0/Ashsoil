@@ -1,6 +1,6 @@
 {
   "id": "building.barbed_wire",
-  "icon": "assets/textures/buildings/barbed_wire.png",
+  "model": "models/buildings/barbed_wire.glb",
   "name": "铁丝网",
   "category": "trap",
   "layer": 2,

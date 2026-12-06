@@ -8,10 +8,6 @@
   "noise_range": [0.4, 1.0],
   "require_not_adjacent_to": ["water"],
   "default_style": "wide",
-  "texture": {
-    "narrow": "assets/textures/tiles/dirt_atlas.png",
-    "wide": "assets/textures/tiles/dirt_wide_atlas.png"
-  },
   "tile_size": 16,
   "color": [140, 110, 70],
   "walk_speed": 1.0,

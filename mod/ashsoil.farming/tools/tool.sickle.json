@@ -1,6 +1,6 @@
 {
   "id": "tool.sickle",
-  "icon": "assets/textures/items/sickle.png",
+  "model": "models/items/sickle.glb",
   "name": "镰刀",
   "type": "axe",
   "level": 1,

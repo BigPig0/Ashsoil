@@ -9,7 +9,6 @@
   },
   "stackable": false,
   "max_stacks": 1,
-  "icon": "res://Assets/Textures/effects/mood_low.png",
   "tick_interval": 1.0,
   "source": "心情值<50"
 }

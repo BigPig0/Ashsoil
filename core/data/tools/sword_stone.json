@@ -1,10 +1,9 @@
 {
   "id": "tool.sword.stone",
-  "icon": "assets/textures/items/sword_stone.png",
+  "model": "models/items/sword_stone.glb",
   "name": "石剑",
   "type": "sword",
   "category": "weapon",
-  "in_hand": {"atlas": "assets/textures/items/weapon_sword_stone.png", "region": [0, 0, 48, 32], "grip": [10, 16]},
   "weapon_length": 26,
   "attack_method": "melee",
   "level": 1,

@@ -1,6 +1,6 @@
 {
   "id": "shoes",
-  "atlas_path": "assets/textures/character/shoes_gen.png",
+  "model_dir": "models/character/shoes_gen/",
   "cell_size": [
     14,
     10

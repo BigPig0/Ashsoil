@@ -6,7 +6,7 @@
   "max_stack": 30,
   "rarity": 0,
   "description": "击杀兔获得的生兔肉，生吃可恢复10点饱食度但增加2点感染度",
-  "icon": "assets/textures/items/raw_rabbit.png",
+  "model": "models/items/raw_rabbit.glb",
   "sell_value": 3,
   "weight": 0.2,
   "use_effect": {

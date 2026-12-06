@@ -5,7 +5,7 @@
   "max_stack": 99,
   "rarity": 1,
   "description": "血藤的种子，可种植血藤",
-  "icon": "assets/textures/items/blood_vine_seed.png",
+  "model": "models/items/blood_vine_seed.glb",
   "sell_value": 2,
   "weight": 0.1,
   "plant": "plant.crop.blood_vine"

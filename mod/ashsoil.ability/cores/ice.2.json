@@ -5,7 +5,7 @@
   "max_stack": 99,
   "rarity": 2,
   "description": "蕴含冰霜系异能的优秀晶核，能量值50，觉醒成功率30%",
-  "icon": "res://Assets/Textures/items/cores/ice_2.png",
+  "model": "models/items/ice_2.glb",
   "sell_value": 15,
   "weight": 0.3,
   "core_tier": 2,

@@ -15,7 +15,7 @@
       "transform_to": "object.apple_tree_stump"
     }
   ],
-  "sprite": {"atlas": "assets/textures/objects/grass_things_atlas.png", "tile_size": 16, "name": "apple_tree", "pos": [1, 0], "size": [2, 2]},
+  "sprite": {"model": "models/objects/apple_tree.glb", "name": "apple_tree", "size": [2, 2]},
   "variants": {
     "no_fruit": {"pos": [1, 0], "size": [2, 2]},
     "with_fruit": {

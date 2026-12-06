@@ -1,0 +1,24 @@
+{
+  "id": "creature.mutant_lizard",
+  "name": "变异蜥蜴",
+  "race": "race.doom_eye",
+  "faction": "faction.boss",
+  "wild": true,
+  "event_only": true,
+  "behavior": "hostile",
+  "body_type": "quadruped",
+  "body_color": [0.3, 0.5, 0.28],
+  "body_size": [0.5, 0.42, 1.1],
+  "hp": 40,
+  "speed": 3.8,
+  "damage": 14,
+  "armor": 4,
+  "aggro_range": 22.0,
+  "spawn_conditions": {"band": "cave", "time": "any", "min_dist": 20.0, "max_dist": 38.0},
+  "flee_range": 0.0,
+  "flee_speed_mult": 1.0,
+  "drops": [
+    {"id": "item.raw_meat", "count": 1, "chance": 0.6},
+    {"id": "item.leather", "count": 1, "chance": 0.5}
+  ]
+}

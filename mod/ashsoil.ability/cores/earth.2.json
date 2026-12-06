@@ -5,7 +5,7 @@
   "max_stack": 99,
   "rarity": 2,
   "description": "蕴含大地系异能的优秀晶核，能量值50，觉醒成功率30%",
-  "icon": "res://Assets/Textures/items/cores/earth_2.png",
+  "model": "models/items/earth_2.glb",
   "sell_value": 15,
   "weight": 0.3,
   "core_tier": 2,

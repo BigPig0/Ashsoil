@@ -6,7 +6,7 @@
   "max_stack": 30,
   "rarity": 0,
   "description": "由胡萝卜和水熬制而成的汤，食用可恢复25点饱食度并额外恢复3点生命值",
-  "icon": "assets/textures/items/carrot_soup.png",
+  "model": "models/items/carrot_soup.glb",
   "sell_value": 6,
   "weight": 0.3,
   "use_effect": {

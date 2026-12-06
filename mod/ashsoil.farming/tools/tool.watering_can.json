@@ -1,6 +1,6 @@
 {
   "id": "tool.watering_can",
-  "icon": "assets/textures/items/watering_can.png",
+  "model": "models/items/watering_can.glb",
   "name": "水壶",
   "type": "misc",
   "level": 1,

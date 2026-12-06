@@ -9,7 +9,7 @@
   "max_stack": 1,
   "rarity": 1,
   "description": "结实的绑腿战靴，护甲 +1，保暖 +1，轻便 +1",
-  "icon": "assets/textures/items/leather.png",
+  "model": "models/items/leather.glb",
   "sell_value": 5,
   "weight": 0.8,
   "warmth": 1,

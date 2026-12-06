@@ -1,6 +1,6 @@
 {
   "id": "lower_body",
-  "atlas_path": "assets/textures/character/lower_body_gen.png",
+  "model_dir": "models/character/lower_body_gen/",
   "cell_size": [
     36,
     22

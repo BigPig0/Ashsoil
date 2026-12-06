@@ -5,7 +5,7 @@
   "max_stack": 50,
   "rarity": 1,
   "description": "铁根草的根茎，可在净化站冶炼出铁矿石×2",
-  "icon": "assets/textures/items/iron_root.png",
+  "model": "models/items/iron_root.glb",
   "sell_value": 5,
   "weight": 0.5
 }

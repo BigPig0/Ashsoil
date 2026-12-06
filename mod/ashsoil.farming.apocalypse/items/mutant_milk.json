@@ -5,7 +5,7 @@
   "max_stack": 30,
   "rarity": 1,
   "description": "变异牛的奶，可制作抗辐射药",
-  "icon": "assets/textures/items/mutant_milk.png",
+  "model": "models/items/mutant_milk.glb",
   "consumable": true,
   "sell_value": 4,
   "weight": 0.3

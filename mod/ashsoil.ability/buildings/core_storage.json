@@ -1,6 +1,6 @@
 {
   "id": "building.core_storage",
-  "icon": "assets/textures/buildings/core_storage.png",
+  "model": "models/buildings/core_storage.glb",
   "name": "晶核储藏箱",
   "category": "storage",
   "layer": 2,

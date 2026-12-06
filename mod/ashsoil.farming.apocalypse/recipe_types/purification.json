@@ -1,7 +1,6 @@
 {
   "id": "recipe_type.purification",
   "name": "净化加工",
-  "icon": "recipes/purification.png",
   "required_building": "building.purification_station",
   "order": 0
 }

@@ -6,7 +6,7 @@
   "max_stack": 30,
   "rarity": 0,
   "description": "击杀鸡获得的生鸡肉，生吃可恢复8点饱食度但增加3点感染度",
-  "icon": "assets/textures/items/raw_chicken.png",
+  "model": "models/items/raw_chicken.glb",
   "sell_value": 3,
   "weight": 0.3,
   "use_effect": {

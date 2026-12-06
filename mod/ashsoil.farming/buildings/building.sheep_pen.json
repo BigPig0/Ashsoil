@@ -1,6 +1,6 @@
 {
   "id": "building.sheep_pen",
-  "icon": "assets/textures/buildings/sheep_pen.png",
+  "model": "models/buildings/sheep_pen.glb",
   "name": "羊圈",
   "category": "utility",
   "size": {"width": 3, "height": 2},

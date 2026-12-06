@@ -2,6 +2,5 @@
   "id": "damage_type.radiation",
   "name": "辐射伤害",
   "armor_scale": 0.2,
-  "icon": "damage/radiation.png",
   "description": "辐射污染伤害，仅20%被护甲减免，可叠加持续伤害"
 }

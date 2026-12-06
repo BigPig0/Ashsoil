@@ -1,6 +1,6 @@
 {
   "id": "building.barn",
-  "icon": "assets/textures/buildings/barn.png",
+  "model": "models/buildings/barn.glb",
   "name": "牛棚",
   "category": "utility",
   "size": {"width": 3, "height": 2},

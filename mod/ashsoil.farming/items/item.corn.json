@@ -5,7 +5,7 @@
   "max_stack": 99,
   "rarity": 0,
   "description": "收获的玉米，生吃可恢复8点饱食度",
-  "icon": "assets/textures/items/corn.png",
+  "model": "models/items/corn.glb",
   "sell_value": 3,
   "weight": 0.2
 }

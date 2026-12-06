@@ -5,7 +5,7 @@
   "max_stack": 30,
   "rarity": 0,
   "description": "收获的南瓜，生吃可恢复15点饱食度，可制作南瓜汤",
-  "icon": "assets/textures/items/pumpkin.png",
+  "model": "models/items/pumpkin.glb",
   "sell_value": 5,
   "weight": 0.5
 }

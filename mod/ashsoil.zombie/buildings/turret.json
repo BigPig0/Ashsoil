@@ -1,6 +1,6 @@
 {
   "id": "building.turret",
-  "icon": "assets/textures/buildings/turret.png",
+  "model": "models/buildings/turret.glb",
   "name": "自动炮台",
   "category": "utility",
   "layer": 2,

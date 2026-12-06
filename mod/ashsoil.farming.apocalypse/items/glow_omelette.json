@@ -5,7 +5,7 @@
   "max_stack": 10,
   "rarity": 2,
   "description": "发光10秒，+20饱食度",
-  "icon": "assets/textures/items/glow_omelette.png",
+  "model": "models/items/glow_omelette.glb",
   "consumable": true,
   "sell_value": 8,
   "weight": 0.2

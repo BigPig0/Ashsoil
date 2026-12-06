@@ -1,6 +1,6 @@
 {
   "id": "building.shelter",
-  "icon": "assets/textures/buildings/shelter.png",
+  "model": "models/buildings/shelter.glb",
   "name": "庇护所",
   "category": "utility",
   "layer": 2,

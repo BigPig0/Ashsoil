@@ -6,7 +6,6 @@
   "placeable_on": ["", "water", "dirt"],
   "reverts_to": "water",
   "noise_range": [-0.1, 0.4],
-  "texture": "assets/textures/tiles/grass_atlas.png",
   "tile_size": 16,
   "color": [100, 180, 80],
   "walk_speed": 1.0,

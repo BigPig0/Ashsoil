@@ -14,5 +14,5 @@
   "radiation_boost": 1.5,
   "mutant_seed_chance": 0.05,
   "description": "变异的番茄，可制作弹药材料",
-  "icon": "plants/mutant_tomato.png"
+  "model": "models/items/mutant_tomato.glb"
 }

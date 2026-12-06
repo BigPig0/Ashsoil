@@ -5,7 +5,7 @@
   "max_stack": 99,
   "rarity": 1,
   "description": "变异鸡的蛋，可制作发光料理",
-  "icon": "assets/textures/items/mutant_egg.png",
+  "model": "models/items/mutant_egg.glb",
   "sell_value": 3,
   "weight": 0.2
 }

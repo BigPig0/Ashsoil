@@ -43,6 +43,7 @@ var _clock_label: Label = null
 var _inv_label: Label = null
 var _hud_canvas: CanvasLayer = null
 var _weather_label: Label = null
+var _event_banner: Label = null		## 事件横幅（兽潮波次提示，§12.2）
 var _attr_panel_label: Label = null
 var _cam_height_label: Label = null
 var _pitch_deg_label: Label = null
@@ -83,6 +84,7 @@ var _herb_respawn_queue: Array = []				## 可再生采集物重生队列 [{prop,
 var _cooking_recipe: Dictionary = {}				## 篝火烹饪中的配方（空=空闲）
 var _cooking_campfire: CampfireProp = null		## 烹饪所依赖的篝火
 var _cooking_timer: float = 0.0					## 烹饪剩余秒数
+var _world_flags: Dictionary = {}				## 世界级标记（Boss 首杀等，随世界态持久化）
 
 const HINT_NORMAL: String = "WASD 移动 / 空格跳跃 / 左键交互 / B 背包 / C 制造 / J 天赋 / G 角色 / N 建造 / Tab 调试 / Esc 暂停存读"
 const HINT_BUILD: String = "建造模式：左键放置所选条目（Esc 取消）"
@@ -94,6 +96,12 @@ func _ready() -> void:
 	_build_environment()
 	_build_hud()
 	_load_camera_config()
+	# 事件公告（内容体系 §12.2）
+	EventBus.subscribe("event_started", _on_event_started)
+	EventBus.subscribe("event_ended", _on_event_ended)
+	EventBus.subscribe("event_wave", _on_event_wave)
+	EventBus.subscribe("boss_stage_changed", _on_boss_stage_changed)
+	EventBus.subscribe("boss_defeated", _on_boss_defeated)
 	# ModManager 数据为延迟加载（call_deferred）：等待 mods_loaded 后再建世界与玩家
 	if DataRegistry.is_ready():
 		_build_world_and_player()
@@ -102,8 +110,55 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	EventBus.unsubscribe("event_started", _on_event_started)
+	EventBus.unsubscribe("event_ended", _on_event_ended)
+	EventBus.unsubscribe("event_wave", _on_event_wave)
+	EventBus.unsubscribe("boss_stage_changed", _on_boss_stage_changed)
+	EventBus.unsubscribe("boss_defeated", _on_boss_defeated)
 	if not DataRegistry.is_ready():
 		EventBus.unsubscribe("mods_loaded", _on_mods_loaded)
+
+
+func _on_event_started(data) -> void:
+	if data is Dictionary:
+		_show_toast(str((data as Dictionary).get("announce", "事件开始")))
+		_event_banner.text = str((data as Dictionary).get("name", "事件"))
+		_event_banner.visible = true
+
+
+func _on_event_wave(data) -> void:
+	if data is Dictionary:
+		var wave: int = int((data as Dictionary).get("wave", 0))
+		var waves: int = int((data as Dictionary).get("waves", 1))
+		if wave < waves:
+			_show_toast("第 %d/%d 波来袭！" % [wave, waves])
+			_event_banner.text = "%s · 第 %d/%d 波" % [
+				str((data as Dictionary).get("event_id", "")),
+				wave, waves,
+			]
+
+
+func _on_event_ended(data) -> void:
+	if data is Dictionary:
+		_show_toast("%s结束了，威胁解除" % str((data as Dictionary).get("name", "事件")))
+		_event_banner.visible = false
+
+
+func _on_boss_stage_changed(data) -> void:
+	if data is Dictionary:
+		_show_toast("%s 进入第 %d 阶段！" % [str((data as Dictionary).get("npc_id", "Boss")), int((data as Dictionary).get("phase", 2))])
+
+
+func _on_boss_defeated(data) -> void:
+	## Boss 击杀标记（首杀保底只触发一次；随世界态持久化）
+	if not (data is Dictionary):
+		return
+	var npc_id: String = str((data as Dictionary).get("npc_id", ""))
+	if npc_id.is_empty():
+		return
+	_world_flags["boss_defeated:" + npc_id] = true
+	_show_toast("%s 已被击败！" % str((data as Dictionary).get("npc_name", npc_id)))
+	_save_world_live()
 
 
 func _on_mods_loaded(_data = null) -> void:
@@ -782,6 +837,7 @@ func _scatter_gather_props(spawn: Vector3) -> void:
 			placed_rocks += 1
 	_scatter_ores(spawn, cfg)
 	_scatter_plants(spawn, cfg)
+	_scatter_chests(spawn, cfg)
 
 
 func _scatter_ores(spawn: Vector3, cfg: Dictionary) -> void:
@@ -832,10 +888,19 @@ func _scatter_ores(spawn: Vector3, cfg: Dictionary) -> void:
 func _scatter_plants(spawn: Vector3, cfg: Dictionary) -> void:
 	## 可采集植物（纤维丛/浆果/蘑菇/草药）：worldgen.scatter.default.plants
 	## 采空后由 _herb_respawn_queue 按 respawn_days 重生（内容体系 §10.2）
-	var plants_v = cfg.get("plants", [])
-	var plants: Array = plants_v if plants_v is Array else []
+	_scatter_small_objects(spawn, cfg, "plants", WorldProp.Kind.HERB)
+
+
+func _scatter_chests(spawn: Vector3, cfg: Dictionary) -> void:
+	## 宝箱（内容体系 §14）：worldgen.scatter.default.chests，一次性开启
+	_scatter_small_objects(spawn, cfg, "chests", WorldProp.Kind.CHEST)
+
+
+func _scatter_small_objects(spawn: Vector3, cfg: Dictionary, key: String, kind: WorldProp.Kind) -> void:
+	var raw_v = cfg.get(key, [])
+	var specs: Array = raw_v if raw_v is Array else []
 	var spawn_h: float = terrain_world.get_height(spawn.x, spawn.z)
-	for spec in plants:
+	for spec in specs:
 		if not (spec is Dictionary):
 			continue
 		var data_v = DataRegistry.get_data("objects", str((spec as Dictionary).get("id", "")))
@@ -864,7 +929,7 @@ func _scatter_plants(spawn: Vector3, cfg: Dictionary) -> void:
 				continue
 			pos.y = h
 			var prop: WorldProp = WorldProp.new()
-			prop.setup_object(data, WorldProp.Kind.HERB)
+			prop.setup_object(data, kind)
 			prop.prop_destroyed.connect(_on_prop_destroyed)
 			add_child(prop)
 			prop.global_position = pos
@@ -931,6 +996,52 @@ func _update_herb_respawns() -> void:
 		if is_instance_valid(prop):
 			(prop as WorldProp).respawn()
 		_herb_respawn_queue.remove_at(i)
+
+
+# ---------- Boss 召唤（内容体系 §13） ----------
+
+func _try_summon_boss(item_id: String, world_pos: Vector3) -> bool:
+	## 召唤物使用：条件校验 → 消耗 → 在点击点生成 Boss（锁场半径由 Boss 数据决定）
+	if item_id.is_empty():
+		return false
+	var item_v = DataRegistry.get_item(item_id)
+	if not (item_v is Dictionary):
+		return false
+	var boss_id: String = str((item_v as Dictionary).get("summon_boss", ""))
+	if boss_id.is_empty():
+		return false
+	if player.global_position.distance_to(world_pos) > 15.0:
+		_show_toast("召唤距离太远")
+		return true
+	var min_height: float = float((item_v as Dictionary).get("summon_min_height", -100.0))
+	if terrain_world.get_height(world_pos.x, world_pos.z) < min_height:
+		_show_toast("需要海拔 %.0f 米以上才能使用" % min_height)
+		return true
+	if bool((item_v as Dictionary).get("summon_night_only", false)) \
+			and (time_system == null or time_system.is_daytime()):
+		_show_toast("只能在夜晚使用")
+		return true
+	var boss_v = DataRegistry.get_data("creatures", boss_id)
+	if not (boss_v is Dictionary):
+		return false
+	for npc in get_tree().get_nodes_in_group("npc3d"):
+		if npc is NPC3D and (npc as NPC3D).npc_id == boss_id:
+			_show_toast("该 Boss 已经降临")
+			return true
+	if player.get_item_count(item_id) < 1:
+		return true
+	player.consume_item(item_id, 1)
+	var spawn_pos: Vector3 = world_pos
+	spawn_pos.y = terrain_world.get_height(spawn_pos.x, spawn_pos.z) + 0.5
+	var npc: NPC3D = spawn_system._spawn_creature(boss_v, 8.0, 12.0)
+	if npc != null:
+		npc.global_position = spawn_pos
+		npc._boss_arena_center = spawn_pos
+		npc._arena_initialized = true
+		npc.is_first_kill = not _world_flags.has("boss_defeated:" + boss_id)
+		_show_toast("Boss 降临：%s" % str((boss_v as Dictionary).get("name", boss_id)))
+		AudioManager.play_sfx("levelup")
+	return true
 
 
 # ---------- 篝火烹饪（内容体系 §8.2） ----------
@@ -1236,6 +1347,16 @@ func _build_hud() -> void:
 	_weather_label.add_theme_font_size_override("font_size", 14)
 	_weather_label.add_theme_color_override("font_color", UITheme3D.TEXT_DIM)
 	top_box.add_child(_weather_label)
+	# 事件横幅（兽潮等事件进行中显示波次，§12.2）
+	_event_banner = Label.new()
+	_event_banner.name = "EventBanner"
+	_event_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_event_banner.add_theme_font_size_override("font_size", 15)
+	_event_banner.add_theme_color_override("font_color", Color(0.85, 0.4, 0.3))
+	_event_banner.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+	_event_banner.add_theme_constant_override("outline_size", 4)
+	_event_banner.visible = false
+	top_box.add_child(_event_banner)
 
 	# 右上：小地图（右下角小按钮打开全屏大地图）——锚点右上，随窗口缩放
 	var minimap: MiniMap3D = MiniMap3D.new()
@@ -1759,6 +1880,7 @@ func _save_world_live() -> void:
 		"terrain": terrain_world.get_save_snapshot(),
 		"explored": terrain_world.get_explored_snapshot(),
 		"entities": _collect_entities_snapshot(),
+		"flags": _world_flags.duplicate(true),
 	}
 	SaveSystem.save_world_live(_world_id(), state)
 
@@ -1772,6 +1894,9 @@ func _load_world_live() -> bool:
 	terrain_world.restore_explored_snapshot(live.get("explored", {}))
 	GameManager.game_time = float(live.get("game_time", 0.0))
 	time_system.restore_season_archive(live.get("time", {}))
+	var flags_v = live.get("flags", {})
+	if flags_v is Dictionary:
+		_world_flags = flags_v
 	return _restore_entities(live.get("entities", {}))
 
 
@@ -1989,6 +2114,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				if player.try_fishing_click(hit["position"]):
 					get_viewport().set_input_as_handled()
 					return
+		# 召唤物：选中图腾/暗影眼球点击地面 → 召唤 Boss（内容体系 §13）
+		if _try_summon_boss(held_id, hit["position"]):
+			get_viewport().set_input_as_handled()
+			return
 		# 选中可烹饪食材 + 点击篝火 → 开始烹饪（内容体系 §8.2，优先于食物生食）
 		if collider is CampfireProp and _try_start_campfire_cook(collider as CampfireProp):
 			AudioManager.play_sfx("eat")

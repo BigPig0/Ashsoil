@@ -1,10 +1,9 @@
 {
   "id": "tool.bow.adamantine",
-  "icon": "assets/textures/items/bow_adamantite.png",
+  "model": "models/items/bow_adamantite.glb",
   "name": "精金弓",
   "type": "bow",
   "category": "weapon",
-  "in_hand": {"atlas": "assets/textures/items/weapon_bow_adamantite.png", "region": [0, 0, 48, 32], "grip": [13, 16]},
   "weapon_length": 18,
   "level": 3,
   "damage": 25,

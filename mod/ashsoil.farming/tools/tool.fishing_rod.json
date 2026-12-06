@@ -1,6 +1,6 @@
 {
   "id": "tool.fishing_rod",
-  "icon": "assets/textures/items/fishing_rod.png",
+  "model": "models/items/fishing_rod.glb",
   "name": "鱼竿",
   "type": "misc",
   "level": 1,

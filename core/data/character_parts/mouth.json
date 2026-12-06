@@ -1,6 +1,6 @@
 {
   "id": "mouth",
-  "atlas_path": "assets/textures/character/mouth_gen.png",
+  "model_dir": "models/character/mouth_gen/",
   "cell_size": [
     10,
     2

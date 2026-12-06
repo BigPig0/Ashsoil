@@ -1,6 +1,6 @@
 {
   "id": "tool.melee.chainsaw",
-  "icon": "assets/textures/items/melee_chainsaw.png",
+  "model": "models/items/melee_chainsaw.glb",
   "name": "电锯",
   "type": "sword",
   "level": 3,

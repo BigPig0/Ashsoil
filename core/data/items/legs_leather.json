@@ -9,7 +9,7 @@
   "max_stack": 1,
   "rarity": 1,
   "description": "覆盖腿部与腰部的皮甲，护甲 +1，保暖 +1",
-  "icon": "assets/textures/items/leather.png",
+  "model": "models/items/leather.glb",
   "sell_value": 6,
   "weight": 1.0,
   "warmth": 1,

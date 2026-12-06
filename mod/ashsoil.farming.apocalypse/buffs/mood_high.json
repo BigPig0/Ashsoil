@@ -10,7 +10,6 @@
   },
   "stackable": false,
   "max_stacks": 1,
-  "icon": "res://Assets/Textures/effects/mood_high.png",
   "tick_interval": 1.0,
   "source": "心情值>80"
 }

@@ -1,7 +1,6 @@
 {
   "id": "recipe_type.cooking",
   "name": "炉灶烹饪",
-  "icon": "recipes/cooking.png",
   "required_building": "building.stove",
   "order": 3
 }

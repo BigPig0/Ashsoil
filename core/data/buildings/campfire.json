@@ -1,6 +1,6 @@
 {
   "id": "building.campfire",
-  "icon": "assets/textures/buildings/campfire.png",
+  "model": "models/buildings/campfire.glb",
   "name": "篝火",
   "category": "utility",
   "layer": 2,

@@ -18,7 +18,7 @@
       "consume": true
     }
   ],
-  "sprite": {"atlas": "assets/textures/objects/grass_things_atlas.png", "tile_size": 16, "name": "raspberry_bush", "pos": [1, 3], "size": [1, 1]},
+  "sprite": {"model": "models/objects/raspberry_bush.glb", "name": "raspberry_bush", "size": [1, 1]},
   "variants": {
     "no_fruit": {"pos": [1, 3]},
     "with_fruit": {

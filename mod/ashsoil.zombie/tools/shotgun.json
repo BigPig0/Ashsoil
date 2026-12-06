@@ -1,6 +1,6 @@
 {
   "id": "tool.gun.shotgun",
-  "icon": "assets/textures/items/gun_shotgun.png",
+  "model": "models/items/gun_shotgun.glb",
   "name": "霰弹枪",
   "type": "bow",
   "level": 2,

@@ -1,6 +1,6 @@
 {
   "id": "building.barricade",
-  "icon": "assets/textures/buildings/barricade.png",
+  "model": "models/buildings/barricade.glb",
   "name": "路障",
   "category": "wall",
   "layer": 2,

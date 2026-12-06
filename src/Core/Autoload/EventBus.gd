@@ -137,6 +137,11 @@ func _ready() -> void:
 	register_event("enemy_spawned", false, "spawn")
 	register_event("boss_stage_changed", false, "boss")
 	register_event("boss_summon", false, "boss")
+	register_event("boss_defeated", false, "boss")
+	# 事件框架（内容体系 §12.2）
+	register_event("event_started", false, "event")
+	register_event("event_ended", false, "event")
+	register_event("event_wave", false, "event")
 	register_event("drop_bag_created", false, "item")
 	register_event("hotbar_changed", false, "ui")
 	register_event("action_feedback", false, "ui")

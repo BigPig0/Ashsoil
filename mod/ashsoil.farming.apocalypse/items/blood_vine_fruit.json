@@ -5,7 +5,7 @@
   "max_stack": 30,
   "rarity": 2,
   "description": "生吃恢复+20饱食度和+10HP，也可制作高级回血药",
-  "icon": "assets/textures/items/blood_vine_fruit.png",
+  "model": "models/items/blood_vine_fruit.glb",
   "consumable": true,
   "sell_value": 8,
   "weight": 0.3

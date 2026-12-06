@@ -1,6 +1,6 @@
 {
   "id": "building.greenhouse",
-  "icon": "assets/textures/buildings/greenhouse.png",
+  "model": "models/buildings/greenhouse.glb",
   "name": "温室",
   "category": "utility",
   "layer": 2,

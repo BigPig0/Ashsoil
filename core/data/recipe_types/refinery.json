@@ -1,7 +1,6 @@
 {
   "id": "recipe_type.refinery",
   "name": "精炼炉精炼",
-  "icon": "recipes/refinery.png",
   "required_building": "building.refinery",
   "order": 4
 }

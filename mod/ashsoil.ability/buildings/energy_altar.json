@@ -1,6 +1,6 @@
 {
   "id": "building.energy_altar",
-  "icon": "assets/textures/buildings/energy_altar.png",
+  "model": "models/buildings/energy_altar.glb",
   "name": "能量祭坛",
   "category": "utility",
   "layer": 2,

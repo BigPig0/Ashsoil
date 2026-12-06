@@ -14,5 +14,5 @@
   "radiation_boost": 1.5,
   "mutant_seed_chance": 0.05,
   "description": "来自虚空的草，纤维可制作高级护甲和绳索",
-  "icon": "plants/void_grass.png"
+  "model": "models/items/void_grass.glb"
 }

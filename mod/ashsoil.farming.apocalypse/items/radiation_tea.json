@@ -5,7 +5,7 @@
   "max_stack": 10,
   "rarity": 2,
   "description": "+10饱食度，+15心情，抗感染+20",
-  "icon": "assets/textures/items/radiation_tea.png",
+  "model": "models/items/radiation_tea.glb",
   "consumable": true,
   "sell_value": 10,
   "weight": 0.2

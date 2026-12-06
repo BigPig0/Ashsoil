@@ -15,5 +15,5 @@
   "mutant_seed_chance": 0.05,
   "radiation_radius": 3,
   "description": "散发辐射的花，花瓣是制作抗感染药和血清的核心材料",
-  "icon": "plants/radiation_flower.png"
+  "model": "models/items/radiation_flower.glb"
 }

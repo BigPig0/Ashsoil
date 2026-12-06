@@ -5,7 +5,7 @@
   "max_stack": 10,
   "rarity": 2,
   "description": "减少辐射影响50%，持续60秒",
-  "icon": "assets/textures/items/anti_radiation_pill.png",
+  "model": "models/items/anti_radiation_pill.glb",
   "consumable": true,
   "sell_value": 8,
   "weight": 0.1

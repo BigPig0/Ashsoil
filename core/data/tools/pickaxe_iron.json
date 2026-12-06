@@ -1,10 +1,9 @@
 {
   "id": "tool.pickaxe.iron",
-  "icon": "assets/textures/items/pickaxe_iron.png",
+  "model": "models/items/pickaxe_iron.glb",
   "name": "铁镐",
   "type": "pickaxe",
   "category": "tool",
-  "in_hand": {"atlas": "assets/textures/items/weapon_pickaxe_iron.png", "region": [0, 0, 48, 32], "grip": [8, 16]},
   "weapon_length": 24,
   "level": 2,
   "damage": 8,

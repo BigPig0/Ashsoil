@@ -1,10 +1,9 @@
 {
   "id": "tool.sword.iron",
-  "icon": "assets/textures/items/sword_iron.png",
+  "model": "models/items/sword_iron.glb",
   "name": "铁剑",
   "type": "sword",
   "category": "weapon",
-  "in_hand": {"atlas": "assets/textures/items/weapon_sword_iron.png", "region": [0, 0, 48, 32], "grip": [10, 16]},
   "weapon_length": 26,
   "level": 2,
   "damage": 18,

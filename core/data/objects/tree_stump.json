@@ -14,7 +14,7 @@
       "consume": true
     }
   ],
-  "sprite": {"atlas": "assets/textures/objects/grass_things_atlas.png", "tile_size": 16, "name": "tree_stump", "pos": [3, 2], "size": [1, 1]},
+  "sprite": {"model": "models/objects/tree_stump.glb", "name": "tree_stump", "size": [1, 1]},
   "variants": {
     "tree": {"pos": [3, 2]},
     "apple_tree": {"name": "apple_tree_stump", "pos": [4, 2]}

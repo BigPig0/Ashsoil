@@ -1,6 +1,6 @@
 {
   "id": "tool.crystal_sword",
-  "icon": "assets/textures/items/crystal_sword.png",
+  "model": "models/items/crystal_sword.glb",
   "name": "晶化剑",
   "type": "sword",
   "level": 3,

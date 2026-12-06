@@ -5,7 +5,7 @@
   "max_stack": 5,
   "rarity": 2,
   "description": "恢复120点异能能量",
-  "icon": "assets/textures/items/greater_energy_potion.png",
+  "model": "models/items/greater_energy_potion.glb",
   "consumable": true,
   "sell_value": 20,
   "weight": 0.2

@@ -5,7 +5,7 @@
   "max_stack": 99,
   "rarity": 0,
   "description": "兔产出的兔毛，用于制作保暖衣物",
-  "icon": "assets/textures/items/rabbit_fur.png",
+  "model": "models/items/rabbit_fur.glb",
   "sell_value": 3,
   "weight": 0.1
 }

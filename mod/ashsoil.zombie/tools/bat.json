@@ -1,6 +1,6 @@
 {
   "id": "tool.melee.bat",
-  "icon": "assets/textures/items/melee_bat.png",
+  "model": "models/items/melee_bat.glb",
   "name": "棒球棍",
   "type": "sword",
   "level": 1,

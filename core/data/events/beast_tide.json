@@ -1,0 +1,31 @@
+{
+  "id": "event.beast_tide",
+  "enabled": true,
+  "name": "兽潮",
+  "weight": 1.0,
+  "trigger": {
+    "day_min": 5,
+    "night_only": true,
+    "interval_min": 4,
+    "interval_max": 7,
+    "chance_per_second": 0.003
+  },
+  "duration": "night",
+  "waves": 3,
+  "wave_interval": 20.0,
+  "wave_size": 3,
+  "spawn_table": [
+    {"id": "creature.wolf_mutant", "weight": 60},
+    {"id": "creature.rat_giant", "weight": 40}
+  ],
+  "loot_mult": 2.0,
+  "buff": {
+    "damage_mult": 1.2,
+    "speed_mult": 1.1
+  },
+  "rewards": [
+    {"id": "item.bone", "count": 3, "chance": 1.0},
+    {"id": "item.leather", "count": 2, "chance": 0.8}
+  ],
+  "announce": "兽潮来袭！变异狼与巨鼠正从黑暗中逼近"
+}

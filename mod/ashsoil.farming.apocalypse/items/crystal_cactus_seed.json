@@ -5,7 +5,7 @@
   "max_stack": 99,
   "rarity": 1,
   "description": "晶化仙人掌的种子，可种植晶化仙人掌",
-  "icon": "assets/textures/items/crystal_cactus_seed.png",
+  "model": "models/items/crystal_cactus_seed.glb",
   "sell_value": 2,
   "weight": 0.1,
   "plant": "plant.crop.crystal_cactus"

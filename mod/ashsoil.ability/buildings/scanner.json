@@ -1,6 +1,6 @@
 {
   "id": "building.scanner",
-  "icon": "assets/textures/buildings/scanner.png",
+  "model": "models/buildings/scanner.glb",
   "name": "异能扫描仪",
   "category": "utility",
   "layer": 2,

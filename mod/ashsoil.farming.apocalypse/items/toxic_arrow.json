@@ -5,7 +5,7 @@
   "max_stack": 99,
   "rarity": 1,
   "description": "涂有毒液的箭矢，击中目标造成额外毒素伤害",
-  "icon": "assets/textures/items/toxic_arrow.png",
+  "model": "models/items/toxic_arrow.glb",
   "sell_value": 2,
   "weight": 0.1,
   "poison_damage": 3,

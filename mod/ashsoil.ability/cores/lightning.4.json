@@ -5,7 +5,7 @@
   "max_stack": 99,
   "rarity": 4,
   "description": "蕴含雷电系异能的传说晶核，能量值300，觉醒成功率80%",
-  "icon": "res://Assets/Textures/items/cores/lightning_4.png",
+  "model": "models/items/lightning_4.glb",
   "sell_value": 150,
   "weight": 0.3,
   "core_tier": 4,

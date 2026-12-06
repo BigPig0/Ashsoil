@@ -1,0 +1,23 @@
+{
+  "id": "creature.cave_spider",
+  "name": "穴居蛛",
+  "race": "race.cave_spider",
+  "faction": "faction.wildlife",
+  "wild": true,
+  "event_only": true,
+  "behavior": "hostile",
+  "body_type": "quadruped",
+  "body_color": [0.28, 0.26, 0.3],
+  "body_size": [0.45, 0.32, 0.6],
+  "hp": 20,
+  "speed": 3.0,
+  "damage": 10,
+  "armor": 0,
+  "aggro_range": 16.0,
+  "spawn_conditions": {"band": "cave", "time": "any", "min_dist": 20.0, "max_dist": 38.0},
+  "flee_range": 0.0,
+  "flee_speed_mult": 1.0,
+  "drops": [
+    {"id": "item.fiber", "count": 1, "chance": 1.0}
+  ]
+}

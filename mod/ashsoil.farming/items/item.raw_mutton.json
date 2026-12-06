@@ -6,7 +6,7 @@
   "max_stack": 30,
   "rarity": 0,
   "description": "击杀羊获得的生羊肉，生吃可恢复12点饱食度但增加4点感染度",
-  "icon": "assets/textures/items/raw_mutton.png",
+  "model": "models/items/raw_mutton.glb",
   "sell_value": 4,
   "weight": 0.35,
   "use_effect": {

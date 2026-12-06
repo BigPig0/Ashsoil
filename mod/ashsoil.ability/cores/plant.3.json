@@ -5,7 +5,7 @@
   "max_stack": 99,
   "rarity": 3,
   "description": "蕴含植物系异能的稀有晶核，能量值120，觉醒成功率50%",
-  "icon": "res://Assets/Textures/items/cores/plant_3.png",
+  "model": "models/items/plant_3.glb",
   "sell_value": 50,
   "weight": 0.3,
   "core_tier": 3,

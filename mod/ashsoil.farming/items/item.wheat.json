@@ -5,7 +5,7 @@
   "max_stack": 99,
   "rarity": 0,
   "description": "收获的小麦，可磨成面粉，生吃可恢复5点饱食度",
-  "icon": "assets/textures/items/wheat.png",
+  "model": "models/items/wheat.glb",
   "sell_value": 2,
   "weight": 0.1
 }

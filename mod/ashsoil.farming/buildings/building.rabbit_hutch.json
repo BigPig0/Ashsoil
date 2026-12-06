@@ -1,6 +1,6 @@
 {
   "id": "building.rabbit_hutch",
-  "icon": "assets/textures/buildings/rabbit_hutch.png",
+  "model": "models/buildings/rabbit_hutch.glb",
   "name": "兔窝",
   "category": "utility",
   "size": {"width": 1, "height": 1},

@@ -1,10 +1,9 @@
 {
   "id": "tool.axe.adamantine",
-  "icon": "assets/textures/items/axe_adamantite.png",
+  "model": "models/items/axe_adamantite.glb",
   "name": "精金斧",
   "type": "axe",
   "category": "tool",
-  "in_hand": {"atlas": "assets/textures/items/weapon_axe_adamantite.png", "region": [0, 0, 48, 32], "grip": [8, 16]},
   "weapon_length": 22,
   "level": 3,
   "damage": 18,

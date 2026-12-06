@@ -5,7 +5,7 @@
   "max_stack": 99,
   "rarity": 1,
   "description": "毒菇的孢子，可种植毒菇",
-  "icon": "assets/textures/items/toxic_mushroom_spore.png",
+  "model": "models/items/toxic_mushroom_spore.glb",
   "sell_value": 2,
   "weight": 0.1,
   "plant": "plant.crop.toxic_mushroom"

@@ -1,6 +1,6 @@
 {
   "id": "tool.gun.pistol",
-  "icon": "assets/textures/items/gun_pistol.png",
+  "model": "models/items/gun_pistol.glb",
   "name": "手枪",
   "type": "bow",
   "level": 1,

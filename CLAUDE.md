@@ -32,9 +32,10 @@ d:\Code\Ashsoil\
 │   ├── I18n/                    # en_US.json / zh_CN.json
 │   ├── Mods/                    # BaseMod.gd（MOD 基类）
 │   └── Scenes/                  # MainMenu.tscn（入口）/ Main3D.tscn + Main3D.gd（游戏主场景）
-├── core/                        # 本体数据（namespace=core）
-│   ├── core.json                # 声明本体 data_categories
-│   └── data/                    # 按 category 分文件夹的 JSON 数据（纯数据，无贴图）
+├── core/                        # 本体（namespace=core）：基础逻辑 + 最小启动内容
+│   ├── core.json                # 声明 data_categories（类型清单，schema）
+│   ├── data/<category>/         # 基础内容数据（保证可启动的最小集，纯数据）
+│   └── assets/                  # 基础资源（多数内容程序化生成，可为空）
 ├── mod/                         # MOD 数据（每个子目录一个 MOD）
 │   ├── ashsoil.zombie/          # 丧尸扩展
 │   ├── ashsoil.farming/         # 农场扩展
@@ -42,6 +43,9 @@ d:\Code\Ashsoil\
 │   └── ashsoil.ability/         # 异能系统扩展
 └── doc/                         # 策划案与实现进度文档
 ```
+
+> MOD 目录规范（与 `core` 同构）：`manifest.json`（元数据 + `entry_point`）+ `data/<category>/*.json` + `scripts/`（继承 `BaseMod` 的入口与系统脚本）+ `assets/{textures,sounds,models,scenes}` + `i18n/`。旧布局（类别目录直接在 MOD 根下）仍兼容。
+> 资源路径一律经 `PathResolver.resolve_asset(ns, relative)` 解析（相对 `assets/`，不写死 `res://`）；实体外观字段 `model` 写 3D 资产相对路径（如 `models/items/wood.glb`），UI 图标由代码程序化绘制，JSON 中不保存 2D 图片路径。
 
 > 注：`resource/`（Stardew 等外部像素美术）与 `core/assets/`（2D 贴图）已随 2D 移除，仅存在于 `legacy-2d` 分支。
 
@@ -158,7 +162,8 @@ DataRegistry.override("items", "core:item.wood", override_data, "ashsoil.zombie"
 - **UI 规范（正式版观感）**：新 UI 一律走 `UITheme3D` 组件（menu_button/primary_button/ghost_button/danger_button、focus_ring 焦点环、hud_bar、label、form_row、menu_background），禁止裸 `Button.new()` + 硬编码位置；布局用锚点/容器（相对屏幕边缘或居中），进度条/列表/输入框用主题工厂；界面打开时 grab_focus 首个可交互控件（键盘/手柄可操作）；菜单背景统一 `menu_background()`（渐变+余烬+暗角），HUD 信息框用 `hud_panel_style`
 - **角色外观**：由模型部件组合 + 材质染色（不写死整体模型）；定制维度 schema 沿用旧版
 - **数据存储**：所有单位/物品/配方数据存 JSON，启动时加载，禁止写死在代码中
-- **数据驱动红线**：任何内容/平衡数据（物品、配方、难度倍率、开局物资、世界散布、阵营关系等）必须存 JSON，禁止在 GDScript 写死；本体 `core` 保留关键逻辑 + 基线内容数据（`core/data`），MOD 用于扩展/覆盖；该分工已确认，不做 `core/data` 迁出（2026-12-06 决策）
+- **数据驱动红线**：任何内容/平衡数据（物品、配方、难度倍率、开局物资、世界散布、阵营关系等）必须存 JSON，禁止在 GDScript 写死
+- **分层职责（2026-12-06 确认）**：`core` 只保留基础逻辑 + 最小启动内容数据 + schema（`data_categories`、类型定义、引擎默认值）；更丰富的内容数据、资源与**特殊事件逻辑**放在各 MOD；其余 MOD 都依赖 `core`；MOD 可按加载顺序对同名 ID 向前覆盖（`override_chain`）。原"不做 core/data 迁出"的旧决策作废，迁移按事件 → 生物 → 其余类别逐步进行
 - **夜晚可见性**：无光源处几乎不可见（WorldEnvironment 夜晚环境光压至接近全黑），仅 OmniLight3D 光源（火把/营火）附近可见
 - **难度扩展**：通过模块化架构支持（分离 core 与 MODs）
 - 文案更新：当对话中提出的要求和策划文档不一致时，需要更新策划。

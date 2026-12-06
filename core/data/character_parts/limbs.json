@@ -1,6 +1,6 @@
 {
   "id": "limbs",
-  "atlas_path": "assets/textures/character/limbs_gen.png",
+  "model_dir": "models/character/limbs_gen/",
   "cell_size": [
     20,
     11

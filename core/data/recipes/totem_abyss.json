@@ -1,0 +1,12 @@
+{
+  "id": "recipe.totem_abyss",
+  "name": "深渊图腾",
+  "result": {"id": "item.totem_abyss", "count": 1},
+  "materials": [
+    {"id": "item.bone", "count": 5},
+    {"id": "item.adamant_bar", "count": 3},
+    {"id": "item.abyss_crystal", "count": 3}
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.refinery"
+}

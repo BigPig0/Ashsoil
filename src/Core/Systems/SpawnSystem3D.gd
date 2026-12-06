@@ -35,6 +35,15 @@ func _blood_moon_notify() -> void:
 var _enemy_pool: Array[Dictionary] = []
 var _animal_pool: Array[Dictionary] = []
 var _day_at_last_night: int = -1		## 血月判定：每第 3 天的夜晚触发
+var _event_pool: Array[Dictionary] = []	## 事件池（events 类别全量，本体 + MOD 按 namespace 合并，§12.2）
+var _active_event: Dictionary = {}		## 当前激活事件数据
+var _event_active: bool = false
+var _event_wave: int = 0
+var _event_wave_timer: float = 0.0
+var _last_event_day: int = -99
+var _elite_rule: Dictionary = {}		## 精英变体规则（creatures/elite_rule）
+var _ecology_pool: Array[Dictionary] = []	## 生态分层生物（spawn_conditions.band 非空）
+var _ecology_cfg: Dictionary = {}		## 地貌带阈值与配额（worldgen/ecology）
 
 
 func _is_blood_moon_night() -> bool:
@@ -48,13 +57,55 @@ func _is_blood_moon_night() -> bool:
 func _ready() -> void:
 	_refresh_enemy_pool()
 	_refresh_animal_pool()
+	_refresh_event_data()
+	_refresh_elite_rule()
+	_refresh_ecology_pool()
+	_refresh_ecology_cfg()
+
+
+func _refresh_ecology_pool() -> void:
+	## 生态分层生物池：spawn_conditions.band 非空的 creatures（含事件专属，野生被动生物不参与）
+	_ecology_pool.clear()
+	for creature in DataRegistry.get_all("creatures"):
+		if not (creature is Dictionary):
+			continue
+		var cond_v = (creature as Dictionary).get("spawn_conditions", {})
+		if cond_v is Dictionary and not str((cond_v as Dictionary).get("band", "")).is_empty():
+			_ecology_pool.append(creature)
+
+
+func _refresh_ecology_cfg() -> void:
+	if not _ecology_cfg.is_empty():
+		return
+	var data = DataRegistry.get_data("worldgen", "worldgen.ecology")
+	if data is Dictionary:
+		_ecology_cfg = data
+
+
+func _refresh_elite_rule() -> void:
+	if not _elite_rule.is_empty():
+		return
+	var data = DataRegistry.get_data("creatures", "creature_rule.elite")
+	if data is Dictionary:
+		_elite_rule = data
+
+
+func _refresh_event_data() -> void:
+	## 事件池：读全部 events 类别（MOD 事件随 namespace 合并进池）
+	## enabled=false 的事件跳过（MOD 可通过覆盖 core 事件数据关闭；§12.2）
+	if not _event_pool.is_empty():
+		return
+	for ev in DataRegistry.get_all("events"):
+		if ev is Dictionary and not (ev as Dictionary).is_empty() and bool((ev as Dictionary).get("enabled", true)):
+			_event_pool.append(ev)
 
 
 func _refresh_animal_pool() -> void:
 	## 野生动物池：creatures 数据中 wild=true 的条目（本体动物；农场家畜不参与野刷）
 	_animal_pool.clear()
 	for creature in DataRegistry.get_all("creatures"):
-		if creature is Dictionary and bool((creature as Dictionary).get("wild", false)):
+		if creature is Dictionary and bool((creature as Dictionary).get("wild", false)) \
+				and not bool((creature as Dictionary).get("event_only", false)):
 			_animal_pool.append(creature)
 
 
@@ -83,6 +134,7 @@ func _pick_enemy_data() -> Dictionary:
 func _process(delta: float) -> void:
 	if terrain_world == null or player == null:
 		return
+	_update_event(delta)
 	_timer -= delta
 	if _timer > 0.0:
 		return
@@ -92,18 +144,75 @@ func _process(delta: float) -> void:
 		_refresh_enemy_pool()
 	if _animal_pool.is_empty():
 		_refresh_animal_pool()
+	if _ecology_pool.is_empty():
+		_refresh_ecology_pool()
+	if _ecology_cfg.is_empty():
+		_refresh_ecology_cfg()
 	_try_spawn()
 
 
 func _try_spawn() -> void:
-	## 白天以野生动物为主（75% 概率优先，最多 DAY_ANIMAL_CAP 只）；夜晚只生成敌人
+	## ① 生态分层生物（生成点高度 → 地貌带 → 时间过滤）；② 白天被动动物；③ 夜间敌人
 	var is_day: bool = time_system == null or time_system.is_daytime()
+	if not _ecology_pool.is_empty():
+		var chance: float = float(_ecology_cfg.get("day_chance" if is_day else "night_chance", 0.35))
+		if _count_ecology() < int(_ecology_cfg.get("ecology_cap", 6)) and randf() < chance:
+			if _spawn_ecology(is_day):
+				return
 	if is_day and not _animal_pool.is_empty():
 		var animal_count: int = get_tree().get_nodes_in_group("creature3d").size()
 		if animal_count < DAY_ANIMAL_CAP and randf() < 0.75:
 			_spawn_animal()
 			return
 	_try_spawn_enemy()
+
+
+func _count_ecology() -> int:
+	return get_tree().get_nodes_in_group("ecology3d").size()
+
+
+func _band_at_height(h: float) -> String:
+	## 地貌带判定（低地=洞穴带，中海拔=地表带，高地=深层带；阈值来自 worldgen/ecology）
+	var bands_v = _ecology_cfg.get("bands", [])
+	if bands_v is Array:
+		for b in bands_v:
+			if b is Dictionary and h <= float((b as Dictionary).get("max_height", 9999.0)):
+				return str((b as Dictionary).get("id", "surface"))
+	return "surface"
+
+
+func _time_allows(cond: Dictionary, is_day: bool) -> bool:
+	var t: String = str(cond.get("time", "any"))
+	return t == "any" or (t == "night" and not is_day) or (t == "day" and is_day)
+
+
+func _ecology_candidates(band: String, is_day: bool) -> Array[Dictionary]:
+	## 某地貌带 + 当前时间可生成的生态生物（测试可直接调用）
+	var out: Array[Dictionary] = []
+	var day: int = time_system.get_day() if time_system != null else 1
+	for data in _ecology_pool:
+		var cond_v = data.get("spawn_conditions", {})
+		var cond: Dictionary = cond_v if cond_v is Dictionary else {}
+		if str(cond.get("band", "")) != band:
+			continue
+		if day < int(cond.get("min_day", 0)):
+			continue
+		if not _time_allows(cond, is_day):
+			continue
+		out.append(data)
+	return out
+
+
+func _spawn_ecology(is_day: bool) -> bool:
+	## 先生成点、再定带、再抽生物；该带无可用生物时返回 false 交给后续逻辑
+	var pos: Vector3 = _pick_spawn_position(20.0, 40.0)
+	var band: String = _band_at_height(terrain_world.get_height(pos.x, pos.z))
+	var candidates: Array[Dictionary] = _ecology_candidates(band, is_day)
+	if candidates.is_empty():
+		return false
+	var data: Dictionary = candidates[randi() % candidates.size()]
+	_spawn_creature_at(data, pos)
+	return true
 
 
 func _count_enemies() -> int:
@@ -119,18 +228,182 @@ func _spawn_animal() -> void:
 	var data: Dictionary = _animal_pool[randi() % _animal_pool.size()]
 	var cond_v = data.get("spawn_conditions", {})
 	var cond: Dictionary = cond_v if cond_v is Dictionary else {}
-	var min_dist: float = float(cond.get("min_dist", 12.0))
-	var max_dist: float = float(cond.get("max_dist", 30.0))
-	var pos: Vector3 = _pick_spawn_position(min_dist, max_dist)
+	var npc: NPC3D = _spawn_creature(data, float(cond.get("min_dist", 12.0)), float(cond.get("max_dist", 30.0)))
+	if npc != null:
+		EventBus.emit("animal_spawned", {"npc_id": npc.npc_id, "position": npc.global_position})
+
+
+func _spawn_creature(data: Dictionary, min_dist: float, max_dist: float, loot_mult: float = 1.0) -> NPC3D:
+	## 通用生物生成（野生动物 / 事件敌人）
+	return _spawn_creature_at(data, _pick_spawn_position(min_dist, max_dist), loot_mult)
+
+
+func _spawn_creature_at(data: Dictionary, pos: Vector3, loot_mult: float = 1.0) -> NPC3D:
+	## 在指定地表位置生成生物（生态分层先生成点再定带）
 	pos.y = terrain_world.get_height(pos.x, pos.z) + 0.2
 	var npc: NPC3D = NPC3D.new()
-	npc.name = "Animal"
+	npc.name = "Animal" if bool(data.get("wild", false)) else "EventEnemy"
 	npc.setup(data, terrain_world, player)
 	npc.combat_system = combat_system
+	npc.loot_mult = loot_mult
 	npc.use_navigation()
 	npc_root.add_child(npc)
 	npc.global_position = pos
-	EventBus.emit("animal_spawned", {"npc_id": npc.npc_id, "position": pos})
+	# 精英变体：所有敌对生物（Boss 除外）按规则概率强化（§12.1）
+	if String(data.get("behavior", "hostile")) == "hostile" and not bool(data.get("is_boss", false)) \
+			and not _elite_rule.is_empty() and randf() < float(_elite_rule.get("chance", 0.05)):
+		npc.make_elite(_elite_rule)
+	return npc
+
+
+func _update_event(delta: float) -> void:
+	## 事件调度（内容体系 §12.2）：夜晚按触发条件从事件池选事件；波次推进；黎明结束
+	if _event_pool.is_empty():
+		_refresh_event_data()
+	if _event_pool.is_empty():
+		return
+	if _event_active:
+		if time_system != null and time_system.is_daytime():
+			_end_event()
+			return
+		_event_wave_timer -= delta
+		if _event_wave < int(_active_event.get("waves", 3)) and _event_wave_timer <= 0.0:
+			_spawn_event_wave()
+			_event_wave += 1
+			_event_wave_timer = float(_active_event.get("wave_interval", 20.0))
+		return
+	if time_system == null or time_system.is_daytime():
+		return
+	var candidate: Dictionary = _pick_event()
+	if candidate.is_empty():
+		return
+	if randf() < float(_chance_per_second(candidate)) * delta:
+		_start_event(candidate)
+
+
+func _chance_per_second(ev: Dictionary) -> float:
+	## 触发概率：trigger.chance_per_second（无则取 trigger 内嵌套默认 0.003）
+	var trigger_v = ev.get("trigger", {})
+	var trigger: Dictionary = trigger_v if trigger_v is Dictionary else {}
+	return float(trigger.get("chance_per_second", 0.003))
+
+
+func _pick_event() -> Dictionary:
+	## 按触发条件筛选可触发事件（day_min / interval_min），weight 加权随机选一
+	var day: int = time_system.get_day() if time_system != null else 0
+	var candidates: Array[Dictionary] = []
+	for ev in _event_pool:
+		if not bool(ev.get("enabled", true)):
+			continue
+		var trigger_v = ev.get("trigger", {})
+		var trigger: Dictionary = trigger_v if trigger_v is Dictionary else {}
+		if day < int(trigger.get("day_min", 0)):
+			continue
+		if day - _last_event_day < int(trigger.get("interval_min", 4)):
+			continue
+		candidates.append(ev)
+	if candidates.is_empty():
+		return {}
+	var total: float = 0.0
+	for ev in candidates:
+		total += float(ev.get("weight", 1.0))
+	var roll: float = randf() * total
+	for ev in candidates:
+		roll -= float(ev.get("weight", 1.0))
+		if roll <= 0.0:
+			return ev
+	return candidates[0]
+
+
+func _start_event(data: Dictionary = {}) -> void:
+	## 启动事件（§12.2）：发 event_started（announce + buff 载荷）；空参时按触发条件自选
+	if data.is_empty():
+		data = _pick_event()
+	if data.is_empty():
+		return
+	_active_event = data
+	_event_active = true
+	_event_wave = 0
+	_event_wave_timer = 1.0
+	_last_event_day = time_system.get_day() if time_system != null else 0
+	EventBus.emit("event_started", {
+		"event_id": str(data.get("id", "event.unknown")),
+		"name": str(data.get("name", "事件")),
+		"announce": str(data.get("announce", "")),
+		"buff": data.get("buff", {}),
+		"waves": int(data.get("waves", 1)),
+	})
+
+
+func _spawn_event_wave() -> void:
+	## 波次：spawn_table 权重抽敌人（loot_mult 倍率 + buff 强化）；发 event_wave（含波次序号/总数）
+	var table_v = _active_event.get("spawn_table", [])
+	var table: Array = table_v if table_v is Array else []
+	if table.is_empty():
+		return
+	var buff_v = _active_event.get("buff", {})
+	var buff: Dictionary = buff_v if buff_v is Dictionary else {}
+	var total: float = 0.0
+	for entry in table:
+		if entry is Dictionary:
+			total += float((entry as Dictionary).get("weight", 1.0))
+	for _i in int(_active_event.get("wave_size", 3)):
+		var roll: float = randf() * total
+		var picked_id: String = ""
+		for entry in table:
+			if not (entry is Dictionary):
+				continue
+			roll -= float((entry as Dictionary).get("weight", 1.0))
+			if roll <= 0.0:
+				picked_id = str((entry as Dictionary).get("id", ""))
+				break
+		if picked_id.is_empty():
+			continue
+		var data = DataRegistry.get_data("creatures", picked_id)
+		if not (data is Dictionary):
+			continue
+		var npc: NPC3D = _spawn_creature(data, 18.0, 30.0, float(_active_event.get("loot_mult", 1.0)))
+		if npc != null and not buff.is_empty():
+			# §12.2 buff（全局环境效果）：伤害/移速倍率数据驱动
+			npc.damage *= float(buff.get("damage_mult", 1.0))
+			npc.move_speed *= float(buff.get("speed_mult", 1.0))
+	EventBus.emit("event_wave", {
+		"event_id": str(_active_event.get("id", "")),
+		"wave": _event_wave + 1,
+		"waves": int(_active_event.get("waves", 3)),
+	})
+
+
+func _end_event() -> void:
+	## 结束事件：发 event_ended；发 rewards 掉落（§12.2 rewards 数据驱动）
+	var rewards_v = _active_event.get("rewards", [])
+	var rewards: Array = rewards_v if rewards_v is Array else []
+	for reward in rewards:
+		if not (reward is Dictionary):
+			continue
+		if randf() > float((reward as Dictionary).get("chance", 1.0)):
+			continue
+		var item_id: String = str((reward as Dictionary).get("id", ""))
+		if item_id.is_empty():
+			continue
+		var item_v = DataRegistry.get_item(item_id)
+		if not (item_v is Dictionary):
+			continue
+		var item: Dictionary = (item_v as Dictionary).duplicate(true)
+		item["quantity"] = maxi(1, int((reward as Dictionary).get("count", 1)))
+		var pickup: ItemPickup = ItemPickup.new()
+		pickup.setup(item)
+		if npc_root != null:
+			npc_root.add_child(pickup)
+			if player != null:
+				pickup.global_position = player.global_position + Vector3(randf_range(-2.0, 2.0), 0, randf_range(-2.0, 2.0))
+	_event_active = false
+	_event_wave = 0
+	EventBus.emit("event_ended", {
+		"event_id": str(_active_event.get("id", "")),
+		"name": str(_active_event.get("name", "事件")),
+	})
+	_active_event = {}
 
 
 func _try_spawn_enemy() -> void:

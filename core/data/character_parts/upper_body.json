@@ -1,6 +1,6 @@
 {
   "id": "upper_body",
-  "atlas_path": "assets/textures/character/upper_body_gen.png",
+  "model_dir": "models/character/upper_body_gen/",
   "cell_size": [
     44,
     40

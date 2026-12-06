@@ -1,0 +1,33 @@
+{
+  "id": "object.chest_wood",
+  "name": "旧木箱",
+  "layer": 2,
+  "hp": 1,
+  "hitbox": [32, 32],
+  "blocks_movement": true,
+  "color": [0.55, 0.42, 0.28],
+  "interactions": [
+    {
+      "attack_type": "harvest",
+      "drops": [
+        {"id": "item.wood", "count": 4, "chance": 1.0},
+        {"id": "item.stone", "count": 3, "chance": 1.0},
+        {"id": "item.berry", "count": 3, "chance": 0.5},
+        {"id": "item.arrow", "count": 5, "chance": 0.5},
+        {"id": "item.bandage", "count": 1, "chance": 0.3}
+      ],
+      "consume": true
+    },
+    {
+      "attack_type": "attack",
+      "drops": [
+        {"id": "item.wood", "count": 4, "chance": 1.0},
+        {"id": "item.stone", "count": 3, "chance": 1.0},
+        {"id": "item.berry", "count": 3, "chance": 0.5},
+        {"id": "item.arrow", "count": 5, "chance": 0.5},
+        {"id": "item.bandage", "count": 1, "chance": 0.3}
+      ],
+      "consume": true
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "id": "building.mood_lamp",
-  "icon": "assets/textures/buildings/mood_lamp.png",
+  "model": "models/buildings/mood_lamp.glb",
   "name": "心情灯",
   "category": "utility",
   "layer": 2,

@@ -1,6 +1,6 @@
 {
   "id": "building.fence",
-  "icon": "assets/textures/buildings/fence.png",
+  "model": "models/buildings/fence.glb",
   "name": "围栏",
   "category": "wall",
   "size": {"width": 1, "height": 1},

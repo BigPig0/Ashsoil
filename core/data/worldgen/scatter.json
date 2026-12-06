@@ -25,6 +25,11 @@
     {"id": "object.heal_herb", "count": 8, "min_dist": 12.0, "max_dist": 55.0, "min_height": -100.0},
     {"id": "object.frost_herb", "count": 6, "min_dist": 20.0, "max_dist": 60.0, "min_height": 2.0}
   ],
+  "chests": [
+    {"id": "object.chest_wood", "count": 6, "min_dist": 15.0, "max_dist": 60.0, "min_height": -100.0},
+    {"id": "object.chest_cave", "count": 4, "min_dist": 30.0, "max_dist": 75.0, "min_height": -100.0},
+    {"id": "object.chest_abyss", "count": 3, "min_dist": 45.0, "max_dist": 90.0, "min_height": 5.0}
+  ],
   "ore_max_dist": 72.0,
   "ore_attempts_per_target": 80,
   "ore_relax_ratio": 0.5

@@ -14,7 +14,7 @@
       "consume": true
     }
   ],
-  "sprite": {"atlas": "assets/textures/objects/grass_things_atlas.png", "tile_size": 16, "name": "grass_tuft", "pos": [5, 1], "size": [1, 1]},
+  "sprite": {"model": "models/objects/grass_tuft.glb", "name": "grass_tuft", "size": [1, 1]},
   "variants": {
     "single": {"pos": [5, 1]},
     "pair": {"name": "grass_tuft_pair", "pos": [6, 1]}

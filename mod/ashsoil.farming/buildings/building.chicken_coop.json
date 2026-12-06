@@ -1,6 +1,6 @@
 {
   "id": "building.chicken_coop",
-  "icon": "assets/textures/buildings/chicken_coop.png",
+  "model": "models/buildings/chicken_coop.glb",
   "name": "鸡舍",
   "category": "utility",
   "size": {"width": 2, "height": 2},

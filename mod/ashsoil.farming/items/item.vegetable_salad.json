@@ -6,7 +6,7 @@
   "max_stack": 30,
   "rarity": 0,
   "description": "由任意蔬菜制作而成的沙拉，食用可恢复18点饱食度并额外恢复3点生命值",
-  "icon": "assets/textures/items/vegetable_salad.png",
+  "model": "models/items/vegetable_salad.glb",
   "sell_value": 5,
   "weight": 0.25,
   "use_effect": {

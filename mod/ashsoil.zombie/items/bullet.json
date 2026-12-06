@@ -5,7 +5,7 @@
   "max_stack": 200,
   "rarity": 0,
   "description": "手枪和冲锋枪的弹药",
-  "icon": "assets/textures/items/bullet.png",
+  "model": "models/items/bullet.glb",
   "sell_value": 1,
   "weight": 0.05
 }

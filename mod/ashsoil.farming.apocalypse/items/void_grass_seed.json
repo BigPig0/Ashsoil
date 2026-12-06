@@ -5,7 +5,7 @@
   "max_stack": 99,
   "rarity": 1,
   "description": "虚空草的种子，可种植虚空草",
-  "icon": "assets/textures/items/void_grass_seed.png",
+  "model": "models/items/void_grass_seed.glb",
   "sell_value": 2,
   "weight": 0.1,
   "plant": "plant.crop.void_grass"

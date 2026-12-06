@@ -5,7 +5,7 @@
   "max_stack": 99,
   "rarity": 5,
   "description": "蕴含冰霜系异能的史诗晶核，能量值800，觉醒成功率100%",
-  "icon": "res://Assets/Textures/items/cores/ice_5.png",
+  "model": "models/items/ice_5.glb",
   "sell_value": 500,
   "weight": 0.3,
   "core_tier": 5,

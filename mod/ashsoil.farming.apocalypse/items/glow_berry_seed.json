@@ -5,7 +5,7 @@
   "max_stack": 99,
   "rarity": 1,
   "description": "荧光莓的种子，可种植荧光莓",
-  "icon": "assets/textures/items/glow_berry_seed.png",
+  "model": "models/items/glow_berry_seed.glb",
   "sell_value": 2,
   "weight": 0.1,
   "plant": "plant.crop.glow_berry"

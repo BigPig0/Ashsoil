@@ -5,7 +5,7 @@
   "max_stack": 5,
   "rarity": 3,
   "description": "使用后下次觉醒成功率+20%",
-  "icon": "assets/textures/items/awakening_booster.png",
+  "model": "models/items/awakening_booster.glb",
   "consumable": true,
   "sell_value": 60,
   "weight": 0.3

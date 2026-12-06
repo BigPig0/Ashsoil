@@ -6,7 +6,6 @@
     "default_value": 60,
     "max_value": 100,
     "min_value": 0,
-    "description": "受多种因素影响，影响生产效率和行为表现",
-    "icon": "res://Assets/Textures/ui/mood.png"
+    "description": "受多种因素影响，影响生产效率和行为表现"
   }
 }

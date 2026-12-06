@@ -1,6 +1,6 @@
 {
   "id": "building.stove",
-  "icon": "assets/textures/buildings/stove.png",
+  "model": "models/buildings/stove.glb",
   "name": "炉灶",
   "category": "crafting",
   "layer": 2,

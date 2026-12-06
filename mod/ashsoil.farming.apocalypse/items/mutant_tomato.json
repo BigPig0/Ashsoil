@@ -5,7 +5,7 @@
   "max_stack": 99,
   "rarity": 1,
   "description": "变异的番茄，可制作弹药材料",
-  "icon": "assets/textures/items/mutant_tomato.png",
+  "model": "models/items/mutant_tomato.glb",
   "sell_value": 3,
   "weight": 0.2
 }

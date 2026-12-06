@@ -1,6 +1,6 @@
 {
   "id": "building.chest",
-  "icon": "assets/textures/buildings/chest.png",
+  "model": "models/buildings/chest.glb",
   "name": "储物箱",
   "category": "storage",
   "layer": 2,

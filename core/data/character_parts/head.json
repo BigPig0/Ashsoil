@@ -1,6 +1,6 @@
 {
   "id": "head",
-  "atlas_path": "assets/textures/character/head_gen.png",
+  "model_dir": "models/character/head_gen/",
   "cell_size": [
     28,
     26

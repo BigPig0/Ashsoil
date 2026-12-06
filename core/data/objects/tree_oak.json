@@ -16,5 +16,5 @@
       "transform_to": "object.tree_stump"
     }
   ],
-  "sprite": {"atlas": "assets/textures/objects/grass_things_atlas.png", "tile_size": 16, "name": "tree", "pos": [0, 0], "size": [1, 2]}
+  "sprite": {"model": "models/objects/tree.glb", "name": "tree", "size": [1, 2]}
 }

@@ -1,6 +1,6 @@
 {
   "id": "building.lab_table",
-  "icon": "assets/textures/buildings/lab_table.png",
+  "model": "models/buildings/lab_table.glb",
   "name": "实验台",
   "category": "crafting",
   "layer": 2,

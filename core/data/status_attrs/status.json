@@ -5,7 +5,6 @@
     "type": "integer",
     "default_value": 100,
     "max_value": 100,
-    "description": "归零则死亡",
-    "icon": "res://Assets/Textures/ui/hp.png"
+    "description": "归零则死亡"
   }
 }

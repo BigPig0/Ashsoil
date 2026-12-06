@@ -5,7 +5,7 @@
   "max_stack": 20,
   "rarity": 2,
   "description": "精英丧尸体内的浓缩能量，用于制作血清和高级武器",
-  "icon": "assets/textures/items/zombie_essence.png",
+  "model": "models/items/zombie_essence.glb",
   "sell_value": 10,
   "weight": 0.5
 }

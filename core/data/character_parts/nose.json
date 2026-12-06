@@ -1,6 +1,6 @@
 {
   "id": "nose",
-  "atlas_path": "assets/textures/character/nose_gen.png",
+  "model_dir": "models/character/nose_gen/",
   "cell_size": [
     10,
     6

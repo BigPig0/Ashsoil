@@ -1,6 +1,6 @@
 {
   "id": "tool.hoe.wood",
-  "icon": "assets/textures/items/hoe_wood.png",
+  "model": "models/items/hoe_wood.glb",
   "name": "木锄头",
   "type": "hoe",
   "level": 1,

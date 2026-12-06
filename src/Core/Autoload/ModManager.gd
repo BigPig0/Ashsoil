@@ -279,12 +279,16 @@ func _load_single_mod(mod_id: String) -> void:
 
 func _load_mod_data(mod: ModInfo) -> void:
 	## 加载 MOD 的 JSON 数据，注册到 mod_id 命名空间
-	# 新规范: data/ 在 MOD 根目录下
-	# 旧规范: 数据直接在 MOD 目录下的各类别子目录
+	# 规范布局: <mod>/data/<category>/*.json（推荐）
+	# 兼容布局: <mod>/<category>/*.json（旧）
 	for cat in _data_categories:
-		var cat_dir: String = mod.path + "/" + cat + "/"
-		if DirAccess.dir_exists_absolute(cat_dir):
-			_register_mod_data_dir(mod.id, cat, cat_dir)
+		var new_dir: String = mod.path + "/data/" + cat + "/"
+		if DirAccess.dir_exists_absolute(new_dir):
+			_register_mod_data_dir(mod.id, cat, new_dir)
+			continue
+		var legacy_dir: String = mod.path + "/" + cat + "/"
+		if DirAccess.dir_exists_absolute(legacy_dir):
+			_register_mod_data_dir(mod.id, cat, legacy_dir)
 
 func _register_mod_data_dir(mod_id: String, category: String, dir_path: String) -> void:
 	## 从目录加载 JSON 并注册到指定命名空间
@@ -298,6 +302,20 @@ func _register_mod_data_dir(mod_id: String, category: String, dir_path: String) 
 			_register_mod_data_file(mod_id, category, dir_path + "/" + file_name)
 		file_name = dir.get_next()
 	dir.list_dir_end()
+
+func _try_apply_override(mod_id: String, item: Dictionary) -> bool:
+	## MOD 覆盖声明（§2.15 数据向前覆盖）：
+	## {"override": "core:event.beast_tide", "fields": ["enabled"], "enabled": false}
+	## fields 为空 = 整体替换；无 override 字段返回 false（按普通注册处理）
+	if not item.has("override"):
+		return false
+	var target: String = str(item.get("override", ""))
+	var payload: Dictionary = item.duplicate(true)
+	payload.erase("override")
+	var fields_v = payload.get("fields", [])
+	var fields: Array = fields_v if fields_v is Array else []
+	payload.erase("fields")
+	return DataRegistry.override_data(mod_id, target, payload, fields)
 
 func _register_mod_data_file(mod_id: String, category: String, json_path: String) -> void:
 	if not FileAccess.file_exists(json_path):
@@ -315,6 +333,9 @@ func _register_mod_data_file(mod_id: String, category: String, json_path: String
 	if data is Array:
 		for item in data:
 			if item is Dictionary:
+				# 覆盖声明优先（MOD 可覆盖/关闭 core 数据）
+				if _try_apply_override(mod_id, item):
+					continue
 				# 使用新 API 注册到 MOD 命名空间
 				if not DataRegistry.register_data(mod_id, String(item.get("id", "")), item, category):
 					# 冲突时尝试作为覆盖
@@ -322,7 +343,9 @@ func _register_mod_data_file(mod_id: String, category: String, json_path: String
 					var full_id: String = "core:%s" % logical_id
 					DataRegistry.override_data(mod_id, full_id, item, [])
 	elif data is Dictionary:
-		if data.has("id"):
+		if data.has("override"):
+			_try_apply_override(mod_id, data)
+		elif data.has("id"):
 			if not DataRegistry.register_data(mod_id, String(data.get("id", "")), data, category):
 				var full_id: String = "core:%s" % String(data.get("id", ""))
 				DataRegistry.override_data(mod_id, full_id, data, [])

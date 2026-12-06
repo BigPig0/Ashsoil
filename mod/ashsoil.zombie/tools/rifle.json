@@ -1,6 +1,6 @@
 {
   "id": "tool.gun.rifle",
-  "icon": "assets/textures/items/gun_rifle.png",
+  "model": "models/items/gun_rifle.glb",
   "name": "步枪",
   "type": "bow",
   "level": 3,

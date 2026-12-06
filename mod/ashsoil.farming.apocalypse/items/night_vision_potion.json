@@ -5,7 +5,7 @@
   "max_stack": 5,
   "rarity": 2,
   "description": "夜视效果，持续60秒",
-  "icon": "assets/textures/items/night_vision_potion.png",
+  "model": "models/items/night_vision_potion.glb",
   "consumable": true,
   "sell_value": 10,
   "weight": 0.2

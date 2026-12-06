@@ -2,6 +2,5 @@
   "id": "damage_type.pierce",
   "name": "穿刺伤害",
   "armor_scale": 0.8,
-  "icon": "damage/pierce.png",
   "description": "箭矢/长矛等贯穿伤害，80%被护甲减免"
 }

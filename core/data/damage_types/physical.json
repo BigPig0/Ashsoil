@@ -2,6 +2,5 @@
   "id": "damage_type.physical",
   "name": "物理伤害",
   "armor_scale": 1.0,
-  "icon": "damage/physical.png",
   "description": "剑、弓、徒手等物理攻击"
 }

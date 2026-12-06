@@ -1,6 +1,6 @@
 {
   "id": "building.purification_station",
-  "icon": "assets/textures/buildings/purification_station.png",
+  "model": "models/buildings/purification_station.glb",
   "name": "净化站",
   "category": "crafting",
   "layer": 2,

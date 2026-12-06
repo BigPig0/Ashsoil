@@ -1,7 +1,6 @@
 {
   "id": "recipe_type.core_lab",
   "name": "晶核研究室",
-  "icon": "recipes/core_lab.png",
   "required_building": "building.core_lab",
   "order": 0
 }

@@ -5,7 +5,7 @@
   "max_stack": 99,
   "rarity": 0,
   "description": "羊产出的羊毛，用于制作衣物",
-  "icon": "assets/textures/items/wool.png",
+  "model": "models/items/wool.glb",
   "sell_value": 3,
   "weight": 0.2
 }

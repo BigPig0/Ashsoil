@@ -1,6 +1,6 @@
 {
   "id": "building.defense_wall",
-  "icon": "assets/textures/buildings/defense_wall.png",
+  "model": "models/buildings/defense_wall.glb",
   "name": "防御墙",
   "category": "wall",
   "layer": 2,

@@ -14,7 +14,7 @@
       "consume": true
     }
   ],
-  "sprite": {"atlas": "assets/textures/objects/grass_things_atlas.png", "tile_size": 16, "name": "poison_mushroom", "pos": [7, 0], "size": [1, 1]},
+  "sprite": {"model": "models/objects/poison_mushroom.glb", "name": "poison_mushroom", "size": [1, 1]},
   "variants": {
     "single": {"pos": [7, 0]},
     "pair": {"name": "poison_mushroom_pair", "pos": [8, 0]}

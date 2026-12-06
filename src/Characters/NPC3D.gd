@@ -42,6 +42,25 @@ var _provoked: bool = false				## 中立动物被攻击后进入反击
 var _body_type: String = ""
 var _body_color: Color = Color(0.42, 0.55, 0.33)
 var _body_size: Array = [0.5, 0.5, 0.9]
+var loot_mult: float = 1.0				## 掉落倍率（兽潮事件期间加倍）
+var is_elite: bool = false				## 精英变体（内容体系 §12.1）
+var ecology_band: String = ""			## 生态分层带（cave/surface/deep，来自 spawn_conditions.band）
+var _elite_guaranteed_drop: Dictionary = {}	## 精英必掉条目（§12.1 必掉 1 配饰制作材料）
+## Boss（内容体系 §13）：竞技场锁场 + HP 阈值阶段强化
+var is_boss: bool = false
+var is_first_kill: bool = true			## Boss 首杀（决定首杀保底掉落表）
+var arena_radius: float = 0.0
+var _boss_arena_center: Vector3 = Vector3.ZERO
+var _arena_initialized: bool = false
+var _boss_phase: int = 1
+var _boss_phase2_hp: float = 0.5
+var _boss_phase3_hp: float = 0.0
+## Boss 专属技能（内容体系 §13.2/13.3）：summon / aoe / beam，数据驱动 + 阶段门槛
+var _boss_skills: Array = []
+var _boss_skill_cd: Dictionary = {}		## 技能索引 → 剩余冷却
+var _pending_skill: Dictionary = {}		## 前摇中的技能（telegraph 结束后结算）
+var _pending_timer: float = 0.0
+var _telegraph_node: MeshInstance3D = null	## 预警范围可视化
 
 var _wander_target: Vector3 = Vector3.ZERO
 var _wander_timer: float = 0.0
@@ -80,7 +99,15 @@ func setup(data: Dictionary, world: TerrainWorld, p_player: Player3D) -> void:
 	is_animal = bool(data.get("wild", false)) or behavior != "hostile"
 	flee_range = float(data.get("flee_range", 0.0))
 	flee_speed_mult = float(data.get("flee_speed_mult", 1.3))
+	var cond_v = data.get("spawn_conditions", {})
+	if cond_v is Dictionary:
+		ecology_band = str((cond_v as Dictionary).get("band", ""))
 	_body_type = str(data.get("body_type", "quadruped"))
+	is_boss = bool(data.get("is_boss", false))
+	arena_radius = float(data.get("arena_radius", 15.0)) if is_boss else 0.0
+	_boss_phase2_hp = float(data.get("phase2_hp", 0.5))
+	_boss_phase3_hp = float(data.get("phase3_hp", 0.0))
+	_load_boss_skills(data.get("boss_skills", []))
 	if data.get("body_color", null) is Array:
 		var c: Array = data.get("body_color")
 		if c.size() >= 3:
@@ -143,6 +170,8 @@ func _ready() -> void:
 	add_to_group("npc3d")
 	if is_animal:
 		add_to_group("creature3d")
+	if not ecology_band.is_empty():
+		add_to_group("ecology3d")
 	# 敌人间互不碰撞（避免包围时拥堵），与玩家/地形正常碰撞
 	collision_layer = 2
 	collision_mask = 1
@@ -205,6 +234,25 @@ func _build_visuals() -> void:
 	_refresh_label()
 
 
+func make_elite(rule: Dictionary) -> void:
+	## 精英变体（内容体系 §12.1）：数值倍率 + 体型放大 + 掉落翻倍 + 名字前缀
+	if is_elite:
+		return
+	is_elite = true
+	max_hp *= float(rule.get("hp_mult", 2.5))
+	hp = max_hp
+	damage *= float(rule.get("damage_mult", 1.5))
+	move_speed *= float(rule.get("speed_mult", 1.1))
+	loot_mult *= float(rule.get("loot_mult", 2.0))
+	npc_name = str(rule.get("name_prefix", "精英")) + " " + npc_name
+	var gd_v = rule.get("guaranteed_drop", {})
+	if gd_v is Dictionary:
+		_elite_guaranteed_drop = gd_v
+	if _visual != null:
+		_visual.scale *= float(rule.get("scale", 1.15))
+	_refresh_label()
+
+
 func _refresh_label() -> void:
 	_hp_label.text = "%s %d/%d" % [npc_name, int(ceili(hp)), int(max_hp)]
 
@@ -213,9 +261,14 @@ func _physics_process(delta: float) -> void:
 	if state == AIState.DEAD:
 		_handle_death(delta)
 		return
+	if is_boss and not _arena_initialized:
+		_boss_arena_center = global_position
+		_arena_initialized = true
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	_run_fsm(delta)
+	if is_boss:
+		_update_boss_skills(delta)
 	move_and_slide()
 	_enforce_world_bounds()
 	# 程序化动画（§2.19 V4.0）+ 异能冷却
@@ -291,6 +344,12 @@ func _run_fsm(delta: float) -> void:
 		AIState.CHASE:
 			if not player_valid:
 				state = AIState.IDLE
+			elif is_boss and arena_radius > 0.0 \
+					and player_ref.global_position.distance_to(_boss_arena_center) > arena_radius:
+				# Boss 锁场：玩家跑出竞技场 → Boss 停止追击并快速回血（无法靠跑出脱战）
+				hp = minf(max_hp, hp + max_hp * 0.02 * delta)
+				_refresh_label()
+				flat = Vector2.ZERO
 			elif dist < ATTACK_RANGE:
 				state = AIState.ATTACK
 			elif dist > aggro_range * 1.8:
@@ -404,11 +463,192 @@ func take_damage(amount: float, source: Node = null) -> void:
 		velocity += dir.normalized() * 3.5
 	if hp <= 0.0:
 		_die()
+	else:
+		_update_boss_phase()
+
+
+func _update_boss_phase() -> void:
+	## Boss 阶段（内容体系 §13）：HP 低于阈值时伤害/移速逐阶段强化，并发事件
+	if not is_boss:
+		return
+	var ratio: float = hp / maxf(max_hp, 1.0)
+	var target: int = 1
+	if _boss_phase3_hp > 0.0 and ratio <= _boss_phase3_hp:
+		target = 3
+	elif ratio <= _boss_phase2_hp:
+		target = 2
+	if target <= _boss_phase:
+		return
+	for p in range(_boss_phase + 1, target + 1):
+		_boss_phase = p
+		damage *= 1.3
+		move_speed *= 1.15
+		EventBus.emit("boss_stage_changed", {"npc_id": npc_id, "phase": p})
+
+
+func _load_boss_skills(skills_v) -> void:
+	## Boss 技能表解析（phase=解锁阶段，cooldown=冷却秒，telegraph=前摇秒）
+	_boss_skills.clear()
+	_boss_skill_cd.clear()
+	if not (skills_v is Array):
+		return
+	for skill in skills_v:
+		if skill is Dictionary and not (skill as Dictionary).is_empty():
+			_boss_skill_cd[_boss_skills.size()] = 0.0
+			_boss_skills.append(skill)
+
+
+func _update_boss_skills(delta: float) -> void:
+	## 技能调度：前摇结算优先；否则按阶段/冷却/距离选一个技能释放
+	if _boss_skills.is_empty():
+		return
+	for key in _boss_skill_cd.keys():
+		_boss_skill_cd[key] = maxf(float(_boss_skill_cd[key]) - delta, 0.0)
+	if not _pending_skill.is_empty():
+		_pending_timer -= delta
+		if _pending_timer <= 0.0:
+			_resolve_pending_skill()
+		return
+	if player_ref == null or not is_instance_valid(player_ref) or player_ref.hp <= 0.0:
+		return
+	if global_position.distance_to(player_ref.global_position) > aggro_range * 1.2:
+		return
+	for i in _boss_skills.size():
+		var skill: Dictionary = _boss_skills[i]
+		if int(skill.get("phase", 1)) > _boss_phase:
+			continue
+		if float(_boss_skill_cd.get(i, 0.0)) > 0.0:
+			continue
+		_boss_skill_cd[i] = float(skill.get("cooldown", 10.0))
+		_cast_boss_skill(skill)
+		return
+
+
+func _cast_boss_skill(skill: Dictionary) -> void:
+	match String(skill.get("type", "")):
+		"summon":
+			_summon_minions(str(skill.get("creature", "")), int(skill.get("count", 1)))
+		"aoe":
+			_pending_skill = skill.duplicate(true)
+			_pending_timer = float(skill.get("telegraph", 0.8))
+			_show_telegraph_ring(float(skill.get("radius", 3.0)))
+		"beam":
+			_pending_skill = skill.duplicate(true)
+			_pending_timer = float(skill.get("telegraph", 1.0))
+			var dir: Vector3 = player_ref.global_position - global_position
+			dir.y = 0.0
+			dir = dir.normalized() if dir.length() > 0.01 else Vector3.FORWARD
+			_pending_skill["_direction"] = dir
+			_show_telegraph_line(float(skill.get("range", 8.0)), float(skill.get("width", 1.2)), dir)
+
+
+func _resolve_pending_skill() -> void:
+	## 前摇结束：AOE 圆形判定 / 光束直线判定 → 伤害
+	var skill: Dictionary = _pending_skill
+	_pending_skill = {}
+	_clear_telegraph()
+	if skill.is_empty() or player_ref == null or not is_instance_valid(player_ref) or player_ref.hp <= 0.0:
+		return
+	var dmg: float = float(skill.get("damage", 20))
+	match String(skill.get("type", "")):
+		"aoe":
+			if global_position.distance_to(player_ref.global_position) <= float(skill.get("radius", 3.0)) + 0.5:
+				_deal_boss_skill_damage(dmg)
+		"beam":
+			var origin: Vector3 = global_position
+			var dir: Vector3 = skill.get("_direction", Vector3.FORWARD)
+			var to_player: Vector3 = player_ref.global_position - origin
+			to_player.y = 0.0
+			var along: float = to_player.dot(dir)
+			var perp: float = (to_player - dir * along).length()
+			if along >= 0.0 and along <= float(skill.get("range", 8.0)) \
+					and perp <= float(skill.get("width", 1.2)) * 0.5 + 0.5:
+				_deal_boss_skill_damage(dmg)
+
+
+func _deal_boss_skill_damage(amount: float) -> void:
+	if combat_system != null:
+		combat_system.deal_damage(self, player_ref, int(round(amount)), "physical")
+	else:
+		player_ref.take_damage(amount, self)
+
+
+func _summon_minions(creature_id: String, count: int) -> void:
+	## 召唤小怪（Boss 数据 boss_skills.creature/count）
+	var data = DataRegistry.get_data("creatures", creature_id)
+	if not (data is Dictionary) or (data as Dictionary).is_empty():
+		return
+	var parent_node: Node = get_parent()
+	if parent_node == null or count <= 0:
+		return
+	for _i in count:
+		var npc: NPC3D = NPC3D.new()
+		npc.name = "Minion"
+		npc.setup(data, _terrain_world, player_ref)
+		npc.combat_system = combat_system
+		npc.use_navigation()
+		parent_node.add_child(npc)
+		var angle: float = randf() * TAU
+		var pos: Vector3 = global_position + Vector3(cos(angle), 0, sin(angle)) * randf_range(2.0, 4.5)
+		if _terrain_world != null:
+			pos.y = _terrain_world.get_height(pos.x, pos.z) + 0.2
+		npc.global_position = pos
+
+
+func _show_telegraph_ring(radius: float) -> void:
+	_clear_telegraph()
+	var mesh: MeshInstance3D = MeshInstance3D.new()
+	var cyl: CylinderMesh = CylinderMesh.new()
+	cyl.top_radius = radius
+	cyl.bottom_radius = radius
+	cyl.height = 0.06
+	cyl.radial_segments = 24
+	mesh.mesh = cyl
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = Color(0.9, 0.2, 0.15, 0.35)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mesh.material_override = mat
+	mesh.position = Vector3(0, 0.08, 0)
+	add_child(mesh)
+	_telegraph_node = mesh
+
+
+func _show_telegraph_line(length: float, width: float, dir: Vector3) -> void:
+	_clear_telegraph()
+	var mesh: MeshInstance3D = MeshInstance3D.new()
+	var box: BoxMesh = BoxMesh.new()
+	box.size = Vector3(width, 0.06, length)
+	mesh.mesh = box
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = Color(0.9, 0.2, 0.15, 0.3)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mesh.material_override = mat
+	add_child(mesh)
+	mesh.top_level = true
+	var mid: Vector3 = global_position + dir * (length * 0.5)
+	mesh.global_position = Vector3(mid.x, global_position.y + 0.08, mid.z)
+	mesh.rotation.y = atan2(dir.x, dir.z)
+	_telegraph_node = mesh
+
+
+func _clear_telegraph() -> void:
+	if _telegraph_node != null and is_instance_valid(_telegraph_node):
+		_telegraph_node.queue_free()
+	_telegraph_node = null
+
+
+func _clear_pending_skill() -> void:
+	_pending_skill = {}
+	_pending_timer = 0.0
+	_clear_telegraph()
 
 
 func _die() -> void:
 	state = AIState.DEAD
 	_dead_timer = DEAD_FADE_TIME
+	_clear_pending_skill()
 	died.emit(self)
 	_drop_loot()
 	# 死亡触发异能（explode_death / self_destruct）：范围伤害 + 爆炸闪光
@@ -432,11 +672,17 @@ func _die() -> void:
 		boom.material_override = boom_mat
 		add_child(boom)
 	EventBus.emit("enemy_died", {"npc_id": npc_id, "npc_name": npc_name, "position": global_position})
+	if is_boss:
+		EventBus.emit("boss_defeated", {"npc_id": npc_id, "npc_name": npc_name, "first_kill": is_first_kill})
 
 
 func _drop_loot() -> void:
 	## 死亡掉落：数据 drops 表 → 地面 ItemPickup（chance 判定，数量合并）
-	var drops_v = enemy_data.get("drops", [])
+	## Boss 首杀使用 first_kill_drops（保底 T4 材料），重复击杀使用 drops
+	var table_key: String = "drops"
+	if is_boss and is_first_kill and enemy_data.has("first_kill_drops"):
+		table_key = "first_kill_drops"
+	var drops_v = enemy_data.get(table_key, [])
 	if not (drops_v is Array):
 		return
 	var parent_node: Node = get_parent()
@@ -447,24 +693,34 @@ func _drop_loot() -> void:
 			continue
 		if randf() > float((drop as Dictionary).get("chance", 1.0)):
 			continue
-		var drop_id: String = str((drop as Dictionary).get("id", ""))
-		if drop_id.is_empty():
-			continue
-		var item_v = DataRegistry.get_item(drop_id)
-		if item_v == null:
-			item_v = DataRegistry.get_data("tools", drop_id)
-		if not (item_v is Dictionary):
-			continue
-		var item: Dictionary = (item_v as Dictionary).duplicate(true)
-		item["quantity"] = int((drop as Dictionary).get("count", 1))
-		var pickup: ItemPickup = ItemPickup.new()
-		pickup.setup(item)
-		parent_node.add_child(pickup)
-		var offset: Vector3 = Vector3(randf_range(-1.0, 1.0), 0, randf_range(-1.0, 1.0))
-		var ppos: Vector3 = global_position + offset
-		if _terrain_world != null:
-			ppos.y = _terrain_world.get_height(ppos.x, ppos.z) + 0.1
-		pickup.global_position = ppos
+		_spawn_loot_entry(str((drop as Dictionary).get("id", "")), float((drop as Dictionary).get("count", 1)))
+	# 精英必掉（§12.1）：额外保底 1 份配饰制作材料
+	if is_elite and not _elite_guaranteed_drop.is_empty():
+		_spawn_loot_entry(str(_elite_guaranteed_drop.get("id", "")),
+			float(_elite_guaranteed_drop.get("count", 1)))
+
+
+func _spawn_loot_entry(drop_id: String, count: float) -> void:
+	if drop_id.is_empty():
+		return
+	var parent_node: Node = get_parent()
+	if parent_node == null:
+		return
+	var item_v = DataRegistry.get_item(drop_id)
+	if item_v == null:
+		item_v = DataRegistry.get_data("tools", drop_id)
+	if not (item_v is Dictionary):
+		return
+	var item: Dictionary = (item_v as Dictionary).duplicate(true)
+	item["quantity"] = maxi(1, int(round(count * loot_mult)))
+	var pickup: ItemPickup = ItemPickup.new()
+	pickup.setup(item)
+	parent_node.add_child(pickup)
+	var offset: Vector3 = Vector3(randf_range(-1.0, 1.0), 0, randf_range(-1.0, 1.0))
+	var ppos: Vector3 = global_position + offset
+	if _terrain_world != null:
+		ppos.y = _terrain_world.get_height(ppos.x, ppos.z) + 0.1
+	pickup.global_position = ppos
 
 
 func _handle_death(delta: float) -> void:

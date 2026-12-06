@@ -1,6 +1,6 @@
 {
   "id": "building.mill",
-  "icon": "assets/textures/buildings/mill.png",
+  "model": "models/buildings/mill.glb",
   "name": "磨坊",
   "category": "crafting",
   "size": {"width": 2, "height": 1},

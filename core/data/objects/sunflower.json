@@ -14,6 +14,6 @@
       "consume": true
     }
   ],
-  "sprite": {"atlas": "assets/textures/objects/grass_things_atlas.png", "tile_size": 16, "name": "sunflower", "pos": [8, 2], "size": [1, 2]},
+  "sprite": {"model": "models/objects/sunflower.glb", "name": "sunflower", "size": [1, 2]},
   "note": "向日葵高 32px，跨 atlas 两个 tile ([8,2]+[8,3])，目前渲染器只画上半"
 }

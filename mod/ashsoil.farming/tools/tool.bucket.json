@@ -1,6 +1,6 @@
 {
   "id": "tool.bucket",
-  "icon": "assets/textures/items/bucket.png",
+  "model": "models/items/bucket.glb",
   "name": "桶",
   "type": "misc",
   "level": 1,

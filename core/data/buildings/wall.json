@@ -1,6 +1,6 @@
 {
   "id": "building.wall",
-  "icon": "assets/textures/buildings/wall.png",
+  "model": "models/buildings/wall.glb",
   "name": "墙壁",
   "category": "wall",
   "layer": 2,

@@ -9,7 +9,7 @@
   "max_stack": 1,
   "rarity": 2,
   "description": "锻造的铁制战盔，护甲 +3，保暖 +1",
-  "icon": "assets/textures/items/iron_ingot.png",
+  "model": "models/items/iron_ingot.glb",
   "sell_value": 10,
   "weight": 1.5,
   "warmth": 1,

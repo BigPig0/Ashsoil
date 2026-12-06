@@ -1,6 +1,6 @@
 {
   "id": "building.kitchen",
-  "icon": "assets/textures/buildings/kitchen.png",
+  "model": "models/buildings/kitchen.glb",
   "name": "厨房",
   "category": "crafting",
   "size": {"width": 2, "height": 2},

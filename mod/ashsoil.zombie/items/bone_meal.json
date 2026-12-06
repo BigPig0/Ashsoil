@@ -5,7 +5,7 @@
   "max_stack": 99,
   "rarity": 0,
   "description": "骨头研磨而成的粉末，可用作肥料或制作材料",
-  "icon": "assets/textures/items/bone_meal.png",
+  "model": "models/items/bone_meal.glb",
   "sell_value": 2,
   "weight": 0.2
 }

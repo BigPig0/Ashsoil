@@ -1,10 +1,9 @@
 {
   "id": "tool.axe.stone",
-  "icon": "assets/textures/items/axe_stone.png",
+  "model": "models/items/axe_stone.glb",
   "name": "石斧",
   "type": "axe",
   "category": "tool",
-  "in_hand": {"atlas": "assets/textures/items/weapon_axe_stone.png", "region": [0, 0, 48, 32], "grip": [8, 16]},
   "weapon_length": 22,
   "attack_method": "melee",
   "level": 1,

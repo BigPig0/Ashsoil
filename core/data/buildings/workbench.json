@@ -1,6 +1,6 @@
 {
   "id": "building.workbench",
-  "icon": "assets/textures/buildings/workbench.png",
+  "model": "models/buildings/workbench.glb",
   "name": "工作台",
   "category": "crafting",
   "layer": 2,

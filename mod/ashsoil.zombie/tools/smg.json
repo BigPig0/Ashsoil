@@ -1,6 +1,6 @@
 {
   "id": "tool.gun.smg",
-  "icon": "assets/textures/items/gun_smg.png",
+  "model": "models/items/gun_smg.glb",
   "name": "冲锋枪",
   "type": "bow",
   "level": 2,

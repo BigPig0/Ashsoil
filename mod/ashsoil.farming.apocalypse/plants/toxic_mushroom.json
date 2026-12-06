@@ -14,5 +14,5 @@
   "radiation_boost": 1.5,
   "mutant_seed_chance": 0.05,
   "description": "有毒的蘑菇，可制作毒箭和毒药",
-  "icon": "plants/toxic_mushroom.png"
+  "model": "models/items/toxic_mushroom.glb"
 }

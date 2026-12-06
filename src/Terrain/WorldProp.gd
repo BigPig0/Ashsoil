@@ -7,7 +7,7 @@ class_name WorldProp
 
 signal prop_destroyed(prop: WorldProp)
 
-enum Kind { TREE, ROCK, STUMP, PLOT, CROP, HERB }
+enum Kind { TREE, ROCK, STUMP, PLOT, CROP, HERB, CHEST }
 
 const FLASH_TIME: float = 0.15
 
@@ -65,6 +65,8 @@ func _ready() -> void:
 			_build_crop()
 		Kind.HERB:
 			_build_herb()
+		Kind.CHEST:
+			_build_chest()
 
 
 func _physics_process(delta: float) -> void:
@@ -235,6 +237,43 @@ func _build_plot() -> void:
 	_refresh_label()
 
 
+func _build_chest() -> void:
+	## 宝箱：箱体 + 盖 + 锁扣（颜色由 object_data.color 决定），一次性开启
+	_material.albedo_color = _object_color(Color(0.55, 0.42, 0.28))
+	var base: MeshInstance3D = MeshInstance3D.new()
+	var box: BoxMesh = BoxMesh.new()
+	box.size = Vector3(1.1, 0.6, 0.8)
+	base.mesh = box
+	base.position = Vector3(0, 0.3, 0)
+	base.material_override = _material
+	add_child(base)
+	var lid: MeshInstance3D = MeshInstance3D.new()
+	var lid_box: BoxMesh = BoxMesh.new()
+	lid_box.size = Vector3(1.16, 0.22, 0.86)
+	lid.mesh = lid_box
+	lid.position = Vector3(0, 0.68, 0)
+	lid.material_override = _material
+	add_child(lid)
+	var lock: MeshInstance3D = MeshInstance3D.new()
+	var lock_box: BoxMesh = BoxMesh.new()
+	lock_box.size = Vector3(0.16, 0.24, 0.08)
+	lock.mesh = lock_box
+	lock.position = Vector3(0, 0.52, -0.44)
+	var lock_mat: StandardMaterial3D = StandardMaterial3D.new()
+	lock_mat.albedo_color = Color(0.85, 0.72, 0.3)
+	lock_mat.metallic = 0.6
+	lock.material_override = lock_mat
+	add_child(lock)
+	_visual = base
+	var col: CollisionShape3D = CollisionShape3D.new()
+	var shape: BoxShape3D = BoxShape3D.new()
+	shape.size = Vector3(1.2, 1.0, 0.9)
+	col.shape = shape
+	col.position = Vector3(0, 0.5, 0)
+	add_child(col)
+	_add_label(1.3)
+
+
 func _build_herb() -> void:
 	## 灌木/草药：低矮叶簇 + 可选果实小球，颜色由 object_data.color 决定
 	_material.albedo_color = _object_color(Color(0.45, 0.62, 0.3))
@@ -338,6 +377,8 @@ func _refresh_label() -> void:
 				_label.text = "%s %d%%" % [str(plant_data.get("name", "作物")), int(growth_progress / growth_time * 100.0)]
 		Kind.HERB:
 			_label.text = str(object_data.get("name", "草药"))
+		Kind.CHEST:
+			_label.text = str(object_data.get("name", "宝箱"))
 
 
 func _refresh_crop_visual() -> void:

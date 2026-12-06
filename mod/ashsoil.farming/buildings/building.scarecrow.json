@@ -1,6 +1,6 @@
 {
   "id": "building.scarecrow",
-  "icon": "assets/textures/buildings/scarecrow.png",
+  "model": "models/buildings/scarecrow.glb",
   "name": "稻草人",
   "category": "utility",
   "size": {"width": 1, "height": 1},

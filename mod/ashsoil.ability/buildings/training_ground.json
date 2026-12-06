@@ -1,6 +1,6 @@
 {
   "id": "building.training_ground",
-  "icon": "assets/textures/buildings/training_ground.png",
+  "model": "models/buildings/training_ground.glb",
   "name": "训练场",
   "category": "utility",
   "layer": 2,

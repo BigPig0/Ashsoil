@@ -155,6 +155,28 @@ func resolve_mod(mod_id: String, relative_path: String) -> String:
 		return cache_path + relative_path
 	return ""
 
+func resolve_asset(ns: String, relative_path: String) -> String:
+	## 资源路径解析（§2.15.7）：ns 为 "core" 或 MOD id
+	## relative_path 相对该命名空间的 assets/ 目录（如 "textures/items/wood.png"）
+	## 兼容旧写法：自动剥离 "assets/" 前缀；找不到返回空串
+	var rel: String = relative_path.strip_edges()
+	rel = rel.trim_prefix("res://")
+	rel = rel.trim_prefix("/")
+	if rel.begins_with("assets/"):
+		rel = rel.substr("assets/".length())
+	if ns == "" or ns == "core":
+		if _core_root == "":
+			return ""
+		return _core_root + "assets/" + rel
+	return resolve_mod(ns, "assets/" + rel)
+
+func load_asset_texture(ns: String, relative_path: String) -> Texture2D:
+	## 按命名空间加载资源贴图；缺失返回 null（调用方回退程序化图标）
+	var path: String = resolve_asset(ns, relative_path)
+	if path == "":
+		return null
+	return load_external_texture(path)
+
 func list_mod_dirs() -> Array[String]:
 	## 列出所有 MOD 目录路径（外部目录 + cache 目录）
 	var result: Array[String] = []

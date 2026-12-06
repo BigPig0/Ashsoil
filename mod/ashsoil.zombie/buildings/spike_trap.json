@@ -1,6 +1,6 @@
 {
   "id": "building.spike_trap",
-  "icon": "assets/textures/buildings/spike_trap.png",
+  "model": "models/buildings/spike_trap.glb",
   "name": "尖刺陷阱",
   "category": "trap",
   "layer": 2,

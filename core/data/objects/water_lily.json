@@ -12,7 +12,7 @@
       "consume": true
     }
   ],
-  "sprite": {"atlas": "assets/textures/objects/grass_things_atlas.png", "tile_size": 16, "name": "water_lily_single", "pos": [7, 4], "size": [1, 1]},
+  "sprite": {"model": "models/objects/water_lily_single.glb", "name": "water_lily_single", "size": [1, 1]},
   "variants": {
     "single": {"pos": [7, 4]},
     "pair": {"name": "water_lily_pair", "pos": [8, 4]}

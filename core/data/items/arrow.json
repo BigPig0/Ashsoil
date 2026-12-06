@@ -5,7 +5,7 @@
   "max_stack": 99,
   "rarity": 0,
   "description": "弓的基础弹药，伤害加成 +3",
-  "icon": "assets/textures/items/arrow.png",
+  "model": "models/items/arrow.glb",
   "sell_value": 1,
   "weight": 0.2,
   "damage_bonus": 3

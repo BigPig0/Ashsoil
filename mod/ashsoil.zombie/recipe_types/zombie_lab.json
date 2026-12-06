@@ -1,7 +1,6 @@
 {
   "id": "recipe_type.zombie_lab",
   "name": "实验台合成",
-  "icon": "recipes/zombie_lab.png",
   "required_building": "building.lab_table",
   "order": 1
 }

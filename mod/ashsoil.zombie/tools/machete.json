@@ -1,6 +1,6 @@
 {
   "id": "tool.melee.machete",
-  "icon": "assets/textures/items/melee_machete.png",
+  "model": "models/items/melee_machete.glb",
   "name": "砍刀",
   "type": "sword",
   "level": 2,

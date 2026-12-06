@@ -1,6 +1,6 @@
 {
   "id": "building.well",
-  "icon": "assets/textures/buildings/well.png",
+  "model": "models/buildings/well.glb",
   "name": "水井",
   "category": "utility",
   "size": {"width": 1, "height": 1},

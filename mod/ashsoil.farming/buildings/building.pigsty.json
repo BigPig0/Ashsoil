@@ -1,6 +1,6 @@
 {
   "id": "building.pigsty",
-  "icon": "assets/textures/buildings/pigsty.png",
+  "model": "models/buildings/pigsty.glb",
   "name": "猪圈",
   "category": "utility",
   "size": {"width": 2, "height": 2},
