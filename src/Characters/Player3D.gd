@@ -110,8 +110,11 @@ func _ready() -> void:
 	collision_mask = 3
 
 
-func setup(_world: Node3D) -> void:
-	pass	# 预留：地形世界绑定（出生点由 Main3D 直接摆放）
+func setup(world: Node3D) -> void:
+	## 绑定地形世界：作为区块流式加载的跟随目标（玩家走到哪，加载到哪）
+	var terrain: TerrainWorld = world as TerrainWorld
+	if terrain != null:
+		terrain.set_follow_target(self)
 
 
 func _build_collision() -> void:
@@ -326,6 +329,11 @@ func _physics_process(delta: float) -> void:
 	if not _handle_attack_move(delta):
 		_handle_click_move(delta)
 	move_and_slide()
+	# 虚空安全网：掉出世界（y<-30）回复活点（防加载间隙穿落）
+	if global_position.y < -30.0:
+		var safe: Vector3 = respawn_point if respawn_point != Vector3.ZERO else global_position
+		global_position = Vector3(safe.x, terrain_ref.get_height(safe.x, safe.z) + 1.0 if terrain_ref != null else safe.y + 20.0, safe.z)
+		velocity = Vector3.ZERO
 	# 能量回复 + 冷却 + 增益计时 + 状态条 + 环境温度伤害
 	energy = minf(ENERGY_MAX, energy + ENERGY_REGEN * delta)
 	energy_changed.emit(energy, ENERGY_MAX)
