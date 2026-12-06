@@ -104,7 +104,7 @@ func select_world(world_meta: Dictionary) -> void:
 
 func create_new_world(config: Dictionary) -> Dictionary:
 	## 玩家在世界创建界面确认创建新世界
-	## config: { world_name, world_size, seed, difficulty, death_rule,
+	## config: { world_name, world_size, seed, difficulty, temperature_mode, death_rule,
 	##           cycle_duration_seconds, sunrise_time, sunset_time, transition_duration }
 	## 返回新世界元数据
 	var world_id: String = SaveSystem.generate_world_id()
@@ -133,6 +133,7 @@ func create_new_world(config: Dictionary) -> Dictionary:
 		"seed": seed_value,
 		"world_size": size_array,
 		"difficulty": int(config.get("difficulty", 1)),
+		"temperature_mode": String(config.get("temperature_mode", "normal")),
 		"death_rule": String(config.get("death_rule", "all")),
 		"creative_mode": bool(config.get("creative_mode", false)),
 		"cycle_duration_seconds": float(config.get("cycle_duration_seconds", 900.0)),

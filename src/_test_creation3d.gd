@@ -60,7 +60,7 @@ func _run_checks() -> void:
 
 	# ③ 创建的数据 = 游戏使用：创建角色 + 进 3D 验证外观/属性/先天发放
 	GameManager.create_new_character(confirmed_data[0], confirmed_data[1], confirmed_data[2], confirmed_data[3])
-	var world_meta: Dictionary = GameManager.create_new_world({"world_name": "流程验证", "seed_str": "creation3d", "difficulty": 1, "death_rule": "all"})
+	var world_meta: Dictionary = GameManager.create_new_world({"world_name": "流程验证", "seed_str": "creation3d", "difficulty": 1, "temperature_mode": "inferno", "death_rule": "all"})
 	GameManager.enter_game(GameManager.current_character, world_meta)
 	var main3d: Main3D = (load("res://Scenes/Main3D.tscn") as PackedScene).instantiate()
 	add_child(main3d)
@@ -71,6 +71,8 @@ func _run_checks() -> void:
 	_check("creation appearance applied to 3d model", absf(skin.r - 0.3) < 0.02 and absf(skin.b - 0.9) < 0.02, str(skin))
 	_check("creation hairstyle applied", int(model.appearance.get("hairstyle", -1)) == 3, "")
 	_check("creation attributes applied", int(main3d.player.attributes.get("strength", 0)) == 12, str(main3d.player.attributes))
+	_check("world temperature mode applied", main3d.time_system != null and main3d.time_system._temperature_mode == TimeSystem.TemperatureMode.INFERNO,
+		"mode=%d" % (main3d.time_system._temperature_mode if main3d.time_system != null else -1))
 	# 先天发放：候选条目按 category 入包/学习
 	var innate: Dictionary = confirmed_data[3][0]
 	var innate_cat: String = str(innate.get("category", ""))
@@ -89,6 +91,7 @@ func _run_checks() -> void:
 	world_creation._size_option.selected = 2
 	world_creation._seed_input.text = "myseed3d"
 	world_creation._difficulty_option.selected = 2
+	world_creation._temperature_option.selected = 3
 	world_creation._death_rule_option.selected = 1
 	world_creation._cycle_input.value = 600.0
 	var meta_confirmed: Array = []
@@ -96,7 +99,7 @@ func _run_checks() -> void:
 		meta_confirmed.clear()
 		meta_confirmed.append(meta))
 	world_creation._on_confirm()
-	_check("world form meta full", meta_confirmed.size() == 1 and (meta_confirmed[0] as Dictionary).get("world_name", "") == "3D新世界" and int((meta_confirmed[0] as Dictionary).get("seed", 0)) == String("myseed3d").hash() and int((meta_confirmed[0] as Dictionary).get("difficulty", 0)) == 2 and str((meta_confirmed[0] as Dictionary).get("death_rule", "")) == "hotbar" and float((meta_confirmed[0] as Dictionary).get("cycle_duration_seconds", 0)) == 600.0, "")
+	_check("world form meta full", meta_confirmed.size() == 1 and (meta_confirmed[0] as Dictionary).get("world_name", "") == "3D新世界" and int((meta_confirmed[0] as Dictionary).get("seed", 0)) == String("myseed3d").hash() and int((meta_confirmed[0] as Dictionary).get("difficulty", 0)) == 2 and str((meta_confirmed[0] as Dictionary).get("temperature_mode", "")) == "cold" and str((meta_confirmed[0] as Dictionary).get("death_rule", "")) == "hotbar" and float((meta_confirmed[0] as Dictionary).get("cycle_duration_seconds", 0)) == 600.0, "")
 	_check("world size stored", meta_confirmed.size() == 1 and (meta_confirmed[0] as Dictionary).get("world_size", []) == [800, 800], str(meta_confirmed))
 
 	print("RESULT: %s (%d fails)" % ["ALL PASS" if _fails == 0 else "HAS FAILS", _fails])

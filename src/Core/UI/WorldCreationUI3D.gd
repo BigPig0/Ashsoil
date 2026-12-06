@@ -15,11 +15,15 @@ const SIZE_NAMES: Array[String] = ["小 (200×200)", "中 (400×400)", "大 (800
 const DIFFICULTY_NAMES: Array[String] = ["简单", "普通（推荐）", "困难", "噩梦"]
 const DEATH_RULE_NAMES: Array[String] = ["全部掉落", "保留快捷栏", "全部保留"]
 const DEATH_RULE_VALUES: Array[String] = ["all", "hotbar", "none"]
+## §2.5 温度模式（值传给 TimeSystem.init_from_world_config）
+const TEMPERATURE_MODE_NAMES: Array[String] = ["正常", "高温", "烈火地狱", "寒冷", "冰河时代"]
+const TEMPERATURE_MODE_VALUES: Array[String] = ["normal", "hot", "inferno", "cold", "ice_age"]
 
 var _name_input: LineEdit = null
 var _size_option: OptionButton = null
 var _seed_input: LineEdit = null
 var _difficulty_option: OptionButton = null
+var _temperature_option: OptionButton = null
 var _death_rule_option: OptionButton = null
 var _creative_check: CheckBox = null
 var _cycle_input: SpinBox = null
@@ -115,6 +119,14 @@ func _ready() -> void:
 	UITheme3D.apply_option_button(_difficulty_option, Vector2(200, 34))
 	_difficulty_option.tooltip_text = "难度影响敌方 HP / 伤害 / 生成数量"
 	form.add_child(UITheme3D.form_row("难度", _difficulty_option))
+
+	_temperature_option = OptionButton.new()
+	for mode_name in TEMPERATURE_MODE_NAMES:
+		_temperature_option.add_item(mode_name)
+	_temperature_option.select(0)
+	UITheme3D.apply_option_button(_temperature_option, Vector2(200, 34))
+	_temperature_option.tooltip_text = "温度模式影响昼夜时长 / 气温 / 植物生长 / 水面结冰 / 降雪概率"
+	form.add_child(UITheme3D.form_row("温度模式", _temperature_option))
 
 	_death_rule_option = OptionButton.new()
 	for death_name in DEATH_RULE_NAMES:
@@ -241,6 +253,7 @@ func _on_confirm() -> void:
 		"world_size": SIZE_OPTIONS[_size_option.selected],
 		"seed_str": _seed_input.text.strip_edges(),
 		"difficulty": _difficulty_option.selected,
+		"temperature_mode": TEMPERATURE_MODE_VALUES[_temperature_option.selected],
 		"death_rule": DEATH_RULE_VALUES[_death_rule_option.selected],
 		"creative_mode": _creative_check.button_pressed,
 		"cycle_duration_seconds": float(_cycle_input.value),

@@ -194,6 +194,8 @@ func _build_time_system() -> void:
 		time_config["sunset_time"] = str(world_meta["sunset_time"])
 	if world_meta.has("transition_duration"):
 		time_config["transition_duration"] = float(world_meta["transition_duration"])
+	if world_meta.has("temperature_mode"):
+		time_config["temperature_mode"] = str(world_meta["temperature_mode"])
 	time_system.init_from_world_config(time_config)
 
 
