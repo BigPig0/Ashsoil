@@ -1,11 +1,11 @@
 ﻿{
   "id": "faction.boss",
   "name": "Boss阵营",
-  "hostility": {
-    "faction.player": true,
-    "faction.wildlife": true,
-    "faction.zombie": true,
-    "faction.demon": true
+  "relations": {
+    "faction.player": "HOSTILE",
+    "faction.wildlife": "ATTACK",
+    "faction.zombie": "NEUTRAL",
+    "faction.demon": "NEUTRAL"
   },
   "color": [255, 0, 0],
   "description": "Boss级敌人，与所有阵营敌对"

@@ -1,10 +1,11 @@
 ﻿{
   "id": "faction.demon",
   "name": "恶魔阵营",
-  "hostility": {
-    "faction.player": true,
-    "faction.wildlife": true,
-    "faction.zombie": false
+  "relations": {
+    "faction.player": "HOSTILE",
+    "faction.wildlife": "ATTACK",
+    "faction.zombie": "NEUTRAL",
+    "faction.boss": "NEUTRAL"
   },
   "color": [200, 50, 50],
   "description": "恶魔类怪物"

@@ -1,9 +1,11 @@
 ﻿{
   "id": "faction.wildlife",
   "name": "野生动物",
-  "hostility": {
-    "faction.zombie": true,
-    "faction.demon": true
+  "relations": {
+    "faction.player": "NEUTRAL",
+    "faction.zombie": "FLEE",
+    "faction.demon": "FLEE",
+    "faction.boss": "FLEE"
   },
   "color": [100, 220, 100],
   "description": "中立野生动物，被攻击会反击"

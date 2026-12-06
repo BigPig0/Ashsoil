@@ -64,7 +64,8 @@ const _FALLBACK_DATA_CATEGORIES := [
 	"damage_types", "attack_methods", "attack_types", "recipe_types", "terrains", "projectiles", "objects",
 	"ores", "biomes", "status_attrs", "enemies", "creatures", "abilities",
 	"skills", "talents", "cores", "buffs", "plants", "weathers", "seasons",
-	"ui_assets"
+	"character_parts", "ui_assets", "skeleton", "blocks",
+	"difficulties", "loadouts", "worldgen"
 ]
 
 # ============================================================

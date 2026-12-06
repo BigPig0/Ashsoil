@@ -1,0 +1,16 @@
+{
+  "id": "loadout.starter",
+  "name": "默认开局物资",
+  "description": "新世界默认发放的初始物品，MOD 可通过覆盖 entries 字段调整",
+  "entries": [
+    {"id": "item.wood", "quantity": 12},
+    {"id": "item.stone", "quantity": 8},
+    {"id": "item.carrot_seed", "quantity": 3},
+    {"id": "item.cabbage_seed", "quantity": 3},
+    {"id": "tool.axe.stone", "quantity": 1},
+    {"id": "tool.pickaxe.stone", "quantity": 1},
+    {"id": "tool.sword.stone", "quantity": 1},
+    {"id": "tool.bow.wood", "quantity": 1},
+    {"id": "item.arrow", "quantity": 20}
+  ]
+}

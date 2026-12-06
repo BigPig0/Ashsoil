@@ -1,10 +1,11 @@
 ﻿{
   "id": "faction.zombie",
   "name": "丧尸阵营",
-  "hostility": {
-    "faction.player": true,
-    "faction.wildlife": true,
-    "faction.demon": false
+  "relations": {
+    "faction.player": "HOSTILE",
+    "faction.wildlife": "ATTACK",
+    "faction.demon": "NEUTRAL",
+    "faction.boss": "NEUTRAL"
   },
   "color": [100, 180, 80],
   "description": "丧尸类怪物"

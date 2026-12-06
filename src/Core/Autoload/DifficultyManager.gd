@@ -1,7 +1,8 @@
 extends Node
 ## 难度系统管理器（Autoload 单例）
 ## 实现策划案 §12.2：4 档难度 + 9 项倍率参数
-## 数据来源：world_data.difficulty（0=简单 1=普通 2=困难 3=噩梦）
+## 数据来源：core/data/difficulties/*.json（MOD 可覆盖数值），缺失时回退内置常量
+## 当前难度：world_data.difficulty（0=简单 1=普通 2=困难 3=噩梦）
 ##
 ## 使用方式：
 ##   DifficultyManager.set_difficulty(world_data.difficulty)
@@ -32,7 +33,8 @@ enum Difficulty {
 }
 
 # ============================================================
-# 倍率表（策划案 §12.2 + 实际游戏体验调整）
+# 内置回退倍率表（core/data/difficulties/ 缺失或损坏时使用）
+# 正式数值以 JSON 为准（策划案 §12.2 + 实际游戏体验调整）
 # ============================================================
 const _DIFFICULTY_PARAMS: Dictionary = {
 	0: {  # 简单
@@ -94,6 +96,7 @@ const _DIFFICULTY_PARAMS: Dictionary = {
 # ============================================================
 var _current_difficulty: int = Difficulty.NORMAL
 var _params: Dictionary = _DIFFICULTY_PARAMS[Difficulty.NORMAL]
+var _params_table: Dictionary = {}	## level → 难度参数（来自 DataRegistry）
 var _is_initialized: bool = false
 
 # ============================================================
@@ -101,11 +104,36 @@ var _is_initialized: bool = false
 # ============================================================
 func _ready() -> void:
 	EventBus.subscribe("world_created", _on_world_created)
+	EventBus.subscribe("mods_loaded", _on_mods_loaded)
+	_load_params_from_registry()
+
+func _on_mods_loaded(_data: Variant) -> void:
+	## MOD 数据加载完成后重建难度表（覆盖数值以 MOD 最终生效值为准）
+	_load_params_from_registry()
+	_params = _get_params_for(_current_difficulty)
 
 func _on_world_created(data: Variant) -> void:
 	## 世界创建时从 world_data 读取难度
 	if data is Dictionary:
 		set_difficulty(int(data.get("difficulty", Difficulty.NORMAL)))
+
+func _load_params_from_registry() -> void:
+	## 从 DataRegistry 构建 level → 参数表；缺失档位回退内置常量
+	var table: Dictionary = {}
+	for data in DataRegistry.get_all("difficulties"):
+		if data is Dictionary and (data as Dictionary).has("level"):
+			table[int((data as Dictionary)["level"])] = data
+	if table.is_empty():
+		return
+	for level in _DIFFICULTY_PARAMS.keys():
+		if not table.has(level):
+			table[level] = _DIFFICULTY_PARAMS[level]
+	_params_table = table
+
+func _get_params_for(level: int) -> Dictionary:
+	if _params_table.has(level):
+		return _params_table[level]
+	return _DIFFICULTY_PARAMS.get(level, _DIFFICULTY_PARAMS[Difficulty.NORMAL])
 
 # ============================================================
 # Public API
@@ -117,7 +145,7 @@ func set_difficulty(difficulty: int) -> void:
 	if clamped == _current_difficulty and _is_initialized:
 		return
 	_current_difficulty = clamped
-	_params = _DIFFICULTY_PARAMS[clamped]
+	_params = _get_params_for(clamped)
 	_is_initialized = true
 	difficulty_changed.emit(clamped)
 	EventBus.emit("difficulty_changed", {"difficulty": clamped, "name": get_difficulty_name()})

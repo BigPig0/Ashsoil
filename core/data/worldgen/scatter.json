@@ -1,0 +1,24 @@
+{
+  "id": "worldgen.scatter.default",
+  "name": "默认采集物散布",
+  "description": "出生点周围树木/岩石/矿脉的散布规格，MOD 可覆盖调整数量与分布",
+  "gather": {
+    "tree_id": "object.tree.oak",
+    "tree_count": 26,
+    "rock_id": "object.rock",
+    "rock_count": 12,
+    "min_dist": 10.0,
+    "max_dist": 60.0,
+    "tree_ratio": 0.7,
+    "max_attempts": 400
+  },
+  "ores": [
+    {"id": "object.ore_coal", "count": 10, "min_dist": 12.0, "min_height": -100.0},
+    {"id": "object.ore_iron", "count": 8, "min_dist": 14.0, "min_height": -100.0},
+    {"id": "object.ore_adamant", "count": 5, "min_dist": 28.0, "min_height": 2.0},
+    {"id": "object.ore_abyss", "count": 3, "min_dist": 42.0, "min_height": 5.0}
+  ],
+  "ore_max_dist": 72.0,
+  "ore_attempts_per_target": 80,
+  "ore_relax_ratio": 0.5
+}

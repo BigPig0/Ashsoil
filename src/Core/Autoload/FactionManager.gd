@@ -17,7 +17,8 @@ extends Node
 ##   boss      vs player=HOSTILE,  wildlife=ATTACK, zombie=NEUTRAL, demon=NEUTRAL
 ##
 ## 数据来源：
-##   - 关系矩阵硬编码（与 §7.4 策划案表对齐，不依赖 JSON）
+##   - 关系矩阵从 core/data/factions/*.json 的 relations 字段加载（MOD 可覆盖）
+##   - 数据缺失时回退内置默认矩阵 _DEFAULT_RELATION_MATRIX（与 §7.4 策划案表对齐）
 ##   - faction 元数据（name/color/description）从 core/data/factions/*.json 加载
 ##   - race → faction 默认映射（_RACE_FACTION_MAP）
 ##
@@ -43,9 +44,9 @@ enum Relation {
 const HOSTILE_THREAT_MULT: float = 1.5
 
 # ============================================================
-# §7.4 关系矩阵（硬编码，行=自身，列=对方）
+# §7.4 默认关系矩阵（JSON 缺失时的回退，行=自身，列=对方）
 # ============================================================
-const _RELATION_MATRIX: Dictionary = {
+const _DEFAULT_RELATION_MATRIX: Dictionary = {
 	"faction.player": {
 		"faction.wildlife": Relation.NEUTRAL,
 		"faction.zombie": Relation.HOSTILE,
@@ -78,6 +79,14 @@ const _RELATION_MATRIX: Dictionary = {
 	}
 }
 
+## relations 字段字符串 → 关系枚举
+const RELATION_BY_NAME: Dictionary = {
+	"NEUTRAL": Relation.NEUTRAL,
+	"FLEE": Relation.FLEE,
+	"ATTACK": Relation.ATTACK,
+	"HOSTILE": Relation.HOSTILE
+}
+
 # ============================================================
 # race → faction 默认映射
 # ============================================================
@@ -94,6 +103,7 @@ const _RACE_FACTION_MAP: Dictionary = {
 # State
 # ============================================================
 var _factions: Dictionary = {}           # { faction_id: Dictionary (faction data) }
+var _relation_matrix: Dictionary = {}    # { faction_id: { other_id: Relation } } 运行时关系矩阵
 var _custom_relations: Dictionary = {}   # { "a>b": Relation } MOD 注入覆盖
 var _custom_race_factions: Dictionary = {}  # { race_id: faction_id } MOD 注入覆盖
 var _is_initialized: bool = false
@@ -103,22 +113,46 @@ var _is_initialized: bool = false
 # ============================================================
 func _ready() -> void:
 	_load_faction_data()
+	EventBus.subscribe("mods_loaded", _on_mods_loaded)
 	EventBus.subscribe("world_created", _on_world_created)
+
+func _on_mods_loaded(_data: Variant) -> void:
+	## MOD 数据加载完成后重建阵营定义与关系矩阵（MOD 覆盖以最终生效值为准）
+	_load_faction_data()
 
 func _on_world_created(_data: Variant) -> void:
 	_is_initialized = true
 	print("[FactionManager] 初始化完成，已加载 %d 阵营" % _factions.size())
 
 func _load_faction_data() -> void:
-	## 从 core/data/factions/*.json 加载阵营元数据（name/color/description）
-	## 关系矩阵不读 JSON，直接用 _RELATION_MATRIX（与 §7.4 策划案对齐）
+	## 从 core/data/factions/*.json 加载阵营元数据（name/color/description/relations）
+	## 关系矩阵由 relations 字段构建，缺失项回退默认矩阵
+	_factions.clear()
 	var all_factions: Array = DataRegistry.get_all("factions")
 	for f in all_factions:
 		if f is Dictionary:
 			var fid: String = String(f.get("id", ""))
 			if fid != "":
 				_factions[fid] = f
+	_build_relation_matrix()
 	print("[FactionManager] 已加载 %d 个阵营定义" % _factions.size())
+
+func _build_relation_matrix() -> void:
+	## 以 factions JSON 的 relations（四值）为权威，缺省回退内置默认矩阵
+	_relation_matrix = _DEFAULT_RELATION_MATRIX.duplicate(true)
+	for fid in _factions.keys():
+		var faction_data: Dictionary = _factions[fid]
+		var relations = faction_data.get("relations", null)
+		if not (relations is Dictionary):
+			continue
+		if not _relation_matrix.has(fid):
+			_relation_matrix[fid] = {}
+		for target_id in (relations as Dictionary).keys():
+			var relation_name: String = str((relations as Dictionary)[target_id]).to_upper()
+			if RELATION_BY_NAME.has(relation_name):
+				_relation_matrix[fid][target_id] = int(RELATION_BY_NAME[relation_name])
+			else:
+				push_warning("[FactionManager] 未知关系 %s → %s: %s" % [fid, target_id, relation_name])
 
 # ============================================================
 # Public API: 关系查询
@@ -132,8 +166,8 @@ func get_relation(a: String, b: String) -> int:
 	# 同阵营：NEUTRAL
 	if a == b:
 		return Relation.NEUTRAL
-	# 默认矩阵
-	var row: Dictionary = _RELATION_MATRIX.get(a, {})
+	# 数据驱动矩阵（加载完成前已是默认矩阵副本）
+	var row: Dictionary = _relation_matrix.get(a, {})
 	if row.is_empty():
 		return Relation.NEUTRAL
 	return int(row.get(b, Relation.NEUTRAL))

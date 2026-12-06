@@ -75,7 +75,7 @@ d:\Code\Ashsoil\
 - **MOD**：namespace = MOD 目录名（如 `ashsoil.zombie`），数据 ID 在文件中也不带前缀
 - **全限定 ID**：`<ns>:<id>`（如 `core:tool.pickaxe.stone`），查询时优先用全限定 ID
 - **覆盖链**：MOD 可注册与本体同 ID 的数据，按加载顺序叠加（`override_chain`），`fields` 指定覆盖字段白名单
-- **24 个数据类别**：见 `core/core.json` 的 `data_categories`
+- **33 个数据类别**：见 `core/core.json` 的 `data_categories`
 
 ### 数据查询 API
 
@@ -158,6 +158,7 @@ DataRegistry.override("items", "core:item.wood", override_data, "ashsoil.zombie"
 - **UI 规范（正式版观感）**：新 UI 一律走 `UITheme3D` 组件（menu_button/primary_button/ghost_button/danger_button、focus_ring 焦点环、hud_bar、label、form_row、menu_background），禁止裸 `Button.new()` + 硬编码位置；布局用锚点/容器（相对屏幕边缘或居中），进度条/列表/输入框用主题工厂；界面打开时 grab_focus 首个可交互控件（键盘/手柄可操作）；菜单背景统一 `menu_background()`（渐变+余烬+暗角），HUD 信息框用 `hud_panel_style`
 - **角色外观**：由模型部件组合 + 材质染色（不写死整体模型）；定制维度 schema 沿用旧版
 - **数据存储**：所有单位/物品/配方数据存 JSON，启动时加载，禁止写死在代码中
+- **数据驱动红线**：任何内容/平衡数据（物品、配方、难度倍率、开局物资、世界散布、阵营关系等）必须存 JSON，禁止在 GDScript 写死；本体 `core` 保留关键逻辑 + 基线内容数据（`core/data`），MOD 用于扩展/覆盖；该分工已确认，不做 `core/data` 迁出（2026-12-06 决策）
 - **夜晚可见性**：无光源处几乎不可见（WorldEnvironment 夜晚环境光压至接近全黑），仅 OmniLight3D 光源（火把/营火）附近可见
 - **难度扩展**：通过模块化架构支持（分离 core 与 MODs）
 - 文案更新：当对话中提出的要求和策划文档不一致时，需要更新策划。

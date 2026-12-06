@@ -291,17 +291,8 @@ func _build_world_and_player() -> void:
 	if minimap != null:
 		minimap.terrain_world = terrain_world
 		minimap.player = player
-	# Phase 5：初始物资 + 采集物散布
-	player.add_item("item.wood", 12)
-	player.add_item("item.stone", 8)
-	player.add_item("item.carrot_seed", 3)
-	player.add_item("item.cabbage_seed", 3)
-	# V4.0 工具系统移植：起始工具组（斧/镐/剑/弓+箭）
-	player.add_item("tool.axe.stone")
-	player.add_item("tool.pickaxe.stone")
-	player.add_item("tool.sword.stone")
-	player.add_item("tool.bow.wood")
-	player.add_item("item.arrow", 20)
+	# Phase 5：初始物资 + 采集物散布（数据来自 core/data/loadouts 与 worldgen）
+	_apply_starter_loadout()
 	player.notify_toast.connect(_show_toast)
 	player.tool_broken.connect(func(tool_name: String) -> void:
 		_show_toast("%s 已损坏！" % tool_name))
@@ -712,19 +703,52 @@ func _on_player_died() -> void:
 
 # ---------- 采集物散布（Phase 5） ----------
 
+func _apply_starter_loadout() -> void:
+	## 开局物资：core/data/loadouts/starter.json（MOD 可覆盖 entries）
+	var loadout_v = DataRegistry.get_data("loadouts", "loadout.starter")
+	if not (loadout_v is Dictionary) or (loadout_v as Dictionary).is_empty():
+		push_warning("[Main3D] 未找到 loadout.starter，跳过开局物资发放")
+		return
+	var entries = (loadout_v as Dictionary).get("entries", null)
+	if not (entries is Array):
+		return
+	for entry in entries:
+		if not (entry is Dictionary):
+			continue
+		var item_id: String = str((entry as Dictionary).get("id", ""))
+		if item_id.is_empty():
+			continue
+		player.add_item(item_id, int((entry as Dictionary).get("quantity", 1)))
+
 func _scatter_gather_props(spawn: Vector3) -> void:
 	## 世界生成时在出生点周围散布可采集的树/石（objects 数据驱动掉落表）
-	var tree_data: Dictionary = DataRegistry.get_data("objects", "object.tree.oak")
-	var rock_data: Dictionary = DataRegistry.get_data("objects", "object.rock")
-	var tree_count: int = 26
-	var rock_count: int = 12
+	## 数量与范围规格来自 core/data/worldgen/scatter.json（MOD 可覆盖）
+	var cfg_v = DataRegistry.get_data("worldgen", "worldgen.scatter.default")
+	if not (cfg_v is Dictionary) or (cfg_v as Dictionary).is_empty():
+		push_warning("[Main3D] 未找到 worldgen.scatter.default，跳过采集物散布")
+		return
+	var cfg: Dictionary = cfg_v
+	var gather_v = cfg.get("gather", null)
+	if not (gather_v is Dictionary):
+		return
+	var gather: Dictionary = gather_v
+	var tree_data_v = DataRegistry.get_data("objects", str(gather.get("tree_id", "object.tree.oak")))
+	var rock_data_v = DataRegistry.get_data("objects", str(gather.get("rock_id", "object.rock")))
+	var tree_data: Dictionary = tree_data_v if tree_data_v is Dictionary else {}
+	var rock_data: Dictionary = rock_data_v if rock_data_v is Dictionary else {}
+	var tree_count: int = int(gather.get("tree_count", 0))
+	var rock_count: int = int(gather.get("rock_count", 0))
+	var min_dist: float = float(gather.get("min_dist", 10.0))
+	var max_dist: float = float(gather.get("max_dist", 60.0))
+	var tree_ratio: float = float(gather.get("tree_ratio", 0.7))
+	var max_attempts: int = int(gather.get("max_attempts", 400))
 	var attempts: int = 0
 	var placed_trees: int = 0
 	var placed_rocks: int = 0
-	while (placed_trees < tree_count or placed_rocks < rock_count) and attempts < 400:
+	while (placed_trees < tree_count or placed_rocks < rock_count) and attempts < max_attempts:
 		attempts += 1
 		var angle: float = randf() * TAU
-		var dist: float = randf_range(10.0, 60.0)
+		var dist: float = randf_range(min_dist, max_dist)
 		var pos: Vector3 = spawn + Vector3(cos(angle) * dist, 0, sin(angle) * dist)
 		# 世界边界外不散布（避免界外出现采集物/单位）
 		if not terrain_world.is_inside_bounds(pos.x, pos.z):
@@ -733,7 +757,7 @@ func _scatter_gather_props(spawn: Vector3) -> void:
 		if h < TerrainWorld.SEA_LEVEL + 0.4:
 			continue	# 水里不放置
 		pos.y = h
-		var tree_first: bool = placed_trees < tree_count and (placed_rocks >= rock_count or randf() < 0.7)
+		var tree_first: bool = placed_trees < tree_count and (placed_rocks >= rock_count or randf() < tree_ratio)
 		var data: Dictionary = tree_data if tree_first else rock_data
 		if data.is_empty():
 			continue
@@ -746,35 +770,37 @@ func _scatter_gather_props(spawn: Vector3) -> void:
 			placed_trees += 1
 		else:
 			placed_rocks += 1
-	_scatter_ores(spawn)
+	_scatter_ores(spawn, cfg)
 
 
-func _scatter_ores(spawn: Vector3) -> void:
+func _scatter_ores(spawn: Vector3, cfg: Dictionary) -> void:
 	## 矿脉散布（内容体系 §3.2）：V4.0 高度场无物理矿层，用「距出生点 + 海拔」映射深度
 	## 煤/铁常见；精金要求更高海拔或更远；深渊极稀有且必须更远更高，尝试上限后放宽保证每类都有
-	var specs: Array = [
-		{"id": "object.ore_coal", "count": 10, "min_dist": 12.0, "min_height": -100.0},
-		{"id": "object.ore_iron", "count": 8, "min_dist": 14.0, "min_height": -100.0},
-		{"id": "object.ore_adamant", "count": 5, "min_dist": 28.0, "min_height": 2.0},
-		{"id": "object.ore_abyss", "count": 3, "min_dist": 42.0, "min_height": 5.0},
-	]
+	## 规格来自 core/data/worldgen/scatter.json 的 ores 数组（MOD 可覆盖）
+	var specs_v = cfg.get("ores", [])
+	var specs: Array = specs_v if specs_v is Array else []
+	var ore_max_dist: float = float(cfg.get("ore_max_dist", 72.0))
+	var attempts_per_target: int = int(cfg.get("ore_attempts_per_target", 80))
+	var relax_ratio: float = float(cfg.get("ore_relax_ratio", 0.5))
 	var spawn_h: float = terrain_world.get_height(spawn.x, spawn.z)
 	for spec in specs:
-		var data_v = DataRegistry.get_data("objects", str(spec["id"]))
+		if not (spec is Dictionary):
+			continue
+		var data_v = DataRegistry.get_data("objects", str((spec as Dictionary).get("id", "")))
 		if not (data_v is Dictionary) or (data_v as Dictionary).is_empty():
 			continue
 		var data: Dictionary = data_v
-		var target: int = int(spec["count"])
-		var min_dist: float = float(spec["min_dist"])
-		var min_height: float = spawn_h + float(spec["min_height"])
+		var target: int = int((spec as Dictionary).get("count", 0))
+		var min_dist: float = float((spec as Dictionary).get("min_dist", 10.0))
+		var min_height: float = spawn_h + float((spec as Dictionary).get("min_height", -100.0))
 		var placed: int = 0
 		var attempts: int = 0
-		var max_attempts: int = target * 80
+		var max_attempts: int = target * attempts_per_target
 		while placed < target and attempts < max_attempts:
 			attempts += 1
-			var relaxed: bool = attempts > int(max_attempts / 2)
+			var relaxed: bool = attempts > int(float(max_attempts) * relax_ratio)
 			var angle: float = randf() * TAU
-			var dist: float = randf_range(min_dist, 72.0)
+			var dist: float = randf_range(min_dist, ore_max_dist)
 			var pos: Vector3 = spawn + Vector3(cos(angle) * dist, 0, sin(angle) * dist)
 			if not terrain_world.is_inside_bounds(pos.x, pos.z):
 				continue

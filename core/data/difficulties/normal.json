@@ -1,0 +1,15 @@
+{
+  "id": "difficulty.normal",
+  "level": 1,
+  "name": "普通",
+  "enemy_hp_mult": 1.0,
+  "enemy_damage_mult": 1.0,
+  "enemy_speed_mult": 1.0,
+  "night_spawn_mult": 1.0,
+  "max_enemies": 15,
+  "hunger_drain_mult": 1.0,
+  "temperature_mult": 1.0,
+  "resource_drop_mult": 1.0,
+  "death_rule": "hotbar",
+  "blood_moon_freq": 0.05
+}
