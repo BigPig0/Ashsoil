@@ -1,0 +1,30 @@
+{
+  "id": "tool.rod.adamant",
+  "name": "精金钓竿",
+  "type": "fishing_rod",
+  "category": "tool",
+  "level": 3,
+  "damage": 3,
+  "attack_speed": 1.0,
+  "mining_power": 0,
+  "attack_types": [
+    {"method": "melee", "attack_type": "attack", "damage_type": "physical", "power": 3, "range": 60, "cooldown": 1.0}
+  ],
+  "durability": 300,
+  "max_durability": 300,
+  "repair_material": "item.adamant_bar",
+  "craft_cost": [
+    {"id": "item.adamant_bar", "count": 4},
+    {"id": "item.fiber", "count": 2}
+  ],
+  "fishing": {
+    "bite_min": 3.0,
+    "bite_max": 8.0,
+    "hook_window": 0.8,
+    "pool": [
+      {"id": "item.fish_small", "weight": 30},
+      {"id": "item.fish_big", "weight": 40},
+      {"id": "item.fish_deep", "weight": 30}
+    ]
+  }
+}

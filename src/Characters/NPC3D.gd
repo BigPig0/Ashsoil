@@ -9,7 +9,7 @@ class_name NPC3D
 
 signal died(npc: NPC3D)
 
-enum AIState { IDLE, WANDER, CHASE, ATTACK, DEAD }
+enum AIState { IDLE, WANDER, CHASE, ATTACK, FLEE, DEAD }
 
 const GRAVITY: float = 20.0
 const TURN_SPEED: float = 8.0
@@ -33,12 +33,22 @@ var player_ref: Player3D = null
 var combat_system: CombatSystem = null		## 由 Main3D 注入（战斗走 entity_damaged MOD 钩子）
 var _nav_agent: NavigationAgent3D = null
 
+## 野生动物（P1 生存循环）：behavior = hostile / neutral / passive / skittish
+var is_animal: bool = false
+var behavior: String = "hostile"
+var flee_range: float = 0.0
+var flee_speed_mult: float = 1.3
+var _provoked: bool = false				## 中立动物被攻击后进入反击
+var _body_type: String = ""
+var _body_color: Color = Color(0.42, 0.55, 0.33)
+var _body_size: Array = [0.5, 0.5, 0.9]
+
 var _wander_target: Vector3 = Vector3.ZERO
 var _wander_timer: float = 0.0
 var _attack_timer: float = 0.0
 var _dead_timer: float = 0.0
 var _flash_timer: float = 0.0
-var _visual: CharacterModel = null
+var _visual = null						## CharacterModel（敌人）或 AnimalModel（野生动物）
 var _hp_label: Label3D = null
 var _terrain_world: TerrainWorld = null
 
@@ -66,6 +76,17 @@ func setup(data: Dictionary, world: TerrainWorld, p_player: Player3D) -> void:
 	damage = float(data.get("damage", 10))
 	armor = float(data.get("armor", 0))
 	aggro_range = float(data.get("aggro_range", 12))
+	behavior = str(data.get("behavior", "hostile"))
+	is_animal = bool(data.get("wild", false)) or behavior != "hostile"
+	flee_range = float(data.get("flee_range", 0.0))
+	flee_speed_mult = float(data.get("flee_speed_mult", 1.3))
+	_body_type = str(data.get("body_type", "quadruped"))
+	if data.get("body_color", null) is Array:
+		var c: Array = data.get("body_color")
+		if c.size() >= 3:
+			_body_color = Color(float(c[0]), float(c[1]), float(c[2]))
+	if data.get("body_size", null) is Array:
+		_body_size = data.get("body_size")
 	_load_abilities(data.get("abilities", []))
 
 
@@ -120,6 +141,8 @@ func _ready() -> void:
 	_build_collision()
 	_build_visuals()
 	add_to_group("npc3d")
+	if is_animal:
+		add_to_group("creature3d")
 	# 敌人间互不碰撞（避免包围时拥堵），与玩家/地形正常碰撞
 	collision_layer = 2
 	collision_mask = 1
@@ -136,6 +159,22 @@ func _build_collision() -> void:
 
 
 func _build_visuals() -> void:
+	## 野生动物：四足/鸟类低模（AnimalModel，数据驱动体型与配色）
+	if is_animal:
+		var animal: AnimalModel = AnimalModel.new()
+		animal.name = "AnimalModel"
+		add_child(animal)
+		animal.build(_body_type, _body_color, _body_size)
+		_visual = animal
+		_hp_label = Label3D.new()
+		_hp_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_hp_label.font_size = 18
+		_hp_label.outline_size = 5
+		_hp_label.position = Vector3(0, float(_body_size[1]) + 1.35, 0)
+		_hp_label.no_depth_test = false
+		add_child(_hp_label)
+		_refresh_label()
+		return
 	## §2.19 V4.0：模块化 Low-Poly 模型（丧尸配色：绿灰皮肤 + 破烂衣裤），前伸双臂
 	_visual = CharacterModel.new()
 	_visual.name = "CharacterModel"
@@ -230,15 +269,32 @@ func _run_fsm(delta: float) -> void:
 					state = AIState.IDLE
 				else:
 					flat = _steer_toward(to_w.normalized(), delta)
-			# 发现玩家 → 追击
-			if player_valid and dist < aggro_range:
-				state = AIState.CHASE
+			# 发现玩家：敌对主动追击；中立被激怒后追击；被动/胆小逃跑
+			if player_valid:
+				if behavior == "hostile" and dist < aggro_range:
+					state = AIState.CHASE
+				elif behavior == "neutral" and _provoked and dist < aggro_range * 2.0:
+					state = AIState.CHASE
+				elif (behavior == "passive" or behavior == "skittish") and dist < flee_range:
+					state = AIState.FLEE
+		AIState.FLEE:
+			if not player_valid:
+				state = AIState.IDLE
+			elif dist > flee_range * 2.2:
+				if behavior == "skittish":
+					# 鸟类受惊飞离世界（不掉落，避免刷羽毛）
+					queue_free()
+				else:
+					state = AIState.IDLE
+			else:
+				flat = _steer_toward(-to_player / maxf(dist, 0.1), delta) * flee_speed_mult
 		AIState.CHASE:
 			if not player_valid:
 				state = AIState.IDLE
 			elif dist < ATTACK_RANGE:
 				state = AIState.ATTACK
 			elif dist > aggro_range * 1.8:
+				_provoked = false
 				state = AIState.IDLE
 			else:
 				# 远程型：保持中距离喷射（2~5.5m），过近则后撤
@@ -333,10 +389,14 @@ func take_damage(amount: float, source: Node = null) -> void:
 	if _visual != null:
 		_visual.play_flash()
 	_refresh_label()
-	# 受击锁定攻击者（受击必反击，距离不再限制）
+	# 受击反应：被动/胆小动物逃跑；中立/敌对反击
 	if source is Player3D:
 		player_ref = source
-		state = AIState.CHASE
+		if behavior == "passive" or behavior == "skittish":
+			state = AIState.FLEE
+		else:
+			_provoked = true
+			state = AIState.CHASE
 	# 击退
 	var dir: Vector3 = (global_position - source.global_position) if source != null and source is Node3D else Vector3.FORWARD
 	dir.y = 0.0
@@ -350,6 +410,7 @@ func _die() -> void:
 	state = AIState.DEAD
 	_dead_timer = DEAD_FADE_TIME
 	died.emit(self)
+	_drop_loot()
 	# 死亡触发异能（explode_death / self_destruct）：范围伤害 + 爆炸闪光
 	if not _trigger_ability.is_empty() and player_ref != null and is_instance_valid(player_ref):
 		var aoe: float = float(_trigger_ability.get("aoe", 3.0))
@@ -371,6 +432,39 @@ func _die() -> void:
 		boom.material_override = boom_mat
 		add_child(boom)
 	EventBus.emit("enemy_died", {"npc_id": npc_id, "npc_name": npc_name, "position": global_position})
+
+
+func _drop_loot() -> void:
+	## 死亡掉落：数据 drops 表 → 地面 ItemPickup（chance 判定，数量合并）
+	var drops_v = enemy_data.get("drops", [])
+	if not (drops_v is Array):
+		return
+	var parent_node: Node = get_parent()
+	if parent_node == null:
+		return
+	for drop in (drops_v as Array):
+		if not (drop is Dictionary):
+			continue
+		if randf() > float((drop as Dictionary).get("chance", 1.0)):
+			continue
+		var drop_id: String = str((drop as Dictionary).get("id", ""))
+		if drop_id.is_empty():
+			continue
+		var item_v = DataRegistry.get_item(drop_id)
+		if item_v == null:
+			item_v = DataRegistry.get_data("tools", drop_id)
+		if not (item_v is Dictionary):
+			continue
+		var item: Dictionary = (item_v as Dictionary).duplicate(true)
+		item["quantity"] = int((drop as Dictionary).get("count", 1))
+		var pickup: ItemPickup = ItemPickup.new()
+		pickup.setup(item)
+		parent_node.add_child(pickup)
+		var offset: Vector3 = Vector3(randf_range(-1.0, 1.0), 0, randf_range(-1.0, 1.0))
+		var ppos: Vector3 = global_position + offset
+		if _terrain_world != null:
+			ppos.y = _terrain_world.get_height(ppos.x, ppos.z) + 0.1
+		pickup.global_position = ppos
 
 
 func _handle_death(delta: float) -> void:

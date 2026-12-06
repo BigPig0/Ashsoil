@@ -1,0 +1,10 @@
+{
+  "id": "recipe.grilled_fish",
+  "name": "烤鱼",
+  "result": {"id": "item.grilled_fish", "count": 1},
+  "materials": [
+    {"id": "item.fish_small", "count": 1}
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.campfire"
+}

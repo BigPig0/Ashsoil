@@ -7,7 +7,7 @@ class_name WorldProp
 
 signal prop_destroyed(prop: WorldProp)
 
-enum Kind { TREE, ROCK, STUMP, PLOT, CROP }
+enum Kind { TREE, ROCK, STUMP, PLOT, CROP, HERB }
 
 const FLASH_TIME: float = 0.15
 
@@ -23,6 +23,7 @@ var growth_time: float = 60.0
 var growth_progress: float = 0.0
 var is_mature: bool = false
 var is_planted: bool = false
+var _harvested: bool = false		## 可再生采集物（HERB）是否处于采空状态
 
 var _visual: Node3D = null
 var _material: StandardMaterial3D = null
@@ -62,6 +63,8 @@ func _ready() -> void:
 			_build_plot()
 		Kind.CROP:
 			_build_crop()
+		Kind.HERB:
+			_build_herb()
 
 
 func _physics_process(delta: float) -> void:
@@ -232,6 +235,46 @@ func _build_plot() -> void:
 	_refresh_label()
 
 
+func _build_herb() -> void:
+	## 灌木/草药：低矮叶簇 + 可选果实小球，颜色由 object_data.color 决定
+	_material.albedo_color = _object_color(Color(0.45, 0.62, 0.3))
+	var cluster: Node3D = Node3D.new()
+	add_child(cluster)
+	for i in 3:
+		var leaf: MeshInstance3D = MeshInstance3D.new()
+		var cone: CylinderMesh = CylinderMesh.new()
+		cone.top_radius = 0.02
+		cone.bottom_radius = 0.3
+		cone.height = 0.7
+		leaf.mesh = cone
+		leaf.position = Vector3(cos(i * TAU / 3.0) * 0.12, 0.32, sin(i * TAU / 3.0) * 0.12)
+		leaf.rotation = Vector3(deg_to_rad(12.0), i * TAU / 3.0, deg_to_rad(10.0))
+		leaf.material_override = _material
+		cluster.add_child(leaf)
+	if bool(object_data.get("show_fruit", false)):
+		var fruit_mat: StandardMaterial3D = StandardMaterial3D.new()
+		fruit_mat.albedo_color = Color(0.78, 0.2, 0.25)
+		fruit_mat.roughness = 0.8
+		for i in 3:
+			var berry: MeshInstance3D = MeshInstance3D.new()
+			var sphere: SphereMesh = SphereMesh.new()
+			sphere.radius = 0.07
+			sphere.height = 0.14
+			berry.mesh = sphere
+			berry.position = Vector3(cos(i * TAU / 3.0 + 0.6) * 0.2, 0.45, sin(i * TAU / 3.0 + 0.6) * 0.2)
+			berry.material_override = fruit_mat
+			cluster.add_child(berry)
+	_visual = cluster
+	var col: CollisionShape3D = CollisionShape3D.new()
+	var shape: CylinderShape3D = CylinderShape3D.new()
+	shape.radius = 0.55
+	shape.height = 1.0
+	col.shape = shape
+	col.position = Vector3(0, 0.5, 0)
+	add_child(col)
+	_add_label(1.1)
+
+
 func _build_crop() -> void:
 	_material.albedo_color = Color(0.4, 0.7, 0.3)
 	var sprout: MeshInstance3D = MeshInstance3D.new()
@@ -293,6 +336,8 @@ func _refresh_label() -> void:
 				_label.text = "%s（可收获）" % str(plant_data.get("name", "作物"))
 			else:
 				_label.text = "%s %d%%" % [str(plant_data.get("name", "作物")), int(growth_progress / growth_time * 100.0)]
+		Kind.HERB:
+			_label.text = str(object_data.get("name", "草药"))
 
 
 func _refresh_crop_visual() -> void:
@@ -366,3 +411,35 @@ func get_drops() -> Array:
 		if interaction.has("drops"):
 			return interaction.get("drops", [])
 	return []
+
+
+# ---------- 可再生采集物（HERB） ----------
+
+func set_harvested() -> void:
+	## 采空：隐藏视觉并禁用交互，等待 Main3D 按 respawn_days 重生
+	_harvested = true
+	destroyed = false
+	hp = max_hp
+	_last_drops.clear()
+	_set_interactable(false)
+
+
+func respawn() -> void:
+	_harvested = false
+	destroyed = false
+	hp = max_hp
+	_set_interactable(true)
+
+
+func is_harvested() -> bool:
+	return _harvested
+
+
+func _set_interactable(enabled: bool) -> void:
+	if _visual != null:
+		_visual.visible = enabled
+	if _label != null:
+		_label.visible = enabled
+	for child in get_children():
+		if child is CollisionShape3D:
+			(child as CollisionShape3D).set_deferred("disabled", not enabled)

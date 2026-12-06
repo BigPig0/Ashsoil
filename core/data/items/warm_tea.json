@@ -1,0 +1,14 @@
+{
+  "id": "item.warm_tea",
+  "name": "暖茶",
+  "type": "food",
+  "category": "food",
+  "description": "抗寒草煮出的热茶，饮用后短时间抵御寒冷。",
+  "rarity": 0,
+  "max_stack": 99,
+  "sell_value": 6,
+  "weight": 0.2,
+  "food": {"hunger": 5, "thirst": 8, "hp": 0},
+  "warmth_bonus": 6,
+  "warmth_duration": 300
+}

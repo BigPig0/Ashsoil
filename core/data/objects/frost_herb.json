@@ -1,0 +1,19 @@
+{
+  "id": "object.frost_herb",
+  "name": "抗寒草",
+  "layer": 2,
+  "hp": 1,
+  "hitbox": [32, 32],
+  "blocks_movement": false,
+  "color": [0.6, 0.82, 0.92],
+  "respawn_days": 3,
+  "interactions": [
+    {
+      "attack_type": "harvest",
+      "drops": [
+        {"id": "item.frost_herb", "count": 1, "chance": 1.0}
+      ],
+      "consume": true
+    }
+  ]
+}

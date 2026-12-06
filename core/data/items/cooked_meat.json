@@ -1,0 +1,12 @@
+{
+  "id": "item.cooked_meat",
+  "name": "熟肉",
+  "type": "food",
+  "category": "food",
+  "description": "篝火烤熟的肉，安全且顶饱。",
+  "rarity": 0,
+  "max_stack": 99,
+  "sell_value": 4,
+  "weight": 0.2,
+  "food": {"hunger": 30, "thirst": 0, "hp": 5}
+}

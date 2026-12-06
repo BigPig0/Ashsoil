@@ -9,6 +9,7 @@ class_name SpawnSystem3D
 const SPAWN_INTERVAL: float = 3.0
 const DAY_CAP: int = 4
 const NIGHT_CAP: int = 10
+const DAY_ANIMAL_CAP: int = 10
 const SPAWN_MIN_DIST: float = 25.0
 const SPAWN_MAX_DIST: float = 40.0
 const DESPAWN_DIST: float = 90.0
@@ -32,6 +33,7 @@ var _timer: float = SPAWN_INTERVAL
 func _blood_moon_notify() -> void:
 	blood_moon_toast.emit()
 var _enemy_pool: Array[Dictionary] = []
+var _animal_pool: Array[Dictionary] = []
 var _day_at_last_night: int = -1		## 血月判定：每第 3 天的夜晚触发
 
 
@@ -45,6 +47,15 @@ func _is_blood_moon_night() -> bool:
 
 func _ready() -> void:
 	_refresh_enemy_pool()
+	_refresh_animal_pool()
+
+
+func _refresh_animal_pool() -> void:
+	## 野生动物池：creatures 数据中 wild=true 的条目（本体动物；农场家畜不参与野刷）
+	_animal_pool.clear()
+	for creature in DataRegistry.get_all("creatures"):
+		if creature is Dictionary and bool((creature as Dictionary).get("wild", false)):
+			_animal_pool.append(creature)
 
 
 func _refresh_enemy_pool() -> void:
@@ -70,17 +81,59 @@ func _pick_enemy_data() -> Dictionary:
 
 
 func _process(delta: float) -> void:
-	if terrain_world == null or player == null or _enemy_pool.is_empty():
+	if terrain_world == null or player == null:
 		return
 	_timer -= delta
 	if _timer > 0.0:
 		return
 	_timer = SPAWN_INTERVAL
 	_despawn_far()
+	if _enemy_pool.is_empty():
+		_refresh_enemy_pool()
+	if _animal_pool.is_empty():
+		_refresh_animal_pool()
 	_try_spawn()
 
 
 func _try_spawn() -> void:
+	## 白天以野生动物为主（75% 概率优先，最多 DAY_ANIMAL_CAP 只）；夜晚只生成敌人
+	var is_day: bool = time_system == null or time_system.is_daytime()
+	if is_day and not _animal_pool.is_empty():
+		var animal_count: int = get_tree().get_nodes_in_group("creature3d").size()
+		if animal_count < DAY_ANIMAL_CAP and randf() < 0.75:
+			_spawn_animal()
+			return
+	_try_spawn_enemy()
+
+
+func _count_enemies() -> int:
+	var count: int = 0
+	for npc in get_tree().get_nodes_in_group("npc3d"):
+		if npc is NPC3D and not (npc as NPC3D).is_animal:
+			count += 1
+	return count
+
+
+func _spawn_animal() -> void:
+	## 野生动物：按 spawn_conditions 的距离区间在玩家周围生成
+	var data: Dictionary = _animal_pool[randi() % _animal_pool.size()]
+	var cond_v = data.get("spawn_conditions", {})
+	var cond: Dictionary = cond_v if cond_v is Dictionary else {}
+	var min_dist: float = float(cond.get("min_dist", 12.0))
+	var max_dist: float = float(cond.get("max_dist", 30.0))
+	var pos: Vector3 = _pick_spawn_position(min_dist, max_dist)
+	pos.y = terrain_world.get_height(pos.x, pos.z) + 0.2
+	var npc: NPC3D = NPC3D.new()
+	npc.name = "Animal"
+	npc.setup(data, terrain_world, player)
+	npc.combat_system = combat_system
+	npc.use_navigation()
+	npc_root.add_child(npc)
+	npc.global_position = pos
+	EventBus.emit("animal_spawned", {"npc_id": npc.npc_id, "position": pos})
+
+
+func _try_spawn_enemy() -> void:
 	var cap: int = DAY_CAP if time_system == null or time_system.is_daytime() else NIGHT_CAP
 	if _is_blood_moon_night():
 		cap *= 2
@@ -88,7 +141,7 @@ func _try_spawn() -> void:
 			_day_at_last_night = time_system.get_day()
 			EventBus.emit("blood_moon_started", {"day": time_system.get_day()})
 			_blood_moon_notify()
-	var count: int = get_tree().get_nodes_in_group("npc3d").size()
+	var count: int = _count_enemies()
 	if count >= cap:
 		return
 	var enemy_data: Dictionary = _pick_enemy_data()
@@ -112,12 +165,12 @@ func _try_spawn() -> void:
 	EventBus.emit("enemy_spawned", {"npc_id": npc.npc_id, "position": pos})
 
 
-func _pick_spawn_position() -> Vector3:
-	## 生成点：玩家周围 25~40m 环带；有世界边界时只接受界内点，全部失败则钳制到界内
+func _pick_spawn_position(min_dist: float = SPAWN_MIN_DIST, max_dist: float = SPAWN_MAX_DIST) -> Vector3:
+	## 生成点：玩家周围 [min_dist, max_dist] 环带；有世界边界时只接受界内点，全部失败则钳制到界内
 	var fallback: Vector3 = player.global_position
 	for _attempt in 12:
 		var angle: float = randf() * TAU
-		var dist: float = randf_range(SPAWN_MIN_DIST, SPAWN_MAX_DIST)
+		var dist: float = randf_range(min_dist, max_dist)
 		var candidate: Vector3 = player.global_position + Vector3(cos(angle) * dist, 0, sin(angle) * dist)
 		fallback = candidate
 		if not terrain_world.has_bounds() or terrain_world.is_inside_bounds(candidate.x, candidate.z):

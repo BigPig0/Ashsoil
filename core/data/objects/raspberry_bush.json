@@ -1,15 +1,19 @@
-﻿{
+{
   "id": "object.raspberry_bush",
-  "name": "鏍戣帗鐏屾湪",
+  "name": "浆果灌木",
   "layer": 2,
   "hp": 1,
   "hitbox": [32, 32],
   "blocks_movement": false,
+  "color": [0.55, 0.75, 0.35],
+  "show_fruit": true,
+  "respawn_days": 3,
   "interactions": [
     {
       "attack_type": "harvest",
       "drops": [
-        {"id": "item.fiber", "count": 1, "chance": 0.8}
+        {"id": "item.berry", "count": 2, "chance": 1.0},
+        {"id": "item.berry", "count": 1, "chance": 0.6}
       ],
       "consume": true
     }
@@ -24,12 +28,12 @@
         {
           "attack_type": "harvest",
           "drops": [
-            {"id": "item.fruit", "count": 1, "chance": 1.0}
+            {"id": "item.berry", "count": 2, "chance": 1.0}
           ],
           "transform_to": "object.raspberry_bush"
         }
       ]
     }
   },
-  "note": "缁撴灉鐘舵€?with_fruit)閲囬泦鍙樺洖鏃犳灉鐘舵€?no_fruit)"
+  "note": "3 游戏日刷新；结果状态(with_fruit)采集后变回无果状态(no_fruit)"
 }

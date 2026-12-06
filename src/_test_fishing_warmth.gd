@@ -1,0 +1,142 @@
+extends Node
+## P1 收尾回归：钓鱼（数据/甩竿/咬钩/起竿/耐久）与保暖接入温度（防具+暖茶）
+
+var _main: Main3D = null
+var _player: Player3D = null
+var _fails: int = 0
+
+
+func _check(name: String, ok: bool, detail: String = "") -> void:
+	if ok:
+		print("PASS  %s %s" % [name, detail])
+	else:
+		_fails += 1
+		print("FAIL  %s %s" % [name, detail])
+
+
+func _ready() -> void:
+	EventBus.subscribe("mods_loaded", _on_mods_loaded)
+
+
+func _on_mods_loaded(_data = null) -> void:
+	for i in 3:
+		await get_tree().process_frame
+	await _run_checks()
+	print("RESULT fishing_warmth fails=%d" % _fails)
+	get_tree().quit(1 if _fails > 0 else 0)
+
+
+func _find_water(center: Vector3) -> Vector3:
+	for i in 400:
+		var p: Vector3 = center + Vector3(randf_range(-90, 90), 0, randf_range(-90, 90))
+		if not _main.terrain_world.is_inside_bounds(p.x, p.z):
+			continue
+		if _main.terrain_world.get_height(p.x, p.z) < TerrainWorld.SEA_LEVEL - 0.3:
+			p.y = TerrainWorld.SEA_LEVEL
+			return p
+	return Vector3.ZERO
+
+
+func _run_checks() -> void:
+	# ① 鱼类与钓竿数据
+	var item_bad: Array = []
+	for iid in ["item.fish_big", "item.fish_deep"]:
+		if DataRegistry.get_item(str(iid)) == null:
+			item_bad.append(str(iid))
+	_check("fish items exist", item_bad.is_empty(), str(item_bad))
+	var rod_bad: Array = []
+	for rid in ["tool.rod.wood", "tool.rod.iron", "tool.rod.adamant"]:
+		var tool = DataRegistry.get_data("tools", str(rid))
+		if not (tool is Dictionary) or not (tool as Dictionary).has("fishing"):
+			rod_bad.append(str(rid))
+	_check("fishing rods exist with fishing config", rod_bad.is_empty(), str(rod_bad))
+	var pool_bad: Array = []
+	for rid in ["tool.rod.wood", "tool.rod.iron", "tool.rod.adamant"]:
+		var tool: Dictionary = DataRegistry.get_data("tools", str(rid))
+		for entry in (tool.get("fishing", {}) as Dictionary).get("pool", []):
+			var pid: String = str((entry as Dictionary).get("id", ""))
+			if DataRegistry.get_item(pid) == null:
+				pool_bad.append(pid)
+	_check("rod fish pools resolve", pool_bad.is_empty(), str(pool_bad))
+
+	# ② 实例化主场景
+	_main = Main3D.new()
+	add_child(_main)
+	for i in 10:
+		await get_tree().process_frame
+	_player = _main.player
+	if _player == null:
+		_check("Main3D player exists", false)
+		return
+
+	# ③ 保暖：皮甲 4 件 = 4 点；暖茶 +6 点
+	for slot in ["head", "body_top", "body_bottom", "shoes"]:
+		_player.equipment[slot] = {"id": "item.%s_leather" % slot_name(slot), "warmth": 1, "durability": 100}
+	# 部件 warmth 按内容体系皮甲总 4（1/1/1/1 分配）
+	_player.equipment["head"]["warmth"] = 1
+	_player.equipment["body_top"]["warmth"] = 1
+	_player.equipment["body_bottom"]["warmth"] = 1
+	_player.equipment["shoes"]["warmth"] = 1
+	_check("armor warmth sums to 4", is_equal_approx(_player.get_warmth_bonus(), 4.0), "%.0f" % _player.get_warmth_bonus())
+	_player.consume_food(DataRegistry.get_item("item.warm_tea"))
+	_check("warm tea adds 6 warmth", is_equal_approx(_player.get_warmth_bonus(), 10.0), "%.0f" % _player.get_warmth_bonus())
+	# 保暖抵消寒冷：环境 -5 + 10 = +5 → 不掉血
+	_player.hp = 100.0
+	_player.environment_temperature = -5.0
+	_player._apply_temperature_damage(1.0)
+	_check("warmth blocks cold damage", is_equal_approx(_player.hp, 100.0), "hp=%.1f" % _player.hp)
+	# 暖茶过期后只剩 4 点 → -1°C 仍掉血，但速率减半需 _warm_tea_timer 生效；这里只验证掉血恢复
+	_player._warm_tea_timer = 0.0
+	_player._warm_tea_bonus = 0.0
+	_player._apply_temperature_damage(1.0)
+	_check("cold damages without warm tea cover", _player.hp < 100.0, "hp=%.1f" % _player.hp)
+	_player.environment_temperature = 20.0
+	_player.hp = 100.0
+
+	# ④ 钓鱼：木钓竿 → 甩竿 → 咬钩 → 起竿
+	_player.inv.hotbar[0] = {"id": "tool.rod.wood", "quantity": 1, "durability": 80}
+	_player.inv.hotbar_index = 0
+	var water: Vector3 = _find_water(_player.global_position)
+	if water == Vector3.ZERO:
+		print("SKIP  no water found for fishing test")
+	else:
+		var started: bool = _player.try_fishing_click(water)
+		_check("cast fishing rod at water", started and _player._fishing_state == Player3D.FISHING_WAIT, str(_player._fishing_state))
+		_player._fishing_timer = 0.0
+		_player._update_fishing(0.016)
+		_check("fish bites into hook window", _player._fishing_state == Player3D.FISHING_HOOKED, str(_player._fishing_state))
+		_player.try_fishing_click(water)
+		_check("reel in catches fish", _player.get_item_count("item.fish_small") >= 1 and _player._fishing_state == Player3D.FISHING_IDLE,
+			"fish=%d state=%d" % [_player.get_item_count("item.fish_small"), _player._fishing_state])
+		var rod_slot: Dictionary = _player.get_hotbar_selected_item()
+		_check("fishing consumes rod durability", int(rod_slot.get("durability", 80)) == 79, str(rod_slot.get("durability", 80)))
+	# 陆地点击不消费（交给移动）
+	var land: Vector3 = _find_land(_player.global_position)
+	var land_ok: bool = _player.try_fishing_click(land)
+	_check("land click not consumed by fishing", not land_ok and _player._fishing_state == Player3D.FISHING_IDLE, "%s h=%.1f" % [str(land_ok), _main.terrain_world.get_height(land.x, land.z)])
+
+
+func _find_land(center: Vector3) -> Vector3:
+	for i in 800:
+		var p: Vector3 = center + Vector3(randf_range(-90, 90), 0, randf_range(-90, 90))
+		if not _main.terrain_world.is_inside_bounds(p.x, p.z):
+			continue
+		var h: float = _main.terrain_world.get_height(p.x, p.z)
+		if h > TerrainWorld.SEA_LEVEL + 1.0:
+			p.y = h
+			return p
+	return center
+
+
+func slot_name(slot: String) -> String:
+	## 装备槽 → 防具物品 ID 片段
+	match slot:
+		"head":
+			return "helmet"
+		"body_top":
+			return "chest"
+		"body_bottom":
+			return "legs"
+		"shoes":
+			return "boots"
+	return slot

@@ -1,0 +1,12 @@
+{
+  "id": "item.raw_meat",
+  "name": "生肉",
+  "type": "food",
+  "category": "food",
+  "description": "狩猎获得的生肉，可充饥但生食有风险（烹饪系统待接入）。",
+  "rarity": 0,
+  "max_stack": 99,
+  "sell_value": 2,
+  "weight": 0.2,
+  "food": {"hunger": 12, "thirst": 0, "hp": 0}
+}

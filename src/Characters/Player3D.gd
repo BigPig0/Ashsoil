@@ -59,6 +59,19 @@ var _nav_agent: NavigationAgent3D = null
 var terrain_ref: TerrainWorld = null
 var environment_temperature: float = 20.0	## 环境温度（Main3D 每帧注入，§2.5 效果）
 
+## 钓鱼（内容体系 §4.3）：选中钓竿点击水面 → 等待咬钩 → 0.8s 窗口内点击起竿
+const FISHING_IDLE: int = 0
+const FISHING_WAIT: int = 1
+const FISHING_HOOKED: int = 2
+var _fishing_state: int = FISHING_IDLE
+var _fishing_timer: float = 0.0
+var _fishing_hook_window: float = 0.8
+var _fishing_tool: Dictionary = {}
+
+## 暖茶保暖增益（内容体系 §8.1：保温 5min，寒冷消耗 -50%）
+var _warm_tea_timer: float = 0.0
+var _warm_tea_bonus: float = 0.0
+
 ## 完整背包（Phase 5 后期：从 2D Character.gd 物品语义移植的纯数据层，100 格 + 快捷栏）
 var inv: InventoryData = InventoryData.new()
 
@@ -414,6 +427,9 @@ func set_night(night: bool) -> void:
 
 func move_to(world_pos: Vector3) -> void:
 	## 设置移动目标（鼠标点击地面驱动）；y 取地面查询由 Main3D 命中点提供
+	if _fishing_state != FISHING_IDLE:
+		_fishing_state = FISHING_IDLE
+		notify_toast.emit("收竿（移动打断钓鱼）")
 	_move_target = Vector3(world_pos.x, world_pos.y, world_pos.z)
 	_has_move_target = true
 
@@ -488,6 +504,8 @@ func _physics_process(delta: float) -> void:
 	_speed_buff_timer = maxf(_speed_buff_timer - delta, 0.0)
 	_update_armor_set_timers(delta)
 	_update_status(delta)
+	_update_fishing(delta)
+	_update_warmth_buff(delta)
 	_apply_temperature_damage(delta)
 	# 程序化动画（§2.19 V4.0）
 	if _model != null:
@@ -495,8 +513,14 @@ func _physics_process(delta: float) -> void:
 
 
 func _apply_temperature_damage(delta: float) -> void:
-	## 环境温度（§2.5 移植）：严寒(<0°C)/酷热(>40°C) 缓慢掉血（护甲不减，最低保留 1）
-	if environment_temperature < 0.0 or environment_temperature > 40.0:
+	## 环境温度（§2.5 移植）：保暖值抵消寒冷（1 点 = 1°C）；严寒(<0°C)/酷热(>40°C) 缓慢掉血
+	## 暖茶增益期间寒冷掉血减半（内容体系 §8.1）
+	var effective_temp: float = environment_temperature + get_warmth_bonus()
+	if effective_temp < 0.0:
+		var rate: float = 0.6 * (0.5 if _warm_tea_timer > 0.0 else 1.0)
+		hp = maxf(1.0, hp - delta * rate)
+		hp_changed.emit(hp, max_hp)
+	elif effective_temp > 40.0:
 		hp = maxf(1.0, hp - delta * 0.6)
 		hp_changed.emit(hp, max_hp)
 
@@ -504,6 +528,9 @@ func _apply_temperature_damage(delta: float) -> void:
 func take_damage(amount: float, source: Node = null) -> void:
 	## 受击（CombatSystem.deal_damage → entity_damaged MOD 钩子后调用）；护盾减半 + 护甲减伤（≥1）
 	## 内容体系 §6.1：受击随机防具部位耐久 -1，归零该件护甲失效（保留可修复）
+	if _fishing_state != FISHING_IDLE:
+		_fishing_state = FISHING_IDLE
+		notify_toast.emit("受击，钓鱼中断")
 	var final_amount: float = amount * (0.5 if _shield_timer > 0.0 else 1.0)
 	# 铁甲套装「铁壁」：受击后 1s 内的下一次伤害 -20%（触发本次不享受，连续受击刷新窗口）
 	if _guard_timer > 0.0 and has_armor_set_effect("guard"):
@@ -613,9 +640,16 @@ func _attack_context(target: Node3D) -> Dictionary:
 	## 攻击上下文：从选中工具取 attack_types 条目（V4.0 移植 §2.7 工具系统）
 	var tool: Dictionary = get_selected_tool()
 	if tool.is_empty():
-		# 空手：只能攻击（attack）
+		# 空手：可采草/灌木（harvest），无法砍树/挖矿
 		if target is WorldProp:
-			return {"ok": false, "reason": "空手无法采集，请装备工具（B 背包查看）", "cooldown": ATTACK_COOLDOWN}
+			var can_harvest: bool = false
+			for interaction in (target as WorldProp).object_data.get("interactions", []):
+				if interaction is Dictionary and str((interaction as Dictionary).get("attack_type", "")) == "harvest":
+					can_harvest = true
+					break
+			if not can_harvest:
+				return {"ok": false, "reason": "空手无法采集，请装备工具（B 背包查看）", "cooldown": ATTACK_COOLDOWN}
+			return {"ok": true, "attack_types": [{"attack_type": "harvest"}], "damage": 2.0, "cooldown": ATTACK_COOLDOWN, "method": "melee"}
 		return {"ok": true, "attack_types": [{"attack_type": "attack"}], "damage": FIST_DAMAGE, "cooldown": ATTACK_COOLDOWN, "method": "melee"}
 	var entries: Array = tool.get("attack_types", [])
 	# 目标是生物 → 用 attack 条目；目标是物件 → 物件侧按 attack_types 匹配（此处只取方法与冷却）
@@ -659,6 +693,88 @@ func _fire_player_arrow(target: Node3D, ctx: Dictionary) -> void:
 	# 出生位置必须在 add_child 之前设置——Projectile3D._ready 依据该位置计算瞄准方向
 	arrow.global_position = global_position + Vector3(0, 1.3, 0)
 	get_parent().add_child(arrow)
+
+
+# ---------- 钓鱼（内容体系 §4.3） ----------
+
+func try_fishing_click(world_pos: Vector3) -> bool:
+	## 左键点击水面：选中钓竿时接管点击（返回 true 表示已消费）
+	## 状态机：IDLE→WAIT（甩竿）→HOOKED（咬钩 0.8s）→IDLE（成功/脱钩）
+	var slot: Dictionary = get_hotbar_selected_item()
+	var item_id: String = str(slot.get("id", ""))
+	if not item_id.begins_with("tool."):
+		return false
+	var tool_v = DataRegistry.get_data("tools", item_id)
+	if not (tool_v is Dictionary) or not (tool_v as Dictionary).has("fishing"):
+		return false
+	var fishing: Dictionary = (tool_v as Dictionary).get("fishing")
+	# 等待/咬钩阶段的点击 = 收竿/起竿（不要求仍在水面）
+	if _fishing_state == FISHING_WAIT:
+		_fishing_state = FISHING_IDLE
+		notify_toast.emit("收竿")
+		return true
+	if _fishing_state == FISHING_HOOKED:
+		_catch_fish(fishing)
+		return true
+	if terrain_ref == null or terrain_ref.get_height(world_pos.x, world_pos.z) >= TerrainWorld.SEA_LEVEL - 0.1:
+		return false	# 陆地：不消费点击，交给移动
+	_fishing_tool = tool_v
+	_fishing_state = FISHING_WAIT
+	_fishing_timer = randf_range(float(fishing.get("bite_min", 8.0)), float(fishing.get("bite_max", 16.0)))
+	_fishing_hook_window = float(fishing.get("hook_window", 0.8))
+	notify_toast.emit("甩竿，等待鱼儿咬钩…")
+	return true
+
+
+func _update_fishing(delta: float) -> void:
+	if _fishing_state == FISHING_WAIT:
+		_fishing_timer -= delta
+		if _fishing_timer <= 0.0:
+			_fishing_state = FISHING_HOOKED
+			_fishing_timer = _fishing_hook_window
+			notify_toast.emit("！咬钩了（%.1f 秒内点击起竿）" % _fishing_hook_window)
+	elif _fishing_state == FISHING_HOOKED:
+		_fishing_timer -= delta
+		if _fishing_timer <= 0.0:
+			_fishing_state = FISHING_IDLE
+			notify_toast.emit("鱼跑了…")
+
+
+func _catch_fish(fishing: Dictionary) -> void:
+	## 按 pool 权重抽鱼；成功扣 1 点钓竿耐久
+	var pool: Array = fishing.get("pool", [])
+	var total: float = 0.0
+	for entry in pool:
+		if entry is Dictionary:
+			total += float((entry as Dictionary).get("weight", 1.0))
+	var picked: String = ""
+	var roll: float = randf() * total
+	for entry in pool:
+		if not (entry is Dictionary):
+			continue
+		roll -= float((entry as Dictionary).get("weight", 1.0))
+		if roll <= 0.0:
+			picked = str((entry as Dictionary).get("id", ""))
+			break
+	if picked.is_empty() and not pool.is_empty() and pool[0] is Dictionary:
+		picked = str((pool[0] as Dictionary).get("id", ""))
+	if not picked.is_empty():
+		add_item(picked, 1)
+		var item_v = DataRegistry.get_item(picked)
+		var item_name: String = str((item_v as Dictionary).get("name", picked)) if item_v is Dictionary else picked
+		notify_toast.emit("钓到了 %s！" % item_name)
+		_consume_durability()
+	_fishing_state = FISHING_IDLE
+
+
+func _update_warmth_buff(delta: float) -> void:
+	## 暖茶保温倒计时
+	if _warm_tea_timer <= 0.0:
+		return
+	_warm_tea_timer = maxf(0.0, _warm_tea_timer - delta)
+	if _warm_tea_timer <= 0.0:
+		_warm_tea_bonus = 0.0
+		notify_toast.emit("暖茶效果结束")
 
 
 func _consume_durability() -> void:
@@ -945,6 +1061,8 @@ func get_warmth_bonus() -> float:
 		if item.has("durability") and int(item.get("durability", 0)) <= 0:
 			continue
 		total += float(item.get("warmth", 0))
+	if _warm_tea_timer > 0.0:
+		total += _warm_tea_bonus
 	return total + get_accessory_bonus("warmth")
 
 
@@ -1104,14 +1222,31 @@ func _update_status(delta: float) -> void:
 
 
 func consume_food(item: Dictionary) -> void:
-	## 食用：饱食 +30 / 饥渴 +15 / 回血 5
-	hunger = minf(100.0, hunger + 30.0)
-	thirst = minf(100.0, thirst + 15.0)
-	hp = minf(max_hp, hp + 5.0)
+	## 使用食物/消耗品：效果读 item.food（内容体系 §8.1），缺失时回退旧默认 +30/+15/+5
+	var food_v = item.get("food", null)
+	var food: Dictionary = food_v if food_v is Dictionary else {}
+	var hunger_gain: float = float(food.get("hunger", 30.0))
+	var thirst_gain: float = float(food.get("thirst", 15.0))
+	var hp_gain: float = float(food.get("hp", 5.0))
+	var warmth_gain: float = float(item.get("warmth_bonus", 0.0))
+	if warmth_gain > 0.0:
+		_warm_tea_bonus = warmth_gain
+		_warm_tea_timer = float(item.get("warmth_duration", 300.0))
+	hunger = minf(100.0, hunger + hunger_gain)
+	thirst = minf(100.0, thirst + thirst_gain)
+	hp = minf(max_hp, hp + hp_gain)
 	hp_changed.emit(hp, max_hp)
 	status_changed.emit()
 	var food_name: String = str(item.get("name", "食物"))
-	notify_toast.emit("食用了 %s（饱食+30 饥渴+15）" % food_name)
+	var verb: String = "使用" if str(item.get("type", "")) == "consumable" else "食用"
+	var parts: Array[String] = []
+	if not is_zero_approx(hunger_gain):
+		parts.append("饱食+%d" % int(hunger_gain))
+	if not is_zero_approx(thirst_gain):
+		parts.append("饥渴+%d" % int(thirst_gain))
+	if not is_zero_approx(hp_gain):
+		parts.append("生命+%d" % int(hp_gain))
+	notify_toast.emit("%s了 %s（%s）" % [verb, food_name, " ".join(parts)])
 
 
 func can_jump() -> bool:

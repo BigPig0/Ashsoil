@@ -1,16 +1,18 @@
-﻿{
+{
   "id": "object.mushroom",
-  "name": "铇戣弴",
+  "name": "蘑菇",
   "layer": 2,
   "hp": 1,
   "hitbox": [32, 32],
   "blocks_movement": false,
+  "color": [0.75, 0.62, 0.42],
+  "respawn_days": 4,
   "interactions": [
     {
       "attack_type": "harvest",
       "drops": [
-        {"id": "item.fiber", "count": 1, "chance": 1.0},
-        {"id": "item.fruit", "count": 1, "chance": 0.7}
+        {"id": "item.mushroom", "count": 1, "chance": 1.0},
+        {"id": "item.mushroom", "count": 1, "chance": 0.4}
       ],
       "consume": true
     }

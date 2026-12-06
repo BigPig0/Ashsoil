@@ -70,7 +70,7 @@ func _run_checks() -> void:
 	_main.add_child(wb)
 	wb.global_position = player.global_position + Vector3(2, 0, 0)
 	player.add_item("item.wood", 5)
-	player.add_item("item.stone", 5)
+	player.add_item("item.feather", 5)
 	var arrow_before: int = player.get_item_count("item.arrow")
 	_main.crafting_ui.open()
 	_main.crafting_ui._on_craft_pressed(DataRegistry.get_data("recipes", "recipe.arrow"))

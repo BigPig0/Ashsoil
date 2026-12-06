@@ -1,0 +1,11 @@
+{
+  "id": "item.bone",
+  "name": "骨头",
+  "type": "material",
+  "category": "material",
+  "description": "狩猎获得的骨头，可用于制作工具与装饰。",
+  "rarity": 0,
+  "max_stack": 99,
+  "sell_value": 2,
+  "weight": 0.2
+}

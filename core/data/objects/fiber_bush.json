@@ -1,0 +1,20 @@
+{
+  "id": "object.fiber_bush",
+  "name": "纤维丛",
+  "layer": 2,
+  "hp": 1,
+  "hitbox": [32, 32],
+  "blocks_movement": false,
+  "color": [0.45, 0.62, 0.3],
+  "respawn_days": 2,
+  "interactions": [
+    {
+      "attack_type": "harvest",
+      "drops": [
+        {"id": "item.fiber", "count": 1, "chance": 1.0},
+        {"id": "item.fiber", "count": 1, "chance": 0.6}
+      ],
+      "consume": true
+    }
+  ]
+}

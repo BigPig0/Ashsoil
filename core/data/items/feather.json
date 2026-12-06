@@ -1,0 +1,11 @@
+{
+  "id": "item.feather",
+  "name": "羽毛",
+  "type": "material",
+  "category": "material",
+  "description": "鸟类掉落的羽毛，轻便的制箭材料。",
+  "rarity": 0,
+  "max_stack": 99,
+  "sell_value": 2,
+  "weight": 0.05
+}

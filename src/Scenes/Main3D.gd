@@ -79,6 +79,10 @@ var _nav_rebake_timer: float = 0.0
 var _world_live_save_debounce: float = 0.0		## 世界态自动保存去抖（地形改动后触发）
 var _autosave_timer: float = 60.0				## 定期自动保存（世界态 + 当前角色态）
 var _explore_timer: float = 0.5					## 战争迷雾探索揭示节流（秒）
+var _herb_respawn_queue: Array = []				## 可再生采集物重生队列 [{prop, day}]
+var _cooking_recipe: Dictionary = {}				## 篝火烹饪中的配方（空=空闲）
+var _cooking_campfire: CampfireProp = null		## 烹饪所依赖的篝火
+var _cooking_timer: float = 0.0					## 烹饪剩余秒数
 
 const HINT_NORMAL: String = "WASD 移动 / 空格跳跃 / 左键交互 / B 背包 / C 制造 / J 天赋 / G 角色 / N 建造 / Tab 调试 / Esc 暂停存读"
 const HINT_BUILD: String = "建造模式：左键放置所选条目（Esc 取消）"
@@ -436,23 +440,29 @@ func _sync_cam_labels() -> void:
 
 func _get_nearby_station_types() -> Array:
 	## 内容体系 §9.2：玩家 3.5m 内建筑解锁对应 recipe_type；无 required_building 的（随身制作）永远可用
-	var nearby_buildings: Dictionary = {}
+	## 建筑可用 recipe_unlock 一次解锁多个类型（如炉灶同时支持单食材篝火配方与多食材炉灶配方）
+	var nearby_ids: Dictionary = {}
+	var unlocked: Dictionary = {}
 	for node in get_tree().get_nodes_in_group("buildings3d"):
 		if not (node is Node3D):
 			continue
 		if (node as Node3D).global_position.distance_to(player.global_position) > 3.5:
 			continue
 		if node is BuildingProp:
-			nearby_buildings[str((node as BuildingProp).building_data.get("id", ""))] = true
+			var bdata: Dictionary = (node as BuildingProp).building_data
+			nearby_ids[str(bdata.get("id", ""))] = true
+			for rt_id in bdata.get("recipe_unlock", []):
+				unlocked[str(rt_id)] = true
 		elif node is CampfireProp:
-			nearby_buildings["building.campfire"] = true
+			nearby_ids["building.campfire"] = true
 	var types: Array = []
 	for rt in DataRegistry.get_all("recipe_types"):
 		if not (rt is Dictionary):
 			continue
+		var rt_id: String = str((rt as Dictionary).get("id", ""))
 		var required: String = str((rt as Dictionary).get("required_building", ""))
-		if required == "" or nearby_buildings.has(required):
-			types.append(str((rt as Dictionary).get("id", "")))
+		if required == "" or nearby_ids.has(required) or unlocked.has(rt_id):
+			types.append(rt_id)
 	if types.is_empty():
 		types.append("recipe_type.basic")
 	return types
@@ -771,6 +781,7 @@ func _scatter_gather_props(spawn: Vector3) -> void:
 		else:
 			placed_rocks += 1
 	_scatter_ores(spawn, cfg)
+	_scatter_plants(spawn, cfg)
 
 
 func _scatter_ores(spawn: Vector3, cfg: Dictionary) -> void:
@@ -818,12 +829,62 @@ func _scatter_ores(spawn: Vector3, cfg: Dictionary) -> void:
 			placed += 1
 
 
+func _scatter_plants(spawn: Vector3, cfg: Dictionary) -> void:
+	## 可采集植物（纤维丛/浆果/蘑菇/草药）：worldgen.scatter.default.plants
+	## 采空后由 _herb_respawn_queue 按 respawn_days 重生（内容体系 §10.2）
+	var plants_v = cfg.get("plants", [])
+	var plants: Array = plants_v if plants_v is Array else []
+	var spawn_h: float = terrain_world.get_height(spawn.x, spawn.z)
+	for spec in plants:
+		if not (spec is Dictionary):
+			continue
+		var data_v = DataRegistry.get_data("objects", str((spec as Dictionary).get("id", "")))
+		if not (data_v is Dictionary) or (data_v as Dictionary).is_empty():
+			continue
+		var data: Dictionary = data_v
+		var target: int = int((spec as Dictionary).get("count", 0))
+		var min_dist: float = float((spec as Dictionary).get("min_dist", 8.0))
+		var max_dist: float = float((spec as Dictionary).get("max_dist", 50.0))
+		var min_height: float = spawn_h + float((spec as Dictionary).get("min_height", -100.0))
+		var placed: int = 0
+		var attempts: int = 0
+		var max_attempts: int = target * 60
+		while placed < target and attempts < max_attempts:
+			attempts += 1
+			var relaxed: bool = attempts > int(float(max_attempts) * 0.6)
+			var angle: float = randf() * TAU
+			var dist: float = randf_range(min_dist, max_dist)
+			var pos: Vector3 = spawn + Vector3(cos(angle) * dist, 0, sin(angle) * dist)
+			if not terrain_world.is_inside_bounds(pos.x, pos.z):
+				continue
+			var h: float = terrain_world.get_height(pos.x, pos.z)
+			if h < TerrainWorld.SEA_LEVEL + 0.4:
+				continue
+			if not relaxed and h < min_height:
+				continue
+			pos.y = h
+			var prop: WorldProp = WorldProp.new()
+			prop.setup_object(data, WorldProp.Kind.HERB)
+			prop.prop_destroyed.connect(_on_prop_destroyed)
+			add_child(prop)
+			prop.global_position = pos
+			placed += 1
+
+
 func _on_prop_destroyed(prop: WorldProp) -> void:
-	## 采集物破坏：掉落入包 + transform_to 变树桩
+	## 采集物破坏：掉落入包；HERB 采空后按 respawn_days 重生，树/石 transform_to 变树桩
 	if prop.kind == WorldProp.Kind.CROP:
 		return	# 作物走收获流程
 	_world_live_save_debounce = 3.0
 	_apply_drops_to_player(prop.get_drops())
+	if prop.kind == WorldProp.Kind.HERB:
+		var respawn_days: int = int(prop.object_data.get("respawn_days", 0))
+		if respawn_days > 0 and time_system != null:
+			prop.set_harvested()
+			_herb_respawn_queue.append({"prop": prop, "day": time_system.get_day() + respawn_days})
+			return
+		prop.queue_free()
+		return
 	var transform_to: String = str(prop.object_data.get("transform_to", ""))
 	var pos: Vector3 = prop.global_position
 	if transform_to != "":
@@ -855,6 +916,84 @@ func _apply_drops_to_player(drops: Array) -> void:
 		var item_data = DataRegistry.get_item(drop_id)
 		var item_name: String = str((item_data as Dictionary).get("name", drop_id)) if item_data is Dictionary else drop_id
 		_show_toast("获得 %s ×%d" % [item_name, gain])
+
+
+func _update_herb_respawns() -> void:
+	## 可再生采集物：达到重生日恢复视觉与交互
+	if _herb_respawn_queue.is_empty() or time_system == null:
+		return
+	var today: int = time_system.get_day()
+	for i in range(_herb_respawn_queue.size() - 1, -1, -1):
+		var entry: Dictionary = _herb_respawn_queue[i]
+		if today < int(entry.get("day", 0)):
+			continue
+		var prop = entry.get("prop")
+		if is_instance_valid(prop):
+			(prop as WorldProp).respawn()
+		_herb_respawn_queue.remove_at(i)
+
+
+# ---------- 篝火烹饪（内容体系 §8.2） ----------
+
+func _try_start_campfire_cook(fire: CampfireProp) -> bool:
+	## 选中单食材 → 匹配 campfire 配方 → 扣料并开始烹饪
+	if not _cooking_recipe.is_empty():
+		return false
+	var selected: Dictionary = player.get_hotbar_selected_item()
+	var item_id: String = str(selected.get("id", ""))
+	if item_id.is_empty():
+		return false
+	for recipe in DataRegistry.get_all("recipes"):
+		if not (recipe is Dictionary) or str((recipe as Dictionary).get("recipe_type", "")) != "recipe_type.campfire":
+			continue
+		var materials: Array = (recipe as Dictionary).get("materials", [])
+		if materials.size() != 1:
+			continue
+		var material: Dictionary = materials[0]
+		if str(material.get("id", "")) != item_id:
+			continue
+		var need: int = int(material.get("count", 1))
+		if player.inv.count_item(item_id) < need:
+			return false
+		player.consume_item(item_id, need)
+		_cooking_recipe = recipe
+		_cooking_campfire = fire
+		_cooking_timer = float((recipe as Dictionary).get("craft_time", 4.0))
+		_show_toast("开始烹饪 %s（%.0f 秒，离开篝火会打断）" % [str((recipe as Dictionary).get("name", "食物")), _cooking_timer])
+		return true
+	return false
+
+
+func _update_campfire_cooking(delta: float) -> void:
+	## 烹饪计时；离开篝火 3.5m 或篝火消失则打断返还
+	if _cooking_recipe.is_empty():
+		return
+	if _cooking_campfire == null or not is_instance_valid(_cooking_campfire) \
+			or _cooking_campfire.global_position.distance_to(player.global_position) > 3.5:
+		_refund_cooking()
+		return
+	_cooking_timer -= delta
+	if _cooking_timer > 0.0:
+		return
+	var result: Dictionary = _cooking_recipe.get("result", {})
+	player.add_item(str(result.get("id", "")), int(result.get("count", 1)))
+	_show_toast("烹饪完成：%s ×%d" % [str(_cooking_recipe.get("name", "食物")), int(result.get("count", 1))])
+	AudioManager.play_sfx("levelup")
+	_cooking_recipe = {}
+	_cooking_campfire = null
+	_cooking_timer = 0.0
+
+
+func _refund_cooking() -> void:
+	## 打断返还已扣材料
+	if _cooking_recipe.is_empty():
+		return
+	for material in _cooking_recipe.get("materials", []):
+		player.add_item(str(material.get("id", "")), int(material.get("count", 1)))
+	_show_toast("离开篝火，烹饪中断，材料已返还")
+	_cooking_recipe = {}
+	_cooking_campfire = null
+	_cooking_timer = 0.0
 
 
 # ---------- 建造与耕作（Phase 5） ----------
@@ -1837,9 +1976,27 @@ func _unhandled_input(event: InputEvent) -> void:
 		if hit.is_empty():
 			return
 		var collider: Object = hit.get("collider")
-		# 选中食物 → 左键食用（§2.11 状态系统：饱食/饥渴恢复）
+		# 选中钓竿 + 点击水面 → 甩竿/收竿/起竿（内容体系 §4.3）；结冰水面禁止
+		var held: Dictionary = player.get_hotbar_selected_item()
+		var held_id: String = str(held.get("id", ""))
+		if held_id.begins_with("tool."):
+			var held_data = DataRegistry.get_data("tools", held_id)
+			if held_data is Dictionary and (held_data as Dictionary).has("fishing"):
+				if time_system != null and time_system.is_water_frozen():
+					_show_toast("水面结冰，无法钓鱼")
+					get_viewport().set_input_as_handled()
+					return
+				if player.try_fishing_click(hit["position"]):
+					get_viewport().set_input_as_handled()
+					return
+		# 选中可烹饪食材 + 点击篝火 → 开始烹饪（内容体系 §8.2，优先于食物生食）
+		if collider is CampfireProp and _try_start_campfire_cook(collider as CampfireProp):
+			AudioManager.play_sfx("eat")
+			get_viewport().set_input_as_handled()
+			return
+		# 选中食物/消耗品 → 左键使用（§2.11 状态系统：饱食/饥渴/回血）
 		var selected_item: Dictionary = player.get_hotbar_selected_item()
-		if str(selected_item.get("category", "")) == "food":
+		if str(selected_item.get("category", "")) in ["food", "consumable"]:
 			player.consume_food(selected_item)
 			player.consume_item(str(selected_item.get("id", "")), 1)
 			AudioManager.play_sfx("eat")
@@ -1887,6 +2044,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				player.respawn_point = building.global_position + Vector3(0, 0.2, 0)
 				_show_toast("复活点已设置（死亡后将在此复活）")
 				AudioManager.play_sfx("levelup")
+			elif str(building.building_data.get("id", "")) == "building.stove" \
+					and building.global_position.distance_to(player.global_position) <= 3.5:
+				crafting_ui.open()
 			else:
 				_show_toast(str(building.building_data.get("name", "建筑")))
 		elif collider is WorldProp:
@@ -1986,6 +2146,8 @@ func _process(delta: float) -> void:
 	for prop in get_tree().get_nodes_in_group("world_props"):
 		if prop is WorldProp and (prop as WorldProp).kind == WorldProp.Kind.CROP and (prop as WorldProp).is_planted:
 			(prop as WorldProp)._refresh_label()
+	_update_herb_respawns()
+	_update_campfire_cooking(delta)
 	_refresh_attr_panel()
 	# 走近自动拾取
 	if _pending_pickup != null:

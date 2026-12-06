@@ -1,0 +1,10 @@
+{
+  "id": "recipe.cooked_meat",
+  "name": "熟肉",
+  "result": {"id": "item.cooked_meat", "count": 1},
+  "materials": [
+    {"id": "item.raw_meat", "count": 1}
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.campfire"
+}
