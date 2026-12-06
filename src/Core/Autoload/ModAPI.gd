@@ -139,7 +139,7 @@ func get_time() -> Dictionary:
 # ============================================================
 func register_skill_origin(mod_id: String, origin_id: String, script: Script, is_passive: bool = false) -> bool:
 	## MOD 注册自定义 origin 执行器脚本（主动或被动）
-	## script 须继承 ActiveSkill（主动）或 PassiveTalent（被动）
+	## script 须继承 SkillBase（主动）或 PassiveTalent（被动）
 	return SkillOriginRegistry.register_skill_origin(mod_id, origin_id, script, is_passive)
 
 # ============================================================

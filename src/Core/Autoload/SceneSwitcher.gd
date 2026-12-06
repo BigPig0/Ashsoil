@@ -3,7 +3,7 @@ extends Node
 ## 简化场景切换的 Autoload，统一入口
 ##
 ## 用法:
-##   SceneSwitcher.change_scene_to_file("res://Scenes/Main.tscn")
+##   SceneSwitcher.change_scene_to_file("res://Scenes/Main3D.tscn")
 ##   SceneSwitcher.change_scene_to_packed(packed_scene)
 
 # ============================================================
