@@ -812,10 +812,23 @@ func _on_prop_destroyed(prop: WorldProp) -> void:
 
 
 func _apply_drops_to_player(drops: Array) -> void:
+	## 掉落：幸运硬币提升概率；丰收徽章按概率让每条掉落额外判定一次（额外 +1 产出）
+	var drop_mult: float = 1.0 + player.get_accessory_bonus("drop_rate")
+	var extra_roll: bool = randf() < player.get_accessory_bonus("harvest_bonus")
+	var rolls: int = 2 if extra_roll else 1
 	for drop in drops:
-		if randf() <= float(drop.get("chance", 1.0)):
-			player.add_item(str(drop.get("id", "")), int(drop.get("count", 1)))
-			_show_toast("获得 %s ×%d" % [str(DataRegistry.get_item(str(drop.get("id", ""))).get("name", drop.get("id"))), int(drop.get("count", 1))])
+		var gain: int = 0
+		var chance: float = clampf(float(drop.get("chance", 1.0)) * drop_mult, 0.0, 1.0)
+		for i in rolls:
+			if randf() <= chance:
+				gain += int(drop.get("count", 1))
+		if gain <= 0:
+			continue
+		var drop_id: String = str(drop.get("id", ""))
+		player.add_item(drop_id, gain)
+		var item_data = DataRegistry.get_item(drop_id)
+		var item_name: String = str((item_data as Dictionary).get("name", drop_id)) if item_data is Dictionary else drop_id
+		_show_toast("获得 %s ×%d" % [item_name, gain])
 
 
 # ---------- 建造与耕作（Phase 5） ----------
@@ -1834,7 +1847,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif collider is ItemPickup:
 			# 拾取掉落物：近处直接拾，远处走过去自动拾取
 			var pickup: ItemPickup = collider
-			if pickup.global_position.distance_to(player.global_position) <= 3.0:
+			if pickup.global_position.distance_to(player.global_position) <= player.get_pickup_radius() + 1.0:
 				_pickup_item(pickup)
 			else:
 				player.move_to(pickup.global_position)
@@ -1952,7 +1965,7 @@ func _process(delta: float) -> void:
 	if _pending_pickup != null:
 		if not is_instance_valid(_pending_pickup):
 			_pending_pickup = null
-		elif _pending_pickup.global_position.distance_to(player.global_position) <= 2.0:
+		elif _pending_pickup.global_position.distance_to(player.global_position) <= player.get_pickup_radius():
 			_pickup_item(_pending_pickup)
 	# NavMesh 重建去抖（地形编辑后）
 	if _nav_rebake_timer > 0.0:

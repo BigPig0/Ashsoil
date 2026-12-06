@@ -336,11 +336,20 @@ func _refresh_armor_set() -> void:
 func _apply_set_buff_visuals() -> void:
 	if _set_vision_light == null:
 		return
-	var has_vision: bool = has_armor_set_effect("night_vision")
-	if has_vision:
-		_set_vision_light.omni_range = float(_active_set_buff.get("radius", 6.0))
-		_set_vision_light.light_energy = float(_active_set_buff.get("energy", 0.35))
-	_set_vision_light.visible = has_vision and is_night
+	## 夜视来源：深渊套装 + 夜视护目镜（可叠加；无套装时基础微光 4m）
+	var acc_vision: float = get_accessory_bonus("night_vision")
+	var set_vision: float = 0.0
+	if has_armor_set_effect("night_vision"):
+		set_vision = float(_active_set_buff.get("radius", 6.0))
+	var total_range: float = 0.0
+	if set_vision > 0.0:
+		total_range = set_vision + acc_vision
+	elif acc_vision > 0.0:
+		total_range = 4.0 + acc_vision
+	if total_range > 0.0:
+		_set_vision_light.omni_range = total_range
+		_set_vision_light.light_energy = float(_active_set_buff.get("energy", 0.35)) if set_vision > 0.0 else 0.22
+	_set_vision_light.visible = total_range > 0.0 and is_night
 
 
 func _update_armor_set_timers(delta: float) -> void:
@@ -374,11 +383,16 @@ func get_armor_set_buff() -> Dictionary:
 
 
 func get_move_speed_multiplier() -> float:
-	## 移动倍率：现有异能加速 ×1.5 + 皮甲套装疾跑 +15%
+	## 移动倍率：现有异能加速 ×1.5 + 皮甲套装疾跑 + 配饰移速（迅捷之靴）
 	var multiplier: float = 1.5 if _speed_buff_timer > 0.0 else 1.0
 	if _sprint_timer > 0.0:
 		multiplier *= 1.0 + float(_active_set_buff.get("move_bonus", 0.15))
-	return multiplier
+	return multiplier * (1.0 + get_accessory_bonus("move_speed"))
+
+
+func get_pickup_radius() -> float:
+	## 拾取范围：基础 2m + 配饰「磁力手套」（内容体系 §7.3）
+	return 2.0 + get_accessory_bonus("pickup_radius")
 
 
 func get_attack_cooldown_multiplier() -> float:
@@ -496,6 +510,10 @@ func take_damage(amount: float, source: Node = null) -> void:
 		final_amount *= 1.0 - clampf(float(_active_set_buff.get("damage_reduction", 0.2)), 0.0, 0.9)
 	final_amount = maxf(1.0, final_amount - player_armor)
 	hp = maxf(0.0, hp - final_amount)
+	# 配饰「荆棘指环」：近战受击反弹伤害（按受击前原始伤害 × 反伤比例）
+	var thorn_ratio: float = get_accessory_bonus("thorns")
+	if thorn_ratio > 0.0 and source is NPC3D and is_instance_valid(source):
+		(source as NPC3D).take_damage(amount * thorn_ratio, self)
 	if amount > 0.0:
 		_damage_armor_durability()
 		if has_armor_set_effect("guard"):
@@ -574,6 +592,13 @@ func _handle_attack_move(delta: float) -> bool:
 					combat_system.deal_damage(self, _attack_target, int(ctx.get("damage", FIST_DAMAGE)))
 				else:
 					_attack_target.take_damage(ctx.get("damage", FIST_DAMAGE), self)
+				# 配饰「力量护腕」：额外击退（基于 NPC 基础击退 3.5 × 加成）
+				var kb_mult: float = get_accessory_bonus("knockback")
+				if kb_mult > 0.0 and is_instance_valid(_attack_target):
+					var push_dir: Vector3 = _attack_target.global_position - global_position
+					push_dir.y = 0.0
+					if push_dir.length() > 0.001:
+						(_attack_target as NPC3D).velocity += push_dir.normalized() * 3.5 * kb_mult
 			elif _attack_target is WorldProp:
 				var err: String = (_attack_target as WorldProp).hit_by_tool(ctx.get("attack_types", []), ctx.get("damage", FIST_DAMAGE), self, int(ctx.get("tool_level", 0)))
 				if err != "":
@@ -593,13 +618,14 @@ func _attack_context(target: Node3D) -> Dictionary:
 			return {"ok": false, "reason": "空手无法采集，请装备工具（B 背包查看）", "cooldown": ATTACK_COOLDOWN}
 		return {"ok": true, "attack_types": [{"attack_type": "attack"}], "damage": FIST_DAMAGE, "cooldown": ATTACK_COOLDOWN, "method": "melee"}
 	var entries: Array = tool.get("attack_types", [])
-	var method: String = str(tool.get("attack_method", "melee"))
 	# 目标是生物 → 用 attack 条目；目标是物件 → 物件侧按 attack_types 匹配（此处只取方法与冷却）
 	var entry: Dictionary = {}
 	for e in entries:
 		if str((e as Dictionary).get("attack_type", "")) == "attack":
 			entry = e
 			break
+	# 攻击方法：工具字段优先，其次取 attack 条目的 method（弓数据只写了条目 method=arrow）
+	var method: String = str(tool.get("attack_method", entry.get("method", "melee")))
 	var damage: float = float(entry.get("damage", tool.get("damage", 5)))
 	var cooldown: float = float(entry.get("cooldown", 0.8))
 	if cooldown <= 0.0:
@@ -608,14 +634,14 @@ func _attack_context(target: Node3D) -> Dictionary:
 		# 远程武器不能采集物件（对齐 2D：采集需近战工具）
 		if method == "arrow":
 			return {"ok": false, "reason": "远程武器无法采集，请切换近战工具", "cooldown": cooldown}
-		return {"ok": true, "attack_types": entries, "damage": damage, "cooldown": cooldown, "method": method, "tool_level": int(tool.get("level", 0))}
+		return {"ok": true, "attack_types": entries, "damage": damage + get_accessory_bonus("mining_power"), "cooldown": cooldown, "method": method, "tool_level": int(tool.get("level", 0))}
 	# 生物目标
 	if method == "arrow":
-		# 弓：消耗箭矢，远程弹射
+		# 弓：消耗箭矢，远程弹射（鹰眼吊坠提升弓箭伤害）
 		if get_item_count("item.arrow") < 1:
 			return {"ok": false, "reason": "需要箭矢（item.arrow）", "cooldown": cooldown}
 		consume_item("item.arrow", 1)
-		return {"ok": true, "ranged": true, "damage": damage, "cooldown": cooldown, "method": method, "tool": tool}
+		return {"ok": true, "ranged": true, "damage": damage * (1.0 + get_accessory_bonus("arrow_damage")), "cooldown": cooldown, "method": method, "tool": tool}
 	return {"ok": true, "attack_types": entries, "damage": damage, "cooldown": cooldown, "method": method}
 
 
@@ -726,15 +752,8 @@ func get_talent_stat_bonus() -> Dictionary:
 
 
 func _recalc_talent_bonus() -> void:
-	## 重算天赋派生：生命上限（护甲由 _recalc_equipment 统一汇总）
-	var bonus: Dictionary = get_talent_stat_bonus()
-	var old_max: float = max_hp
-	max_hp = PLAYER_MAX_HP + float(int(bonus.get("max_health", 0)))
-	for attr in ["strength", "agility", "speed"]:
-		attributes[attr] = int(attributes.get(attr, 10))
-	if max_hp != old_max:
-		hp = clampf(hp, 0.0, max_hp)
-		hp_changed.emit(hp, max_hp)
+	## 重算天赋派生：生命上限（护甲由 _recalc_equipment 统一汇总，配饰生命也在此并入）
+	_refresh_max_hp()
 
 
 func get_display_attribute(attr: String) -> int:
@@ -762,8 +781,18 @@ const ARMOR_SLOT_MAP: Dictionary = {
 	"head": "head", "chest": "body_top", "legs": "body_bottom", "boots": "shoes",
 }
 
+## 配饰 5 栏（内容体系 §7.1：5 个通用配饰栏，任意配饰可放入；同名配饰只生效一次）
+const ACCESSORY_SLOTS: Array = ["accessory_1", "accessory_2", "accessory_3", "accessory_4", "accessory_5"]
+
 func _slot_for_item(item: Dictionary) -> String:
 	var item_type: String = str(item.get("type", ""))
+	# 配饰：放入第一个空配饰栏；5 栏全满时替换第 1 栏（旧配饰回背包）
+	if item_type == "accessory":
+		for slot in ACCESSORY_SLOTS:
+			var current = equipment.get(slot, null)
+			if not (current is Dictionary) or (current as Dictionary).is_empty():
+				return str(slot)
+		return str(ACCESSORY_SLOTS[0])
 	# 新版防具：type=armor + armor_slot（旧版 helmet/equipment/legs/boots 也带 armor_slot）
 	var armor_slot: String = str(item.get("armor_slot", ""))
 	if item_type == "armor" or armor_slot != "":
@@ -825,6 +854,45 @@ func _recalc_equipment() -> void:
 		equip_armor += float(item.get("armor_value", item.get("armor", 0)))
 	player_armor = float(int(bonus.get("armor", 0))) + equip_armor
 	_refresh_armor_set()
+	_refresh_max_hp()
+
+
+func _refresh_max_hp() -> void:
+	## 生命上限 = 基础 + 天赋 + 配饰（生命护符等），变化时同步当前 HP
+	var old_max: float = max_hp
+	max_hp = PLAYER_MAX_HP + float(int(get_talent_stat_bonus().get("max_health", 0))) + get_accessory_bonus("max_hp")
+	if not is_equal_approx(max_hp, old_max):
+		hp = clampf(hp, 0.0, max_hp)
+		hp_changed.emit(hp, max_hp)
+
+
+func get_accessory_bonus(key: String) -> float:
+	## 配饰加成统一查询钩子（内容体系 §7.3）：5 栏同名配饰只计一次，MOD 新配饰走同一入口
+	var total: float = 0.0
+	var seen: Dictionary = {}
+	for slot in ACCESSORY_SLOTS:
+		var item_v = equipment.get(slot, null)
+		if not (item_v is Dictionary):
+			continue
+		var item: Dictionary = item_v
+		var item_id: String = str(item.get("id", ""))
+		if item_id == "" or seen.has(item_id):
+			continue
+		seen[item_id] = true
+		var effects = item.get("accessory_effects", null)
+		if not (effects is Array):
+			var data_v = DataRegistry.get_item(item_id)
+			if data_v is Dictionary:
+				effects = (data_v as Dictionary).get("accessory_effects", [])
+		if effects is Array:
+			for effect in effects:
+				if effect is Dictionary and str((effect as Dictionary).get("key", "")) == key:
+					total += float((effect as Dictionary).get("value", 0))
+		else:
+			var single = item.get("accessory_effect", {})
+			if single is Dictionary and str((single as Dictionary).get("key", "")) == key:
+				total += float((single as Dictionary).get("value", 0))
+	return total
 
 
 func _init_item_durability(item: Dictionary) -> void:
@@ -867,7 +935,7 @@ func _damage_armor_durability() -> void:
 
 
 func get_warmth_bonus() -> float:
-	## 保暖值合计（内容体系 §6.2：接入温度系统的查询接口；MOD 可覆盖）
+	## 保暖值合计（内容体系 §6.2：防具 + 配饰暖玉佩；接入温度系统的查询接口）
 	var total: float = 0.0
 	for slot in ["head", "body_top", "body_bottom", "shoes"]:
 		var item_v = equipment.get(slot, null)
@@ -877,7 +945,7 @@ func get_warmth_bonus() -> float:
 		if item.has("durability") and int(item.get("durability", 0)) <= 0:
 			continue
 		total += float(item.get("warmth", 0))
-	return total
+	return total + get_accessory_bonus("warmth")
 
 
 func get_repair_options() -> Array:

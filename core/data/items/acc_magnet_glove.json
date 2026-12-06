@@ -1,0 +1,15 @@
+{
+  "id": "acc.magnet_glove",
+  "name": "磁力手套",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "内衬磁石的旧手套，拾取范围 +2 格",
+  "effect_text": "拾取范围 +2",
+  "sell_value": 22,
+  "weight": 0.4,
+  "accessory_effects": [
+    {"key": "pickup_radius", "value": 2.0}
+  ]
+}

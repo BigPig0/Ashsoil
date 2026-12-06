@@ -58,6 +58,8 @@ static func glyph_for(id: String, type: String, category: String) -> String:
 		return "skill"
 	if k.begins_with("building."):
 		return _building_glyph(k)
+	if type == "accessory":
+		return "accessory"
 	if "pickaxe" in k:
 		return "pickaxe"
 	if "watering" in k:
@@ -167,6 +169,8 @@ static func palette_for(id: String, type: String, glyph: String) -> Color:
 			return Color(0.56, 0.64, 0.74)
 		"helmet", "boots", "armor":
 			return Color(0.60, 0.64, 0.70)
+		"accessory":
+			return Color(0.84, 0.68, 0.38)
 		"arrow":
 			return Color(0.76, 0.70, 0.56)
 		"seed", "material":
@@ -251,6 +255,8 @@ func _draw_glyph(glyph: String, r: Rect2, base: Color) -> void:
 			_draw_boots(r, base)
 		"armor":
 			_draw_armor(r, base)
+		"accessory":
+			_draw_accessory(r, base)
 		"arrow":
 			_draw_arrow(r, base)
 		"seed":
@@ -301,6 +307,13 @@ func _draw_glyph(glyph: String, r: Rect2, base: Color) -> void:
 			_draw_building(r, base)
 		_:
 			_draw_cube(r, base)
+
+
+func _draw_accessory(r: Rect2, c: Color) -> void:
+	# 圆环戒圈 + 顶部宝石（配饰统一轮廓）
+	draw_arc(_p(r, 0.5, 0.60), r.size.x * 0.21, 0.0, TAU, 28, c, maxf(2.0, r.size.x * 0.065))
+	_poly(r, [Vector2(0.5, 0.18), Vector2(0.62, 0.32), Vector2(0.5, 0.44), Vector2(0.38, 0.32)], _shade(c, 0.25))
+	draw_circle(_p(r, 0.5, 0.30), r.size.x * 0.045, _shade(c, 0.65))
 
 
 func _draw_sword(r: Rect2, c: Color) -> void:

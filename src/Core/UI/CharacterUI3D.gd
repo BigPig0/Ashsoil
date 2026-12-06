@@ -84,6 +84,8 @@ func refresh() -> void:
 	var slot_names: Dictionary = {
 		"head": "头部", "body_top": "上装", "body_bottom": "下装",
 		"shoes": "鞋", "left_hand": "左手", "right_hand": "右手",
+		"accessory_1": "配饰1", "accessory_2": "配饰2", "accessory_3": "配饰3",
+		"accessory_4": "配饰4", "accessory_5": "配饰5",
 	}
 	var equip_lines: PackedStringArray = PackedStringArray()
 	equip_lines.append("---------- 装备 ----------")
@@ -94,13 +96,16 @@ func refresh() -> void:
 		if data_v is Dictionary:
 			learned.append(str((data_v as Dictionary).get("name", "?")))
 	equip_lines.append("已学天赋：%s" % ("、".join(learned) if learned.size() > 0 else "无"))
-	for slot in ["head", "body_top", "body_bottom", "shoes", "left_hand", "right_hand"]:
+	for slot in ["head", "body_top", "body_bottom", "shoes", "left_hand", "right_hand", "accessory_1", "accessory_2", "accessory_3", "accessory_4", "accessory_5"]:
 		var item: Dictionary = player.equipment.get(slot, {})
 		var slot_name: String = slot_names.get(slot, slot)
 		if not item.is_empty():
 			var durability_text: String = ""
 			if item.has("durability"):
 				durability_text = "（耐久 %d）" % int(item["durability"])
+			var effect_text: String = str(item.get("effect_text", ""))
+			if effect_text != "":
+				durability_text += "（%s）" % effect_text
 			equip_lines.append("%s：%s%s" % [slot_name, str(item.get("name", "?")), durability_text])
 		else:
 			equip_lines.append("%s：空" % slot_name)
@@ -131,7 +136,7 @@ func refresh() -> void:
 			equip_btn.pressed.connect(_on_equip_pressed.bind(item.duplicate(true)))
 			row.add_child(equip_btn)
 	# 槽位卸下按钮
-	for slot in ["head", "body_top", "body_bottom", "shoes", "left_hand", "right_hand"]:
+	for slot in ["head", "body_top", "body_bottom", "shoes", "left_hand", "right_hand", "accessory_1", "accessory_2", "accessory_3", "accessory_4", "accessory_5"]:
 		var item: Dictionary = player.equipment.get(slot, {})
 		if not item.is_empty():
 			var row2: HBoxContainer = HBoxContainer.new()
