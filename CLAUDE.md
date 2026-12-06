@@ -49,7 +49,7 @@ d:\Code\Ashsoil\
 
 > 注：`resource/`（Stardew 等外部像素美术）与 `core/assets/`（2D 贴图）已随 2D 移除，仅存在于 `legacy-2d` 分支。
 
-## Autoload 单例（共 13 个）
+## Autoload 单例（共 14 个）
 
 注册顺序见 `src/project.godot` 的 `[autoload]` 段，运行时通过名称直接访问：
 
@@ -68,6 +68,7 @@ d:\Code\Ashsoil\
 | `AudioManager` | BGM/SFX/UI 三通道 + 对象池 |
 | `FactionManager` | 5 阵营关系矩阵（player/wildlife/zombie/demon/boss） |
 | `SkillOriginRegistry` | 技能/天赋 origin 注册中心（MOD 扩展 API） |
+| `AccessibilityManager` | 无障碍选项（色盲滤镜 / 字体大小 / 屏幕震动 / 持续按下 / 失焦自动暂停，设置持久化） |
 
 **访问规则**：Autoload 通过 `EventBus.subscribe("event_name", callable)` 通信，禁止直接 `get_node("/root/XXX")` 跨场景引用。子系统（如 TimeSystem / SpawnSystem3D / CombatSystem）作为 Main3D 的子节点，通过 `get_node_or_null("TimeSystem")` 访问。
 

@@ -111,6 +111,15 @@ func _ready() -> void:
 		EventBus.subscribe("mods_loaded", _on_mods_loaded)
 
 
+func _notification(what: int) -> void:
+	## 无障碍：窗口失焦自动暂停（§10.3）
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT \
+			and AccessibilityManager.is_auto_pause() \
+			and GameManager.current_state == GameManager.GameState.PLAYING \
+			and pause_menu != null and not pause_menu.is_open():
+		pause_menu.open()
+
+
 func _exit_tree() -> void:
 	EventBus.unsubscribe("event_started", _on_event_started)
 	EventBus.unsubscribe("event_ended", _on_event_ended)

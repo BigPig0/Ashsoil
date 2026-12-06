@@ -12,6 +12,7 @@ class_name SettingsPanel
 ## 接入方式：MainMenu._on_settings_pressed 调用 show_panel()
 
 signal back_pressed
+signal closed
 
 # ============================================================
 # State
@@ -204,7 +205,7 @@ func _build_accessibility_tab() -> void:
 	_colorblind_option.size = Vector2(200, 30)
 	for mode in ["关闭", "红绿色盲", "蓝黄色盲", "全色盲"]:
 		_colorblind_option.add_item(mode)
-	_colorblind_option.select(0)
+	_colorblind_option.select(AccessibilityManager.get_colorblind_mode())
 	_colorblind_option.item_selected.connect(_on_colorblind_selected)
 	_accessibility_panel.add_child(_colorblind_option)
 
@@ -221,7 +222,7 @@ func _build_accessibility_tab() -> void:
 	_font_size_slider.min_value = 12
 	_font_size_slider.max_value = 24
 	_font_size_slider.step = 1
-	_font_size_slider.value = 16
+	_font_size_slider.value = AccessibilityManager.get_font_size()
 	_font_size_slider.value_changed.connect(_on_font_size_changed)
 	_accessibility_panel.add_child(_font_size_slider)
 
@@ -230,7 +231,8 @@ func _build_accessibility_tab() -> void:
 	_screenshake_check.text = "启用屏幕震动"
 	_screenshake_check.position = Vector2(20, 110)
 	_screenshake_check.size = Vector2(200, 30)
-	_screenshake_check.button_pressed = true
+	_screenshake_check.button_pressed = AccessibilityManager.is_screenshake_enabled()
+	_screenshake_check.toggled.connect(_on_screenshake_toggled)
 	_accessibility_panel.add_child(_screenshake_check)
 
 	# 持续按下替代连按（§10.3）
@@ -238,7 +240,8 @@ func _build_accessibility_tab() -> void:
 	_hold_to_act_check.text = "持续按下替代连按"
 	_hold_to_act_check.position = Vector2(20, 150)
 	_hold_to_act_check.size = Vector2(280, 30)
-	_hold_to_act_check.button_pressed = true
+	_hold_to_act_check.button_pressed = AccessibilityManager.is_hold_to_act()
+	_hold_to_act_check.toggled.connect(_on_hold_to_act_toggled)
 	_accessibility_panel.add_child(_hold_to_act_check)
 
 	# 自动暂停（窗口失焦时，§10.3）
@@ -246,13 +249,13 @@ func _build_accessibility_tab() -> void:
 	_auto_pause_check.text = "失焦自动暂停"
 	_auto_pause_check.position = Vector2(20, 190)
 	_auto_pause_check.size = Vector2(280, 30)
-	_auto_pause_check.button_pressed = true
+	_auto_pause_check.button_pressed = AccessibilityManager.is_auto_pause()
 	_auto_pause_check.toggled.connect(_on_auto_pause_toggled)
 	_accessibility_panel.add_child(_auto_pause_check)
 
 	# 提示
 	var hint: Label = Label.new()
-	hint.text = "（部分无障碍选项将在后续版本生效）"
+	hint.text = "色盲滤镜与字体大小即时生效；失焦自动暂停在游戏中生效"
 	hint.position = Vector2(20, 240)
 	hint.size = Vector2(500, 24)
 	hint.add_theme_color_override("font_color", Color(0.6, 0.6, 0.6))
@@ -311,20 +314,22 @@ func _on_fps_selected(index: int) -> void:
 	Engine.max_fps = fps
 	_save_video_settings()
 
-func _on_colorblind_selected(_index: int) -> void:
-	## 色盲滤镜（待实现：需要全局 CanvasLayer + Shader）
-	pass
+func _on_colorblind_selected(index: int) -> void:
+	## 色盲滤镜即时生效（全屏颜色矩阵覆盖）
+	AccessibilityManager.set_colorblind_mode(index)
 
 func _on_font_size_changed(value: float) -> void:
-	## UI 字体大小（待实现：需要主题资源覆盖）
-	pass
+	## 全局默认字号即时生效
+	AccessibilityManager.set_font_size(int(value))
+
+func _on_screenshake_toggled(pressed: bool) -> void:
+	AccessibilityManager.set_screenshake_enabled(pressed)
+
+func _on_hold_to_act_toggled(pressed: bool) -> void:
+	AccessibilityManager.set_hold_to_act(pressed)
 
 func _on_auto_pause_toggled(pressed: bool) -> void:
-	## 失焦自动暂停
-	## Main.gd 会读取此设置
-	var settings: Dictionary = _read_settings()
-	settings["auto_pause_on_focus_loss"] = pressed
-	_write_settings(settings)
+	AccessibilityManager.set_auto_pause(pressed)
 
 # ============================================================
 # 设置持久化（视频/无障碍，与 AudioManager 共用 settings.json）
@@ -372,4 +377,5 @@ func _input(event: InputEvent) -> void:
 		var key_event: InputEventKey = event as InputEventKey
 		if key_event.pressed and not key_event.echo and key_event.keycode == KEY_ESCAPE:
 			hide_panel()
+			closed.emit()
 			get_viewport().set_input_as_handled()

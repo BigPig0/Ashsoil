@@ -32,6 +32,7 @@ ProgressionManager="*res://Core/Autoload/ProgressionManager.gd"
 AudioManager="*res://Core/Autoload/AudioManager.gd"
 FactionManager="*res://Core/Autoload/FactionManager.gd"
 SkillOriginRegistry="*res://Core/Skills/SkillOriginRegistry.gd"
+AccessibilityManager="*res://Core/Autoload/AccessibilityManager.gd"
 
 [display]
 

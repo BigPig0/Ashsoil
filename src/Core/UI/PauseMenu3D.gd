@@ -15,6 +15,7 @@ var return_to_menu: Callable = Callable()
 
 var _panel: PanelContainer = null
 var _slot_rows: VBoxContainer = null
+var _settings_panel: SettingsPanel = null
 
 
 func _ready() -> void:
@@ -46,25 +47,49 @@ func _ready() -> void:
 	_slot_rows = VBoxContainer.new()
 	_slot_rows.add_theme_constant_override("separation", 4)
 	vbox.add_child(_slot_rows)
-	var settings_btn: Button = UITheme3D.ghost_button("设置（暂未开放）", Vector2(280, 36))
-	settings_btn.disabled = true
+	var settings_btn: Button = UITheme3D.ghost_button("设置 / 无障碍", Vector2(280, 36))
 	settings_btn.focus_mode = Control.FOCUS_NONE
+	settings_btn.pressed.connect(_open_settings)
 	vbox.add_child(settings_btn)
 	var menu_btn: Button = UITheme3D.ghost_button("返回主菜单", Vector2(280, 36))
 	menu_btn.focus_mode = Control.FOCUS_NONE
 	menu_btn.pressed.connect(_on_return_menu)
 	vbox.add_child(menu_btn)
+	# 设置面板（与主菜单共用 SettingsPanel；暂停时仍可交互）
+	_settings_panel = SettingsPanel.new()
+	_settings_panel.name = "SettingsPanel"
+	_settings_panel.back_pressed.connect(_close_settings)
+	_settings_panel.closed.connect(_close_settings)
+	add_child(_settings_panel)
 	visible = false
+
+
+func _open_settings() -> void:
+	## 暂停菜单 → 设置：隐藏暂停主面板，显示设置
+	_panel.visible = false
+	_settings_panel.show_panel()
+
+
+func _close_settings() -> void:
+	## 设置返回/Esc：恢复暂停主面板（世界保持暂停）
+	_settings_panel.hide_panel()
+	_panel.visible = true
 
 
 func open() -> void:
 	visible = true
 	get_tree().paused = true
+	_panel.visible = true
+	if _settings_panel != null:
+		_settings_panel.hide_panel()
 	_refresh_slots()
 
 
 func _input(event: InputEvent) -> void:
 	## 暂停时本面板可运行（WHEN_PAUSED）：Esc 关闭恢复世界
+	## 设置页打开时由 SettingsPanel 自行处理 Esc（返回暂停主面板）
+	if _settings_panel != null and _settings_panel.visible:
+		return
 	if visible and event.is_action_pressed("pause"):
 		close()
 		get_viewport().set_input_as_handled()
@@ -72,6 +97,8 @@ func _input(event: InputEvent) -> void:
 
 func close() -> void:
 	visible = false
+	if _settings_panel != null:
+		_settings_panel.visible = false
 	get_tree().paused = false
 	closed.emit()
 
