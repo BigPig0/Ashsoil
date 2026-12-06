@@ -59,6 +59,9 @@ var combat_system: CombatSystem = null		## 战斗系统（Main3D 注入，走 en
 var _nav_agent: NavigationAgent3D = null
 var terrain_ref: TerrainWorld = null
 var environment_temperature: float = 20.0	## 环境温度（Main3D 每帧注入，§2.5 效果）
+var weather_speed_mult: float = 1.0			## 天气移速倍率（Main3D 每帧注入，§2.4）
+var weather_shake: float = 0.0				## 天气镜头震动强度（Main3D 每帧注入，§2.4）
+var _shake_time: float = 0.0
 
 ## 钓鱼（内容体系 §4.3）：选中钓竿点击水面 → 等待咬钩 → 0.8s 窗口内点击起竿
 const FISHING_IDLE: int = 0
@@ -398,11 +401,11 @@ func get_armor_set_buff() -> Dictionary:
 
 
 func get_move_speed_multiplier() -> float:
-	## 移动倍率：现有异能加速 ×1.5 + 皮甲套装疾跑 + 配饰移速（迅捷之靴）
+	## 移动倍率：现有异能加速 ×1.5 + 皮甲套装疾跑 + 配饰移速（迅捷之靴）+ 天气修正（§2.4）
 	var multiplier: float = 1.5 if _speed_buff_timer > 0.0 else 1.0
 	if _sprint_timer > 0.0:
 		multiplier *= 1.0 + float(_active_set_buff.get("move_bonus", 0.15))
-	return multiplier * (1.0 + get_accessory_bonus("move_speed"))
+	return multiplier * (1.0 + get_accessory_bonus("move_speed")) * weather_speed_mult
 
 
 func get_pickup_radius() -> float:
@@ -473,6 +476,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_update_camera_rig()
+	_apply_weather_shake(delta)
 	## 方向键旋转相机（环绕角色，鼠标不锁定；移动/转身不影响视角）
 	if not input_enabled:
 		return
@@ -481,6 +485,20 @@ func _process(delta: float) -> void:
 	_cam_yaw -= yaw_input * CAM_YAW_SPEED * delta
 	_cam_pitch = clampf(_cam_pitch + pitch_input * CAM_PITCH_SPEED * delta, cam_base_pitch - cam_pitch_limit, cam_base_pitch + cam_pitch_limit)
 	_update_camera_rig()
+
+
+func _apply_weather_shake(delta: float) -> void:
+	## 暴风雨镜头震动（§2.4.1）；无障碍"屏幕震动"关闭时不动
+	if _camera == null:
+		return
+	if weather_shake <= 0.0 or not AccessibilityManager.is_screenshake_enabled():
+		_camera.h_offset = 0.0
+		_camera.v_offset = 0.0
+		return
+	_shake_time += delta
+	var amp: float = weather_shake * 0.06
+	_camera.h_offset = sin(_shake_time * 37.0) * amp
+	_camera.v_offset = cos(_shake_time * 43.0) * amp
 
 
 func _physics_process(delta: float) -> void:

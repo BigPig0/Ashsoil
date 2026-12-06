@@ -11,6 +11,7 @@ var light_radius: float = 6.0
 var _light: OmniLight3D = null
 var _flame: MeshInstance3D = null
 var _flicker_time: float = 0.0
+var _time_system: TimeSystem = null		## 天气光照倍率来源（§2.4，场景内单例）
 
 const FLAME_BASE_ENERGY: float = 2.6
 
@@ -21,6 +22,22 @@ func _ready() -> void:
 	building_data = data_result if data_result is Dictionary else {}
 	light_radius = float(building_data.get("light_radius", 6.0))
 	_build_visuals()
+	_time_system = get_tree().get_first_node_in_group("time_system") as TimeSystem
+	if _time_system != null:
+		_time_system.weather_changed.connect(_on_weather_changed)
+	_apply_weather_light()
+
+
+func _on_weather_changed(_weather: String) -> void:
+	_apply_weather_light()
+
+
+func _apply_weather_light() -> void:
+	## §2.4：雨天/暴风雨/下雪缩小火光照明范围
+	if _light == null:
+		return
+	var mult: float = _time_system.get_weather_light_range_mult() if _time_system != null else 1.0
+	_light.omni_range = light_radius * mult
 
 
 func _build_visuals() -> void:

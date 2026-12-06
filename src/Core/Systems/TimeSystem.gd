@@ -72,6 +72,7 @@ var _weather_duration: int = 0  # 当前天气剩余天数
 var _weather_transition: float = 0.0  # 天气过渡进度
 var _last_extreme_day: int = -1  # 上次极端天气的日期
 var _yesterday_weather: int = -1
+var _weather_effects: Dictionary = {}  # §2.4 天气持续效果（读 weathers/weather.effects）
 
 # ============================================================
 # Temperature (策划案 2.5)
@@ -103,6 +104,19 @@ const WEATHER_PROB: Dictionary = {
 }
 
 # ============================================================
+# Weather Sustained Effects (策划案 2.4.1 / 2.4.4)
+# 数据见 core/data/weathers/effects.json；此处为数据缺失时的回退默认值
+# ============================================================
+const DEFAULT_WEATHER_EFFECTS: Dictionary = {
+	"clear":  {"movement": 0.0, "visibility": -1, "plant_growth": 1.10, "light_range_mult": 1.00, "camera_shake": 0.0},
+	"cloudy": {"movement": 0.0, "visibility": -1, "plant_growth": 1.00, "light_range_mult": 1.00, "camera_shake": 0.0},
+	"rain":   {"movement": -0.10, "visibility": -1, "plant_growth": 1.25, "light_range_mult": 0.85, "camera_shake": 0.0},
+	"storm":  {"movement": -0.20, "visibility": 8, "plant_growth": 1.00, "light_range_mult": 0.70, "camera_shake": 0.35},
+	"snow":   {"movement": -0.15, "visibility": -1, "plant_growth": 0.0, "light_range_mult": 0.90, "camera_shake": 0.0},
+	"fog":    {"movement": 0.0, "visibility": 5, "plant_growth": 1.00, "light_range_mult": 1.00, "camera_shake": 0.0},
+}
+
+# ============================================================
 # Temperature Mode Coefficients (策划案 2.5.3)
 # ============================================================
 const TEMP_COEFF: Dictionary = {
@@ -126,6 +140,29 @@ const SEASON_BASE_TEMP: Dictionary = {
 # ============================================================
 # Public API - Init
 # ============================================================
+func _ready() -> void:
+	add_to_group("time_system")
+	_load_weather_effects()
+
+func _load_weather_effects() -> void:
+	## 加载天气持续效果配置；缺失字段/天气回退 DEFAULT_WEATHER_EFFECTS
+	var data = DataRegistry.get_data("weathers", "weather.effects")
+	var effects = data.get("effects", {}) if data is Dictionary else {}
+	_weather_effects = effects.duplicate(true) if effects is Dictionary else {}
+	for weather_key in DEFAULT_WEATHER_EFFECTS.keys():
+		if not _weather_effects.has(weather_key) or not (_weather_effects[weather_key] is Dictionary):
+			_weather_effects[weather_key] = DEFAULT_WEATHER_EFFECTS[weather_key].duplicate(true)
+		else:
+			for field in DEFAULT_WEATHER_EFFECTS[weather_key].keys():
+				if not (_weather_effects[weather_key] as Dictionary).has(field):
+					(_weather_effects[weather_key] as Dictionary)[field] = DEFAULT_WEATHER_EFFECTS[weather_key][field]
+
+func _weather_effect(field: String, fallback: float) -> float:
+	var entry = _weather_effects.get(get_weather_name(), {})
+	if entry is Dictionary:
+		return float((entry as Dictionary).get(field, fallback))
+	return fallback
+
 func init_from_world_config(config: Dictionary) -> void:
 	# 旧字段（兼容）：旧存档可能只有 day_duration/night_duration
 	day_duration = float(config.get("day_duration", 600.0))
@@ -448,19 +485,24 @@ func get_weather_display_name() -> String:
 	return "?"
 
 func get_weather_movement_modifier() -> float:
-	## 返回天气对移动速度的修正
-	match _current_weather:
-		Weather.RAIN: return -0.10
-		Weather.STORM: return -0.20
-		Weather.SNOW: return -0.15
-		_: return 0.0
+	## 天气对移动速度的修正（§2.4.1，负值为减速；读 weather.effects）
+	return _weather_effect("movement", 0.0)
 
 func get_weather_visibility_range() -> int:
-	## 返回天气视野范围（格），-1表示无限制
-	match _current_weather:
-		Weather.FOG: return 5
-		Weather.STORM: return 8
-		_: return -1
+	## 天气视野范围（格），-1 表示无限制（§2.4.1 FOG ≤5 / STORM 大幅降低）
+	return int(_weather_effect("visibility", -1))
+
+func get_weather_plant_growth_mult() -> float:
+	## 天气对植物生长速度的倍率（§2.4.1：晴天光合加速 / 雨天加速 / 下雪停止）
+	return _weather_effect("plant_growth", 1.0)
+
+func get_weather_light_range_mult() -> float:
+	## 天气对火把/营火照明范围的倍率（§2.4.1：雨天/暴风雨/下雪缩小）
+	return _weather_effect("light_range_mult", 1.0)
+
+func get_weather_camera_shake() -> float:
+	## 暴风雨镜头震动强度（0 表示无震动；玩家侧受无障碍"屏幕震动"开关约束）
+	return _weather_effect("camera_shake", 0.0)
 
 func get_temperature_mode_name() -> String:
 	match _temperature_mode:

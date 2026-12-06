@@ -2329,6 +2329,9 @@ func _process(delta: float) -> void:
 			var temp: float = time_system.get_current_temperature()
 			player.environment_temperature = temp
 			player.set_night(not time_system.is_daytime())
+			# §2.4 天气持续效果：移速修正 + 暴风雨镜头震动
+			player.weather_speed_mult = 1.0 + time_system.get_weather_movement_modifier()
+			player.weather_shake = time_system.get_weather_camera_shake()
 			if temp < 0.0:
 				_tint_rect.color = Color(0.3, 0.55, 1.0, 0.12)
 			elif temp > 40.0:

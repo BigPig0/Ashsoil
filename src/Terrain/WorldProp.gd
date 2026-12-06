@@ -28,6 +28,7 @@ var _harvested: bool = false		## 可再生采集物（HERB）是否处于采空�
 var _visual: Node3D = null
 var _material: StandardMaterial3D = null
 var _label: Label3D = null
+var _time_system: TimeSystem = null		## 天气/温度生长倍率来源（§2.4，场景内单例）
 var _flash_timer: float = 0.0
 var _last_drops: Array = []
 var _tier_warned: bool = false
@@ -67,12 +68,15 @@ func _ready() -> void:
 			_build_herb()
 		Kind.CHEST:
 			_build_chest()
+	_time_system = get_tree().get_first_node_in_group("time_system") as TimeSystem
 
 
 func _physics_process(delta: float) -> void:
 	if kind == Kind.CROP and is_planted and not is_mature:
-		# 生长按游戏时间流速（T 加速也加速生长）
-		growth_progress += delta * GameManager.game_time_scale
+		# 生长按游戏时间流速（T 加速也加速生长）× 天气生长倍率（§2.4）× 温度生长倍率（§2.5）
+		var weather_growth: float = _time_system.get_weather_plant_growth_mult() if _time_system != null else 1.0
+		var temp_growth: float = _time_system.get_plant_growth_mult() if _time_system != null else 1.0
+		growth_progress += delta * GameManager.game_time_scale * weather_growth * temp_growth
 		if growth_progress >= growth_time:
 			is_mature = true
 			_refresh_crop_visual()

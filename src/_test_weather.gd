@@ -31,10 +31,41 @@ func _run_checks() -> void:
 	if cfg is Dictionary:
 		_check("weather fx has rain/snow/storm", (cfg as Dictionary).has("rain")
 			and (cfg as Dictionary).has("snow") and (cfg as Dictionary).has("storm"))
+	var eff = DataRegistry.get_data("weathers", "weather.effects")
+	_check("weather effects config exists", eff is Dictionary and (eff as Dictionary).has("effects"))
 	_main = Main3D.new()
 	add_child(_main)
 	for i in 6:
 		await get_tree().process_frame
+	# §2.4 天气持续效果：移速/植物生长/火光范围/视野/镜头震动
+	var ts: TimeSystem = _main.time_system
+	ts._current_weather = TimeSystem.Weather.RAIN
+	_check("rain slows movement", is_equal_approx(ts.get_weather_movement_modifier(), -0.10))
+	_check("rain accelerates plants", is_equal_approx(ts.get_weather_plant_growth_mult(), 1.25))
+	_check("rain shrinks light range", is_equal_approx(ts.get_weather_light_range_mult(), 0.85))
+	ts._current_weather = TimeSystem.Weather.FOG
+	_check("fog limits visibility", ts.get_weather_visibility_range() == 5)
+	ts._current_weather = TimeSystem.Weather.SNOW
+	_check("snow stops plant growth", is_equal_approx(ts.get_weather_plant_growth_mult(), 0.0))
+	ts._current_weather = TimeSystem.Weather.STORM
+	_check("storm requests camera shake", ts.get_weather_camera_shake() > 0.0)
+	# 玩家移速倍率接入天气
+	_main.player.weather_speed_mult = 1.0 + ts.get_weather_movement_modifier()
+	var move_mult: float = _main.player.get_move_speed_multiplier()
+	_check("player speed applies weather", is_equal_approx(move_mult, 0.8), "%.2f" % move_mult)
+	_main.player.weather_speed_mult = 1.0
+	# 作物生长接入天气（雪天停止 / 雨天加速）
+	var crop: WorldProp = WorldProp.new()
+	crop.setup_plant({"growth_time": 100.0})
+	crop.is_planted = true
+	add_child(crop)
+	ts._current_weather = TimeSystem.Weather.SNOW
+	crop._physics_process(1.0)
+	_check("snow halts crop growth", is_equal_approx(crop.growth_progress, 0.0), "%.2f" % crop.growth_progress)
+	ts._current_weather = TimeSystem.Weather.RAIN
+	crop._physics_process(1.0)
+	_check("rain accelerates crop growth", crop.growth_progress > 0.0, "%.2f" % crop.growth_progress)
+	crop.queue_free()
 	var fx: WeatherFX3D = _main.weather_fx
 	_check("weather fx node created", fx != null)
 	if fx == null:
