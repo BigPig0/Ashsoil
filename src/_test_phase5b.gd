@@ -86,7 +86,7 @@ func _run_checks() -> void:
 	var pickup_count_after: int = get_tree().get_nodes_in_group("item_pickups").size()
 	_check("death drops items as pickups", pickup_count_after > pickup_count_before, "%d→%d" % [pickup_count_before, pickup_count_after])
 	_check("inventory cleared on death", inv.is_empty(), "")
-	_check("player respawned full hp", player.hp == Player3D.PLAYER_MAX_HP, "hp=%.0f" % player.hp)
+	_check("player respawned full hp", player.hp == player.max_hp, "hp=%.0f/%.0f" % [player.hp, player.max_hp])
 
 	print("RESULT: %s (%d fails)" % ["ALL PASS" if _fails == 0 else "HAS FAILS", _fails])
 	get_tree().quit(0 if _fails == 0 else 1)
