@@ -397,6 +397,61 @@ func _read_json(path: String) -> Dictionary:
 
 ## §11.2 .bak 备份策略：写入前把旧文件重命名为 .bak（覆盖旧 .bak）
 ## path 是主文件路径，自动备份为 path + ".bak"
+# ============================================================
+# 世界持久层（V4.0 泰拉瑞亚式：世界态与角色态分离，跨会话保持修改）
+# ============================================================
+const WORLDS_LIVE_DIR: String = "user://worlds"
+
+func save_world_live(world_id: String, data: Dictionary) -> bool:
+	## 世界态持久化：地形编辑 + 游戏时间 + 季节档案（与角色无关）
+	var dir: String = "%s/%s" % [WORLDS_LIVE_DIR, world_id]
+	DirAccess.make_dir_recursive_absolute(dir)
+	var path: String = dir + "/world_live.dat"
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(JSON.stringify(data, "\t"))
+	file.close()
+	return true
+
+
+func load_world_live(world_id: String) -> Dictionary:
+	var path: String = "%s/%s/world_live.dat" % [WORLDS_LIVE_DIR, world_id]
+	if not FileAccess.file_exists(path):
+		return {}
+	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return {}
+	var parsed = JSON.parse_string(file.get_as_text())
+	file.close()
+	return parsed if parsed is Dictionary else {}
+
+
+func save_world_character(world_id: String, char_id: String, data: Dictionary) -> bool:
+	## 角色在世界中的状态（按 世界×角色 键，换角色进入各自恢复）
+	var dir: String = "%s/%s/characters" % [WORLDS_LIVE_DIR, world_id]
+	DirAccess.make_dir_recursive_absolute(dir)
+	var path: String = dir + "/%s.dat" % char_id
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(JSON.stringify(data, "\t"))
+	file.close()
+	return true
+
+
+func load_world_character(world_id: String, char_id: String) -> Dictionary:
+	var path: String = "%s/%s/characters/%s.dat" % [WORLDS_LIVE_DIR, world_id, char_id]
+	if not FileAccess.file_exists(path):
+		return {}
+	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return {}
+	var parsed = JSON.parse_string(file.get_as_text())
+	file.close()
+	return parsed if parsed is Dictionary else {}
+
+
 func _backup_before_write(path: String) -> void:
 	if not FileAccess.file_exists(path):
 		return  # 无旧文件，无需备份

@@ -76,6 +76,8 @@ var pause_menu: PauseMenu3D = null
 ## 导航（Phase 5 后期）
 var nav_region: NavigationRegion3D = null
 var _nav_rebake_timer: float = 0.0
+var _world_live_save_debounce: float = 0.0		## 世界态自动保存去抖（地形改动后触发）
+var _autosave_timer: float = 60.0				## 定期自动保存（世界态 + 当前角色态）
 
 const HINT_NORMAL: String = "WASD 移动 / 空格跳跃 / 左键交互 / B 背包 / C 制造 / J 天赋 / G 角色 / N 建造 / Tab 调试 / Esc 暂停存读"
 const HINT_BUILD: String = "建造模式：左键放置所选条目（Esc 取消）"
@@ -170,6 +172,10 @@ func _build_world_and_player() -> void:
 	if world_seed <= 0:
 		world_seed = WORLD_SEED
 	terrain_world.set_world_seed(world_seed)
+	# 世界边界（创建世界大小：1 tile = 1 m）
+	var size_arr: Array = world_meta.get("world_size", [])
+	if size_arr is Array and size_arr.size() == 2:
+		terrain_world.world_bounds = Vector2i(int(size_arr[0]), int(size_arr[1]))
 	add_child(terrain_world)
 	_build_water()
 
@@ -344,10 +350,18 @@ func _build_world_and_player() -> void:
 	_scatter_gather_props(spawn)
 	_refresh_inventory_hud()
 	_build_skill_hud(_hud_canvas)
-	# 主菜单读档流程：读 3D 自动存档（V4.0，2D 存档格式已废弃）
+	# 泰拉瑞亚式持久层：加载世界态（地形改动/游戏时间跨会话保持）→ 加载角色世界态（换角色各自恢复）
+	_load_world_live()
+	_load_current_character_world_state()
+	# 地形改动 3s 去抖自动保存世界态
+	terrain_world.terrain_edited.connect(func(_pos: Vector3, _mode: String) -> void:
+		_world_live_save_debounce = 3.0)
+	# 主菜单读档流程：槽位快照 → 应用到世界与角色 → 持久化为新世界态
 	if GameManager.load_3d_quicksave:
 		GameManager.load_3d_quicksave = false
-		_load_game()
+		_load_game(SaveSystem.AUTO_SLOT)
+		_save_world_live()
+		_save_current_character_world_state()
 
 
 func _rebake_navmesh() -> void:
@@ -1385,9 +1399,81 @@ func _close_all_panels() -> void:
 
 
 func _return_to_main_menu() -> void:
-	## 暂停菜单返回：回主菜单（Game 状态复位由 GameManager.return_to_main_menu 处理）
+	## 暂停菜单返回：先持久化（世界态 + 角色态）再回主菜单
+	_save_world_live()
+	_save_current_character_world_state()
 	GameManager.return_to_main_menu()
 	SceneSwitcher.change_scene_to_file("res://Scenes/MainMenu.tscn")
+
+
+# ---------- 泰拉瑞亚式持久层（世界态 / 角色态） ----------
+
+func _save_world_live() -> void:
+	## 世界态：地形编辑 + 游戏时间 + 季节档案（与角色无关，跨会话/换角色保持）
+	var state: Dictionary = {
+		"version": 1,
+		"game_time": GameManager.game_time,
+		"time": time_system.get_season_archive_snapshot(),
+		"terrain": terrain_world.get_save_snapshot(),
+	}
+	SaveSystem.save_world_live(_world_id(), state)
+
+
+func _load_world_live() -> void:
+	var live: Dictionary = SaveSystem.load_world_live(_world_id())
+	if live.is_empty():
+		return
+	terrain_world.restore_from_snapshot(live.get("terrain", {}))
+	GameManager.game_time = float(live.get("game_time", 0.0))
+	time_system.restore_season_archive(live.get("time", {}))
+
+
+func _save_current_character_world_state() -> void:
+	## 角色在世界中的状态（按 世界×角色 键）
+	var char_id: String = ""
+	if GameManager.current_character is Dictionary:
+		char_id = str(GameManager.current_character.get("char_id", ""))
+	if char_id == "":
+		return
+	SaveSystem.save_world_character(_world_id(), char_id, {
+		"position": [player.global_position.x, player.global_position.y, player.global_position.z],
+		"hp": player.hp,
+		"status": {"hunger": player.hunger, "thirst": player.thirst},
+		"respawn_point": [player.respawn_point.x, player.respawn_point.y, player.respawn_point.z],
+		"inventory": player.inv.get_save_snapshot(),
+		"talents": player.talents.duplicate(true),
+		"equipment": player.get_equipment_snapshot(),
+	})
+
+
+func _load_current_character_world_state() -> void:
+	## 角色世界态恢复；首次进入（无存档）→ 授予开局随机天赋
+	var char_id: String = ""
+	if GameManager.current_character is Dictionary:
+		char_id = str(GameManager.current_character.get("char_id", ""))
+	if char_id == "":
+		player.grant_starter_talents()
+		return
+	var state: Dictionary = SaveSystem.load_world_character(_world_id(), char_id)
+	if state.is_empty():
+		player.grant_starter_talents()
+		return
+	var pos_arr: Array = state.get("position", [])
+	if pos_arr is Array and pos_arr.size() == 3:
+		player.global_position = Vector3(float(pos_arr[0]), float(pos_arr[1]) + 0.2, float(pos_arr[2]))
+	player.hp = float(state.get("hp", player.max_hp))
+	player.hp_changed.emit(player.hp, player.max_hp)
+	var status: Dictionary = state.get("status", {})
+	if status is Dictionary:
+		player.hunger = float(status.get("hunger", 100.0))
+		player.thirst = float(status.get("thirst", 100.0))
+	var respawn_arr: Array = state.get("respawn_point", [])
+	if respawn_arr is Array and respawn_arr.size() == 3:
+		player.respawn_point = Vector3(float(respawn_arr[0]), float(respawn_arr[1]), float(respawn_arr[2]))
+	player.inv.restore_from_snapshot(state.get("inventory", {}))
+	player.talents = (state.get("talents", []) as Array).duplicate(true)
+	player._recalc_talent_bonus()
+	player.restore_equipment(state.get("equipment", {}))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1569,6 +1655,22 @@ func _process(delta: float) -> void:
 		_nav_rebake_timer -= delta
 		if _nav_rebake_timer <= 0.0:
 			_rebake_navmesh()
+	# 泰拉瑞亚式持久：世界态去抖保存 + 定期自动保存（世界态 + 当前角色态）+ 世界边界钳制
+	if _world_live_save_debounce > 0.0:
+		_world_live_save_debounce -= delta
+		if _world_live_save_debounce <= 0.0:
+			_save_world_live()
+	if player != null and not pause_menu.is_open():
+		_autosave_timer -= delta
+		if _autosave_timer <= 0.0:
+			_autosave_timer = 60.0
+			_save_world_live()
+			_save_current_character_world_state()
+			_show_toast("自动保存完成")
+		# 世界边界（创建世界大小）：角色不可走出界外
+		if terrain_world.world_bounds.x > 0 and terrain_world.world_bounds.y > 0:
+			player.global_position.x = clampf(player.global_position.x, 1.0, float(terrain_world.world_bounds.x) - 1.0)
+			player.global_position.z = clampf(player.global_position.z, 1.0, float(terrain_world.world_bounds.y) - 1.0)
 	if not edit_mode or player == null or terrain_world == null:
 		return
 	if not Input.is_action_pressed("attack"):

@@ -1,0 +1,112 @@
+extends Node
+## 临时校验脚本（用后删除）：泰拉瑞亚式持久层——世界态跨会话保持 / 换角色地貌不变 / 角色态按世界×角色分离 / 边界
+
+var _fails: int = 0
+var _main: Main3D = null
+var _world_id: String = ""
+var _char_a: String = ""
+var _char_b: String = ""
+
+
+func _check(name: String, ok: bool, detail: String = "") -> void:
+	if ok:
+		print("PASS  %s %s" % [name, detail])
+	else:
+		_fails += 1
+		print("FAIL  %s %s" % [name, detail])
+
+
+func _ready() -> void:
+	EventBus.subscribe("mods_loaded", _on_mods_loaded)
+
+
+func _spawn_main(char_name: String, reuse_data: Dictionary = {}) -> Main3D:
+	var char_data: Dictionary = reuse_data
+	if char_data.is_empty():
+		char_data = GameManager.create_new_character(
+			{"skin_color": "#888888"}, char_name, {"strength": 10, "agility": 10, "speed": 10}, [])
+	GameManager.current_character = char_data
+	GameManager.enter_game(char_data, GameManager.current_world_meta)
+	var main3d: Main3D = (load("res://Scenes/Main3D.tscn") as PackedScene).instantiate()
+	add_child(main3d)
+	for i in 15:
+		await get_tree().process_frame
+	return main3d
+
+
+func _save_current_char_state() -> void:
+	if _main != null:
+		_main._save_current_character_world_state()
+
+
+func _on_mods_loaded(_data = null) -> void:
+	# 创建世界（供持久层绑定 world_id）
+	var meta: Dictionary = GameManager.create_new_world({"world_name": "持久测试", "seed_str": "persist", "difficulty": 1, "death_rule": "all", "world_size": Vector2(400, 400)})
+	GameManager.current_world_meta = meta
+	_world_id = str(meta.get("world_id"))
+	var main_a: Main3D = await _spawn_main("角色甲")
+	_char_a = str(GameManager.current_character.get("char_id"))
+	var player: Player3D = main_a.player
+	var world: TerrainWorld = main_a.terrain_world
+	_main = main_a
+
+	# ① 甲：编辑地形（抬升）→ 3s 去抖自动保存世界态
+	var probe: Vector3 = Vector3(20, 0, 20)
+	probe.y = world.get_height(probe.x, probe.z)
+	world.apply_brush(probe, "raise", 5.0, 1.0, "", 2.0)
+	var edited_height: float = world.get_height(20.0, 20.0)
+	for i in 400:
+		await get_tree().process_frame
+		if _main._world_live_save_debounce <= 0.0:
+			break
+	# 强制走完去抖
+	_main._world_live_save_debounce = 0.01
+	for i in 10:
+		await get_tree().process_frame
+	_check("world live auto-saved after edit", not SaveSystem.load_world_live(_world_id).is_empty(), "")
+
+	# ② 甲：角色态自动保存（改位置/背包）
+	player.add_item("item.wood", 5)
+	player.global_position = Vector3(33, world.get_height(33, 33) + 0.2, 33)
+	_save_current_char_state()
+	main_a.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+	# ③ 甲重新进入（新 Main3D 实例）：地形改动保持 + 位置恢复
+	GameManager.current_character = {"char_id": _char_a, "name": "角色甲", "appearance": {}, "attributes": {}, "skills": []}
+	GameManager.current_world_meta = meta
+	var char_a_data: Dictionary = GameManager.current_character.duplicate(true)
+	_char_a = str(char_a_data.get("char_id"))
+	var main_a2: Main3D = await _spawn_main("角色甲", char_a_data)
+	var player_a2: Player3D = main_a2.player
+	var restored_height: float = main_a2.terrain_world.get_height(20.0, 20.0)
+	_check("terrain edits persist across sessions", absf(restored_height - edited_height) < 0.5, "edited=%.2f restored=%.2f" % [edited_height, restored_height])
+	var pos_xz: Vector2 = Vector2(player_a2.global_position.x, player_a2.global_position.z)
+	_check("char A position restored", pos_xz.distance_to(Vector2(33, 33)) < 1.0, str(player_a2.global_position))
+	_check("char A inventory restored", player_a2.get_item_count("item.wood") >= 5, "wood=%d" % player_a2.get_item_count("item.wood"))
+	_check("starter talents on first enter", player_a2.talents.size() == 2, "count=%d" % player_a2.talents.size())
+
+	# ④ 角色乙首次进入同一世界：地貌保持甲的修改，位置从出生点开始（角色态分离）
+	_char_b = ""
+	var char_b_data: Dictionary = GameManager.create_new_character({"skin_color": "#444444"}, "角色乙", {}, [])
+	GameManager.current_character = char_b_data
+	_char_b = str(char_b_data.get("char_id"))
+	GameManager.enter_game(char_b_data, meta)
+	var main_b: Main3D = (load("res://Scenes/Main3D.tscn") as PackedScene).instantiate()
+	add_child(main_b)
+	for i in 15:
+		await get_tree().process_frame
+	var player_b: Player3D = main_b.player
+	var b_height: float = main_b.terrain_world.get_height(20.0, 20.0)
+	_check("char B sees char A's terrain edits", absf(b_height - edited_height) < 0.5, "h=%.2f" % b_height)
+	_check("char B starts at spawn (own char state)", absf(player_b.global_position.x - 16.5) < 3.0, str(player_b.global_position))
+	_check("char B has own talents (2, fresh)", player_b.talents.size() == 2, "count=%d" % player_b.talents.size())
+
+	# ⑤ 世界边界：区块界外不生成
+	main_b.terrain_world.world_bounds = Vector2i(400, 400)
+	var outside: TerrainChunk = main_b.terrain_world.create_chunk(Vector2i(50, 50))
+	_check("world bounds block chunks", outside == null, "")
+
+	print("RESULT: %s (%d fails)" % ["ALL PASS" if _fails == 0 else "HAS FAILS", _fails])
+	get_tree().quit(0 if _fails == 0 else 1)

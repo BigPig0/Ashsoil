@@ -20,6 +20,8 @@ signal terrain_edited(world_pos: Vector3, mode: String)
 
 var world_seed: int = 12345
 var render_radius: int = LOAD_RADIUS
+## 世界边界（创建世界表单的 world_size，米：1 tile = 1 m）；0 = 无边界
+var world_bounds: Vector2i = Vector2i.ZERO
 
 ## 地表类型调色板（索引与 core/data/terrains 对应，颜色取自 terrains JSON）
 const PAINT_TYPES: Array[String] = ["grass", "dirt", "sand", "stone", "mud", "swamp"]
@@ -125,6 +127,14 @@ func create_chunk(chunk_coords: Vector2i) -> TerrainChunk:
 	## 构建、注册并网格化一个区块（流式加载与出生点同步生成共用入口）；有编辑记录则恢复编辑
 	if _chunks.has(chunk_coords):
 		return _chunks[chunk_coords]
+	# 世界边界：界外不生成
+	if world_bounds.x > 0 and world_bounds.y > 0:
+		var max_chunk: Vector2i = Vector2i(
+			int(ceil(float(world_bounds.x) / CHUNK_SIZE)) - 1,
+			int(ceil(float(world_bounds.y) / CHUNK_SIZE)) - 1
+		)
+		if chunk_coords.x < 0 or chunk_coords.y < 0 or chunk_coords.x > max_chunk.x or chunk_coords.y > max_chunk.y:
+			return null
 	var chunk: TerrainChunk = TerrainChunk.new()
 	chunk.setup(self, chunk_coords)
 	chunk.generate_data()
@@ -144,6 +154,13 @@ func _update_loaded_chunks() -> void:
 	if _follow_target == null:
 		return
 	var center: Vector2i = _chunk_coords_at(_follow_target.global_position.x, _follow_target.global_position.z)
+	# 世界边界（创建世界大小）：中心钳制在世界范围内，界外区块不生成
+	if world_bounds.x > 0 and world_bounds.y > 0:
+		var max_chunk: Vector2i = Vector2i(
+			int(ceil(float(world_bounds.x) / CHUNK_SIZE)) - 1,
+			int(ceil(float(world_bounds.y) / CHUNK_SIZE)) - 1
+		)
+		center = Vector2i(clampi(center.x, 0, max_chunk.x), clampi(center.y, 0, max_chunk.y))
 	var to_remove: Array[Vector2i] = []
 	for coords in _chunks.keys():
 		var diff: Vector2i = coords - center
