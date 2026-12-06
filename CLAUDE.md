@@ -155,6 +155,7 @@ DataRegistry.override("items", "core:item.wood", override_data, "ashsoil.zombie"
 ## 玩家偏好与设计约束
 
 - **美术风格**：Low-Poly 3D（低多边形 + 纯色/顶点色材质，低饱和灰烬色调），第三人称点击移动式操作（方向键转视角，鼠标不锁定）；单位模型 ≤2,000 三角形（详见策划案 §8.8 / V4.0 变更总纲）
+- **UI 规范（正式版观感）**：新 UI 一律走 `UITheme3D` 组件（menu_button/primary_button/ghost_button/danger_button、focus_ring 焦点环、hud_bar、label、form_row、menu_background），禁止裸 `Button.new()` + 硬编码位置；布局用锚点/容器（相对屏幕边缘或居中），进度条/列表/输入框用主题工厂；界面打开时 grab_focus 首个可交互控件（键盘/手柄可操作）；菜单背景统一 `menu_background()`（渐变+余烬+暗角），HUD 信息框用 `hud_panel_style`
 - **角色外观**：由模型部件组合 + 材质染色（不写死整体模型）；定制维度 schema 沿用旧版
 - **数据存储**：所有单位/物品/配方数据存 JSON，启动时加载，禁止写死在代码中
 - **夜晚可见性**：无光源处几乎不可见（WorldEnvironment 夜晚环境光压至接近全黑），仅 OmniLight3D 光源（火把/营火）附近可见

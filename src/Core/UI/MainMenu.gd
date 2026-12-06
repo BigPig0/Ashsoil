@@ -29,6 +29,8 @@ var _mods_panel: ModsPanel  # §2.15.11 MOD 管理界面
 # Lifecycle
 # ============================================================
 func _ready() -> void:
+	# 项目级主题：设置/存档/MOD 等子面板自动继承统一视觉语言
+	theme = UITheme3D.build_theme()
 	_build_home_panel()
 	_create_sub_uis()
 	_show_home()
@@ -46,54 +48,78 @@ func _on_mods_loaded() -> void:
 # ============================================================
 func _build_home_panel() -> void:
 	_home_panel = Control.new()
+	_home_panel.name = "Home"
 	_home_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_home_panel)
 
-	# 背景
-	var bg: ColorRect = ColorRect.new()
-	bg.color = Color(0.05, 0.05, 0.08, 1.0)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_home_panel.add_child(bg)
+	# 全屏背景：渐变 + 余烬粒子 + 暗角（程序化，无贴图）
+	_home_panel.add_child(UITheme3D.menu_background(true))
 
-	# 标题
-	var title: Label = Label.new()
-	title.text = "灰壤：觉醒之地"
-	title.add_theme_font_size_override("font_size", 48)
-	title.add_theme_color_override("font_color", Color(0.9, 0.7, 0.3))
-	title.position = Vector2(0, 100)
-	title.size = Vector2(get_viewport().get_visible_rect().size.x, 80)
+	# 标题块（顶部居中）
+	var title_box: VBoxContainer = VBoxContainer.new()
+	title_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	title_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	title_box.grow_vertical = Control.GROW_DIRECTION_END
+	title_box.position.y = 132
+	title_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	title_box.add_theme_constant_override("separation", 6)
+	_home_panel.add_child(title_box)
+	var title: Label = UITheme3D.title_label("灰 壤", UITheme3D.FONT_TITLE, UITheme3D.ACCENT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_home_panel.add_child(title)
-
-	# 副标题
-	var subtitle: Label = Label.new()
-	subtitle.text = "Ashsoil: Awakened Land"
-	subtitle.add_theme_font_size_override("font_size", 18)
-	subtitle.add_theme_color_override("font_color", Color(0.6, 0.6, 0.6))
-	subtitle.position = Vector2(0, 180)
-	subtitle.size = Vector2(get_viewport().get_visible_rect().size.x, 30)
+	title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+	title.add_theme_constant_override("outline_size", 6)
+	title_box.add_child(title)
+	var subtitle: Label = UITheme3D.label("ASHSOIL  ·  AWAKENING LAND", 16, UITheme3D.TEXT_DIM)
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_home_panel.add_child(subtitle)
+	title_box.add_child(subtitle)
+	var divider_line: ColorRect = UITheme3D.divider(180.0, 2.0, UITheme3D.ACCENT_DIM)
+	divider_line.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	title_box.add_child(divider_line)
 
-	# 按钮容器（居中）
+	# 菜单列（屏幕居中，键盘可导航）
 	var button_container: VBoxContainer = VBoxContainer.new()
-	var screen_w: float = get_viewport().get_visible_rect().size.x
-	button_container.position = Vector2(screen_w / 2 - 110, 260)
-	button_container.size = Vector2(220, 380)
+	button_container.name = "MenuButtons"
+	button_container.set_anchors_preset(Control.PRESET_CENTER)
+	button_container.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	button_container.grow_vertical = Control.GROW_DIRECTION_BOTH
+	button_container.position.y = 90
 	button_container.add_theme_constant_override("separation", 12)
 	_home_panel.add_child(button_container)
 
-	_add_menu_button(button_container, "单人游戏", _on_singleplayer_pressed)
-	_add_menu_button(button_container, "加载存档", _on_load_save_pressed)
-	_add_menu_button(button_container, "设置", _on_settings_pressed)
-	_add_menu_button(button_container, "MOD 管理", _on_mods_pressed)
-	_add_menu_button(button_container, "退出游戏", _on_quit_pressed)
+	var first_btn: Button = _add_menu_button(button_container, "开始游戏", _on_singleplayer_pressed, true)
+	_add_menu_button(button_container, "加载存档", _on_load_save_pressed, false)
+	_add_menu_button(button_container, "设置", _on_settings_pressed, false)
+	_add_menu_button(button_container, "MOD 管理", _on_mods_pressed, false)
+	var quit_btn: Button = _add_menu_button(button_container, "退出游戏", _on_quit_pressed, false)
+	quit_btn.add_theme_color_override("font_color", Color(0.85, 0.62, 0.56))
 
-func _add_menu_button(parent: Control, text: String, callback: Callable) -> Button:
-	var btn: Button = Button.new()
-	btn.text = text
-	btn.custom_minimum_size = Vector2(220, 50)
-	btn.add_theme_font_size_override("font_size", 18)
+	# 版本与操作提示（角落角标，显式偏移避免裁切）
+	var version: Label = UITheme3D.label("V4.0 · 3D", UITheme3D.FONT_SMALL, Color(0.52, 0.52, 0.55))
+	version.anchor_top = 1.0
+	version.anchor_bottom = 1.0
+	version.offset_left = 16.0
+	version.offset_right = 360.0
+	version.offset_top = -34.0
+	version.offset_bottom = -12.0
+	_home_panel.add_child(version)
+	var hint: Label = UITheme3D.label("鼠标点击 / 键盘 ↑↓ + Enter 选择", UITheme3D.FONT_SMALL, Color(0.52, 0.52, 0.55))
+	hint.anchor_left = 1.0
+	hint.anchor_right = 1.0
+	hint.offset_left = -360.0
+	hint.offset_right = -16.0
+	hint.offset_top = -34.0
+	hint.offset_bottom = -12.0
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_home_panel.add_child(hint)
+
+	# 打开即聚焦首个按钮（键盘/手柄可立即操作）
+	first_btn.grab_focus.call_deferred()
+
+
+func _add_menu_button(parent: Control, text: String, callback: Callable, is_primary: bool = false) -> Button:
+	var btn: Button = UITheme3D.primary_button(text, Vector2(340, 54)) if is_primary else UITheme3D.menu_button(text)
+	if is_primary:
+		btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	btn.pressed.connect(callback)
 	parent.add_child(btn)
 	return btn
@@ -102,10 +128,12 @@ func _add_menu_button(parent: Control, text: String, callback: Callable) -> Butt
 # Sub-UIs
 # ============================================================
 func _create_sub_uis() -> void:
-	# 角色选择/创建 UI 会立即构建 SkeletonCharacter 预览，需等核心数据（character_parts/skeleton）加载完，
-	# 否则出现「部件配置缺失 / 骨骼回退」的泛滥 WARNING 且预览空白。ModManager 数据为延迟加载。
-	if not ModManager.is_loaded:
-		await ModManager.all_mods_loaded
+	# 角色选择/创建 UI 会立即构建 3D 预览，需等核心数据（character_parts 等）加载完，
+	# 否则出现「部件配置缺失」的泛滥 WARNING 且预览空白。ModManager 数据为延迟加载。
+	# 注意：用轮询而非 await all_mods_loaded —— 若本界面在 EventBus mods_loaded 派发期间创建，
+	# 该信号已错过（ModManager 先 emit 信号后置 is_loaded），await 会永远挂起。
+	while not ModManager.is_loaded:
+		await get_tree().process_frame
 
 	# 角色选择
 	_character_selection = CharacterSelectionUI.new()

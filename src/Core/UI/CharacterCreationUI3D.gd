@@ -30,18 +30,19 @@ var _selected_innate: Dictionary = {}
 func _ready() -> void:
 	layer = 3
 	var root: Control = Control.new()
+	root.name = "Root"
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
-	# 背景暗幕
-	var dim: ColorRect = ColorRect.new()
-	dim.color = Color(0.05, 0.05, 0.08, 0.95)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_child(dim)
-	var title: Label = Label.new()
-	title.text = "创建角色"
-	title.position = Vector2(40, 24)
-	title.add_theme_font_size_override("font_size", 28)
-	root.add_child(title)
+	# 背景暗幕 + 余烬（程序化）
+	root.add_child(UITheme3D.menu_background(true))
+	# 顶部标题块
+	var header: VBoxContainer = VBoxContainer.new()
+	header.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	header.position = Vector2(40, 22)
+	header.add_theme_constant_override("separation", 2)
+	root.add_child(header)
+	header.add_child(UITheme3D.title_label("创建角色", UITheme3D.FONT_H1))
+	header.add_child(UITheme3D.label("塑造你的旅人 · 属性与先天将伴你整个轮回", UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM))
 	_build_preview(root)
 	_build_controls(root)
 	_build_bottom(root)
@@ -51,10 +52,17 @@ func _ready() -> void:
 # ---------- 3D 预览 ----------
 
 func _build_preview(root: Control) -> void:
+	# 预览画框（左列，顶部对齐标题下方）
+	var frame: PanelContainer = PanelContainer.new()
+	frame.name = "PreviewFrame"
+	frame.add_theme_stylebox_override("panel", UITheme3D.panel_style())
+	frame.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	frame.position = Vector2(445, 100)
+	root.add_child(frame)
 	var container: SubViewportContainer = SubViewportContainer.new()
-	container.position = Vector2(40, 90)
-	container.size = Vector2(420, 620)
-	root.add_child(container)
+	container.custom_minimum_size = Vector2(430, 640)
+	container.size = Vector2(430, 640)
+	frame.add_child(container)
 	_preview_subviewport = SubViewport.new()
 	_preview_subviewport.size = Vector2(420, 620)
 	_preview_subviewport.own_world_3d = true
@@ -95,126 +103,131 @@ func _build_preview(root: Control) -> void:
 # ---------- 控件 ----------
 
 func _build_controls(root: Control) -> void:
-	var panel_x: float = 520.0
-	var y: float = 90.0
+	# 右侧表单画框（竖排容器布局，所有行由 form_row 统一节奏）
+	var frame: PanelContainer = PanelContainer.new()
+	frame.name = "FormFrame"
+	frame.add_theme_stylebox_override("panel", UITheme3D.panel_style())
+	frame.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	frame.position = Vector2(915, 100)
+	root.add_child(frame)
+	var form: VBoxContainer = VBoxContainer.new()
+	form.custom_minimum_size = Vector2(560, 0)
+	form.add_theme_constant_override("separation", 10)
+	frame.add_child(form)
+
 	# 姓名
-	var name_label: Label = Label.new()
-	name_label.text = "姓名"
-	name_label.position = Vector2(panel_x, y)
-	name_label.add_theme_font_size_override("font_size", 16)
-	root.add_child(name_label)
 	_name_input = LineEdit.new()
-	_name_input.position = Vector2(panel_x + 70, y - 4)
-	_name_input.size = Vector2(240, 32)
 	_name_input.placeholder_text = "输入角色名"
-	root.add_child(_name_input)
-	var name_rand: Button = Button.new()
-	name_rand.text = "🎲"
-	name_rand.position = Vector2(panel_x + 320, y - 4)
+	_name_input.max_length = 12
+	UITheme3D.apply_line_edit(_name_input, Vector2(240, 34))
+	var name_row: HBoxContainer = UITheme3D.form_row("姓名", _name_input)
+	var name_rand: Button = UITheme3D.ghost_button("🎲", Vector2(44, 34))
 	name_rand.focus_mode = Control.FOCUS_NONE
 	name_rand.pressed.connect(_randomize_name)
-	root.add_child(name_rand)
-	y += 48
+	name_row.add_child(name_rand)
+	form.add_child(name_row)
 	# 发型
-	var style_label: Label = Label.new()
-	style_label.text = "发型"
-	style_label.position = Vector2(panel_x, y)
-	style_label.add_theme_font_size_override("font_size", 16)
-	root.add_child(style_label)
 	_style_option = OptionButton.new()
-	_style_option.position = Vector2(panel_x + 70, y - 4)
-	_style_option.size = Vector2(160, 32)
 	for style_name in HAIRSTYLE_NAMES:
 		_style_option.add_item(style_name)
 	_style_option.selected = 1
 	_style_option.item_selected.connect(func(idx: int) -> void:
 		_preview_model.set_appearance_all({"hairstyle": idx}))
-	root.add_child(_style_option)
-	y += 48
+	UITheme3D.apply_option_button(_style_option, Vector2(160, 34))
+	form.add_child(UITheme3D.form_row("发型", _style_option))
 	# 五色染色
 	var color_names: Dictionary = {
 		"skin_color": "皮肤", "hair_color": "发色", "upper_color": "上衣",
 		"lower_color": "下装", "shoe_color": "鞋",
 	}
+	var color_row: HBoxContainer = HBoxContainer.new()
+	color_row.add_theme_constant_override("separation", 14)
+	color_row.add_child(_make_form_label("染色", 96.0))
 	for key in color_names.keys():
-		var label: Label = Label.new()
-		label.text = color_names[key]
-		label.position = Vector2(panel_x, y)
-		label.add_theme_font_size_override("font_size", 16)
-		root.add_child(label)
 		var picker: ColorPickerButton = ColorPickerButton.new()
-		picker.position = Vector2(panel_x + 70, y - 4)
-		picker.size = Vector2(60, 32)
+		picker.custom_minimum_size = Vector2(52, 34)
+		picker.size = Vector2(52, 34)
 		picker.color = DEFAULT_COLORS[key]
 		picker.color_changed.connect(func(c: Color) -> void:
 			_preview_model.set_appearance_all({key: c}))
-		root.add_child(picker)
+		picker.tooltip_text = str(color_names[key])
+		color_row.add_child(picker)
 		_color_buttons[key] = picker
-		y += 42
-	y += 8
+	form.add_child(color_row)
+	form.add_child(_make_form_divider())
 	# 属性（点数池，B2 语义移植）
-	var attr_title: Label = Label.new()
-	attr_title.text = "属性（点数池随机）"
-	attr_title.position = Vector2(panel_x, y)
-	attr_title.add_theme_font_size_override("font_size", 16)
-	root.add_child(attr_title)
-	var attr_rand: Button = Button.new()
-	attr_rand.text = "🎲 随机属性"
-	attr_rand.position = Vector2(panel_x + 220, y - 6)
+	var attr_header: HBoxContainer = HBoxContainer.new()
+	attr_header.add_theme_constant_override("separation", 12)
+	var attr_title: Label = UITheme3D.label("属性（点数池随机分配）", UITheme3D.FONT_H2, UITheme3D.ACCENT)
+	attr_header.add_child(attr_title)
+	var attr_spacer: Control = Control.new()
+	attr_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	attr_header.add_child(attr_spacer)
+	var attr_rand: Button = UITheme3D.ghost_button("🎲 随机属性", Vector2(130, 32))
 	attr_rand.focus_mode = Control.FOCUS_NONE
 	attr_rand.pressed.connect(_randomize_attributes)
-	root.add_child(attr_rand)
-	y += 32
+	attr_header.add_child(attr_rand)
+	form.add_child(attr_header)
 	for pair in [["strength", "力量"], ["agility", "敏捷"], ["speed", "速度"]]:
-		var label: Label = Label.new()
-		label.text = pair[1]
-		label.position = Vector2(panel_x + 20, y)
-		label.add_theme_font_size_override("font_size", 15)
-		root.add_child(label)
-		var value: Label = Label.new()
-		value.position = Vector2(panel_x + 100, y)
-		value.add_theme_font_size_override("font_size", 15)
-		value.text = "8"
-		root.add_child(value)
-		_attr_labels[pair[0]] = value
-		y += 26
-	y += 10
+		var attr_row: HBoxContainer = UITheme3D.form_row(pair[1], UITheme3D.label("8", UITheme3D.FONT_BODY, UITheme3D.TEXT), 96.0)
+		_attr_labels[pair[0]] = attr_row.get_child(1) as Label
+		form.add_child(attr_row)
+	form.add_child(_make_form_divider())
 	# 先天候选（单选 1，数据驱动 cores/innate）
-	var innate_title: Label = Label.new()
-	innate_title.text = "先天（可选 1 项开局拥有）"
-	innate_title.position = Vector2(panel_x, y)
-	innate_title.add_theme_font_size_override("font_size", 16)
-	root.add_child(innate_title)
-	y += 30
+	form.add_child(UITheme3D.label("先天（可选 1 项开局拥有）", UITheme3D.FONT_H2, UITheme3D.ACCENT))
+	var innate_grid: GridContainer = GridContainer.new()
+	innate_grid.columns = 3
+	innate_grid.add_theme_constant_override("h_separation", 10)
+	innate_grid.add_theme_constant_override("v_separation", 10)
+	form.add_child(innate_grid)
 	_offers = Congenital.roll_offers()
 	for i in _offers.size():
 		var offer: Dictionary = _offers[i]
-		var btn: Button = Button.new()
-		btn.text = "[%s] %s" % [str(offer.get("category", "")), str(offer.get("name", "?"))]
+		var btn: Button = UITheme3D.ghost_button("[%s] %s" % [str(offer.get("category", "")), str(offer.get("name", "?"))], Vector2(178, 40))
 		btn.toggle_mode = true
-		btn.focus_mode = Control.FOCUS_NONE
-		btn.position = Vector2(panel_x + 20 + (i % 3) * 180.0, y + float(i / 3) * 36.0)
-		btn.size = Vector2(170, 30)
+		btn.clip_text = true
+		btn.tooltip_text = str(offer.get("description", ""))
 		btn.pressed.connect(_on_innate_pressed.bind(i))
-		root.add_child(btn)
+		innate_grid.add_child(btn)
 		_offer_buttons[i] = btn
 
 
+func _make_form_label(text: String, width: float) -> Label:
+	var l: Label = UITheme3D.label(text, UITheme3D.FONT_BODY, UITheme3D.TEXT_DIM)
+	l.custom_minimum_size = Vector2(width, 0)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return l
+
+
+func _make_form_divider() -> Control:
+	var wrap: Control = Control.new()
+	wrap.custom_minimum_size = Vector2(0, 4)
+	var line: ColorRect = UITheme3D.divider(0.0, 1.0, Color(0.32, 0.28, 0.22, 0.8))
+	line.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wrap.add_child(line)
+	return wrap
+
+
 func _build_bottom(root: Control) -> void:
-	var confirm: Button = Button.new()
-	confirm.text = "确认创建"
-	confirm.position = Vector2(560, 700)
-	confirm.size = Vector2(160, 44)
-	confirm.focus_mode = Control.FOCUS_NONE
-	confirm.pressed.connect(_on_confirm)
-	root.add_child(confirm)
-	var cancel: Button = Button.new()
-	cancel.text = "取消"
-	cancel.position = Vector2(740, 700)
-	cancel.size = Vector2(120, 44)
+	# 底部操作条（屏幕居中：返回 + 确认创建主按钮）
+	var bar: HBoxContainer = HBoxContainer.new()
+	bar.name = "BottomBar"
+	bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	bar.position.y = -36
+	bar.add_theme_constant_override("separation", 20)
+	root.add_child(bar)
+	var cancel: Button = UITheme3D.ghost_button("返 回", Vector2(140, 48))
 	cancel.focus_mode = Control.FOCUS_NONE
 	cancel.pressed.connect(func() -> void: cancelled.emit())
-	root.add_child(cancel)
+	bar.add_child(cancel)
+	var confirm: Button = UITheme3D.primary_button("确认创建", Vector2(220, 48))
+	confirm.focus_mode = Control.FOCUS_NONE
+	confirm.pressed.connect(_on_confirm)
+	bar.add_child(confirm)
 
 
 # ---------- 随机 ----------

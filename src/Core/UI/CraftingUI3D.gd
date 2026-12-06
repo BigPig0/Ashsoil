@@ -20,14 +20,13 @@ func _ready() -> void:
 	_panel = PanelContainer.new()
 	_panel.name = "CraftPanel"
 	# 右侧（2D 布局基准：制造面板在屏幕右下）
+	_panel.add_theme_stylebox_override("panel", UITheme3D.panel_style())
 	_panel.position = Vector2(1420, 320)
 	add_child(_panel)
 	var vbox: VBoxContainer = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 8)
 	_panel.add_child(vbox)
-	var title: Label = Label.new()
-	title.text = "制作（工作台 · C/Esc 关闭）"
-	title.add_theme_font_size_override("font_size", 22)
+	var title: Label = UITheme3D.label("制作（工作台 · C/Esc 关闭）", UITheme3D.FONT_H2, UITheme3D.ACCENT)
 	vbox.add_child(title)
 	_scroll = ScrollContainer.new()
 	_scroll.custom_minimum_size = Vector2(420, 420)
