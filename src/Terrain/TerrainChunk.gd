@@ -86,8 +86,18 @@ func rebuild_mesh() -> void:
 			colors.append(terrain_world.get_paint_color(type_index))
 
 	# 每个格子两个三角形；缠绕取 (a,c,d)/(a,b,c)：Godot CW 正面朝 +Y（与 voxel 版实证一致）
+	# 世界边界：界外格子不生成（避免边界外仍有地形网格/碰撞）
+	var max_wx: int = 1 << 30
+	var max_wz: int = 1 << 30
+	if terrain_world.has_bounds():
+		max_wx = terrain_world.world_bounds.x
+		max_wz = terrain_world.world_bounds.y
 	for z in QUADS:
 		for x in QUADS:
+			var wx: int = coords.x * QUADS + x
+			var wz: int = coords.y * QUADS + z
+			if wx >= max_wx or wz >= max_wz:
+				continue
 			var a: int = _idx(x, z)				# (x, z)
 			var b: int = _idx(x + 1, z)			# (x+1, z)
 			var c: int = _idx(x + 1, z + 1)		# (x+1, z+1)

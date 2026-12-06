@@ -99,10 +99,8 @@ func _try_spawn() -> void:
 			enemy_data = alpha_result
 	if enemy_data.is_empty():
 		return
-	# 玩家周围随机方向生成于地表
-	var angle: float = randf() * TAU
-	var dist: float = randf_range(SPAWN_MIN_DIST, SPAWN_MAX_DIST)
-	var pos: Vector3 = player.global_position + Vector3(cos(angle) * dist, 0, sin(angle) * dist)
+	# 玩家周围随机方向生成于地表（严格限制在创建世界边界内；边界附近向内侧重试）
+	var pos: Vector3 = _pick_spawn_position()
 	pos.y = terrain_world.get_height(pos.x, pos.z) + 0.2
 	var npc: NPC3D = NPC3D.new()
 	npc.name = "NPC3D"
@@ -114,8 +112,30 @@ func _try_spawn() -> void:
 	EventBus.emit("enemy_spawned", {"npc_id": npc.npc_id, "position": pos})
 
 
+func _pick_spawn_position() -> Vector3:
+	## 生成点：玩家周围 25~40m 环带；有世界边界时只接受界内点，全部失败则钳制到界内
+	var fallback: Vector3 = player.global_position
+	for _attempt in 12:
+		var angle: float = randf() * TAU
+		var dist: float = randf_range(SPAWN_MIN_DIST, SPAWN_MAX_DIST)
+		var candidate: Vector3 = player.global_position + Vector3(cos(angle) * dist, 0, sin(angle) * dist)
+		fallback = candidate
+		if not terrain_world.has_bounds() or terrain_world.is_inside_bounds(candidate.x, candidate.z):
+			return candidate
+	return terrain_world.clamp_to_bounds(fallback, 3.0)
+
+
 func _despawn_far() -> void:
-	## 超出回收距离的敌人直接释放（远距敌人生成上限由生成频率自然控制）
+	## 超出回收距离 / 走出世界边界 / 坠入虚空的敌人直接释放
 	for npc in get_tree().get_nodes_in_group("npc3d"):
-		if npc is NPC3D and npc.global_position.distance_to(player.global_position) > DESPAWN_DIST:
-			npc.queue_free()
+		if not (npc is NPC3D):
+			continue
+		var npc3d: NPC3D = npc
+		if npc3d.global_position.y < -20.0:
+			npc3d.queue_free()
+			continue
+		if terrain_world.has_bounds() and not terrain_world.is_inside_bounds(npc3d.global_position.x, npc3d.global_position.z):
+			npc3d.queue_free()
+			continue
+		if npc3d.global_position.distance_to(player.global_position) > DESPAWN_DIST:
+			npc3d.queue_free()

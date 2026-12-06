@@ -2,7 +2,10 @@ extends Control
 class_name MiniMap3D
 ## 小地图（移植 2D MiniMap 布局：右上角）：地形涂刷采样色块 + 玩家/敌人标记
 ##
-## 数据源：TerrainWorld.get_map_color（水面蓝/地表顶点色）；0.5s 刷新一次
+## 数据源：TerrainWorld.get_map_color（水面蓝/地表顶点色/界外虚空）；0.5s 刷新一次
+## 右上角小按钮 → 打开全屏大地图（M 键同效）
+
+signal open_map_requested
 
 const RANGE_METERS: float = 44.0		## 采样半径（米）
 const CELL_PX: float = 4.0				## 每格像素（2m/格）
@@ -15,7 +18,19 @@ var _redraw_timer: float = 0.0
 func _ready() -> void:
 	custom_minimum_size = Vector2(176, 176)
 	size = Vector2(176, 176)
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# PASS：小地图本身不拦截点击，但子按钮可接收点击
+	mouse_filter = Control.MOUSE_FILTER_PASS
+	var open_btn: Button = Button.new()
+	open_btn.name = "OpenMapButton"
+	open_btn.text = "M"
+	open_btn.tooltip_text = "打开大地图 (M)"
+	open_btn.focus_mode = Control.FOCUS_NONE
+	open_btn.custom_minimum_size = Vector2(22, 22)
+	open_btn.size = Vector2(22, 22)
+	open_btn.position = Vector2(size.x - 26, 4)
+	open_btn.add_theme_font_size_override("font_size", 12)
+	open_btn.pressed.connect(func() -> void: open_map_requested.emit())
+	add_child(open_btn)
 
 
 func _process(delta: float) -> void:
@@ -38,6 +53,8 @@ func _draw() -> void:
 			var wx: float = player_pos.x + (ix - steps * 0.5) * 2.0
 			var wz: float = player_pos.z + (iy - steps * 0.5) * 2.0
 			var color: Color = terrain_world.get_map_color(wx, wz)
+			if not terrain_world.is_explored(wx, wz):
+				color = Color(0.02, 0.02, 0.03)
 			draw_rect(Rect2(Vector2(ix * CELL_PX, iy * CELL_PX), Vector2(CELL_PX, CELL_PX)), color)
 	# 玩家标记（白色圆点居中）
 	draw_circle(center, 3.0, Color.WHITE)
@@ -59,3 +76,13 @@ func _draw() -> void:
 		) * scale
 		if p_offset.length() <= size.x * 0.5:
 			draw_circle(center + p_offset, 2.0, Color(0.95, 0.85, 0.3))
+	# 建筑（青点）
+	for building in get_tree().get_nodes_in_group("buildings3d"):
+		var b_offset: Vector2 = Vector2(
+			(building as Node3D).global_position.x - player_pos.x,
+			(building as Node3D).global_position.z - player_pos.z
+		) * scale
+		if b_offset.length() <= size.x * 0.5:
+			draw_circle(center + b_offset, 2.5, Color(0.3, 0.85, 0.85))
+	# 边框（金色描边，与 2D HUD 风格一致）
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.62, 0.55, 0.38, 0.95), false, 2.0)
