@@ -5,8 +5,9 @@
 ## 项目概述
 
 - **项目名称**：Ashsoil: Awakening Land
-- **类型**：3D 沙盒生存游戏（平滑高度场地形 + Low-Poly 风格；丧尸生存 + 种田耕战一体）。**V4.0（2026-12）起全面 3D 化**：第三人称固定 45° 俯视（死区滚动）、WASD + 空格跳跃、左键点选交互、方向键微调视角 + Home 复位、`V` 仅切相机位置、`Tab` 地形编辑面板；主分支 2D 功能冻结，3D 改造在独立分支渐进替换
-- **引擎**：Godot 4.7（GDScript，禁用 .NET）位于`d:\Godot\Godot-4.7`
+- **类型**：3D 沙盒生存游戏（平滑高度场地形 + Low-Poly 风格；丧尸生存 + 种田耕战一体）。**V4.0（2026-12）起全面 3D 化**：第三人称固定 45° 俯视（死区滚动）、WASD + 空格跳跃、左键点选交互、方向键微调视角 + Home 复位、`V` 仅切相机位置、`Tab` 地形编辑面板
+- **2D 遗留**：旧 2D 代码与像素资源已于 2026-12-06 从本分支删除，完整保留在 **`legacy-2d` 分支**（查看/恢复 2D 功能请切该分支）；3D 分支内禁止重新引入 2D 依赖
+- **引擎**：Godot 4.7（GDScript，禁用 .NET）位于 `D:\Soft\Godot_v4.7\Godot_v4.7-stable_win64_console.exe`
 - **渲染**：gl_compatibility（平滑高度场地形 + Low-Poly 单位，实时阴影白天开夜晚关）
 - **视口**：1920×1080（UI 走 CanvasLayer，与 3D 世界渲染解耦）
 - **主语言**：代码注释与文档使用中文，标识符使用英文（snake_case / PascalCase 按场景）
@@ -19,36 +20,32 @@
 d:\Code\Ashsoil\
 ├── src/                        # 源代码（res:// 等价）
 │   ├── project.godot            # Godot 项目配置 + Autoload 注册
-│   ├── Characters/              # Character / Player / NPC / CharacterVisual
-│   ├── Combat/                  # MeleeHitbox / Projectile
+│   ├── Characters/              # Player3D / NPC3D / CharacterModel / InventoryData
+│   ├── Combat/                  # Projectile3D（3D 弹射物）
+│   ├── Terrain/                 # TerrainWorld / TerrainChunk / WorldProp / BuildingProp / CampfireProp / ItemPickup
 │   ├── Core/
-│   │   ├── AI/                  # AggroList / BehaviorTree（FSM+BT 混合）
-│   │   ├── Autoload/            # 14 个 Autoload 单例（见下文）
-│   │   ├── Data/                # DataLoader / DataValidator
-│   │   ├── Physics/             # AABBPhysics
-│   │   ├── Systems/             # TimeSystem / SpawnSystem / BuildingSystem / CombatSystem / InventorySystem / LayerSystem / MapSystem / WorldGenerator
-│   │   └── UI/                  # HUD / MainMenu / 各种 UI 面板
+│   │   ├── Autoload/            # 13 个 Autoload 单例（见下文）
+│   │   ├── Data/                # Congenital（先天候选）
+│   │   ├── Skills/              # SkillBase / PassiveTalent / SkillOriginRegistry + Passive origins（MOD 技能 API）
+│   │   ├── Systems/             # TimeSystem / CombatSystem / SpawnSystem3D / DayNightLighting
+│   │   └── UI/                  # MainMenu / *3D 面板 / ItemIconView / UITheme3D
 │   ├── I18n/                    # en_US.json / zh_CN.json
 │   ├── Mods/                    # BaseMod.gd（MOD 基类）
-│   ├── Scenes/                  # Main.tscn / Main.gd（游戏主场景入口）
-│   └── World/                   # World / Chunk / WorldRenderer / ObjectRenderer / TerrainCursor
+│   └── Scenes/                  # MainMenu.tscn（入口）/ Main3D.tscn + Main3D.gd（游戏主场景）
 ├── core/                        # 本体数据（namespace=core）
 │   ├── core.json                # 声明本体 data_categories
-│   ├── data/                    # 按 category 分文件夹的 JSON 数据
-│   │   ├── items/ tools/ recipes/ buildings/ races/ factions/
-│   │   ├── damage_types/ terrains/ objects/ ores/ biomes/
-│   │   ├── recipe_types/ projectiles/ status_attrs/ ui_assets/
-│   └── assets/                  # 本体贴图（tiles/items/buildings/ui）
+│   └── data/                    # 按 category 分文件夹的 JSON 数据（纯数据，无贴图）
 ├── mod/                         # MOD 数据（每个子目录一个 MOD）
 │   ├── ashsoil.zombie/          # 丧尸扩展
 │   ├── ashsoil.farming/         # 农场扩展
 │   ├── ashsoil.farming.apocalypse/
 │   └── ashsoil.ability/         # 异能系统扩展
-├── resource/                    # 外部美术资源（Stardew Valley 等）
 └── doc/                         # 策划案与实现进度文档
 ```
 
-## Autoload 单例（共 14 个）
+> 注：`resource/`（Stardew 等外部像素美术）与 `core/assets/`（2D 贴图）已随 2D 移除，仅存在于 `legacy-2d` 分支。
+
+## Autoload 单例（共 13 个）
 
 注册顺序见 `src/project.godot` 的 `[autoload]` 段，运行时通过名称直接访问：
 
@@ -59,16 +56,16 @@ d:\Code\Ashsoil\
 | `EventBus` | 全局事件总线（subscribe/emit/unsubscribe） |
 | `DataRegistry` | 数据注册中心（命名空间 + 覆盖链） |
 | `ModAPI` / `ModManager` | MOD 加载与管理 |
-| `SaveSystem` | 多槽位存档（1 自动 + 5 手动 + .bak 回退） |
+| `SaveSystem` | 多槽位存档 + 世界持久层（1 自动 + 5 手动 + .bak 回退） |
 | `SceneSwitcher` | 场景切换 |
-| `AssetsPaths` | 资源路径缓存 |
 | `GameManager` | 游戏全局状态（角色/世界/时间/状态机） |
 | `DifficultyManager` | 4 档难度倍率（HP/伤害/移速/生成数/掉落） |
 | `ProgressionManager` | 玩家进度曲线（4 阶段 + 疲劳期 + MOD 注入点） |
 | `AudioManager` | BGM/SFX/UI 三通道 + 对象池 |
 | `FactionManager` | 5 阵营关系矩阵（player/wildlife/zombie/demon/boss） |
+| `SkillOriginRegistry` | 技能/天赋 origin 注册中心（MOD 扩展 API） |
 
-**访问规则**：Autoload 通过 `EventBus.subscribe("event_name", callable)` 通信，禁止直接 `get_node("/root/XXX")` 跨场景引用。子系统（如 TimeSystem / SpawnSystem / BuildingSystem）作为 Main 的子节点，通过 `get_node_or_null("TimeSystem")` 访问。
+**访问规则**：Autoload 通过 `EventBus.subscribe("event_name", callable)` 通信，禁止直接 `get_node("/root/XXX")` 跨场景引用。子系统（如 TimeSystem / SpawnSystem3D / CombatSystem）作为 Main3D 的子节点，通过 `get_node_or_null("TimeSystem")` 访问。
 
 ## 数据驱动架构
 
@@ -135,25 +132,25 @@ DataRegistry.override("items", "core:item.wood", override_data, "ashsoil.zombie"
 
 - **每帧执行的代码**（`_process` / `_physics_process`）：避免 `get_nodes_in_group` 全量扫描，缓存引用
 - **距离判定**：优先 `position.distance_squared_to(target)` 避免 sqrt
-- **AI tick 降频**：远距单位每 N 帧 tick 一次（参见 NPC._process 的 `_ai_tick_counter`）
-- **Chunk 流式加载**：仅加载玩家周围 3×3 区块，超出范围的 tile 不渲染
-- **Chunk 网格化**：地形为高度场 Chunk（32×32 m，33×33 顶点，平滑网格 + 顶点色），只生成/加载玩家周围 Chunk，超出视距卸载；地形改造经编辑面板笔刷按 Chunk 重建
+- **AI tick 降频**：远距单位每 N 帧 tick 一次（参见 NPC3D._process 的降频计数器）
+- **Chunk 流式加载**：仅加载/生成玩家周围区块（含 1 圈同步预生成），超出视距卸载
+- **地形网格化**：高度场 Chunk（32×32 m，33×33 顶点，平滑网格 + 顶点色），只生成/加载玩家周围 Chunk，超出视距卸载；地形改造经编辑面板笔刷按 Chunk 重建
 
 ## 关键系统入口
 
 | 系统 | 文件 | 关键方法 |
 |---|---|---|
-| 游戏主循环 | `src/Scenes/Main.gd` | `_ready` / `_process` / `_start_game_from_menu` |
-| 世界生成 | `src/Core/Systems/WorldGenerator.gd` | `generate_world(config)` |
-| Chunk 流式加载 | `src/World/World.gd` | `init_from_data` / `get_tile` / `set_tile` |
-| 玩家控制 | `src/Characters/Player.gd` | `_process` / `_handle_input` |
-| NPC AI | `src/Characters/NPC.gd` | `_process` / `_apply_npc_data` / `_detect_enemies` |
-| 时间/季节/天气/温度 | `src/Core/Systems/TimeSystem.gd` | `get_game_hour` / `is_daytime` / `get_water_state` |
-| 敌人生成 | `src/Core/Systems/SpawnSystem.gd` | `spawn_npc_at` / `_cleanup_far_enemies` |
+| 游戏主循环 | `src/Scenes/Main3D.gd` | `_ready` / `_build_world_and_player` / `_process` |
+| 地形世界 | `src/Terrain/TerrainWorld.gd` | `create_chunk` / `get_height` / `brush_apply` / `get_save_snapshot` |
+| 玩家控制 | `src/Characters/Player3D.gd` | `_process` / `setup` / `cast_skill_at` / `equip_item` |
+| NPC AI | `src/Characters/NPC3D.gd` | `_process` / `setup` / FSM 五态 |
+| 敌人生成 | `src/Core/Systems/SpawnSystem3D.gd` | 玩家周围地表生成 / 超距回收 |
+| 时间/季节/天气/温度 | `src/Core/Systems/TimeSystem.gd` | `get_game_hour` / `is_daytime` / `get_current_temperature` |
+| 昼夜光照 | `src/Core/Systems/DayNightLighting.gd` | 太阳/月亮/环境光平滑过渡 |
 | 战斗 | `src/Core/Systems/CombatSystem.gd` | `calculate_damage` |
-| 建造 | `src/Core/Systems/BuildingSystem.gd` | `place_building` / `get_all_campfires` |
-| 存档 | `src/Core/Autoload/SaveSystem.gd` | `save_game(slot)` / `load_game(slot)` |
+| 存档 | `src/Core/Autoload/SaveSystem.gd` | `save_game(slot)` / `load_game(slot)` / 世界持久层 |
 | MOD 加载 | `src/Core/Autoload/ModManager.gd` | `load_all_mods` / `notify_tick` |
+| UI 主题/图标 | `src/Core/UI/UITheme3D.gd` / `ItemIconView.gd` | 统一方格样式 / 程序化几何图标 |
 
 ## 玩家偏好与设计约束
 
@@ -191,13 +188,22 @@ DataRegistry.override("items", "core:item.wood", override_data, "ashsoil.zombie"
 - [ ] 完成度表已更新
 - [ ] 变更记录已追加到 `实现进度.md` 末尾
 
+## ⚠️ 脚本类缓存坑（必读）
+
+Godot 运行时通过 `.godot/global_script_class_cache.cfg` 解析 `class_name` 全局类。**该缓存只在执行 `--import`（或打开编辑器）时刷新**。
+
+- **症状**：新增了 `class_name` 脚本后，直接运行游戏 → 引用该类的脚本全部编译失败 → 主场景缺脚本，表现为**进入游戏后全屏黑、无任何 UI**，且控制台刷 `Identifier "XXX" not declared`
+- **规则**：凡是合并/拉取后引入了新 `class_name` 脚本，**必须先执行一次 `--import` 再启动游戏**（见常见命令）；回归测试脚本前也应先 `--import`
+- **验证方法**：`--headless --path src res://Scenes/Main3D.tscn --quit-after 240` 无 SCRIPT ERROR 即缓存正常
+
 ## 常见命令
 
 ```powershell
+# 刷新脚本类缓存 + 导入资源（合并/新增 class_name 后必须先跑这个）
+D:\Soft\Godot_v4.7\Godot_v4.7-stable_win64_console.exe --headless --path d:\Code\Ashsoil\src --import
+
 # 在 PowerShell 中运行游戏（Windows）
-# 注意：旧版 PowerShell 不支持 && 运算符，用 ; 分隔
-Set-Location d:\Code\Ashsoil\bin
-.\Ashsoil.console.exe --path d:\Code\Ashsoil\src
+D:\Soft\Godot_v4.7\Godot_v4.7-stable_win64_console.exe --path d:\Code\Ashsoil\src
 
 # 启动 Godot 编辑器（如有本地 Godot）
 godot --editor --path d:\Code\Ashsoil\src
@@ -205,7 +211,7 @@ godot --editor --path d:\Code\Ashsoil\src
 
 ## 文档约定
 
-- **代码引用**：使用 markdown 链接 `[NPC.gd](file:///d:/Code/Ashsoil/src/Characters/NPC.gd#L100-L120)` 指向具体行范围
+- **代码引用**：使用 markdown 链接 `[NPC3D.gd](file:///d:/Code/Ashsoil/src/Characters/NPC3D.gd#L100-L120)` 指向具体行范围
 - **代码块**：包含语言标签（` ```gdscript ` / ` ```json `）
 - **变更记录**：在 `实现进度.md` 末尾按日期追加表格行，包含日期/章节/简述
 - **不主动创建文档**：除非用户明确要求，不创建 README 或其他 .md 文件
