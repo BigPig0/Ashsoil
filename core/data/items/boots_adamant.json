@@ -1,5 +1,6 @@
 {
   "id": "item.boots_adamant",
+  "set_id": "set.adamant",
   "name": "精金战靴",
   "type": "armor",
   "armor_slot": "boots",

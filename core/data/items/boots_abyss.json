@@ -1,5 +1,6 @@
 {
   "id": "item.boots_abyss",
+  "set_id": "set.abyss",
   "name": "深渊战靴",
   "type": "armor",
   "armor_slot": "boots",

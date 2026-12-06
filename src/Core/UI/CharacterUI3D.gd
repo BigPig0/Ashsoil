@@ -104,6 +104,9 @@ func refresh() -> void:
 			equip_lines.append("%s：%s%s" % [slot_name, str(item.get("name", "?")), durability_text])
 		else:
 			equip_lines.append("%s：空" % slot_name)
+	var set_buff: Dictionary = player.get_armor_set_buff()
+	if not set_buff.is_empty():
+		equip_lines.append("套装效果：%s - %s" % [str(set_buff.get("set_name", "套装")), str(set_buff.get("description", ""))])
 	# 可装备列表（背包中的装备物品）
 	equip_lines.append("---------- 可装备（点击装备） ----------")
 	_talent_label.text = "\n".join(equip_lines)

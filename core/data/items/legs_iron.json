@@ -1,5 +1,6 @@
 {
   "id": "item.legs_iron",
+  "set_id": "set.iron",
   "name": "铁护腿",
   "type": "legs",
   "armor_slot": "legs",

@@ -1,5 +1,6 @@
 {
   "id": "item.helmet_iron",
+  "set_id": "set.iron",
   "name": "铁盔",
   "type": "helmet",
   "armor_slot": "head",

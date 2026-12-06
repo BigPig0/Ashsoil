@@ -1,5 +1,6 @@
 {
   "id": "item.boots_leather",
+  "set_id": "set.leather",
   "name": "皮革战靴",
   "type": "boots",
   "armor_slot": "boots",

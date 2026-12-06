@@ -1,5 +1,6 @@
 {
   "id": "item.boots_fiber",
+  "set_id": "set.fiber",
   "name": "纤维裹足",
   "type": "armor",
   "armor_slot": "boots",

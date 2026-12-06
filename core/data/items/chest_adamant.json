@@ -1,5 +1,6 @@
 {
   "id": "item.chest_adamant",
+  "set_id": "set.adamant",
   "name": "精金胸甲",
   "type": "armor",
   "armor_slot": "chest",

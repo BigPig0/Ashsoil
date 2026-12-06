@@ -1,5 +1,6 @@
 {
   "id": "item.boots_iron",
+  "set_id": "set.iron",
   "name": "铁战靴",
   "type": "boots",
   "armor_slot": "boots",

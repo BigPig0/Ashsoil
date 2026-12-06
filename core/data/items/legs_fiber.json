@@ -1,5 +1,6 @@
 {
   "id": "item.legs_fiber",
+  "set_id": "set.fiber",
   "name": "纤维护腿",
   "type": "armor",
   "armor_slot": "legs",

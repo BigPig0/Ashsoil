@@ -66,6 +66,17 @@ var inv: InventoryData = InventoryData.new()
 var energy: float = 100.0
 const ENERGY_MAX: float = 100.0
 const ENERGY_REGEN: float = 6.0
+## 套装效果（内容体系 §6.3：同一套装 4 件全部装备时激活被动，脱任一件即失效）
+const SPRINT_DOUBLE_TAP_WINDOW: float = 0.35	## 双击方向判定窗口（秒）
+const SPRINT_ACTIONS: Array = ["move_up", "move_down", "move_left", "move_right"]
+var is_night: bool = false						## 夜晚标记（Main3D 每帧注入，深渊套装视界用）
+var _active_set_buff: Dictionary = {}			## 当前激活的套装 buff 数据（buffs JSON）
+var _sprint_timer: float = 0.0					## 猎手疾跑剩余时间
+var _sprint_cooldown: float = 0.0				## 猎手疾跑冷却
+var _guard_timer: float = 0.0					## 铁壁：受击后减伤窗口
+var _last_direction_taps: Dictionary = {}		## 方向键 → 上次按下时刻（双击检测）
+var _set_vision_light: OmniLight3D = null		## 深渊视界微光
+
 var _skill_cooldowns: Dictionary = {}		## skill_id → 剩余冷却
 var _shield_timer: float = 0.0
 var _speed_buff_timer: float = 0.0
@@ -105,6 +116,7 @@ func _ready() -> void:
 	_build_collision()
 	_build_camera_rig()
 	_build_body_mesh()
+	_build_set_vision_light()
 	# 玩家与敌人（layer 2）碰撞，与地形（layer 1）碰撞
 	collision_layer = 1
 	collision_mask = 3
@@ -272,6 +284,118 @@ func _apply_camera_mode() -> void:
 			_model.visible = true
 
 
+# ---------- 套装效果（内容体系 §6.3） ----------
+
+func _build_set_vision_light() -> void:
+	## 深渊套装「深渊视界」：夜间在玩家身上挂一盏极弱紫光，仅扩展自身可见范围
+	_set_vision_light = OmniLight3D.new()
+	_set_vision_light.name = "SetVisionLight"
+	_set_vision_light.position = Vector3(0, 1.5, 0)
+	_set_vision_light.light_color = Color(0.62, 0.48, 0.95)
+	_set_vision_light.light_energy = 0.35
+	_set_vision_light.omni_range = 6.0
+	_set_vision_light.shadow_enabled = false
+	_set_vision_light.visible = false
+	add_child(_set_vision_light)
+
+
+func _refresh_armor_set() -> void:
+	## 统计四部位 set_id：同一 set_id ≥4 件 → 激活对应 armor_set buff；脱任一件即失效
+	var counts: Dictionary = {}
+	for slot in ["head", "body_top", "body_bottom", "shoes"]:
+		var item_v = equipment.get(slot, null)
+		if item_v is Dictionary:
+			var set_id: String = str((item_v as Dictionary).get("set_id", ""))
+			if set_id != "":
+				counts[set_id] = int(counts.get(set_id, 0)) + 1
+	var next_buff: Dictionary = {}
+	for set_id in counts.keys():
+		if int(counts[set_id]) < 4:
+			continue
+		for buff in DataRegistry.get_all("buffs"):
+			if not (buff is Dictionary):
+				continue
+			if str((buff as Dictionary).get("type", "")) == "armor_set" and str((buff as Dictionary).get("set_id", "")) == str(set_id):
+				next_buff = (buff as Dictionary).duplicate(true)
+				break
+		if not next_buff.is_empty():
+			break
+	var changed: bool = str(next_buff.get("id", "")) != str(_active_set_buff.get("id", ""))
+	_active_set_buff = next_buff
+	if changed:
+		# 套装切换/失效：立即清除旧套装的临时效果（疾跑/铁壁）
+		_sprint_timer = 0.0
+		_guard_timer = 0.0
+		if _active_set_buff.is_empty():
+			notify_toast.emit("套装效果失效")
+		else:
+			notify_toast.emit("套装效果：%s - %s" % [str(_active_set_buff.get("set_name", "套装")), str(_active_set_buff.get("description", ""))])
+	_apply_set_buff_visuals()
+
+
+func _apply_set_buff_visuals() -> void:
+	if _set_vision_light == null:
+		return
+	var has_vision: bool = has_armor_set_effect("night_vision")
+	if has_vision:
+		_set_vision_light.omni_range = float(_active_set_buff.get("radius", 6.0))
+		_set_vision_light.light_energy = float(_active_set_buff.get("energy", 0.35))
+	_set_vision_light.visible = has_vision and is_night
+
+
+func _update_armor_set_timers(delta: float) -> void:
+	_sprint_timer = maxf(_sprint_timer - delta, 0.0)
+	_sprint_cooldown = maxf(_sprint_cooldown - delta, 0.0)
+	_guard_timer = maxf(_guard_timer - delta, 0.0)
+	if not input_enabled or not has_armor_set_effect("sprint_boost"):
+		return
+	for action in SPRINT_ACTIONS:
+		if Input.is_action_just_pressed(str(action)):
+			var now: float = Time.get_ticks_msec() / 1000.0
+			var last: float = float(_last_direction_taps.get(action, -100.0))
+			if now - last <= SPRINT_DOUBLE_TAP_WINDOW and _sprint_cooldown <= 0.0:
+				_activate_sprint_boost()
+			_last_direction_taps[action] = now
+
+
+func _activate_sprint_boost() -> void:
+	## 皮甲套装：双击方向触发疾跑（持续时间/冷却/加成均来自 buffs JSON）
+	_sprint_timer = float(_active_set_buff.get("duration", 2.0))
+	_sprint_cooldown = float(_active_set_buff.get("cooldown", 5.0))
+	notify_toast.emit("套装效果：%s" % str(_active_set_buff.get("name", "疾跑")))
+
+
+func has_armor_set_effect(effect_name: String) -> bool:
+	return not _active_set_buff.is_empty() and str(_active_set_buff.get("effect", "")) == effect_name
+
+
+func get_armor_set_buff() -> Dictionary:
+	return _active_set_buff
+
+
+func get_move_speed_multiplier() -> float:
+	## 移动倍率：现有异能加速 ×1.5 + 皮甲套装疾跑 +15%
+	var multiplier: float = 1.5 if _speed_buff_timer > 0.0 else 1.0
+	if _sprint_timer > 0.0:
+		multiplier *= 1.0 + float(_active_set_buff.get("move_bonus", 0.15))
+	return multiplier
+
+
+func get_attack_cooldown_multiplier() -> float:
+	## 精金套装：采集/攻击冷却 -10%
+	if has_armor_set_effect("cooldown_reduction"):
+		return 1.0 - clampf(float(_active_set_buff.get("cooldown_reduction", 0.1)), 0.0, 0.9)
+	return 1.0
+
+
+func set_night(night: bool) -> void:
+	## Main3D 注入昼夜状态（深渊视界仅夜间生效）
+	if is_night == night:
+		return
+	is_night = night
+	_apply_set_buff_visuals()
+
+
 # ---------- 点击移动 ----------
 
 func move_to(world_pos: Vector3) -> void:
@@ -348,6 +472,7 @@ func _physics_process(delta: float) -> void:
 		_skill_cooldowns[skill_id] = maxf(float(_skill_cooldowns[skill_id]) - delta, 0.0)
 	_shield_timer = maxf(_shield_timer - delta, 0.0)
 	_speed_buff_timer = maxf(_speed_buff_timer - delta, 0.0)
+	_update_armor_set_timers(delta)
 	_update_status(delta)
 	_apply_temperature_damage(delta)
 	# 程序化动画（§2.19 V4.0）
@@ -366,10 +491,15 @@ func take_damage(amount: float, source: Node = null) -> void:
 	## 受击（CombatSystem.deal_damage → entity_damaged MOD 钩子后调用）；护盾减半 + 护甲减伤（≥1）
 	## 内容体系 §6.1：受击随机防具部位耐久 -1，归零该件护甲失效（保留可修复）
 	var final_amount: float = amount * (0.5 if _shield_timer > 0.0 else 1.0)
+	# 铁甲套装「铁壁」：受击后 1s 内的下一次伤害 -20%（触发本次不享受，连续受击刷新窗口）
+	if _guard_timer > 0.0 and has_armor_set_effect("guard"):
+		final_amount *= 1.0 - clampf(float(_active_set_buff.get("damage_reduction", 0.2)), 0.0, 0.9)
 	final_amount = maxf(1.0, final_amount - player_armor)
 	hp = maxf(0.0, hp - final_amount)
 	if amount > 0.0:
 		_damage_armor_durability()
+		if has_armor_set_effect("guard"):
+			_guard_timer = float(_active_set_buff.get("duration", 1.0))
 	if _model != null:
 		_model.play_flash()
 	hp_changed.emit(hp, max_hp)
@@ -433,7 +563,7 @@ func _handle_attack_move(delta: float) -> bool:
 				notify_toast.emit(str(ctx.get("reason", "")))
 				_attack_target = null
 				return true
-			_attack_timer = float(ctx.get("cooldown", ATTACK_COOLDOWN))
+			_attack_timer = float(ctx.get("cooldown", ATTACK_COOLDOWN)) * get_attack_cooldown_multiplier()
 			if _model != null:
 				_model.play_attack()
 			AudioManager.play_sfx("attack")
@@ -694,6 +824,7 @@ func _recalc_equipment() -> void:
 			continue
 		equip_armor += float(item.get("armor_value", item.get("armor", 0)))
 	player_armor = float(int(bonus.get("armor", 0))) + equip_armor
+	_refresh_armor_set()
 
 
 func _init_item_durability(item: Dictionary) -> void:
@@ -1257,7 +1388,7 @@ func _handle_click_move(delta: float) -> void:
 		input_dir = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var flat_velocity: Vector2 = Vector2.ZERO
 	if input_dir != Vector2.ZERO:
-		var speed: float = WALK_SPEED * (1.5 if _speed_buff_timer > 0.0 else 1.0)
+		var speed: float = WALK_SPEED * get_move_speed_multiplier()
 		var move_basis: Basis = Basis(Vector3.UP, _cam_yaw)
 		var direction: Vector3 = (move_basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
 		flat_velocity = Vector2(direction.x, direction.z) * speed

@@ -1,0 +1,11 @@
+{
+  "id": "buff.armor_set.iron",
+  "name": "铁壁",
+  "set_name": "铁甲套装",
+  "type": "armor_set",
+  "set_id": "set.iron",
+  "effect": "guard",
+  "damage_reduction": 0.2,
+  "duration": 1.0,
+  "description": "4 件套：受击后 1 秒内受到的下次伤害 -20%"
+}

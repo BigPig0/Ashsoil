@@ -1,5 +1,6 @@
 {
   "id": "item.legs_leather",
+  "set_id": "set.leather",
   "name": "皮护腿",
   "type": "legs",
   "armor_slot": "legs",

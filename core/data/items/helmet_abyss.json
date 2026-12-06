@@ -1,5 +1,6 @@
 {
   "id": "item.helmet_abyss",
+  "set_id": "set.abyss",
   "name": "深渊头盔",
   "type": "armor",
   "armor_slot": "head",

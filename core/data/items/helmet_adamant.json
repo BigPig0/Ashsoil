@@ -1,5 +1,6 @@
 {
   "id": "item.helmet_adamant",
+  "set_id": "set.adamant",
   "name": "精金盔",
   "type": "armor",
   "armor_slot": "head",

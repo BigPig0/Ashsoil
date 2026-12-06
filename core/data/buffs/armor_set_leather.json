@@ -1,0 +1,12 @@
+{
+  "id": "buff.armor_set.leather",
+  "name": "猎手疾跑",
+  "set_name": "皮甲套装",
+  "type": "armor_set",
+  "set_id": "set.leather",
+  "effect": "sprint_boost",
+  "move_bonus": 0.15,
+  "duration": 2.0,
+  "cooldown": 5.0,
+  "description": "4 件套：双击方向键疾跑，移速 +15%，持续 2 秒，冷却 5 秒"
+}

@@ -1,5 +1,6 @@
 {
   "id": "item.chest_leather",
+  "set_id": "set.leather",
   "name": "皮甲衣",
   "type": "equipment",
   "armor_slot": "chest",

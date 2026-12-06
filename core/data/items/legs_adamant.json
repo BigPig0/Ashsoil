@@ -1,5 +1,6 @@
 {
   "id": "item.legs_adamant",
+  "set_id": "set.adamant",
   "name": "精金护腿",
   "type": "armor",
   "armor_slot": "legs",

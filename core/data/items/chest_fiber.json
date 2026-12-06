@@ -1,5 +1,6 @@
 {
   "id": "item.chest_fiber",
+  "set_id": "set.fiber",
   "name": "纤维衣",
   "type": "armor",
   "armor_slot": "chest",

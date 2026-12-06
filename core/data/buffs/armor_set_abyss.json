@@ -1,0 +1,11 @@
+{
+  "id": "buff.armor_set.abyss",
+  "name": "深渊视界",
+  "set_name": "深渊套装",
+  "type": "armor_set",
+  "set_id": "set.abyss",
+  "effect": "night_vision",
+  "radius": 6.0,
+  "energy": 0.35,
+  "description": "4 件套：黑暗中视野半径 +2 格（微弱紫光，不完全驱散黑暗）"
+}

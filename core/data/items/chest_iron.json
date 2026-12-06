@@ -1,5 +1,6 @@
 {
   "id": "item.chest_iron",
+  "set_id": "set.iron",
   "name": "铁甲衣",
   "type": "equipment",
   "armor_slot": "chest",

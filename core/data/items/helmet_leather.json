@@ -1,5 +1,6 @@
 {
   "id": "item.helmet_leather",
+  "set_id": "set.leather",
   "name": "皮帽",
   "type": "helmet",
   "armor_slot": "head",

@@ -1,5 +1,6 @@
 {
   "id": "item.chest_abyss",
+  "set_id": "set.abyss",
   "name": "深渊胸甲",
   "type": "armor",
   "armor_slot": "chest",

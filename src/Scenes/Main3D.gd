@@ -1936,6 +1936,7 @@ func _process(delta: float) -> void:
 		if player != null:
 			var temp: float = time_system.get_current_temperature()
 			player.environment_temperature = temp
+			player.set_night(not time_system.is_daytime())
 			if temp < 0.0:
 				_tint_rect.color = Color(0.3, 0.55, 1.0, 0.12)
 			elif temp > 40.0:
