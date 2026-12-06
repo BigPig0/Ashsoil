@@ -76,12 +76,12 @@ func refresh() -> void:
 		var cell: Button = Button.new()
 		cell.custom_minimum_size = Vector2(72, 72)
 		cell.focus_mode = Control.FOCUS_NONE
-		cell.text = "?"
-		cell.add_theme_font_size_override("font_size", 26)
-		var icon: Texture2D = AssetsPaths.get_icon_or_default(str(data.get("id", "")))
-		if icon != null and not icon.resource_path.ends_with("default_icon.png"):
-			cell.icon = icon
-			cell.expand_icon = true
-			cell.text = ""
+		UITheme3D.apply_slot(cell, false)
+		var icon: ItemIconView = ItemIconView.new()
+		icon.size = Vector2(56, 56)
+		icon.position = Vector2(8, 8)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon.set_item(data)
+		cell.add_child(icon)
 		cell.tooltip_text = "%s\n%s" % [str(data.get("name", "?")), str(data.get("description", ""))]
 		_grid.add_child(cell)
