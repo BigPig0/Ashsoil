@@ -48,46 +48,65 @@ func _ready() -> void:
 	_refresh_character_list()
 
 func _build_ui() -> void:
-	# 背景
-	var bg: ColorRect = ColorRect.new()
-	bg.color = Color(0.08, 0.08, 0.12, 0.95)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
+	# 背景（程序化渐变 + 余烬，与主菜单同语言）
+	add_child(UITheme3D.menu_background(true))
 
-	# 标题
-	var title: Label = _make_label("选择角色", 28)
-	title.position = Vector2(0, 20)
-	title.size = Vector2(get_viewport().get_visible_rect().size.x, 40)
+	# 标题（顶部居中）
+	var title_box: VBoxContainer = VBoxContainer.new()
+	title_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	title_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	title_box.grow_vertical = Control.GROW_DIRECTION_END
+	title_box.position.y = 26
+	title_box.add_theme_constant_override("separation", 2)
+	add_child(title_box)
+	var title: Label = UITheme3D.title_label("选择角色", UITheme3D.FONT_H1)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(title)
+	title_box.add_child(title)
+	var subtitle: Label = UITheme3D.label("每个角色都会记住他走过的世界", UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_box.add_child(subtitle)
 
-	# 三栏布局
+	# 三栏布局（锚点铺满，随窗口缩放）
 	var layout: HBoxContainer = HBoxContainer.new()
-	layout.position = Vector2(50, 80)
-	layout.size = Vector2(get_viewport().get_visible_rect().size.x - 100, 580)
+	layout.name = "Layout"
+	layout.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layout.offset_left = 60.0
+	layout.offset_right = -60.0
+	layout.offset_top = 104.0
+	layout.offset_bottom = -124.0
 	layout.add_theme_constant_override("separation", 20)
 	add_child(layout)
 
-	# 左：角色列表
+	# 左：角色列表（画框 + 主题化列表）
+	var list_frame: PanelContainer = PanelContainer.new()
+	list_frame.add_theme_stylebox_override("panel", UITheme3D.panel_style())
+	layout.add_child(list_frame)
 	_char_list = ItemList.new()
+	UITheme3D.style_item_list(_char_list)
 	_char_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_char_list.custom_minimum_size = Vector2(300, 0)
+	_char_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_char_list.custom_minimum_size = Vector2(320, 0)
 	_char_list.item_selected.connect(_on_character_selected)
-	layout.add_child(_char_list)
+	list_frame.add_child(_char_list)
 
 	# 中：角色 3D 预览（鼠标拖动转向，通用交互）
 	var preview_container: Control = Control.new()
 	preview_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	preview_container.custom_minimum_size = Vector2(300, 0)
 	layout.add_child(preview_container)
 
+	var preview_frame: PanelContainer = PanelContainer.new()
+	preview_frame.set_anchors_preset(Control.PRESET_CENTER)
+	preview_frame.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	preview_frame.grow_vertical = Control.GROW_DIRECTION_BOTH
+	preview_frame.add_theme_stylebox_override("panel", UITheme3D.panel_style())
+	preview_container.add_child(preview_frame)
 	var preview_svp_container: SubViewportContainer = SubViewportContainer.new()
-	preview_svp_container.position = Vector2(0, 20)
-	preview_svp_container.size = Vector2(300, 480)
+	preview_svp_container.custom_minimum_size = Vector2(320, 500)
+	preview_svp_container.size = Vector2(320, 500)
 	preview_svp_container.stretch = true
-	preview_container.add_child(preview_svp_container)
+	preview_frame.add_child(preview_svp_container)
 	_preview_subviewport = SubViewport.new()
-	_preview_subviewport.size = Vector2(300, 480)
+	_preview_subviewport.size = Vector2(320, 500)
 	_preview_subviewport.own_world_3d = true
 	preview_svp_container.add_child(_preview_subviewport)
 	var preview_world: Node3D = Node3D.new()
@@ -113,74 +132,77 @@ func _build_ui() -> void:
 	preview_world.add_child(env)
 	# 鼠标拖动转向（通用交互：按住左键水平拖）
 	preview_svp_container.gui_input.connect(_on_preview_drag)
-	var drag_hint: Label = Label.new()
-	drag_hint.text = "按住鼠标拖动转向"
-	drag_hint.position = Vector2(80, 510)
-	drag_hint.add_theme_font_size_override("font_size", 13)
-	drag_hint.modulate = Color(0.7, 0.75, 0.85)
+	var drag_hint: Label = UITheme3D.label("按住鼠标拖动转向", UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
+	drag_hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	drag_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	drag_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	drag_hint.position.y = -20
+	drag_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	preview_container.add_child(drag_hint)
 
-	# 右：信息显示
+	# 右：信息栏（画框内）
+	var info_frame: PanelContainer = PanelContainer.new()
+	info_frame.add_theme_stylebox_override("panel", UITheme3D.panel_style())
+	layout.add_child(info_frame)
 	var info_panel: VBoxContainer = VBoxContainer.new()
 	info_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info_panel.custom_minimum_size = Vector2(280, 0)
-	info_panel.add_theme_constant_override("separation", 15)
-	layout.add_child(info_panel)
+	info_panel.custom_minimum_size = Vector2(300, 0)
+	info_panel.add_theme_constant_override("separation", 12)
+	info_frame.add_child(info_panel)
 
-	info_panel.add_child(_make_label("角色信息", 22))
-	_name_label = _make_label("名称: -", 16)
+	info_panel.add_child(UITheme3D.label("角色信息", UITheme3D.FONT_H2, UITheme3D.ACCENT))
+	_name_label = _make_label("名称: -", UITheme3D.FONT_BODY)
 	info_panel.add_child(_name_label)
-	_created_label = _make_label("创建时间: -", 14)
+	_created_label = _make_label("创建时间: -", UITheme3D.FONT_SMALL)
 	info_panel.add_child(_created_label)
-	_last_world_label = _make_label("上次游玩世界: -", 14)
+	_last_world_label = _make_label("上次游玩世界: -", UITheme3D.FONT_SMALL)
 	info_panel.add_child(_last_world_label)
-	_play_time_label = _make_label("游玩时长: -", 14)
+	_play_time_label = _make_label("游玩时长: -", UITheme3D.FONT_SMALL)
 	info_panel.add_child(_play_time_label)
 
 	# 角色属性（与创建角色页一致：力量/敏捷/速度）
 	info_panel.add_child(_make_separator())
-	info_panel.add_child(_make_label("角色属性", 18))
+	info_panel.add_child(UITheme3D.label("角色属性", UITheme3D.FONT_BODY, UITheme3D.ACCENT))
 	for attr_key in ATTR_NAMES:
-		var attr_label: Label = _make_label("%s: -" % ATTR_NAMES[attr_key], 16)
+		var attr_label: Label = _make_label("%s: -" % ATTR_NAMES[attr_key], UITheme3D.FONT_BODY)
 		_attr_labels[attr_key] = attr_label
 		info_panel.add_child(attr_label)
 
 	# 先天（与创建角色页一致：具体天赋/技能/物品/工具，显示名称 + 类型）
 	info_panel.add_child(_make_separator())
-	info_panel.add_child(_make_label("先天", 18))
-	_skill_name_label = _make_label("-", 16)
+	info_panel.add_child(UITheme3D.label("先天", UITheme3D.FONT_BODY, UITheme3D.ACCENT))
+	_skill_name_label = _make_label("-", UITheme3D.FONT_BODY)
 	info_panel.add_child(_skill_name_label)
-	_skill_desc_label = _make_label("", 14)
+	_skill_desc_label = _make_label("", UITheme3D.FONT_SMALL)
 	_skill_desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_skill_desc_label.add_theme_color_override("font_color", Color(0.78, 0.78, 0.85))
 	info_panel.add_child(_skill_desc_label)
 
-	# 底部按钮
+	# 底部按钮（锚点居中：返回 | 新建 | 删除 | 选中并继续[主按钮]）
 	var bottom_bar: HBoxContainer = HBoxContainer.new()
-	bottom_bar.position = Vector2(50, 680)
-	bottom_bar.size = Vector2(get_viewport().get_visible_rect().size.x - 100, 50)
+	bottom_bar.name = "BottomBar"
+	bottom_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	bottom_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	bottom_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	bottom_bar.position.y = -28
 	bottom_bar.alignment = BoxContainer.ALIGNMENT_CENTER
-	bottom_bar.add_theme_constant_override("separation", 30)
+	bottom_bar.add_theme_constant_override("separation", 24)
 	add_child(bottom_bar)
 
-	_add_button(bottom_bar, "返回", _on_back_pressed)
-	_add_button(bottom_bar, "新建角色", _on_create_new_pressed)
-	_add_button(bottom_bar, "删除角色", _on_delete_pressed)
-	_add_button(bottom_bar, "选中并继续", _on_continue_pressed)
+	_add_button(bottom_bar, "返 回", _on_back_pressed, UITheme3D.ghost_button("返 回", Vector2(130, 44)))
+	_add_button(bottom_bar, "新建角色", _on_create_new_pressed, UITheme3D.ghost_button("新建角色", Vector2(150, 44)))
+	_add_button(bottom_bar, "删除角色", _on_delete_pressed, UITheme3D.danger_button("删除角色", Vector2(150, 44)))
+	_add_button(bottom_bar, "选中并继续", _on_continue_pressed, UITheme3D.primary_button("选中并继续", Vector2(200, 44)))
+	_char_list.grab_focus.call_deferred()
 
-func _add_button(parent: Control, text: String, callback: Callable) -> Button:
-	var btn: Button = Button.new()
-	btn.text = text
-	btn.custom_minimum_size = Vector2(160, 40)
-	btn.pressed.connect(callback)
-	parent.add_child(btn)
-	return btn
+func _add_button(parent: Control, text: String, callback: Callable, styled: Button) -> Button:
+	styled.text = text
+	styled.pressed.connect(callback)
+	parent.add_child(styled)
+	return styled
 
 func _make_label(text: String, font_size: int) -> Label:
-	var label: Label = Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", Color.WHITE)
+	var label: Label = UITheme3D.label(text, font_size)
 	return label
 
 func _make_separator() -> HSeparator:

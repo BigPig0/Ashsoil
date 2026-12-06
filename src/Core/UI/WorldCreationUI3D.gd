@@ -51,25 +51,118 @@ func _rebuild_preview() -> void:
 func _ready() -> void:
 	layer = 3
 	var root: Control = Control.new()
+	root.name = "Root"
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
-	var dim: ColorRect = ColorRect.new()
-	dim.color = Color(0.05, 0.05, 0.08, 0.95)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_child(dim)
-	var title: Label = Label.new()
-	title.text = "创建世界"
-	title.position = Vector2(40, 24)
-	title.add_theme_font_size_override("font_size", 28)
-	root.add_child(title)
-	# 地形预览（3D 原生：与进游戏同一 TerrainWorld 生成器，种子变化实时重建）
+	root.add_child(UITheme3D.menu_background(true))
+	# 顶部标题块
+	var header: VBoxContainer = VBoxContainer.new()
+	header.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	header.position = Vector2(40, 22)
+	header.add_theme_constant_override("separation", 2)
+	root.add_child(header)
+	header.add_child(UITheme3D.title_label("创建世界", UITheme3D.FONT_H1))
+	header.add_child(UITheme3D.label("种子决定大地的形状 · 规则决定生存的重量", UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM))
+
+	# 左：表单画框（分区行）
+	var form_frame: PanelContainer = PanelContainer.new()
+	form_frame.name = "FormFrame"
+	form_frame.add_theme_stylebox_override("panel", UITheme3D.panel_style())
+	form_frame.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	form_frame.position = Vector2(385, 100)
+	root.add_child(form_frame)
+	var form: VBoxContainer = VBoxContainer.new()
+	form.custom_minimum_size = Vector2(540, 0)
+	form.add_theme_constant_override("separation", 12)
+	form_frame.add_child(form)
+
+	_name_input = LineEdit.new()
+	_name_input.placeholder_text = "输入世界名"
+	_name_input.max_length = 16
+	UITheme3D.apply_line_edit(_name_input, Vector2(300, 34))
+	form.add_child(UITheme3D.form_row("世界名", _name_input))
+
+	_size_option = OptionButton.new()
+	for size_name in SIZE_NAMES:
+		_size_option.add_item(size_name)
+	_size_option.select(1)
+	UITheme3D.apply_option_button(_size_option, Vector2(240, 34))
+	form.add_child(UITheme3D.form_row("世界大小", _size_option))
+
+	var seed_row: HBoxContainer = HBoxContainer.new()
+	seed_row.add_theme_constant_override("separation", 10)
+	_seed_input = LineEdit.new()
+	_seed_input.text = str(randi() % 999999)
+	_seed_input.text_changed.connect(func(_t: String) -> void:
+		_seed_debounce_timer.start())
+	UITheme3D.apply_line_edit(_seed_input, Vector2(180, 34))
+	seed_row.add_child(_seed_input)
+	var seed_rand: Button = UITheme3D.ghost_button("🎲 随机", Vector2(96, 34))
+	seed_rand.focus_mode = Control.FOCUS_NONE
+	seed_rand.pressed.connect(func() -> void:
+		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+		rng.randomize()
+		_seed_input.text = str(rng.randi() % 999999)
+		_rebuild_preview())
+	seed_row.add_child(seed_rand)
+	form.add_child(UITheme3D.form_row("种子", seed_row))
+
+	_difficulty_option = OptionButton.new()
+	for diff_name in DIFFICULTY_NAMES:
+		_difficulty_option.add_item(diff_name)
+	_difficulty_option.select(1)
+	UITheme3D.apply_option_button(_difficulty_option, Vector2(200, 34))
+	_difficulty_option.tooltip_text = "难度影响敌方 HP / 伤害 / 生成数量"
+	form.add_child(UITheme3D.form_row("难度", _difficulty_option))
+
+	_death_rule_option = OptionButton.new()
+	for death_name in DEATH_RULE_NAMES:
+		_death_rule_option.add_item(death_name)
+	_death_rule_option.select(0)
+	UITheme3D.apply_option_button(_death_rule_option, Vector2(200, 34))
+	form.add_child(UITheme3D.form_row("死亡掉落", _death_rule_option))
+
+	_cycle_input = SpinBox.new()
+	_cycle_input.min_value = 60.0
+	_cycle_input.max_value = 3600.0
+	_cycle_input.step = 60.0
+	_cycle_input.value = 900.0
+	UITheme3D.apply_spin_box(_cycle_input, Vector2(200, 34))
+	form.add_child(UITheme3D.form_row("昼夜周期（秒）", _cycle_input))
+
+	var sun_row: HBoxContainer = HBoxContainer.new()
+	sun_row.add_theme_constant_override("separation", 10)
+	_sunrise_option = OptionButton.new()
+	for hour in ["04:00", "05:00", "06:00", "07:00", "08:00"]:
+		_sunrise_option.add_item(hour)
+	_sunrise_option.select(2)
+	UITheme3D.apply_option_button(_sunrise_option, Vector2(110, 34))
+	sun_row.add_child(_sunrise_option)
+	var sunset_label: Label = UITheme3D.label("日落", UITheme3D.FONT_BODY, UITheme3D.TEXT_DIM)
+	sunset_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	sun_row.add_child(sunset_label)
+	_sunset_option = OptionButton.new()
+	for hour in ["16:00", "17:00", "18:00", "19:00", "20:00"]:
+		_sunset_option.add_item(hour)
+	_sunset_option.select(2)
+	UITheme3D.apply_option_button(_sunset_option, Vector2(110, 34))
+	sun_row.add_child(_sunset_option)
+	form.add_child(UITheme3D.form_row("日出 / 日落", sun_row))
+
+	# 右：地形预览画框（与进游戏同一生成器，种子实时重建）
+	var preview_frame: PanelContainer = PanelContainer.new()
+	preview_frame.name = "PreviewFrame"
+	preview_frame.add_theme_stylebox_override("panel", UITheme3D.panel_style())
+	preview_frame.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	preview_frame.position = Vector2(945, 100)
+	root.add_child(preview_frame)
 	var preview_container: SubViewportContainer = SubViewportContainer.new()
-	preview_container.position = Vector2(620, 90)
-	preview_container.size = Vector2(560, 420)
+	preview_container.custom_minimum_size = Vector2(560, 430)
+	preview_container.size = Vector2(560, 430)
 	preview_container.stretch = true
-	root.add_child(preview_container)
+	preview_frame.add_child(preview_container)
 	_preview_subviewport = SubViewport.new()
-	_preview_subviewport.size = Vector2(560, 420)
+	_preview_subviewport.size = Vector2(560, 430)
 	_preview_subviewport.own_world_3d = true
 	preview_container.add_child(_preview_subviewport)
 	var preview_world: Node3D = Node3D.new()
@@ -95,11 +188,9 @@ func _ready() -> void:
 	cam.position = Vector3(32, 40, 32)
 	cam.look_at_from_position(Vector3(32, 40, 32), Vector3(32, 0, 32), Vector3(0, 0, -1))
 	preview_world.add_child(cam)
-	var preview_hint: Label = Label.new()
-	preview_hint.text = "地形预览（随种子实时生成，与进游戏一致）"
-	preview_hint.position = Vector2(620, 520)
-	preview_hint.add_theme_font_size_override("font_size", 13)
-	preview_hint.modulate = Color(0.7, 0.75, 0.85)
+	var preview_hint: Label = UITheme3D.label("地形预览（随种子实时生成，与进游戏一致）", UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
+	preview_hint.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	preview_hint.position = Vector2(957, 566)
 	root.add_child(preview_hint)
 	_seed_debounce_timer = Timer.new()
 	_seed_debounce_timer.wait_time = 0.6
@@ -108,135 +199,23 @@ func _ready() -> void:
 	preview_world.add_child(_seed_debounce_timer)
 	_rebuild_preview()
 
-	var form_x: float = 60.0
-	var y: float = 100.0
-	# 世界名
-	var name_label: Label = Label.new()
-	name_label.text = "世界名"
-	name_label.position = Vector2(form_x, y)
-	root.add_child(name_label)
-	_name_input = LineEdit.new()
-	_name_input.position = Vector2(form_x + 120, y - 4)
-	_name_input.size = Vector2(280, 32)
-	_name_input.placeholder_text = "输入世界名"
-	root.add_child(_name_input)
-	y += 48
-	# 世界大小
-	var size_label: Label = Label.new()
-	size_label.text = "世界大小"
-	size_label.position = Vector2(form_x, y)
-	root.add_child(size_label)
-	_size_option = OptionButton.new()
-	_size_option.position = Vector2(form_x + 120, y - 4)
-	_size_option.size = Vector2(200, 32)
-	for size_name in SIZE_NAMES:
-		_size_option.add_item(size_name)
-	_size_option.select(1)
-	root.add_child(_size_option)
-	y += 48
-	# 种子
-	var seed_label: Label = Label.new()
-	seed_label.text = "种子"
-	seed_label.position = Vector2(form_x, y)
-	root.add_child(seed_label)
-	_seed_input = LineEdit.new()
-	_seed_input.position = Vector2(form_x + 120, y - 4)
-	_seed_input.size = Vector2(280, 32)
-	_seed_input.text = str(randi() % 999999)
-	_seed_input.text_changed.connect(func(_t: String) -> void:
-		_seed_debounce_timer.start())
-	root.add_child(_seed_input)
-	var seed_rand: Button = Button.new()
-	seed_rand.text = "🎲 随机"
-	seed_rand.position = Vector2(form_x + 410, y - 4)
-	seed_rand.focus_mode = Control.FOCUS_NONE
-	seed_rand.pressed.connect(func() -> void:
-		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-		rng.randomize()
-		_seed_input.text = str(rng.randi() % 999999)
-		_rebuild_preview())
-	root.add_child(seed_rand)
-	y += 48
-	# 难度
-	var diff_label: Label = Label.new()
-	diff_label.text = "难度"
-	diff_label.position = Vector2(form_x, y)
-	root.add_child(diff_label)
-	_difficulty_option = OptionButton.new()
-	_difficulty_option.position = Vector2(form_x + 120, y - 4)
-	_difficulty_option.size = Vector2(200, 32)
-	for diff_name in DIFFICULTY_NAMES:
-		_difficulty_option.add_item(diff_name)
-	_difficulty_option.select(1)
-	root.add_child(_difficulty_option)
-	y += 48
-	# 死亡规则
-	var death_label: Label = Label.new()
-	death_label.text = "死亡掉落"
-	death_label.position = Vector2(form_x, y)
-	root.add_child(death_label)
-	_death_rule_option = OptionButton.new()
-	_death_rule_option.position = Vector2(form_x + 120, y - 4)
-	_death_rule_option.size = Vector2(200, 32)
-	for death_name in DEATH_RULE_NAMES:
-		_death_rule_option.add_item(death_name)
-	_death_rule_option.select(0)
-	root.add_child(_death_rule_option)
-	y += 48
-	# 昼夜周期（现实秒/游戏一天）
-	var cycle_label: Label = Label.new()
-	cycle_label.text = "昼夜周期（秒）"
-	cycle_label.position = Vector2(form_x, y)
-	root.add_child(cycle_label)
-	_cycle_input = SpinBox.new()
-	_cycle_input.position = Vector2(form_x + 120, y - 4)
-	_cycle_input.size = Vector2(200, 32)
-	_cycle_input.min_value = 60.0
-	_cycle_input.max_value = 3600.0
-	_cycle_input.step = 60.0
-	_cycle_input.value = 900.0
-	root.add_child(_cycle_input)
-	y += 48
-	# 日出/日落
-	var sunrise_label: Label = Label.new()
-	sunrise_label.text = "日出"
-	sunrise_label.position = Vector2(form_x, y)
-	root.add_child(sunrise_label)
-	_sunrise_option = OptionButton.new()
-	_sunrise_option.position = Vector2(form_x + 120, y - 4)
-	_sunrise_option.size = Vector2(120, 32)
-	for hour in ["04:00", "05:00", "06:00", "07:00", "08:00"]:
-		_sunrise_option.add_item(hour)
-	_sunrise_option.select(2)
-	root.add_child(_sunrise_option)
-	var sunset_label: Label = Label.new()
-	sunset_label.text = "日落"
-	sunset_label.position = Vector2(form_x + 280, y)
-	root.add_child(sunset_label)
-	_sunset_option = OptionButton.new()
-	_sunset_option.position = Vector2(form_x + 400, y - 4)
-	_sunset_option.size = Vector2(120, 32)
-	for hour in ["16:00", "17:00", "18:00", "19:00", "20:00"]:
-		_sunset_option.add_item(hour)
-	_sunset_option.select(2)
-	root.add_child(_sunset_option)
-	y += 70
-
-	# 确认/取消
-	var confirm: Button = Button.new()
-	confirm.text = "确认创建"
-	confirm.position = Vector2(form_x + 120, y)
-	confirm.size = Vector2(160, 44)
-	confirm.focus_mode = Control.FOCUS_NONE
-	confirm.pressed.connect(_on_confirm)
-	root.add_child(confirm)
-	var cancel: Button = Button.new()
-	cancel.text = "取消"
-	cancel.position = Vector2(form_x + 300, y)
-	cancel.size = Vector2(120, 44)
+	# 底部操作条（屏幕居中）
+	var bar: HBoxContainer = HBoxContainer.new()
+	bar.name = "BottomBar"
+	bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	bar.position.y = -36
+	bar.add_theme_constant_override("separation", 20)
+	root.add_child(bar)
+	var cancel: Button = UITheme3D.ghost_button("返 回", Vector2(140, 48))
 	cancel.focus_mode = Control.FOCUS_NONE
 	cancel.pressed.connect(func() -> void: cancelled.emit())
-	root.add_child(cancel)
+	bar.add_child(cancel)
+	var confirm: Button = UITheme3D.primary_button("创建世界", Vector2(220, 48))
+	confirm.focus_mode = Control.FOCUS_NONE
+	confirm.pressed.connect(_on_confirm)
+	bar.add_child(confirm)
 	visible = false
 
 

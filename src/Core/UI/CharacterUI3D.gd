@@ -23,13 +23,12 @@ func setup(p_player: Player3D, p_name: String = "") -> void:
 func _ready() -> void:
 	_panel = PanelContainer.new()
 	_panel.name = "CharacterPanel"
+	_panel.add_theme_stylebox_override("panel", UITheme3D.panel_style())
 	add_child(_panel)
 	var vbox: VBoxContainer = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 8)
 	_panel.add_child(vbox)
-	var title: Label = Label.new()
-	title.text = "角色数据（G/Esc 关闭）"
-	title.add_theme_font_size_override("font_size", 22)
+	var title: Label = UITheme3D.label("角色数据（G/Esc 关闭）", UITheme3D.FONT_H2, UITheme3D.ACCENT)
 	vbox.add_child(title)
 	_attr_label = Label.new()
 	_attr_label.add_theme_font_size_override("font_size", 15)

@@ -21,6 +21,7 @@ func _ready() -> void:
 	_panel = PanelContainer.new()
 	_panel.name = "TalentPanel"
 	# 左侧（2D 布局基准：天赋面板在屏幕左上）
+	_panel.add_theme_stylebox_override("panel", UITheme3D.panel_style())
 	_panel.position = Vector2(24, 220)
 	add_child(_panel)
 	var vbox: VBoxContainer = VBoxContainer.new()
@@ -29,15 +30,12 @@ func _ready() -> void:
 	# 标题行：天赋 (N) + 关闭 X
 	var title_row: HBoxContainer = HBoxContainer.new()
 	vbox.add_child(title_row)
-	_title_label = Label.new()
-	_title_label.text = "天赋 (0)"
-	_title_label.add_theme_font_size_override("font_size", 20)
+	_title_label = UITheme3D.label("天赋 (0)", UITheme3D.FONT_H2, UITheme3D.ACCENT)
 	title_row.add_child(_title_label)
 	var spacer: Control = Control.new()
 	spacer.custom_minimum_size = Vector2(90, 0)
 	title_row.add_child(spacer)
-	var close_btn: Button = Button.new()
-	close_btn.text = "X"
+	var close_btn: Button = UITheme3D.ghost_button("X", Vector2(36, 30))
 	close_btn.focus_mode = Control.FOCUS_NONE
 	close_btn.pressed.connect(close)
 	title_row.add_child(close_btn)

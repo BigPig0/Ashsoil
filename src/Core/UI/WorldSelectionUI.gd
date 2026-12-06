@@ -40,41 +40,58 @@ func _ready() -> void:
 	_refresh_world_list()
 
 func _build_ui() -> void:
-	# 背景
-	var bg: ColorRect = ColorRect.new()
-	bg.color = Color(0.08, 0.08, 0.12, 0.95)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
+	# 背景（程序化渐变 + 余烬，与主菜单同语言）
+	add_child(UITheme3D.menu_background(true))
 
-	# 标题
-	var title: Label = _make_label("选择世界", 28)
-	title.position = Vector2(0, 20)
-	title.size = Vector2(get_viewport().get_visible_rect().size.x, 40)
+	# 标题（顶部居中）
+	var title_box: VBoxContainer = VBoxContainer.new()
+	title_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	title_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	title_box.grow_vertical = Control.GROW_DIRECTION_END
+	title_box.position.y = 26
+	title_box.add_theme_constant_override("separation", 2)
+	add_child(title_box)
+	var title: Label = UITheme3D.title_label("选择世界", UITheme3D.FONT_H1)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(title)
+	title_box.add_child(title)
+	var subtitle: Label = UITheme3D.label("同一片大地 · 换一个角色也不会改变它的模样", UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_box.add_child(subtitle)
 
-	# 三栏布局
+	# 双栏布局（锚点铺满，随窗口缩放）
 	var layout: HBoxContainer = HBoxContainer.new()
-	layout.position = Vector2(50, 80)
-	layout.size = Vector2(get_viewport().get_visible_rect().size.x - 100, 580)
+	layout.name = "Layout"
+	layout.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layout.offset_left = 60.0
+	layout.offset_right = -60.0
+	layout.offset_top = 104.0
+	layout.offset_bottom = -124.0
 	layout.add_theme_constant_override("separation", 20)
 	add_child(layout)
 
-	# 左：世界列表
+	# 左：世界列表（画框 + 主题化列表）
+	var list_frame: PanelContainer = PanelContainer.new()
+	list_frame.add_theme_stylebox_override("panel", UITheme3D.panel_style())
+	layout.add_child(list_frame)
 	_world_list = ItemList.new()
+	UITheme3D.style_item_list(_world_list)
 	_world_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_world_list.custom_minimum_size = Vector2(400, 0)
+	_world_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_world_list.custom_minimum_size = Vector2(380, 0)
 	_world_list.item_selected.connect(_on_world_selected)
-	layout.add_child(_world_list)
+	list_frame.add_child(_world_list)
 
-	# 右：信息面板（上=缩略图，下=文字信息）
+	# 右：信息面板（画框：上=缩略图，下=文字信息）
+	var info_frame: PanelContainer = PanelContainer.new()
+	info_frame.add_theme_stylebox_override("panel", UITheme3D.panel_style())
+	layout.add_child(info_frame)
 	_info_panel = VBoxContainer.new()
 	_info_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_info_panel.custom_minimum_size = Vector2(450, 0)
+	_info_panel.custom_minimum_size = Vector2(460, 0)
 	_info_panel.add_theme_constant_override("separation", 12)
-	layout.add_child(_info_panel)
+	info_frame.add_child(_info_panel)
 
-	_info_panel.add_child(_make_label("世界预览", 18))
+	_info_panel.add_child(UITheme3D.label("世界预览", UITheme3D.FONT_BODY, UITheme3D.ACCENT))
 
 	# 缩略图（基于 seed 生成的地形概览，非真实地图）
 	_thumbnail_rect = TextureRect.new()
@@ -89,48 +106,47 @@ func _build_ui() -> void:
 	_thumbnail_placeholder.custom_minimum_size = Vector2(400, 280)
 	_info_panel.add_child(_thumbnail_placeholder)
 
-	_info_panel.add_child(_make_label("世界信息", 20))
-	_name_label = _make_label("名称: -", 16)
+	_info_panel.add_child(UITheme3D.label("世界信息", UITheme3D.FONT_BODY, UITheme3D.ACCENT))
+	_name_label = _make_label("名称: -", UITheme3D.FONT_BODY)
 	_info_panel.add_child(_name_label)
-	_seed_label = _make_label("种子: -", 14)
+	_seed_label = _make_label("种子: -", UITheme3D.FONT_SMALL)
 	_info_panel.add_child(_seed_label)
-	_size_label = _make_label("地图大小: -", 14)
+	_size_label = _make_label("地图大小: -", UITheme3D.FONT_SMALL)
 	_info_panel.add_child(_size_label)
-	_difficulty_label = _make_label("难度: -", 14)
+	_difficulty_label = _make_label("难度: -", UITheme3D.FONT_SMALL)
 	_info_panel.add_child(_difficulty_label)
-	_game_day_label = _make_label("游戏日: -", 14)
+	_game_day_label = _make_label("游戏日: -", UITheme3D.FONT_SMALL)
 	_info_panel.add_child(_game_day_label)
-	_day_night_label = _make_label("昼夜时长: -", 14)
+	_day_night_label = _make_label("昼夜时长: -", UITheme3D.FONT_SMALL)
 	_info_panel.add_child(_day_night_label)
-	_mods_label = _make_label("启用 MOD: -", 14)
+	_mods_label = _make_label("启用 MOD: -", UITheme3D.FONT_SMALL)
 	_info_panel.add_child(_mods_label)
 
-	# 底部按钮
+	# 底部按钮（锚点居中：返回 | 新建 | 删除 | 进入游戏[主按钮]）
 	var bottom_bar: HBoxContainer = HBoxContainer.new()
-	bottom_bar.position = Vector2(50, 680)
-	bottom_bar.size = Vector2(get_viewport().get_visible_rect().size.x - 100, 50)
+	bottom_bar.name = "BottomBar"
+	bottom_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	bottom_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	bottom_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	bottom_bar.position.y = -28
 	bottom_bar.alignment = BoxContainer.ALIGNMENT_CENTER
-	bottom_bar.add_theme_constant_override("separation", 30)
+	bottom_bar.add_theme_constant_override("separation", 24)
 	add_child(bottom_bar)
 
-	_add_button(bottom_bar, "返回角色选择", _on_back_pressed)
-	_add_button(bottom_bar, "新建世界", _on_create_new_pressed)
-	_add_button(bottom_bar, "删除世界", _on_delete_pressed)
-	_add_button(bottom_bar, "选中并进入游戏", _on_continue_pressed)
+	_add_button(bottom_bar, "返回角色选择", _on_back_pressed, UITheme3D.ghost_button("返回角色选择", Vector2(170, 44)))
+	_add_button(bottom_bar, "新建世界", _on_create_new_pressed, UITheme3D.ghost_button("新建世界", Vector2(150, 44)))
+	_add_button(bottom_bar, "删除世界", _on_delete_pressed, UITheme3D.danger_button("删除世界", Vector2(150, 44)))
+	_add_button(bottom_bar, "选中并进入游戏", _on_continue_pressed, UITheme3D.primary_button("进入游戏", Vector2(200, 44)))
+	_world_list.grab_focus.call_deferred()
 
-func _add_button(parent: Control, text: String, callback: Callable) -> Button:
-	var btn: Button = Button.new()
-	btn.text = text
-	btn.custom_minimum_size = Vector2(180, 40)
-	btn.pressed.connect(callback)
-	parent.add_child(btn)
-	return btn
+func _add_button(parent: Control, text: String, callback: Callable, styled: Button) -> Button:
+	styled.text = text
+	styled.pressed.connect(callback)
+	parent.add_child(styled)
+	return styled
 
 func _make_label(text: String, font_size: int) -> Label:
-	var label: Label = Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", Color.WHITE)
+	var label: Label = UITheme3D.label(text, font_size)
 	return label
 
 # ============================================================

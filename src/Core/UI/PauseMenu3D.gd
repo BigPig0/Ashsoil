@@ -21,6 +21,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_WHEN_PAUSED
 	_panel = PanelContainer.new()
 	_panel.name = "PausePanel"
+	_panel.add_theme_stylebox_override("panel", UITheme3D.panel_style())
 	# 屏幕中央
 	_panel.anchor_left = 0.5
 	_panel.anchor_right = 0.5
@@ -32,34 +33,24 @@ func _ready() -> void:
 	var vbox: VBoxContainer = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 10)
 	_panel.add_child(vbox)
-	var title: Label = Label.new()
-	title.text = "暂停"
-	title.add_theme_font_size_override("font_size", 26)
+	var title: Label = UITheme3D.title_label("暂 停", 30)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(title)
-	var resume_btn: Button = Button.new()
-	resume_btn.text = "继续游戏 (Esc)"
-	resume_btn.custom_minimum_size = Vector2(280, 40)
+	var resume_btn: Button = UITheme3D.primary_button("继续游戏 (Esc)", Vector2(280, 44))
 	resume_btn.focus_mode = Control.FOCUS_NONE
 	resume_btn.pressed.connect(close)
 	vbox.add_child(resume_btn)
 	# 存档槽位（0=自动 只读，1~5 手动）
-	var slots_title: Label = Label.new()
-	slots_title.text = "存档槽位"
-	slots_title.add_theme_font_size_override("font_size", 16)
+	var slots_title: Label = UITheme3D.label("存档槽位", UITheme3D.FONT_BODY, UITheme3D.TEXT_DIM)
 	vbox.add_child(slots_title)
 	_slot_rows = VBoxContainer.new()
 	_slot_rows.add_theme_constant_override("separation", 4)
 	vbox.add_child(_slot_rows)
-	var settings_btn: Button = Button.new()
-	settings_btn.text = "设置（暂未开放）"
-	settings_btn.custom_minimum_size = Vector2(280, 36)
+	var settings_btn: Button = UITheme3D.ghost_button("设置（暂未开放）", Vector2(280, 36))
 	settings_btn.disabled = true
 	settings_btn.focus_mode = Control.FOCUS_NONE
 	vbox.add_child(settings_btn)
-	var menu_btn: Button = Button.new()
-	menu_btn.text = "返回主菜单"
-	menu_btn.custom_minimum_size = Vector2(280, 36)
+	var menu_btn: Button = UITheme3D.ghost_button("返回主菜单", Vector2(280, 36))
 	menu_btn.focus_mode = Control.FOCUS_NONE
 	menu_btn.pressed.connect(_on_return_menu)
 	vbox.add_child(menu_btn)

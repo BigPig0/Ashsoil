@@ -900,85 +900,14 @@ func _build_move_marker() -> void:
 # ---------- HUD 与编辑面板 ----------
 
 func _build_hud() -> void:
-	## HUD 挂 CanvasLayer，与 3D 世界渲染解耦（策划 ⚡.7）；布局对齐 2D 版（截图基准）：
-	## 左上 HP+属性 / 顶部居中时间天气 / 右上小地图 / 左下按钮列（天赋·技能·背包）/ 右下按钮列（建造·制造·科研）
+	## HUD 挂 CanvasLayer，与 3D 世界渲染解耦（策划 ⚡.7）
+	## 布局：左上玩家框（HP/异能/状态/属性/物品摘要）/ 顶部居中时钟天气 / 右上小地图 /
+	## 底部居中快捷栏（_build_skill_hud）/ 左下右下功能按钮列 / 左下操作提示 —— 全部锚点定位
 	var canvas: CanvasLayer = CanvasLayer.new()
 	canvas.name = "HUD"
 	add_child(canvas)
 
-	# 左上：HP 条（2D 式 "110 / 110 HP" + 红条）+ 属性摘要 + 物品摘要
-	_hp_text = Label.new()
-	_hp_text.position = Vector2(24, 12)
-	_hp_text.add_theme_font_size_override("font_size", 18)
-	_hp_text.add_theme_color_override("font_color", Color(1, 1, 1))
-	canvas.add_child(_hp_text)
-	_hp_bar = ProgressBar.new()
-	_hp_bar.name = "PlayerHP"
-	_hp_bar.position = Vector2(24, 40)
-	_hp_bar.size = Vector2(280, 16)
-	_hp_bar.min_value = 0
-	_hp_bar.max_value = 100
-	_hp_bar.value = 100
-	_hp_bar.show_percentage = false
-	var hp_style_bg: StyleBoxFlat = StyleBoxFlat.new()
-	hp_style_bg.bg_color = Color(0.15, 0.1, 0.1)
-	_hp_bar.add_theme_stylebox_override("background", hp_style_bg)
-	var hp_style_fill: StyleBoxFlat = StyleBoxFlat.new()
-	hp_style_fill.bg_color = Color(0.85, 0.2, 0.15)
-	_hp_bar.add_theme_stylebox_override("fill", hp_style_fill)
-	canvas.add_child(_hp_bar)
-	var energy_label: Label = Label.new()
-	energy_label.text = "异能"
-	energy_label.position = Vector2(24, 62)
-	energy_label.add_theme_font_size_override("font_size", 12)
-	canvas.add_child(energy_label)
-	_energy_bar = ProgressBar.new()
-	_energy_bar.min_value = 0
-	_energy_bar.max_value = 100
-	_energy_bar.value = 100
-	_energy_bar.position = Vector2(60, 64)
-	_energy_bar.size = Vector2(180, 8)
-	_energy_bar.show_percentage = false
-	var en_fill: StyleBoxFlat = StyleBoxFlat.new()
-	en_fill.bg_color = Color(0.3, 0.55, 0.9)
-	_energy_bar.add_theme_stylebox_override("fill", en_fill)
-	canvas.add_child(_energy_bar)
-	_attr_panel_label = Label.new()
-	_attr_panel_label.name = "Attrs"
-	_attr_panel_label.position = Vector2(24, 84)
-	_attr_panel_label.add_theme_font_size_override("font_size", 14)
-	canvas.add_child(_attr_panel_label)
-	_inv_label = Label.new()
-	_inv_label.name = "Inventory"
-	_inv_label.position = Vector2(24, 130)
-	_inv_label.add_theme_font_size_override("font_size", 14)
-	canvas.add_child(_inv_label)
-
-	# 状态条（§2.11 移植：饱食/饥渴/体力）
-	_status_bars = {}
-	var status_defs: Array = [["hunger", "饱食", Color(0.9, 0.6, 0.2)], ["thirst", "饥渴", Color(0.3, 0.6, 0.9)], ["stamina", "体力", Color(0.4, 0.85, 0.4)]]
-	var sy: float = 210.0
-	for def in status_defs:
-		var slabel: Label = Label.new()
-		slabel.text = def[1]
-		slabel.position = Vector2(24, sy)
-		slabel.add_theme_font_size_override("font_size", 12)
-		canvas.add_child(slabel)
-		var sbar: ProgressBar = ProgressBar.new()
-		sbar.position = Vector2(60, sy + 2)
-		sbar.size = Vector2(150, 8)
-		sbar.min_value = 0
-		sbar.max_value = 100
-		sbar.value = 100
-		sbar.show_percentage = false
-		var fill: StyleBoxFlat = StyleBoxFlat.new()
-		fill.bg_color = def[2]
-		sbar.add_theme_stylebox_override("fill", fill)
-		canvas.add_child(sbar)
-		_status_bars[def[0]] = sbar
-		sy += 18.0
-
-	# 全屏色调层（§2.5 移植：严寒蓝/酷热橙屏幕效果）
+	# 全屏色调层（§2.5 移植：严寒蓝/酷热橙屏幕效果）——最先加入，垫在所有 HUD 元素下
 	_tint_rect = ColorRect.new()
 	_tint_rect.name = "TempTint"
 	_tint_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -986,85 +915,157 @@ func _build_hud() -> void:
 	_tint_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(_tint_rect)
 
-	# 顶部居中：时钟 + 天气（2D 式金色时间）
+	# 左上：玩家状态框（HP + 异能 + 状态条 + 属性/物品摘要）
+	var player_frame: PanelContainer = PanelContainer.new()
+	player_frame.name = "PlayerFrame"
+	player_frame.add_theme_stylebox_override("panel", UITheme3D.hud_panel_style(0.58))
+	player_frame.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	player_frame.position = Vector2(16, 16)
+	canvas.add_child(player_frame)
+	var pf: VBoxContainer = VBoxContainer.new()
+	pf.add_theme_constant_override("separation", 5)
+	player_frame.add_child(pf)
+	_hp_text = Label.new()
+	_hp_text.add_theme_font_size_override("font_size", 18)
+	_hp_text.add_theme_color_override("font_color", Color(1, 1, 1))
+	pf.add_child(_hp_text)
+	_hp_bar = UITheme3D.hud_bar(272.0, 14.0, UITheme3D.HP_COLOR)
+	_hp_bar.name = "PlayerHP"
+	pf.add_child(_hp_bar)
+	var energy_row: HBoxContainer = HBoxContainer.new()
+	energy_row.add_theme_constant_override("separation", 8)
+	var energy_label: Label = UITheme3D.label("异能", UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
+	energy_label.custom_minimum_size = Vector2(30, 0)
+	energy_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	energy_row.add_child(energy_label)
+	_energy_bar = UITheme3D.hud_bar(236.0, 9.0, UITheme3D.ENERGY_COLOR)
+	energy_row.add_child(_energy_bar)
+	pf.add_child(energy_row)
+	var hud_divider: ColorRect = ColorRect.new()
+	hud_divider.color = Color(0.32, 0.28, 0.22, 0.7)
+	hud_divider.custom_minimum_size = Vector2(0, 1)
+	hud_divider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pf.add_child(hud_divider)
+	# 状态条（§2.11 移植：饱食/饥渴/体力）
+	_status_bars = {}
+	var status_defs: Array = [["hunger", "饱食", Color(0.9, 0.6, 0.2)], ["thirst", "饥渴", Color(0.3, 0.6, 0.9)], ["stamina", "体力", Color(0.4, 0.85, 0.4)]]
+	for def in status_defs:
+		var row: HBoxContainer = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		var slabel: Label = UITheme3D.label(str(def[1]), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
+		slabel.custom_minimum_size = Vector2(30, 0)
+		slabel.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		row.add_child(slabel)
+		var sbar: ProgressBar = UITheme3D.hud_bar(236.0, 8.0, def[2])
+		_status_bars[def[0]] = sbar
+		row.add_child(sbar)
+		pf.add_child(row)
+	pf.add_child(hud_divider.duplicate())
+	_attr_panel_label = Label.new()
+	_attr_panel_label.name = "Attrs"
+	_attr_panel_label.add_theme_font_size_override("font_size", 13)
+	_attr_panel_label.add_theme_color_override("font_color", UITheme3D.TEXT_DIM)
+	pf.add_child(_attr_panel_label)
+	_inv_label = Label.new()
+	_inv_label.name = "Inventory"
+	_inv_label.add_theme_font_size_override("font_size", 13)
+	_inv_label.add_theme_color_override("font_color", Color(0.62, 0.62, 0.58))
+	_inv_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	pf.add_child(_inv_label)
+
+	# 顶部居中：时钟 + 天气芯片
+	var top_chip: PanelContainer = PanelContainer.new()
+	top_chip.name = "TopCenter"
+	top_chip.add_theme_stylebox_override("panel", UITheme3D.hud_panel_style(0.55))
+	top_chip.anchor_left = 0.5
+	top_chip.anchor_right = 0.5
+	top_chip.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	top_chip.position.y = 12
+	canvas.add_child(top_chip)
 	var top_box: VBoxContainer = VBoxContainer.new()
-	top_box.name = "TopCenter"
-	top_box.anchor_left = 0.5
-	top_box.anchor_right = 0.5
-	top_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	top_box.position.y = 10
-	canvas.add_child(top_box)
+	top_box.add_theme_constant_override("separation", 2)
+	top_chip.add_child(top_box)
 	_clock_label = Label.new()
 	_clock_label.name = "Clock"
 	_clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_clock_label.add_theme_font_size_override("font_size", 22)
+	_clock_label.add_theme_font_size_override("font_size", 23)
 	_clock_label.add_theme_color_override("font_color", Color(0.95, 0.8, 0.3))
+	_clock_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+	_clock_label.add_theme_constant_override("outline_size", 4)
 	top_box.add_child(_clock_label)
 	_weather_label = Label.new()
 	_weather_label.name = "Weather"
 	_weather_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_weather_label.add_theme_font_size_override("font_size", 15)
+	_weather_label.add_theme_font_size_override("font_size", 14)
+	_weather_label.add_theme_color_override("font_color", UITheme3D.TEXT_DIM)
 	top_box.add_child(_weather_label)
 
-	# 右上：小地图（右下角小按钮打开全屏大地图）
+	# 右上：小地图（右下角小按钮打开全屏大地图）——锚点右上，随窗口缩放
 	var minimap: MiniMap3D = MiniMap3D.new()
 	minimap.name = "MiniMap"
-	minimap.position = Vector2(1728, 16)
+	minimap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	minimap.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	minimap.position = Vector2(-192, 16)
 	minimap.open_map_requested.connect(_toggle_large_map)
 	canvas.add_child(minimap)
 
+	# 底部居中：Toast 提示（快捷栏上方）
 	_toast_label = Label.new()
-	_toast_label.position = Vector2(24, 930)
+	_toast_label.anchor_left = 0.5
+	_toast_label.anchor_right = 0.5
+	_toast_label.anchor_top = 1.0
+	_toast_label.anchor_bottom = 1.0
+	_toast_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_toast_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_toast_label.position.y = -160
+	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast_label.add_theme_font_size_override("font_size", 18)
-	_toast_label.modulate = Color(1, 1, 0.8)
+	_toast_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.66))
+	_toast_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
+	_toast_label.add_theme_constant_override("outline_size", 5)
 	canvas.add_child(_toast_label)
 
-	# 左下按钮列：天赋 / 技能 / 背包(B)
+	# 左下按钮列：天赋 / 技能 / 背包(B)（锚点左下，位于提示条上方）
 	var left_buttons: VBoxContainer = VBoxContainer.new()
 	left_buttons.name = "LeftButtons"
-	left_buttons.position = Vector2(24, 760)
+	left_buttons.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	left_buttons.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	left_buttons.position = Vector2(16, -352)
 	left_buttons.add_theme_constant_override("separation", 8)
 	canvas.add_child(left_buttons)
-	var talent_btn: Button = Button.new()
-	talent_btn.text = "天赋 (J)"
-	talent_btn.custom_minimum_size = Vector2(120, 40)
+	var talent_btn: Button = UITheme3D.ghost_button("天赋 (J)", Vector2(132, 40))
 	talent_btn.focus_mode = Control.FOCUS_NONE
 	talent_btn.pressed.connect(func() -> void:
 		_toggle_panel(talent_ui))
 	left_buttons.add_child(talent_btn)
-	var skill_btn: Button = Button.new()
-	skill_btn.text = "技能"
-	skill_btn.custom_minimum_size = Vector2(120, 40)
+	var skill_btn: Button = UITheme3D.ghost_button("技能", Vector2(132, 40))
 	skill_btn.focus_mode = Control.FOCUS_NONE
 	skill_btn.tooltip_text = "主动技能与物品一样可直接存入背包/快捷栏"
 	skill_btn.pressed.connect(func() -> void:
 		_toggle_panel(inventory_ui))
 	left_buttons.add_child(skill_btn)
-	var bag_btn: Button = Button.new()
-	bag_btn.text = "背包 (B)"
-	bag_btn.custom_minimum_size = Vector2(120, 40)
+	var bag_btn: Button = UITheme3D.ghost_button("背包 (B)", Vector2(132, 40))
 	bag_btn.focus_mode = Control.FOCUS_NONE
 	bag_btn.pressed.connect(func() -> void:
 		_toggle_panel(inventory_ui))
 	left_buttons.add_child(bag_btn)
 
-	# 右下按钮列：建造 / 制造 / 科研（未开放）
+	# 右下按钮列：建造 / 制造 / 科研（未开放）（锚点右下）
 	var right_buttons: VBoxContainer = VBoxContainer.new()
 	right_buttons.name = "RightButtons"
-	right_buttons.position = Vector2(1786, 720)
+	right_buttons.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	right_buttons.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	right_buttons.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	right_buttons.position = Vector2(-148, -352)
 	right_buttons.add_theme_constant_override("separation", 8)
 	canvas.add_child(right_buttons)
-	var build_btn: Button = Button.new()
-	build_btn.text = "建造 (N)"
-	build_btn.custom_minimum_size = Vector2(110, 40)
+	var build_btn: Button = UITheme3D.ghost_button("建造 (N)", Vector2(132, 40))
 	build_btn.focus_mode = Control.FOCUS_NONE
 	build_btn.pressed.connect(func() -> void:
 		_close_all_panels()
 		_set_build_mode(not build_mode))
 	right_buttons.add_child(build_btn)
-	var craft_btn: Button = Button.new()
-	craft_btn.text = "制造 (C)"
-	craft_btn.custom_minimum_size = Vector2(110, 40)
+	var craft_btn: Button = UITheme3D.ghost_button("制造 (C)", Vector2(132, 40))
 	craft_btn.focus_mode = Control.FOCUS_NONE
 	craft_btn.pressed.connect(func() -> void:
 		_close_all_panels()
@@ -1075,17 +1076,22 @@ func _build_hud() -> void:
 		else:
 			_show_toast("需要靠近工作台（3.5 格内）才能制造"))
 	right_buttons.add_child(craft_btn)
-	var research_btn: Button = Button.new()
-	research_btn.text = "科研"
-	research_btn.custom_minimum_size = Vector2(110, 40)
+	var research_btn: Button = UITheme3D.ghost_button("科研", Vector2(132, 40))
+	research_btn.focus_mode = Control.FOCUS_NONE
 	research_btn.disabled = true
 	research_btn.tooltip_text = "科研系统未开放（后续版本）"
 	right_buttons.add_child(research_btn)
 
+	# 左下角：操作提示（最底层信息行）
 	_hint_label = Label.new()
 	_hint_label.name = "Hint"
-	_hint_label.position = Vector2(24, 1040)
-	_hint_label.add_theme_font_size_override("font_size", 15)
+	_hint_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_hint_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_hint_label.position = Vector2(16, -34)
+	_hint_label.add_theme_font_size_override("font_size", 13)
+	_hint_label.add_theme_color_override("font_color", Color(0.58, 0.58, 0.55))
+	_hint_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+	_hint_label.add_theme_constant_override("outline_size", 3)
 	_hint_label.text = HINT_NORMAL
 	canvas.add_child(_hint_label)
 
