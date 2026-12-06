@@ -80,7 +80,7 @@ func refresh() -> void:
 		]
 		info.add_theme_font_size_override("font_size", 14)
 		row.add_child(info)
-		var can: bool = player.has_materials((recipe as Dictionary).get("materials", []))
+		var can: bool = GameManager.is_creative() or player.has_materials((recipe as Dictionary).get("materials", []))
 		var btn: Button = Button.new()
 		btn.text = "制作" if can else "材料不足"
 		btn.disabled = not can
@@ -164,9 +164,11 @@ func _format_materials(materials: Array) -> String:
 func _on_craft_pressed(recipe: Dictionary) -> void:
 	var materials: Array = recipe.get("materials", [])
 	var result: Dictionary = recipe.get("result", {})
-	if not player.has_materials(materials):
-		return
-	player.consume_materials(materials)
+	# 创造模式：不校验/不消耗材料（§12.4 无限资源）
+	if not GameManager.is_creative():
+		if not player.has_materials(materials):
+			return
+		player.consume_materials(materials)
 	player.add_item(str(result.get("id", "")), int(result.get("count", 1)))
 	_show_crafted_toast(recipe)
 	refresh()

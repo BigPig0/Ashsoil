@@ -152,6 +152,7 @@ func _ready() -> void:
 	register_event("game_saved", false, "save")
 	register_event("game_loaded", false, "save")
 	register_event("difficulty_changed", false, "system")
+	register_event("dda_changed", false, "system")
 	register_event("progression_stage_changed", false, "progression")
 	register_event("fatigue_triggered", false, "progression")
 	register_event("unlock_triggered", false, "progression")

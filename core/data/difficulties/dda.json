@@ -1,0 +1,18 @@
+{
+  "id": "difficulty.dda",
+  "name": "动态难度调节",
+  "description": "按玩家表现微调敌人强度（仅简单/普通生效）",
+  "enabled_difficulties": [0, 1],
+  "death_threshold": 3,
+  "death_penalty": 0.15,
+  "death_penalty_days": 1,
+  "no_death_days": 5,
+  "no_death_bonus": 0.1,
+  "no_death_bonus_days": 1,
+  "low_hp_ratio": 0.2,
+  "low_hp_seconds": 10.0,
+  "low_hp_slow": 0.2,
+  "low_hp_radius": 12.0,
+  "inventory_full_ratio": 0.9,
+  "inventory_warn_cooldown": 60.0
+}

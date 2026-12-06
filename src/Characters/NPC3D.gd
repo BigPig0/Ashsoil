@@ -410,10 +410,15 @@ func _rage_speed_mult() -> float:
 
 
 func _steer_toward(dir: Vector3, delta: float) -> Vector2:
-	## 平面移动 + 面向移动方向转身
+	## 平面移动 + 面向移动方向转身；DDA 低血量辅助时玩家附近敌人减速（§12.3）
 	var target_yaw: float = atan2(-dir.x, -dir.z)
 	rotation.y = lerp_angle(rotation.y, target_yaw, minf(TURN_SPEED * delta, 1.0))
-	return Vector2(dir.x, dir.z) * move_speed
+	var speed: float = move_speed
+	if not is_animal and player_ref != null and is_instance_valid(player_ref):
+		var slow: float = DifficultyManager.get_dda_slow_mult()
+		if slow < 1.0 and global_position.distance_to(player_ref.global_position) <= DifficultyManager.get_dda_slow_radius():
+			speed *= slow
+	return Vector2(dir.x, dir.z) * speed
 
 
 func _fire_spit(dir: Vector3) -> void:

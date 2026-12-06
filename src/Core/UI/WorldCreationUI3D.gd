@@ -21,6 +21,7 @@ var _size_option: OptionButton = null
 var _seed_input: LineEdit = null
 var _difficulty_option: OptionButton = null
 var _death_rule_option: OptionButton = null
+var _creative_check: CheckBox = null
 var _cycle_input: SpinBox = null
 var _sunrise_option: OptionButton = null
 var _sunset_option: OptionButton = null
@@ -121,6 +122,11 @@ func _ready() -> void:
 	_death_rule_option.select(0)
 	UITheme3D.apply_option_button(_death_rule_option, Vector2(200, 34))
 	form.add_child(UITheme3D.form_row("死亡掉落", _death_rule_option))
+
+	_creative_check = CheckBox.new()
+	_creative_check.text = "创造模式（无限资源 / 无伤害 / 飞行 / 瞬移）"
+	_creative_check.tooltip_text = "创造模式禁用成就与统计；右键地面瞬移，空格上升 / Shift 下降"
+	form.add_child(_creative_check)
 
 	_cycle_input = SpinBox.new()
 	_cycle_input.min_value = 60.0
@@ -236,6 +242,7 @@ func _on_confirm() -> void:
 		"seed_str": _seed_input.text.strip_edges(),
 		"difficulty": _difficulty_option.selected,
 		"death_rule": DEATH_RULE_VALUES[_death_rule_option.selected],
+		"creative_mode": _creative_check.button_pressed,
 		"cycle_duration_seconds": float(_cycle_input.value),
 		"sunrise_time": _sunrise_option.get_item_text(_sunrise_option.selected),
 		"sunset_time": _sunset_option.get_item_text(_sunset_option.selected),

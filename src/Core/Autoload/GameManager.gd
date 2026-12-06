@@ -134,6 +134,7 @@ func create_new_world(config: Dictionary) -> Dictionary:
 		"world_size": size_array,
 		"difficulty": int(config.get("difficulty", 1)),
 		"death_rule": String(config.get("death_rule", "all")),
+		"creative_mode": bool(config.get("creative_mode", false)),
 		"cycle_duration_seconds": float(config.get("cycle_duration_seconds", 900.0)),
 		"sunrise_time": String(config.get("sunrise_time", "06:00")),
 		"sunset_time": String(config.get("sunset_time", "18:00")),
@@ -256,6 +257,11 @@ func get_game_day() -> int:
 
 ## 当前是否为白天（仅判定昼夜阶段，不含过渡）
 ## 用游戏内小时判定：sunrise <= hour < sunset 为白天
+func is_creative() -> bool:
+	## 创造模式（§12.4）：无限资源 / 无伤害 / 飞行 / 瞬移；成就与统计在该模式下禁用
+	return current_world_meta is Dictionary and bool((current_world_meta as Dictionary).get("creative_mode", false))
+
+
 func is_daytime() -> bool:
 	var game_hour: float = get_game_hour()
 	var sunrise_hour: float = parse_time_string(String(world_data.get("sunrise_time", "06:00")))

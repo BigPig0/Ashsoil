@@ -22,6 +22,7 @@ var time_system: TimeSystem = null
 var day_night: DayNightLighting = null
 var combat_system: CombatSystem = null
 var spawn_system: SpawnSystem3D = null
+var weather_fx: WeatherFX3D = null
 
 var edit_mode: bool = false
 var brush_tool: String = "raise"		# raise / lower / smooth / paint
@@ -80,6 +81,7 @@ var _nav_rebake_timer: float = 0.0
 var _world_live_save_debounce: float = 0.0		## 世界态自动保存去抖（地形改动后触发）
 var _autosave_timer: float = 60.0				## 定期自动保存（世界态 + 当前角色态）
 var _explore_timer: float = 0.5					## 战争迷雾探索揭示节流（秒）
+var _dda_inventory_warn_cd: float = 0.0			## DDA 背包接近满提示冷却（§12.3）
 var _herb_respawn_queue: Array = []				## 可再生采集物重生队列 [{prop, day}]
 var _cooking_recipe: Dictionary = {}				## 篝火烹饪中的配方（空=空闲）
 var _cooking_campfire: CampfireProp = null		## 烹饪所依赖的篝火
@@ -255,6 +257,15 @@ func _build_world_and_player() -> void:
 	player.velocity = Vector3.ZERO
 	_build_move_marker()
 	_place_demo_campfires(spawn)
+	# 天气粒子（P3）：雨/雪/雷暴/雾，随玩家移动的局部粒子区
+	weather_fx = WeatherFX3D.new()
+	weather_fx.name = "WeatherFX"
+	weather_fx.player = player
+	weather_fx.time_system = time_system
+	weather_fx.world_environment = world_environment
+	add_child(weather_fx)
+	if GameManager.is_creative():
+		_show_toast("创造模式：右键地面瞬移 / 空格上升 / Shift 下降 / 制作与建造不耗材料")
 	# 进入游玩状态（game_time 才会推进，昼夜循环生效）
 	GameManager.change_state(GameManager.GameState.PLAYING)
 	# 战斗与生成系统（Phase 3）
@@ -727,6 +738,9 @@ func _on_player_hp_changed(hp: float, max_hp: float) -> void:
 	_hp_bar.max_value = max_hp
 	_hp_text.text = "%d / %d HP" % [int(ceili(hp)), int(max_hp)]
 	_hp_text.add_theme_color_override("font_color", Color(1, 0.45, 0.4) if hp < max_hp * 0.35 else Color(1, 1, 1))
+	# DDA 低血量辅助判定（§12.3）
+	if max_hp > 0.0:
+		DifficultyManager.notify_player_hp_ratio(hp / max_hp)
 
 
 func _on_player_died() -> void:
@@ -1028,9 +1042,10 @@ func _try_summon_boss(item_id: String, world_pos: Vector3) -> bool:
 		if npc is NPC3D and (npc as NPC3D).npc_id == boss_id:
 			_show_toast("该 Boss 已经降临")
 			return true
-	if player.get_item_count(item_id) < 1:
-		return true
-	player.consume_item(item_id, 1)
+	if not GameManager.is_creative():
+		if player.get_item_count(item_id) < 1:
+			return true
+		player.consume_item(item_id, 1)
 	var spawn_pos: Vector3 = world_pos
 	spawn_pos.y = terrain_world.get_height(spawn_pos.x, spawn_pos.z) + 0.5
 	var npc: NPC3D = spawn_system._spawn_creature(boss_v, 8.0, 12.0)
@@ -1064,9 +1079,10 @@ func _try_start_campfire_cook(fire: CampfireProp) -> bool:
 		if str(material.get("id", "")) != item_id:
 			continue
 		var need: int = int(material.get("count", 1))
-		if player.inv.count_item(item_id) < need:
-			return false
-		player.consume_item(item_id, need)
+		if not GameManager.is_creative():
+			if player.inv.count_item(item_id) < need:
+				return false
+			player.consume_item(item_id, need)
 		_cooking_recipe = recipe
 		_cooking_campfire = fire
 		_cooking_timer = float((recipe as Dictionary).get("craft_time", 4.0))
@@ -1112,9 +1128,10 @@ func _refund_cooking() -> void:
 func try_place_building(building: Dictionary, pos: Vector3) -> bool:
 	## 数据驱动放置：材料校验 → 扣除 → 实体化（campfire 特例用 CampfireProp）
 	var costs: Array = building.get("material_cost", [])
-	if not player.has_materials(costs):
-		_show_toast("材料不足：需要 %s" % _format_costs(costs))
-		return false
+	if not GameManager.is_creative():
+		if not player.has_materials(costs):
+			_show_toast("材料不足：需要 %s" % _format_costs(costs))
+			return false
 	var max_placed: int = int(building.get("max_placed", 99))
 	var placed_count: int = 0
 	for node in get_tree().get_nodes_in_group("buildings3d"):
@@ -1123,7 +1140,8 @@ func try_place_building(building: Dictionary, pos: Vector3) -> bool:
 	if placed_count >= max_placed:
 		_show_toast("已达放置上限（%d）" % max_placed)
 		return false
-	player.consume_materials(costs)
+	if not GameManager.is_creative():
+		player.consume_materials(costs)
 	if str(building.get("id", "")) == "building.campfire":
 		var fire: CampfireProp = CampfireProp.new()
 		add_child(fire)
@@ -1159,7 +1177,7 @@ func try_plant_seed(plot: WorldProp, seed_item: String) -> bool:
 	## 播种：背包扣种子 → 作物数据（plants 按 seed_item 匹配）
 	for plant in DataRegistry.get_all("plants"):
 		if str(plant.get("seed_item", "")) == seed_item:
-			if not player.consume_item(seed_item, 1):
+			if not GameManager.is_creative() and not player.consume_item(seed_item, 1):
 				return false
 			plot.plant_crop(plant)
 			_show_toast("已播种 %s" % str(plant.get("name", "")))
@@ -2082,12 +2100,35 @@ func _load_current_character_world_state() -> void:
 	player.restore_equipment(state.get("equipment", {}))
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	## 正常模式左键路由（策划 ⚡.2 / Phase 5）：
+func _try_creative_teleport(event: InputEvent) -> bool:
+	## 创造模式瞬移：右键点地面（§12.4）
+	if not (event is InputEventMouseButton) or not (event as InputEventMouseButton).pressed \
+			or (event as InputEventMouseButton).button_index != MOUSE_BUTTON_RIGHT:
+		return false
+	if get_viewport().gui_get_hovered_control() != null:
+		return false
+	var camera: Camera3D = player.get_camera()
+	if camera == null:
+		return false
+	var origin: Vector3 = camera.project_ray_origin((event as InputEventMouseButton).position)
+	var dir: Vector3 = camera.project_ray_normal((event as InputEventMouseButton).position)
+	var hit: Dictionary = terrain_world.raycast_terrain(origin, dir, 200.0, player.get_rid())
+	if hit.is_empty():
+		return false
+	player.teleport_to(hit["position"])
+	_show_toast("创造模式：已瞬移")
+	get_viewport().set_input_as_handled()
+	return true
+
+
+func _unhandled_input(event: InputEvent) -> void:	## 正常模式左键路由（策划 ⚡.2 / Phase 5）：
 	## 建造选择激活 → 放置；点丧尸 → 攻击；点树石 → 采集；点掉落物拾取；点耕地+种子选择 → 播种；点成熟作物 → 收获；点地面 → 移动
 	if edit_mode or player == null or terrain_world == null:
 		return
 	if inventory_ui != null and (inventory_ui.is_open() or crafting_ui.is_open()):
+		return
+	# 创造模式：右键地面瞬移（§12.4）
+	if GameManager.is_creative() and _try_creative_teleport(event):
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if get_viewport().gui_get_hovered_control() != null:
@@ -2252,6 +2293,20 @@ func _process(delta: float) -> void:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0:
 			_toast_label.text = ""
+	# DDA：背包 ≥90% 提示返回基地整理（§12.3，仅简单/普通）
+	if _dda_inventory_warn_cd > 0.0:
+		_dda_inventory_warn_cd = maxf(_dda_inventory_warn_cd - delta, 0.0)
+	if player != null and _dda_inventory_warn_cd <= 0.0 and DifficultyManager.is_dda_active():
+		var dda_cfg: Dictionary = DifficultyManager.get_dda_config()
+		var slots: Array = player.inv.inventory
+		if not slots.is_empty():
+			var used: int = 0
+			for slot in slots:
+				if slot != null:
+					used += 1
+			if float(used) / float(slots.size()) >= float(dda_cfg.get("inventory_full_ratio", 0.9)):
+				_show_toast("背包快满了，返回基地整理")
+				_dda_inventory_warn_cd = float(dda_cfg.get("inventory_warn_cooldown", 60.0))
 	# 游戏时钟
 	if time_system != null:
 		_clock_label.text = "第 %d 天  %s" % [time_system.get_day(), time_system.get_game_time_string()]

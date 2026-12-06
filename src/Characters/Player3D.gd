@@ -39,6 +39,7 @@ const PLAYER_MAX_HP: float = 100.0
 
 var is_first_person: bool = false
 var input_enabled: bool = true
+var creative_mode: bool = false		## 创造模式（§12.4）：无伤害 / 飞行 / 瞬移 / 无限资源
 var hp: float = PLAYER_MAX_HP
 
 var _cam_pivot: Node3D = null
@@ -140,6 +141,7 @@ func setup(world: Node3D) -> void:
 	var terrain: TerrainWorld = world as TerrainWorld
 	if terrain != null:
 		terrain.set_follow_target(self)
+	creative_mode = GameManager.is_creative()
 
 
 func _build_collision() -> void:
@@ -438,6 +440,15 @@ func cancel_move() -> void:
 	_has_move_target = false
 
 
+func teleport_to(world_pos: Vector3) -> void:
+	## 创造模式瞬移（§12.4）：取消移动并贴地 0.2m
+	if not creative_mode:
+		return
+	cancel_move()
+	velocity = Vector3.ZERO
+	global_position = Vector3(world_pos.x, world_pos.y + 0.2, world_pos.z)
+
+
 func has_move_target() -> bool:
 	return _has_move_target
 
@@ -474,7 +485,16 @@ func _process(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_update_camera_rig()
-	if not is_on_floor():
+	if creative_mode:
+		# 创造模式飞行：空格上升 / Shift 下降 / 松开悬停（§12.4）
+		var fly_speed: float = 6.0
+		if Input.is_key_pressed(KEY_SPACE):
+			velocity.y = fly_speed
+		elif Input.is_key_pressed(KEY_SHIFT):
+			velocity.y = -fly_speed
+		else:
+			velocity.y = move_toward(velocity.y, 0.0, GRAVITY * delta)
+	elif not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	elif input_enabled and Input.is_action_just_pressed("jump") and can_jump():
 		velocity.y = JUMP_VELOCITY
@@ -528,6 +548,8 @@ func _apply_temperature_damage(delta: float) -> void:
 func take_damage(amount: float, source: Node = null) -> void:
 	## 受击（CombatSystem.deal_damage → entity_damaged MOD 钩子后调用）；护盾减半 + 护甲减伤（≥1）
 	## 内容体系 §6.1：受击随机防具部位耐久 -1，归零该件护甲失效（保留可修复）
+	if creative_mode:
+		return
 	if _fishing_state != FISHING_IDLE:
 		_fishing_state = FISHING_IDLE
 		notify_toast.emit("受击，钓鱼中断")

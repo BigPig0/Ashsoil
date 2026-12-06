@@ -244,6 +244,13 @@ func _spawn_creature_at(data: Dictionary, pos: Vector3, loot_mult: float = 1.0) 
 	var npc: NPC3D = NPC3D.new()
 	npc.name = "Animal" if bool(data.get("wild", false)) else "EventEnemy"
 	npc.setup(data, terrain_world, player)
+	# DDA 动态难度（§12.3）：连续死亡/未死亡微调敌人强度（野生动物与 Boss 不受影响）
+	if not bool(data.get("wild", false)) and not bool(data.get("is_boss", false)):
+		var dda_strength: float = DifficultyManager.get_dda_strength_mult()
+		if not is_equal_approx(dda_strength, 1.0):
+			npc.max_hp = maxf(1.0, npc.max_hp * dda_strength)
+			npc.hp = npc.max_hp
+			npc.damage *= dda_strength
 	npc.combat_system = combat_system
 	npc.loot_mult = loot_mult
 	npc.use_navigation()
