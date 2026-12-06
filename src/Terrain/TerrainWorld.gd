@@ -15,6 +15,8 @@ const LOAD_RADIUS: int = 6
 const UNLOAD_RADIUS: int = LOAD_RADIUS + 2
 const MESH_BUDGET_PER_FRAME: int = 2
 const BRUSH_RATE: float = 2.5		# 抬升/下压中心速率（米/秒，乘强度）
+const EXPLORE_CELL: float = 8.0		# 战争迷雾探索格边长（米）
+const EXPLORE_RADIUS: float = 44.0	# 玩家探索揭示半径（米）
 
 signal terrain_edited(world_pos: Vector3, mode: String)
 
@@ -33,6 +35,93 @@ var _paint_colors: PackedColorArray = PackedColorArray()
 var _paint_defaults: Dictionary = {}		# 地表类型索引 → 配色
 var _mesh_task_queue: Array[Vector2i] = []
 var _follow_target: Node3D = null
+## 战争迷雾：已探索格（Vector2i 格坐标 → true）；世界级持久化，与角色无关
+var _explored_cells: Dictionary = {}
+
+
+# ---------- 世界边界 ----------
+
+func has_bounds() -> bool:
+	return world_bounds.x > 0 and world_bounds.y > 0
+
+
+func is_inside_bounds(wx: float, wz: float) -> bool:
+	## 世界边界内判定（无边界世界恒为 true）
+	if not has_bounds():
+		return true
+	return wx >= 0.0 and wz >= 0.0 and wx < float(world_bounds.x) and wz < float(world_bounds.y)
+
+
+func clamp_to_bounds(pos: Vector3, margin: float = 1.0) -> Vector3:
+	## 将平面坐标钳制在世界边界内（保留 y）；无边界原样返回
+	if not has_bounds():
+		return pos
+	var m: float = minf(margin, minf(world_bounds.x, world_bounds.y) * 0.5)
+	var out: Vector3 = pos
+	out.x = clampf(out.x, m, float(world_bounds.x) - m)
+	out.z = clampf(out.z, m, float(world_bounds.y) - m)
+	return out
+
+
+func get_max_chunk_coords() -> Vector2i:
+	## 世界边界内的最大区块坐标；无边界返回极大值
+	if not has_bounds():
+		return Vector2i(99999, 99999)
+	return Vector2i(
+		int(ceil(float(world_bounds.x) / CHUNK_SIZE)) - 1,
+		int(ceil(float(world_bounds.y) / CHUNK_SIZE)) - 1
+	)
+
+
+func get_world_rect() -> Rect2:
+	## 世界平面范围（x/z）；无边界时返回以原点为中心的 600×600（调用方按玩家调整）
+	if has_bounds():
+		return Rect2(Vector2.ZERO, Vector2(world_bounds.x, world_bounds.y))
+	return Rect2(Vector2(-300, -300), Vector2(600, 600))
+
+
+# ---------- 战争迷雾（探索记录） ----------
+
+func reveal_around(pos: Vector3, radius: float = EXPLORE_RADIUS) -> bool:
+	## 揭示玩家周围探索格；返回是否有新格（用于触发地图刷新）
+	var changed: bool = false
+	var min_cx: int = int(floor((pos.x - radius) / EXPLORE_CELL))
+	var max_cx: int = int(floor((pos.x + radius) / EXPLORE_CELL))
+	var min_cz: int = int(floor((pos.z - radius) / EXPLORE_CELL))
+	var max_cz: int = int(floor((pos.z + radius) / EXPLORE_CELL))
+	for cz in range(min_cz, max_cz + 1):
+		for cx in range(min_cx, max_cx + 1):
+			var center_x: float = (float(cx) + 0.5) * EXPLORE_CELL
+			var center_z: float = (float(cz) + 0.5) * EXPLORE_CELL
+			if not is_inside_bounds(center_x, center_z):
+				continue
+			var key: Vector2i = Vector2i(cx, cz)
+			if not _explored_cells.has(key):
+				_explored_cells[key] = true
+				changed = true
+	return changed
+
+
+func is_explored(wx: float, wz: float) -> bool:
+	return _explored_cells.has(Vector2i(int(floor(wx / EXPLORE_CELL)), int(floor(wz / EXPLORE_CELL))))
+
+
+func get_explored_snapshot() -> Dictionary:
+	## 探索格序列化（[[cx, cz], ...]；世界级存档，跨会话/换角色保持）
+	var cells: Array = []
+	for key in _explored_cells.keys():
+		cells.append([key.x, key.y])
+	return {"cell_size": EXPLORE_CELL, "cells": cells}
+
+
+func restore_explored_snapshot(data: Dictionary) -> void:
+	_explored_cells.clear()
+	if not (data is Dictionary):
+		return
+	var cells: Array = data.get("cells", [])
+	for entry in cells:
+		if entry is Array and entry.size() == 2:
+			_explored_cells[Vector2i(int(entry[0]), int(entry[1]))] = true
 
 
 func _ready() -> void:
@@ -128,11 +217,8 @@ func create_chunk(chunk_coords: Vector2i) -> TerrainChunk:
 	if _chunks.has(chunk_coords):
 		return _chunks[chunk_coords]
 	# 世界边界：界外不生成
-	if world_bounds.x > 0 and world_bounds.y > 0:
-		var max_chunk: Vector2i = Vector2i(
-			int(ceil(float(world_bounds.x) / CHUNK_SIZE)) - 1,
-			int(ceil(float(world_bounds.y) / CHUNK_SIZE)) - 1
-		)
+	if has_bounds():
+		var max_chunk: Vector2i = get_max_chunk_coords()
 		if chunk_coords.x < 0 or chunk_coords.y < 0 or chunk_coords.x > max_chunk.x or chunk_coords.y > max_chunk.y:
 			return null
 	var chunk: TerrainChunk = TerrainChunk.new()
@@ -155,11 +241,8 @@ func _update_loaded_chunks() -> void:
 		return
 	var center: Vector2i = _chunk_coords_at(_follow_target.global_position.x, _follow_target.global_position.z)
 	# 世界边界（创建世界大小）：中心钳制在世界范围内，界外区块不生成
-	if world_bounds.x > 0 and world_bounds.y > 0:
-		var max_chunk: Vector2i = Vector2i(
-			int(ceil(float(world_bounds.x) / CHUNK_SIZE)) - 1,
-			int(ceil(float(world_bounds.y) / CHUNK_SIZE)) - 1
-		)
+	if has_bounds():
+		var max_chunk: Vector2i = get_max_chunk_coords()
 		center = Vector2i(clampi(center.x, 0, max_chunk.x), clampi(center.y, 0, max_chunk.y))
 	var to_remove: Array[Vector2i] = []
 	for coords in _chunks.keys():
@@ -170,9 +253,13 @@ func _update_loaded_chunks() -> void:
 		_chunks[coords].queue_free()
 		_chunks.erase(coords)
 	var missing: Array[Vector2i] = []
+	var max_chunk: Vector2i = get_max_chunk_coords()
 	for dz in range(-render_radius, render_radius + 1):
 		for dx in range(-render_radius, render_radius + 1):
 			var coords: Vector2i = center + Vector2i(dx, dz)
+			# 边界外不排队（否则 create_chunk 反复返回 null，队列无限增长）
+			if has_bounds() and (coords.x < 0 or coords.y < 0 or coords.x > max_chunk.x or coords.y > max_chunk.y):
+				continue
 			if not _chunks.has(coords) and not _mesh_task_queue.has(coords):
 				missing.append(coords)
 	missing.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
@@ -312,7 +399,9 @@ func restore_from_snapshot(snapshot: Dictionary) -> void:
 # ---------- 小地图取色（移植 2D MiniMap 数据源） ----------
 
 func get_map_color(wx: float, wz: float) -> Color:
-	## 小地图采样：水面蓝色 / 地表涂刷色（按顶点色），供 MiniMap3D 绘制
+	## 小地图/大地图采样：世界边界外为虚空色；水面蓝色 / 地表涂刷色（按顶点色）
+	if not is_inside_bounds(wx, wz):
+		return Color(0.015, 0.015, 0.025)
 	var h: float = get_height(wx, wz)
 	if h < SEA_LEVEL:
 		return Color(0.16, 0.39, 0.75)

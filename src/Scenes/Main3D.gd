@@ -78,6 +78,7 @@ var nav_region: NavigationRegion3D = null
 var _nav_rebake_timer: float = 0.0
 var _world_live_save_debounce: float = 0.0		## 世界态自动保存去抖（地形改动后触发）
 var _autosave_timer: float = 60.0				## 定期自动保存（世界态 + 当前角色态）
+var _explore_timer: float = 0.5					## 战争迷雾探索揭示节流（秒）
 
 const HINT_NORMAL: String = "WASD 移动 / 空格跳跃 / 左键交互 / B 背包 / C 制造 / J 天赋 / G 角色 / N 建造 / Tab 调试 / Esc 暂停存读"
 const HINT_BUILD: String = "建造模式：左键放置所选条目（Esc 取消）"
@@ -172,10 +173,12 @@ func _build_world_and_player() -> void:
 	if world_seed <= 0:
 		world_seed = WORLD_SEED
 	terrain_world.set_world_seed(world_seed)
-	# 世界边界（创建世界大小：1 tile = 1 m）
-	var size_arr: Array = world_meta.get("world_size", [])
-	if size_arr is Array and size_arr.size() == 2:
-		terrain_world.world_bounds = Vector2i(int(size_arr[0]), int(size_arr[1]))
+	# 世界边界（创建世界大小：1 tile = 1 m；兼容 Vector2 / [x, y]）
+	var size_val: Variant = world_meta.get("world_size", null)
+	if size_val is Vector2:
+		terrain_world.world_bounds = Vector2i(int((size_val as Vector2).x), int((size_val as Vector2).y))
+	elif size_val is Array and (size_val as Array).size() == 2:
+		terrain_world.world_bounds = Vector2i(int((size_val as Array)[0]), int((size_val as Array)[1]))
 	add_child(terrain_world)
 	_build_water()
 
@@ -347,19 +350,25 @@ func _build_world_and_player() -> void:
 	var world_name: String = str(world_meta.get("world_name", ""))
 	if world_name != "" and _clock_label != null:
 		_clock_label.tooltip_text = "%s · 难度 %s" % [world_name, DifficultyManager.get_difficulty_name()]
-	_scatter_gather_props(spawn)
 	_refresh_inventory_hud()
 	_build_skill_hud(_hud_canvas)
-	# 泰拉瑞亚式持久层：加载世界态（地形改动/游戏时间跨会话保持）→ 加载角色世界态（换角色各自恢复）
-	_load_world_live()
+	# 泰拉瑞亚式持久层：先载世界态（地形改动/游戏时间/探索/实体），无实体快照时首次散布采集物
+	var has_live_entities: bool = _load_world_live()
+	if not has_live_entities:
+		_scatter_gather_props(spawn)
 	_load_current_character_world_state()
-	# 地形改动 3s 去抖自动保存世界态
+	# 战争迷雾：揭示出生点/读档位置周围（首次进入至少出生区域可见）
+	terrain_world.reveal_around(player.global_position, 64.0)
+	# 地形改动 3s 去抖自动保存世界态（大地图地形纹理同步失效）
 	terrain_world.terrain_edited.connect(func(_pos: Vector3, _mode: String) -> void:
-		_world_live_save_debounce = 3.0)
+		_world_live_save_debounce = 3.0
+		if large_map != null:
+			large_map.mark_terrain_dirty())
 	# 主菜单读档流程：槽位快照 → 应用到世界与角色 → 持久化为新世界态
 	if GameManager.load_3d_quicksave:
 		GameManager.load_3d_quicksave = false
 		_load_game(SaveSystem.AUTO_SLOT)
+		terrain_world.reveal_around(player.global_position, 64.0)
 		_save_world_live()
 		_save_current_character_world_state()
 
@@ -645,6 +654,9 @@ func _scatter_gather_props(spawn: Vector3) -> void:
 		var angle: float = randf() * TAU
 		var dist: float = randf_range(10.0, 60.0)
 		var pos: Vector3 = spawn + Vector3(cos(angle) * dist, 0, sin(angle) * dist)
+		# 世界边界外不散布（避免界外出现采集物/单位）
+		if not terrain_world.is_inside_bounds(pos.x, pos.z):
+			continue
 		var h: float = terrain_world.get_height(pos.x, pos.z)
 		if h < TerrainWorld.SEA_LEVEL + 0.4:
 			continue	# 水里不放置
@@ -668,6 +680,7 @@ func _on_prop_destroyed(prop: WorldProp) -> void:
 	## 采集物破坏：掉落入包 + transform_to 变树桩
 	if prop.kind == WorldProp.Kind.CROP:
 		return	# 作物走收获流程
+	_world_live_save_debounce = 3.0
 	_apply_drops_to_player(prop.get_drops())
 	var transform_to: String = str(prop.object_data.get("transform_to", ""))
 	var pos: Vector3 = prop.global_position
@@ -716,6 +729,7 @@ func try_place_building(building: Dictionary, pos: Vector3) -> bool:
 		add_child(prop)
 		prop.global_position = pos
 	_show_toast("已建造 %s" % str(building.get("name", "")))
+	_world_live_save_debounce = 3.0
 	return true
 
 
@@ -732,6 +746,7 @@ func create_farm_plot(pos: Vector3) -> WorldProp:
 	plot.setup_object({"id": "farm.plot", "name": "耕地"}, WorldProp.Kind.PLOT)
 	add_child(plot)
 	plot.global_position = Vector3(pos.x, terrain_world.get_height(pos.x, pos.z), pos.z)
+	_world_live_save_debounce = 3.0
 	return plot
 
 
@@ -743,6 +758,7 @@ func try_plant_seed(plot: WorldProp, seed_item: String) -> bool:
 				return false
 			plot.plant_crop(plant)
 			_show_toast("已播种 %s" % str(plant.get("name", "")))
+			_world_live_save_debounce = 3.0
 			return true
 	_show_toast("未找到该种子的作物数据")
 	return false
@@ -765,6 +781,7 @@ func _harvest_crop(prop: WorldProp) -> void:
 			continue
 		child.queue_free()
 	_show_toast("收获了 %s" % crop_name)
+	_world_live_save_debounce = 3.0
 
 
 func _place_demo_campfires(spawn: Vector3) -> void:
@@ -781,12 +798,18 @@ func _place_demo_campfires(spawn: Vector3) -> void:
 
 func _build_water() -> void:
 	## 海平面半透明水面（策划 ⚡.5：水体下方为海床地形）
+	## 有世界边界时水面严格覆盖世界范围（界外不出现"地形/水面"）；无边界时用大平面
 	var water: MeshInstance3D = MeshInstance3D.new()
 	water.name = "WaterPlane"
 	var plane: PlaneMesh = PlaneMesh.new()
-	plane.size = Vector2(4096, 4096)
+	var water_center: Vector3 = Vector3.ZERO
+	if terrain_world.has_bounds():
+		plane.size = Vector2(float(terrain_world.world_bounds.x), float(terrain_world.world_bounds.y))
+		water_center = Vector3(float(terrain_world.world_bounds.x) * 0.5, 0, float(terrain_world.world_bounds.y) * 0.5)
+	else:
+		plane.size = Vector2(4096, 4096)
 	water.mesh = plane
-	water.position = Vector3(0, TerrainWorld.SEA_LEVEL - 0.15, 0)
+	water.position = water_center + Vector3(0, TerrainWorld.SEA_LEVEL - 0.15, 0)
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.albedo_color = Color(0.16, 0.4, 0.75, 0.55)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -926,10 +949,11 @@ func _build_hud() -> void:
 	_weather_label.add_theme_font_size_override("font_size", 15)
 	top_box.add_child(_weather_label)
 
-	# 右上：小地图
+	# 右上：小地图（右下角小按钮打开全屏大地图）
 	var minimap: MiniMap3D = MiniMap3D.new()
 	minimap.name = "MiniMap"
 	minimap.position = Vector2(1728, 16)
+	minimap.open_map_requested.connect(_toggle_large_map)
 	canvas.add_child(minimap)
 
 	_toast_label = Label.new()
@@ -1345,13 +1369,8 @@ func _input(event: InputEvent) -> void:
 		_set_build_mode(not build_mode)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("map"):
-		# M：大地图开关
-		if large_map.is_open():
-			large_map.close()
-		elif not (edit_mode or build_mode) and not pause_menu.is_open():
-			_close_all_panels()
-			large_map.open()
-			player.input_enabled = false
+		# M：大地图开关（与小地图按钮共用）
+		_toggle_large_map()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("time_speed_toggle"):
 		# T：昼夜演示变速 1x ↔ 60x（Phase 2 验证用）
@@ -1368,10 +1387,34 @@ func _input(event: InputEvent) -> void:
 
 
 func _on_panel_closed() -> void:
-	## 面板关闭：若无其他面板打开则恢复操作
-	if inventory_ui.is_open() or crafting_ui.is_open() or talent_ui.is_open() or character_ui.is_open():
+	## 面板关闭：若无其他面板打开则恢复操作（大地图/暂停菜单也属于打开态）
+	if inventory_ui != null and inventory_ui.is_open():
+		return
+	if crafting_ui != null and crafting_ui.is_open():
+		return
+	if talent_ui != null and talent_ui.is_open():
+		return
+	if character_ui != null and character_ui.is_open():
+		return
+	if large_map != null and large_map.is_open():
+		return
+	if pause_menu != null and pause_menu.is_open():
 		return
 	player.input_enabled = not (edit_mode or build_mode)
+
+
+func _toggle_large_map() -> void:
+	## 大地图开关（M 键 / 小地图按钮共用）
+	if large_map == null or player == null:
+		return
+	if large_map.is_open():
+		large_map.close()
+		return
+	if edit_mode or build_mode or (pause_menu != null and pause_menu.is_open()):
+		return
+	_close_all_panels()
+	large_map.open()
+	player.input_enabled = false
 
 
 func _toggle_panel(panel: CanvasLayer) -> void:
@@ -1396,6 +1439,8 @@ func _close_all_panels() -> void:
 		talent_ui.close()
 	if character_ui != null and character_ui.is_open():
 		character_ui.close()
+	if large_map != null and large_map.is_open():
+		large_map.close()
 
 
 func _return_to_main_menu() -> void:
@@ -1409,23 +1454,163 @@ func _return_to_main_menu() -> void:
 # ---------- 泰拉瑞亚式持久层（世界态 / 角色态） ----------
 
 func _save_world_live() -> void:
-	## 世界态：地形编辑 + 游戏时间 + 季节档案（与角色无关，跨会话/换角色保持）
+	## 世界态：地形编辑 + 游戏时间 + 季节档案 + 战争迷雾探索 + 世界实体（建筑/采集物/掉落物）
+	## 与角色无关，跨会话/换角色保持（泰拉瑞亚式世界持久化）
 	var state: Dictionary = {
-		"version": 1,
+		"version": 2,
+		"bounds": [terrain_world.world_bounds.x, terrain_world.world_bounds.y],
 		"game_time": GameManager.game_time,
 		"time": time_system.get_season_archive_snapshot(),
 		"terrain": terrain_world.get_save_snapshot(),
+		"explored": terrain_world.get_explored_snapshot(),
+		"entities": _collect_entities_snapshot(),
 	}
 	SaveSystem.save_world_live(_world_id(), state)
 
 
-func _load_world_live() -> void:
+func _load_world_live() -> bool:
+	## 载入世界态；返回是否恢复了世界实体（决定是否需要首次散布采集物）
 	var live: Dictionary = SaveSystem.load_world_live(_world_id())
 	if live.is_empty():
-		return
+		return false
 	terrain_world.restore_from_snapshot(live.get("terrain", {}))
+	terrain_world.restore_explored_snapshot(live.get("explored", {}))
 	GameManager.game_time = float(live.get("game_time", 0.0))
 	time_system.restore_season_archive(live.get("time", {}))
+	return _restore_entities(live.get("entities", {}))
+
+
+# ---------- 世界实体持久化（建筑 / 采集物 / 掉落物 = 世界"单位"） ----------
+
+func _collect_entities_snapshot() -> Dictionary:
+	var props: Array = []
+	for node in get_tree().get_nodes_in_group("world_props"):
+		if not (node is WorldProp):
+			continue
+		var p: WorldProp = node
+		var pos: Vector3 = p.global_position
+		props.append({
+			"kind": p.kind,
+			"object_id": str(p.object_data.get("id", "")),
+			"plant": p.plant_data.duplicate(true),
+			"pos": [pos.x, pos.y, pos.z],
+			"hp": p.hp,
+			"max_hp": p.max_hp,
+			"growth": p.growth_progress,
+			"planted": p.is_planted,
+			"mature": p.is_mature,
+		})
+	var buildings: Array = []
+	for node in get_tree().get_nodes_in_group("buildings3d"):
+		if not (node is Node3D):
+			continue
+		var pos: Vector3 = (node as Node3D).global_position
+		if node is CampfireProp:
+			buildings.append({"type": "campfire", "id": "building.campfire", "pos": [pos.x, pos.y, pos.z]})
+		elif node is BuildingProp:
+			buildings.append({"type": "building", "id": str((node as BuildingProp).building_data.get("id", "")), "pos": [pos.x, pos.y, pos.z]})
+	var pickups: Array = []
+	for node in get_tree().get_nodes_in_group("item_pickups"):
+		if node is ItemPickup:
+			var pos: Vector3 = (node as Node3D).global_position
+			pickups.append({"item": (node as ItemPickup).item_data.duplicate(true), "pos": [pos.x, pos.y, pos.z]})
+	return {"props": props, "buildings": buildings, "pickups": pickups}
+
+
+func _restore_entities(snapshot: Dictionary) -> bool:
+	## 从世界态恢复实体；返回是否恢复出至少一个实体
+	if not (snapshot is Dictionary):
+		return false
+	var props: Array = snapshot.get("props", [])
+	var buildings: Array = snapshot.get("buildings", [])
+	var pickups: Array = snapshot.get("pickups", [])
+	if props.is_empty() and buildings.is_empty() and pickups.is_empty():
+		return false
+	# 清空当前程序生成的实体（采集物散布 / 演示篝火），避免与存档重复
+	for group in ["world_props", "buildings3d", "item_pickups"]:
+		for node in get_tree().get_nodes_in_group(group):
+			node.queue_free()
+	var restored: int = 0
+	for entry in props:
+		if not (entry is Dictionary):
+			continue
+		var kind: int = int(entry.get("kind", WorldProp.Kind.TREE))
+		var p: WorldProp = WorldProp.new()
+		if kind == WorldProp.Kind.CROP:
+			var plant_val: Variant = entry.get("plant", {})
+			var plant: Dictionary = plant_val if plant_val is Dictionary else {}
+			if plant.is_empty():
+				continue
+			p.setup_plant(plant)
+			p.is_planted = bool(entry.get("planted", true))
+			p.growth_progress = float(entry.get("growth", 0.0))
+			p.is_mature = bool(entry.get("mature", false))
+		else:
+			var data: Dictionary = {}
+			if kind == WorldProp.Kind.PLOT:
+				data = {"id": "farm.plot", "name": "耕地"}
+			else:
+				var result = DataRegistry.get_data("objects", str(entry.get("object_id", "")))
+				if result is Dictionary:
+					data = result
+			if data.is_empty():
+				continue
+			p.setup_object(data, kind)
+		p.hp = float(entry.get("hp", p.hp))
+		p.max_hp = float(entry.get("max_hp", p.max_hp))
+		p.prop_destroyed.connect(_on_prop_destroyed)
+		add_child(p)
+		var pos: Array = entry.get("pos", [])
+		if pos.size() == 3:
+			var world_pos: Vector3 = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))
+			if terrain_world.has_bounds() and not terrain_world.is_inside_bounds(world_pos.x, world_pos.z):
+				p.queue_free()
+				continue
+			p.global_position = world_pos
+		# 作物：按恢复的生长进度刷新视觉（成熟结果/缩放），否则会停在幼苗默认比例
+		if kind == WorldProp.Kind.CROP:
+			p._refresh_crop_visual()
+		restored += 1
+	for entry in buildings:
+		if not (entry is Dictionary):
+			continue
+		var pos: Array = entry.get("pos", [])
+		if pos.size() != 3:
+			continue
+		var world_pos: Vector3 = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))
+		if terrain_world.has_bounds() and not terrain_world.is_inside_bounds(world_pos.x, world_pos.z):
+			continue
+		if str(entry.get("type", "")) == "campfire":
+			var fire: CampfireProp = CampfireProp.new()
+			add_child(fire)
+			fire.global_position = world_pos
+			restored += 1
+		else:
+			var result = DataRegistry.get_data("buildings", str(entry.get("id", "")))
+			if not (result is Dictionary) or (result as Dictionary).is_empty():
+				continue
+			var prop: BuildingProp = BuildingProp.new()
+			prop.setup(result)
+			add_child(prop)
+			prop.global_position = world_pos
+			restored += 1
+	for entry in pickups:
+		if not (entry is Dictionary):
+			continue
+		var item_val: Variant = entry.get("item", {})
+		var item: Dictionary = item_val if item_val is Dictionary else {}
+		var pos: Array = entry.get("pos", [])
+		if item.is_empty() or pos.size() != 3:
+			continue
+		var world_pos: Vector3 = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))
+		if terrain_world.has_bounds() and not terrain_world.is_inside_bounds(world_pos.x, world_pos.z):
+			continue
+		var pickup: ItemPickup = ItemPickup.new()
+		pickup.setup(item)
+		add_child(pickup)
+		pickup.global_position = world_pos
+		restored += 1
+	return restored > 0
 
 
 func _save_current_character_world_state() -> void:
@@ -1460,7 +1645,8 @@ func _load_current_character_world_state() -> void:
 		return
 	var pos_arr: Array = state.get("position", [])
 	if pos_arr is Array and pos_arr.size() == 3:
-		player.global_position = Vector3(float(pos_arr[0]), float(pos_arr[1]) + 0.2, float(pos_arr[2]))
+		var restored_pos: Vector3 = Vector3(float(pos_arr[0]), float(pos_arr[1]) + 0.2, float(pos_arr[2]))
+		player.global_position = terrain_world.clamp_to_bounds(restored_pos, 1.0)
 	player.hp = float(state.get("hp", player.max_hp))
 	player.hp_changed.emit(player.hp, player.max_hp)
 	var status: Dictionary = state.get("status", {})
@@ -1668,9 +1854,17 @@ func _process(delta: float) -> void:
 			_save_current_character_world_state()
 			_show_toast("自动保存完成")
 		# 世界边界（创建世界大小）：角色不可走出界外
-		if terrain_world.world_bounds.x > 0 and terrain_world.world_bounds.y > 0:
-			player.global_position.x = clampf(player.global_position.x, 1.0, float(terrain_world.world_bounds.x) - 1.0)
-			player.global_position.z = clampf(player.global_position.z, 1.0, float(terrain_world.world_bounds.y) - 1.0)
+		if terrain_world.has_bounds():
+			var clamped: Vector3 = terrain_world.clamp_to_bounds(player.global_position, 0.6)
+			if not is_equal_approx(clamped.x, player.global_position.x) or not is_equal_approx(clamped.z, player.global_position.z):
+				player.global_position = clamped
+				player.velocity.x = 0.0
+				player.velocity.z = 0.0
+		# 战争迷雾：每 0.5s 揭示玩家周围探索格
+		_explore_timer -= delta
+		if _explore_timer <= 0.0:
+			_explore_timer = 0.5
+			terrain_world.reveal_around(player.global_position)
 	if not edit_mode or player == null or terrain_world == null:
 		return
 	if not Input.is_action_pressed("attack"):

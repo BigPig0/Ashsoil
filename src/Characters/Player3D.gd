@@ -329,6 +329,13 @@ func _physics_process(delta: float) -> void:
 	if not _handle_attack_move(delta):
 		_handle_click_move(delta)
 	move_and_slide()
+	# 世界边界：角色不可走出创建世界时圈定的范围（防界外无地形坠入虚空）
+	if terrain_ref != null and terrain_ref.has_bounds():
+		var clamped: Vector3 = terrain_ref.clamp_to_bounds(global_position, 0.6)
+		if not is_equal_approx(clamped.x, global_position.x) or not is_equal_approx(clamped.z, global_position.z):
+			global_position = clamped
+			velocity.x = 0.0
+			velocity.z = 0.0
 	# 虚空安全网：掉出世界（y<-30）回复活点（防加载间隙穿落）
 	if global_position.y < -30.0:
 		var safe: Vector3 = respawn_point if respawn_point != Vector3.ZERO else global_position

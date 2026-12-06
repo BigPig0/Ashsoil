@@ -178,6 +178,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= GRAVITY * delta
 	_run_fsm(delta)
 	move_and_slide()
+	_enforce_world_bounds()
 	# 程序化动画（§2.19 V4.0）+ 异能冷却
 	if _visual != null:
 		_visual.animate(delta, Vector2(velocity.x, velocity.z).length(), _attack_timer > ATTACK_COOLDOWN - 0.35)
@@ -187,6 +188,20 @@ func _physics_process(delta: float) -> void:
 		_charge_timer -= delta
 		if _charge_timer <= 0.0:
 			_is_charging = false
+
+
+func _enforce_world_bounds() -> void:
+	## 世界边界：敌人不可走出创建世界范围；掉出虚空（界外无地形）直接回收
+	if _terrain_world == null:
+		return
+	if _terrain_world.has_bounds():
+		var clamped: Vector3 = _terrain_world.clamp_to_bounds(global_position, 1.0)
+		if not is_equal_approx(clamped.x, global_position.x) or not is_equal_approx(clamped.z, global_position.z):
+			global_position = clamped
+			velocity.x = 0.0
+			velocity.z = 0.0
+	if global_position.y < -20.0:
+		queue_free()
 
 
 func _run_fsm(delta: float) -> void:
@@ -205,6 +220,8 @@ func _run_fsm(delta: float) -> void:
 				_wander_timer = randf_range(2.5, 5.5)
 				var angle: float = randf() * TAU
 				_wander_target = global_position + Vector3(cos(angle), 0, sin(angle)) * randf_range(2.0, WANDER_RADIUS)
+				if _terrain_world != null:
+					_wander_target = _terrain_world.clamp_to_bounds(_wander_target, 1.5)
 				state = AIState.WANDER
 			if state == AIState.WANDER:
 				var to_w: Vector3 = _wander_target - global_position
