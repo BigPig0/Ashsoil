@@ -109,10 +109,24 @@ func _run_checks() -> void:
 	_check("character panel shows talents", _main.character_ui._talent_label.text.contains("大力") or _main.character_ui._talent_label.text.contains("、"), _main.character_ui._talent_label.text)
 	_main.character_ui.close()
 
-	# ⑤b 背包 2D 化：分页/图标/拖拽/右键单选（用独立测试物品控制数量，不受初始物资堆叠影响）
+	# ⑤b 背包/快捷栏新 UI：正方形格子、10 列对齐、无重复快捷栏、图标跟随、跨栏拖放
 	var inv_ui: InventoryUI3D = _main.inventory_ui
 	inv_ui.open()
+	await get_tree().process_frame
 	_check("inventory has tabs", inv_ui._tab_buttons.size() == 5, "tabs=%d" % inv_ui._tab_buttons.size())
+	_check("inventory grid 10 columns", inv_ui._grid.columns == 10, "cols=%d" % inv_ui._grid.columns)
+	var hotbar_slot: Button = _main._hotbar_cells[0] as Button
+	_check("hotbar slots square", hotbar_slot.custom_minimum_size == Vector2(64, 64), str(hotbar_slot.custom_minimum_size))
+	_check("grid cell matches hotbar", (inv_ui._cells[0] as Button).custom_minimum_size == hotbar_slot.custom_minimum_size, "")
+	_check("hotbar registered for drag", inv_ui._hotbar_cells.size() == 10, "count=%d" % inv_ui._hotbar_cells.size())
+	# 命中测试 + 列对齐（真实鼠标拖放依赖这两点）
+	var grid_rect: Rect2 = (inv_ui._cells[0] as Control).get_global_rect()
+	var hb_rect: Rect2 = (hotbar_slot as Control).get_global_rect()
+	var grid_hit: Dictionary = inv_ui._slot_at(grid_rect.get_center())
+	_check("hit test grid slot", int(grid_hit.get("index", -1)) == 0 and not bool(grid_hit.get("hotbar", true)), str(grid_hit))
+	var hb_hit: Dictionary = inv_ui._slot_at(hb_rect.get_center())
+	_check("hit test hotbar slot", int(hb_hit.get("index", -1)) == 0 and bool(hb_hit.get("hotbar", false)), str(hb_hit))
+	_check("grid column aligned with hotbar", is_equal_approx(grid_rect.position.x, hb_rect.position.x), "grid=%.1f hotbar=%.1f" % [grid_rect.position.x, hb_rect.position.x])
 	# 找空格放入测试物品 ×3
 	var slot_a: int = -1
 	var slot_b: int = -1
@@ -126,14 +140,23 @@ func _run_checks() -> void:
 	player.inv.inventory[slot_a] = {"id": "test.t_item", "name": "测试物", "category": "misc", "max_stack": 99, "quantity": 3}
 	player.inv.changed()
 	inv_ui.refresh()
-	var icon_rect: TextureRect = inv_ui._cells[slot_a].get_node("Icon") as TextureRect
-	_check("cell shows icon", icon_rect.texture != null, "")
-	# 左键拖拽：slot_a（×3）拾起 → 清空 → 放到 slot_b → 恢复
+	var icon_view: ItemIconView = inv_ui._cells[slot_a].get_node("Icon") as ItemIconView
+	_check("cell shows procedural icon", icon_view.item_id == "test.t_item", icon_view.item_id)
+	# 左键拖拽：slot_a（×3）拾起 → 清空 → 拖到底部快捷栏（bug 修复回归）
 	inv_ui._on_cell_gui_input(_make_left_down(), slot_a, false)
 	_check("left drag picks whole stack", not inv_ui._held_item.is_empty() and int(inv_ui._held_item.get("quantity", 0)) == 3, "held=%s" % str(inv_ui._held_item.get("quantity", 0)))
+	_check("drag ghost follows cursor", inv_ui._ghost.visible, "")
 	_check("source slot cleared on pickup", player.inv.inventory[slot_a] == null, "")
+	var hb_idx: int = 9
+	inv_ui._on_cell_gui_input(_make_left_up(), hb_idx, true)
+	_check("drop into hotbar works", player.inv.hotbar[hb_idx] is Dictionary and int(player.inv.hotbar[hb_idx].get("quantity", 0)) == 3 and inv_ui._held_item.is_empty(), str(player.inv.hotbar[hb_idx]))
+	var hb_icon: ItemIconView = (inv_ui._hotbar_cells[hb_idx] as Button).get_node("Icon") as ItemIconView
+	_check("hotbar icon updated", hb_icon.item_id == "test.t_item" and hb_icon.visible, hb_icon.item_id)
+	_check("drag ghost hidden after drop", not inv_ui._ghost.visible, "")
+	# 从快捷栏拖回背包
+	inv_ui._on_cell_gui_input(_make_left_down(), hb_idx, true)
 	inv_ui._on_cell_gui_input(_make_left_up(), slot_b, false)
-	_check("drop restores stack", int(player.inv.inventory[slot_b].get("quantity", 0)) == 3 and inv_ui._held_item.is_empty(), "")
+	_check("hotbar to grid drop works", player.inv.hotbar[hb_idx] == null and int(player.inv.inventory[slot_b].get("quantity", 0)) == 3, "")
 	# 右键单选：右键拾 1 → 手持 1，格余 2
 	inv_ui._on_cell_gui_input(_make_right_down(), slot_b, false)
 	_check("right click picks one", int(inv_ui._held_item.get("quantity", 0)) == 1 and int(player.inv.inventory[slot_b].get("quantity", 0)) == 2, "")

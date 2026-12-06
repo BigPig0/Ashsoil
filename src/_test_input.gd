@@ -102,12 +102,14 @@ func _run_checks() -> void:
 	await get_tree().process_frame
 	_check("home resets view", absf(player._cam_yaw) < 0.01 and absf(player._cam_pitch - (-PI / 4.0)) < 0.01, "yaw=%.3f pitch=%.3f" % [player._cam_yaw, player._cam_pitch])
 
-	# ⑥ 快捷栏 HUD：10 格存在、第 0 格显示火球术、位于视口内
-	var hotbar: HBoxContainer = _main.get_node("HUD/SkillHotbar") as HBoxContainer
+	# ⑥ 快捷栏 HUD：10 个正方形格子、第 0 格图标显示火球术、位于视口内
+	var hotbar: HBoxContainer = _main.find_child("SkillHotbar", true, false) as HBoxContainer
 	_check("skill hotbar exists", hotbar != null and hotbar.get_child_count() == 10, "children=%d" % (hotbar.get_child_count() if hotbar else 0))
 	if hotbar != null:
 		var cell0: Button = hotbar.get_child(0) as Button
-		_check("hotbar shows fireball", str(cell0.text).contains("火球"), cell0.text)
+		_check("hotbar slots square", cell0.custom_minimum_size == Vector2(UITheme3D.CELL_SIZE, UITheme3D.CELL_SIZE), str(cell0.custom_minimum_size))
+		var icon0: ItemIconView = cell0.get_node_or_null("Icon") as ItemIconView
+		_check("hotbar shows fireball", icon0 != null and icon0.visible and icon0.item_id == "ability.fire.fireball", icon0.item_id if icon0 else "no icon")
 		var rect: Rect2 = hotbar.get_global_rect()
 		var viewport_size: Vector2 = get_viewport().get_visible_rect().size
 		var in_view: bool = rect.position.x >= 0 and rect.position.y >= 0 and rect.end.x <= viewport_size.x and rect.end.y <= viewport_size.y

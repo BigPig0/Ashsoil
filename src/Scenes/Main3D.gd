@@ -453,23 +453,69 @@ func _find_nearby_workbench() -> BuildingProp:
 
 
 func _build_skill_hud(canvas: CanvasLayer) -> void:
-	## 快捷栏条（10 格，底部居中，绝对定位）+ 能量条：数字键选中，技能冷却灰显
+	## 底部快捷栏（10 个正方形格子，屏幕居中；与背包 10 列严格同尺寸同列宽）
+	## 左键点击选中；打开背包时由 InventoryUI3D 接管拖放（可直接在背包/快捷栏之间拖动）
+	var bar_w: float = 10.0 * UITheme3D.CELL_SIZE + 9.0 * UITheme3D.CELL_GAP + 12.0
+	var bar: PanelContainer = PanelContainer.new()
+	bar.name = "HotbarBar"
+	bar.add_theme_stylebox_override("panel", UITheme3D.hotbar_bar_style())
+	bar.position = Vector2((1920.0 - bar_w) * 0.5, 992.0)
+	canvas.add_child(bar)
 	var hotbar_box: HBoxContainer = HBoxContainer.new()
 	hotbar_box.name = "SkillHotbar"
-	# 绝对定位（不用锚点预设，避免定位漂移到屏幕外）
-	hotbar_box.position = Vector2(560, 990)
-	hotbar_box.add_theme_constant_override("separation", 4)
-	canvas.add_child(hotbar_box)
+	hotbar_box.add_theme_constant_override("separation", int(UITheme3D.CELL_GAP))
+	bar.add_child(hotbar_box)
 	for i in 10:
 		var slot_btn: Button = Button.new()
-		slot_btn.custom_minimum_size = Vector2(72, 60)
+		slot_btn.name = "HotbarSlot%d" % i
+		slot_btn.custom_minimum_size = Vector2(UITheme3D.CELL_SIZE, UITheme3D.CELL_SIZE)
+		slot_btn.size = Vector2(UITheme3D.CELL_SIZE, UITheme3D.CELL_SIZE)
 		slot_btn.focus_mode = Control.FOCUS_NONE
-		slot_btn.clip_text = true
-		slot_btn.text = str((i + 1) % 10)
-		slot_btn.add_theme_font_size_override("font_size", 13)
+		slot_btn.clip_text = false
+		UITheme3D.apply_slot(slot_btn, false)
+		slot_btn.pressed.connect(_select_hotbar.bind(i))
 		hotbar_box.add_child(slot_btn)
+		# 数字键角标（左上）
+		var key_label: Label = Label.new()
+		key_label.name = "Key"
+		key_label.text = str((i + 1) % 10)
+		key_label.position = Vector2(5, 0)
+		key_label.add_theme_font_size_override("font_size", 11)
+		key_label.add_theme_color_override("font_color", Color(0.70, 0.68, 0.60))
+		key_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot_btn.add_child(key_label)
+		# 程序化物品图标（不再使用像素贴图）
+		var icon: ItemIconView = ItemIconView.new()
+		icon.name = "Icon"
+		icon.size = Vector2(44, 44)
+		icon.position = Vector2(10, 10)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot_btn.add_child(icon)
+		# 数量（右下）
+		var qty_label: Label = Label.new()
+		qty_label.name = "Qty"
+		qty_label.position = Vector2(4, UITheme3D.CELL_SIZE - 20)
+		qty_label.size = Vector2(UITheme3D.CELL_SIZE - 8, 18)
+		qty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		qty_label.add_theme_font_size_override("font_size", 12)
+		qty_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.72))
+		qty_label.add_theme_constant_override("outline_size", 4)
+		qty_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		qty_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot_btn.add_child(qty_label)
 		_hotbar_cells.append(slot_btn)
+	if inventory_ui != null:
+		inventory_ui.register_hotbar_cells(_hotbar_cells)
 	player.hotbar_changed.connect(func(_slot: int) -> void: _refresh_skill_hud())
+	_refresh_skill_hud()
+
+
+func _select_hotbar(index: int) -> void:
+	## 点击快捷栏格子选中（数字键同语义）
+	if player == null:
+		return
+	player.inv.hotbar_index = index
+	player.hotbar_changed.emit(index)
 	_refresh_skill_hud()
 
 
@@ -500,19 +546,30 @@ func _refresh_skill_hud() -> void:
 	for i in _hotbar_cells.size():
 		var btn: Button = _hotbar_cells[i]
 		var slot = player.inv.hotbar[i]
+		var icon: ItemIconView = btn.get_node_or_null("Icon") as ItemIconView
+		var qty: Label = btn.get_node_or_null("Qty") as Label
+		var selected: bool = (i == player.inv.hotbar_index)
 		if slot is Dictionary and not (slot as Dictionary).is_empty():
-			btn.text = "%d %s" % [(i + 1) % 10, str((slot as Dictionary).get("name", "?"))]
+			var item: Dictionary = slot
+			if icon != null:
+				icon.set_item(item)
+				icon.visible = true
+				var skill_id: String = str(item.get("id", ""))
+				var cooling: bool = skill_id != "" and float(player._skill_cooldowns.get(skill_id, 0.0)) > 0.0
+				icon.modulate = Color(0.42, 0.42, 0.48, 1.0) if cooling else Color(1, 1, 1, 1)
+			if qty != null:
+				var count: int = int(item.get("quantity", 1))
+				qty.text = "×%d" % count if count > 1 else ""
+			btn.tooltip_text = "%s ×%d" % [str(item.get("name", "?")), int(item.get("quantity", 1))]
 		else:
-			btn.text = str((i + 1) % 10)
-		# 冷却中的技能灰显
-		var skill_id: String = str((slot as Dictionary).get("id", "")) if slot is Dictionary else ""
-		var cooling: bool = skill_id != "" and float(player._skill_cooldowns.get(skill_id, 0.0)) > 0.0
-		if i == player.inv.hotbar_index:
-			btn.self_modulate = Color(0.6, 1.0, 0.6, 1)
-		elif cooling:
-			btn.self_modulate = Color(0.5, 0.5, 0.5, 1)
-		else:
-			btn.self_modulate = Color(1, 1, 1, 1)
+			if icon != null:
+				icon.clear()
+				icon.visible = false
+				icon.modulate = Color(1, 1, 1, 1)
+			if qty != null:
+				qty.text = ""
+			btn.tooltip_text = ""
+		UITheme3D.apply_slot(btn, selected)
 
 
 func _on_energy_changed(current: float, max_value: float) -> void:
