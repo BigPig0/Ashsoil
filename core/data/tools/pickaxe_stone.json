@@ -21,6 +21,7 @@
   ],
   "durability": 100,
   "max_durability": 100,
+  "repair_material": "item.stone",
   "craft_cost": [
     {"id": "item.wood", "count": 5},
     {"id": "item.stone", "count": 3}

@@ -29,6 +29,7 @@ var _material: StandardMaterial3D = null
 var _label: Label3D = null
 var _flash_timer: float = 0.0
 var _last_drops: Array = []
+var _tier_warned: bool = false
 
 
 func setup_object(data: Dictionary, prop_kind: int) -> void:
@@ -79,19 +80,30 @@ func _physics_process(delta: float) -> void:
 		_material.emission = Color(0.7, 0.1, 0.1)
 
 
-func hit_by_tool(attack_types: Array, damage: float, source: Node) -> String:
+func hit_by_tool(attack_types: Array, damage: float, source: Node, tool_level: int = 0) -> String:
 	## 工具门控（V4.0 移植 §2.7/§2.6）：物件交互按 attack_type 匹配工具的 attack_types
 	## 匹配成功 → 扣血并记录该交互的掉落表；不匹配 → 返回提示文案
+	## 内容体系 §3.2：mine_tier 高于工具等级 → 可挖但伤害减半，破坏时只掉石块（"挖了白挖"）
 	for interaction in object_data.get("interactions", []):
 		var it_type: String = str(interaction.get("attack_type", ""))
 		for at in attack_types:
 			if at is Dictionary and str((at as Dictionary).get("attack_type", "")) == it_type:
-				hp = maxf(0.0, hp - damage)
+				var mine_tier: int = int(object_data.get("mine_tier", 0))
+				var gated: bool = mine_tier > tool_level
+				var effective_damage: float = damage * (0.5 if gated else 1.0)
+				hp = maxf(0.0, hp - effective_damage)
 				_flash_timer = FLASH_TIME
+				if gated and not _tier_warned:
+					_tier_warned = true
+					if source is Player3D:
+						(source as Player3D).notify_toast.emit("工具等级不足：只能挖出碎石，伤害减半")
 				if _label != null:
 					_label.text = "%s %d" % [str(object_data.get("name", "")), int(ceili(hp))]
 				if hp <= 0.0:
-					_last_drops = interaction.get("drops", []).duplicate(true)
+					if gated:
+						_last_drops = [{"id": "item.stone", "count": 1, "chance": 1.0}]
+					else:
+						_last_drops = interaction.get("drops", []).duplicate(true)
 					destroyed = true
 					prop_destroyed.emit(self)
 				return ""
@@ -157,7 +169,8 @@ func _build_tree() -> void:
 
 
 func _build_rock() -> void:
-	_material.albedo_color = Color(0.52, 0.52, 0.52)
+	## 岩石/矿脉：data.color 染色（102 坐标与 0~1 权重均兼容；矿脉在灰岩中可辨识）
+	_material.albedo_color = _object_color(Color(0.52, 0.52, 0.52))
 	var rock: MeshInstance3D = MeshInstance3D.new()
 	var sphere: SphereMesh = SphereMesh.new()
 	sphere.radius = 0.7
@@ -240,6 +253,17 @@ func _build_crop() -> void:
 	add_child(col)
 	_add_label(1.0)
 	_refresh_label()
+
+
+func _object_color(default_color: Color) -> Color:
+	## object_data.color 兼容两种格式：[r,g,b] 0~255（旧 ores）或 0~1（新对象数据）
+	var c = object_data.get("color", [])
+	if c is Array and (c as Array).size() >= 3:
+		var arr: Array = c
+		if float(arr[0]) > 1.0 or float(arr[1]) > 1.0 or float(arr[2]) > 1.0:
+			return Color(float(arr[0]) / 255.0, float(arr[1]) / 255.0, float(arr[2]) / 255.0)
+		return Color(float(arr[0]), float(arr[1]), float(arr[2]))
+	return default_color
 
 
 func _add_label(height: float) -> void:

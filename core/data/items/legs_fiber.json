@@ -1,0 +1,17 @@
+{
+  "id": "item.legs_fiber",
+  "name": "纤维护腿",
+  "type": "armor",
+  "armor_slot": "legs",
+  "armor_value": 1,
+  "max_stack": 1,
+  "rarity": 0,
+  "description": "植物纤维编织的护腿，护甲 +1，保暖 +1",
+  "sell_value": 2,
+  "weight": 0.4,
+  "warmth": 1,
+  "durability": 60,
+  "max_durability": 60,
+  "repair_material": "item.fiber",
+  "color": [0.6, 0.54, 0.4]
+}

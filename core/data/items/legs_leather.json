@@ -2,20 +2,18 @@
   "id": "item.legs_leather",
   "name": "皮护腿",
   "type": "legs",
+  "armor_slot": "legs",
+  "armor": 1,
+  "armor_value": 1,
   "max_stack": 1,
   "rarity": 1,
-  "description": "覆盖腿部与腰部的皮甲，护甲值+3",
+  "description": "覆盖腿部与腰部的皮甲，护甲 +1，保暖 +1",
   "icon": "assets/textures/items/leather.png",
   "sell_value": 6,
   "weight": 1.0,
-  "armor": 3,
-  "color": [0.5, 0.34, 0.19],
-  "equip_visual": {
-    "atlas": "assets/textures/items/equipment/legs_leather_gen.png",
-    "orientations": {
-      "front": {"region": [0, 0, 48, 48], "offset": [0, 0]},
-      "side": {"region": [48, 0, 48, 48], "offset": [0, 0]},
-      "back": {"region": [96, 0, 48, 48], "offset": [0, 0]}
-    }
-  }
+  "warmth": 1,
+  "durability": 120,
+  "max_durability": 120,
+  "repair_material": "item.fiber",
+  "color": [0.5, 0.34, 0.19]
 }

@@ -1,0 +1,25 @@
+{
+  "id": "tool.axe.wood",
+  "name": "木斧",
+  "type": "axe",
+  "category": "tool",
+  "weapon_length": 22,
+  "level": 0,
+  "damage": 4,
+  "attack_speed": 1.0,
+  "knockback": 1.2,
+  "crit_chance": 0.03,
+  "mining_power": 2,
+  "reach_min": -2,
+  "reach_max": 1,
+  "attack_types": [
+    {"method": "melee", "attack_type": "chop", "damage_type": "physical", "power": 4, "range": 64, "cooldown": 0.9},
+    {"method": "melee", "attack_type": "attack", "damage_type": "physical", "power": 4, "range": 80, "cooldown": 0.85, "knockback": 1.2}
+  ],
+  "durability": 60,
+  "max_durability": 60,
+  "repair_material": "item.wood",
+  "craft_cost": [
+    {"id": "item.wood", "count": 5}
+  ]
+}

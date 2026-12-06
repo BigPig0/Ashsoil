@@ -6,6 +6,7 @@
   "layer_max": -8,
   "vein_size": {"min": 2, "max": 5},
   "density": 0.008,
+  "mine_tier": 2,
   "hp": 60,
   "experience": 15,
   "color": [200, 50, 200],

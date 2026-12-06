@@ -19,8 +19,9 @@
   ],
   "durability": 250,
   "max_durability": 250,
+  "repair_material": "item.adamant_bar",
   "craft_cost": [
-    {"id": "item.wood", "count": 10},
-    {"id": "item.adamantine_ore", "count": 8}
+    {"id": "item.fiber", "count": 2},
+    {"id": "item.adamant_bar", "count": 5}
   ]
 }

@@ -1,0 +1,26 @@
+{
+  "id": "tool.pickaxe.abyss",
+  "name": "深渊镐",
+  "type": "pickaxe",
+  "category": "tool",
+  "weapon_length": 24,
+  "level": 4,
+  "damage": 15,
+  "attack_speed": 1.0,
+  "knockback": 1.6,
+  "crit_chance": 0.10,
+  "mining_power": 15,
+  "reach_min": -3,
+  "reach_max": 1,
+  "attack_types": [
+    {"method": "melee", "attack_type": "mine", "damage_type": "physical", "power": 24, "range": 96, "cooldown": 0.75},
+    {"method": "melee", "attack_type": "attack", "damage_type": "physical", "power": 15, "range": 80, "cooldown": 0.6, "knockback": 1.6, "crit_chance": 0.10}
+  ],
+  "durability": 600,
+  "max_durability": 600,
+  "repair_material": "item.abyss_alloy",
+  "craft_cost": [
+    {"id": "item.wood", "count": 2},
+    {"id": "item.abyss_alloy", "count": 4}
+  ]
+}

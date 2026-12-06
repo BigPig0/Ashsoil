@@ -1,0 +1,17 @@
+{
+  "id": "item.chest_adamant",
+  "name": "精金胸甲",
+  "type": "armor",
+  "armor_slot": "chest",
+  "armor_value": 8,
+  "max_stack": 1,
+  "rarity": 3,
+  "description": "精金锻造的胸甲，护甲 +8，保暖 +1",
+  "sell_value": 65,
+  "weight": 4.0,
+  "warmth": 1,
+  "durability": 400,
+  "max_durability": 400,
+  "repair_material": "item.adamant_bar",
+  "color": [0.52, 0.66, 0.38]
+}

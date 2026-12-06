@@ -2,20 +2,18 @@
   "id": "item.legs_iron",
   "name": "铁护腿",
   "type": "legs",
+  "armor_slot": "legs",
+  "armor": 3,
+  "armor_value": 3,
   "max_stack": 1,
   "rarity": 2,
-  "description": "锻铁的腿部护甲，护甲值+6",
+  "description": "锻铁的腿部护甲，护甲 +3，保暖 +1",
   "icon": "assets/textures/items/iron_ingot.png",
   "sell_value": 14,
   "weight": 2.5,
-  "armor": 6,
-  "color": [0.48, 0.5, 0.58],
-  "equip_visual": {
-    "atlas": "assets/textures/items/equipment/legs_iron_gen.png",
-    "orientations": {
-      "front": {"region": [0, 0, 48, 48], "offset": [0, 0]},
-      "side": {"region": [48, 0, 48, 48], "offset": [0, 0]},
-      "back": {"region": [96, 0, 48, 48], "offset": [0, 0]}
-    }
-  }
+  "warmth": 1,
+  "durability": 240,
+  "max_durability": 240,
+  "repair_material": "item.iron_bar",
+  "color": [0.48, 0.5, 0.58]
 }

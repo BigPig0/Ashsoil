@@ -12,6 +12,7 @@
   "defense": 3,
   "durability": 40,
   "max_durability": 40,
+  "repair_material": "item.wood",
   "craft_cost": [
     {"id": "item.wood", "count": 8}
   ]

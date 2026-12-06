@@ -227,7 +227,7 @@ func _build_world_and_player() -> void:
 	add_child(inventory_ui)
 	crafting_ui = CraftingUI3D.new()
 	crafting_ui.name = "CraftUI"
-	crafting_ui.setup(player)
+	crafting_ui.setup(player, Callable(self, "_get_nearby_station_types"))
 	add_child(crafting_ui)
 	# 面板关闭时恢复操作
 	inventory_ui.closed.connect(_on_panel_closed)
@@ -443,13 +443,28 @@ func _sync_cam_labels() -> void:
 		_cam_height_label.text = "相机高度：%.1f m（= 距离 × sin 俯角 + 1.5）" % (player.cam_distance * absf(sin(player.cam_base_pitch)) + 1.5)
 
 
-func _find_nearby_workbench() -> BuildingProp:
-	## 3.5m 内的工作台（内容体系：T2+ 制作需工作台 3 格内）
+func _get_nearby_station_types() -> Array:
+	## 内容体系 §9.2：玩家 3.5m 内建筑解锁对应 recipe_type；无 required_building 的（随身制作）永远可用
+	var nearby_buildings: Dictionary = {}
 	for node in get_tree().get_nodes_in_group("buildings3d"):
-		if node is BuildingProp and str((node as BuildingProp).building_data.get("id", "")) == "building.workbench":
-			if (node as BuildingProp).global_position.distance_to(player.global_position) <= 3.5:
-				return node
-	return null
+		if not (node is Node3D):
+			continue
+		if (node as Node3D).global_position.distance_to(player.global_position) > 3.5:
+			continue
+		if node is BuildingProp:
+			nearby_buildings[str((node as BuildingProp).building_data.get("id", ""))] = true
+		elif node is CampfireProp:
+			nearby_buildings["building.campfire"] = true
+	var types: Array = []
+	for rt in DataRegistry.get_all("recipe_types"):
+		if not (rt is Dictionary):
+			continue
+		var required: String = str((rt as Dictionary).get("required_building", ""))
+		if required == "" or nearby_buildings.has(required):
+			types.append(str((rt as Dictionary).get("id", "")))
+	if types.is_empty():
+		types.append("recipe_type.basic")
+	return types
 
 
 func _build_skill_hud(canvas: CanvasLayer) -> void:
@@ -731,6 +746,50 @@ func _scatter_gather_props(spawn: Vector3) -> void:
 			placed_trees += 1
 		else:
 			placed_rocks += 1
+	_scatter_ores(spawn)
+
+
+func _scatter_ores(spawn: Vector3) -> void:
+	## 矿脉散布（内容体系 §3.2）：V4.0 高度场无物理矿层，用「距出生点 + 海拔」映射深度
+	## 煤/铁常见；精金要求更高海拔或更远；深渊极稀有且必须更远更高，尝试上限后放宽保证每类都有
+	var specs: Array = [
+		{"id": "object.ore_coal", "count": 10, "min_dist": 12.0, "min_height": -100.0},
+		{"id": "object.ore_iron", "count": 8, "min_dist": 14.0, "min_height": -100.0},
+		{"id": "object.ore_adamant", "count": 5, "min_dist": 28.0, "min_height": 2.0},
+		{"id": "object.ore_abyss", "count": 3, "min_dist": 42.0, "min_height": 5.0},
+	]
+	var spawn_h: float = terrain_world.get_height(spawn.x, spawn.z)
+	for spec in specs:
+		var data_v = DataRegistry.get_data("objects", str(spec["id"]))
+		if not (data_v is Dictionary) or (data_v as Dictionary).is_empty():
+			continue
+		var data: Dictionary = data_v
+		var target: int = int(spec["count"])
+		var min_dist: float = float(spec["min_dist"])
+		var min_height: float = spawn_h + float(spec["min_height"])
+		var placed: int = 0
+		var attempts: int = 0
+		var max_attempts: int = target * 80
+		while placed < target and attempts < max_attempts:
+			attempts += 1
+			var relaxed: bool = attempts > int(max_attempts / 2)
+			var angle: float = randf() * TAU
+			var dist: float = randf_range(min_dist, 72.0)
+			var pos: Vector3 = spawn + Vector3(cos(angle) * dist, 0, sin(angle) * dist)
+			if not terrain_world.is_inside_bounds(pos.x, pos.z):
+				continue
+			var h: float = terrain_world.get_height(pos.x, pos.z)
+			if h < TerrainWorld.SEA_LEVEL + 0.4:
+				continue
+			if not relaxed and h < min_height:
+				continue
+			pos.y = h
+			var prop: WorldProp = WorldProp.new()
+			prop.setup_object(data, WorldProp.Kind.ROCK)
+			prop.prop_destroyed.connect(_on_prop_destroyed)
+			add_child(prop)
+			prop.global_position = pos
+			placed += 1
 
 
 func _on_prop_destroyed(prop: WorldProp) -> void:
@@ -1069,12 +1128,9 @@ func _build_hud() -> void:
 	craft_btn.focus_mode = Control.FOCUS_NONE
 	craft_btn.pressed.connect(func() -> void:
 		_close_all_panels()
-		if _find_nearby_workbench() != null:
-			crafting_ui.open()
-			player.input_enabled = false
-			_refresh_build_panel()
-		else:
-			_show_toast("需要靠近工作台（3.5 格内）才能制造"))
+		crafting_ui.open()
+		player.input_enabled = false
+		_refresh_build_panel())
 	right_buttons.add_child(craft_btn)
 	var research_btn: Button = UITheme3D.ghost_button("科研", Vector2(132, 40))
 	research_btn.focus_mode = Control.FOCUS_NONE
@@ -1405,19 +1461,17 @@ func _input(event: InputEvent) -> void:
 			player.input_enabled = false
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("craft"):
-		# C：制作面板（需工作台 3.5m 内）
+		# C：制作面板（随处可开，按附近制作站过滤配方——内容体系 §9.2）
+		var was_craft_open: bool = crafting_ui.is_open()
 		_close_all_panels()
-		if crafting_ui.is_open():
-			crafting_ui.close()
+		if was_craft_open:
 			player.input_enabled = not (inventory_ui.is_open() or edit_mode or build_mode)
-		elif _find_nearby_workbench() != null:
+		else:
 			inventory_ui.close()
 			_set_build_mode(false)
 			crafting_ui.open()
 			player.input_enabled = false
 			_refresh_build_panel()
-		else:
-			_show_toast("需要靠近工作台（3.5 格内）才能制作")
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_talents"):
 		# J：天赋面板（重复按关闭）

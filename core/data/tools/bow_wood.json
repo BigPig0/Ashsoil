@@ -7,7 +7,7 @@
   "in_hand": {"atlas": "assets/textures/items/weapon_bow_wood.png", "region": [0, 0, 48, 32], "grip": [13, 16]},
   "weapon_length": 18,
   "attack_method": "arrow",
-  "level": 1,
+  "level": 0,
   "damage": 8,
   "attack_speed": 0.7,
   "knockback": 0.5,
@@ -20,7 +20,9 @@
   ],
   "durability": 60,
   "max_durability": 60,
+  "repair_material": "item.wood",
   "craft_cost": [
-    {"id": "item.wood", "count": 10}
+    {"id": "item.wood", "count": 8},
+    {"id": "item.fiber", "count": 2}
   ]
 }

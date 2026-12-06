@@ -1,0 +1,10 @@
+{
+  "id": "item.abyss_crystal",
+  "name": "深渊晶石",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 4,
+  "description": "深层矿脉中凝结的暗紫晶体，对精金镐以上的工具才有反应",
+  "sell_value": 30,
+  "weight": 1.0
+}

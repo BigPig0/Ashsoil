@@ -19,8 +19,9 @@
   ],
   "durability": 120,
   "max_durability": 120,
+  "repair_material": "item.iron_bar",
   "craft_cost": [
-    {"id": "item.wood", "count": 10},
-    {"id": "item.iron_ore", "count": 5}
+    {"id": "item.fiber", "count": 2},
+    {"id": "item.iron_bar", "count": 4}
   ]
 }

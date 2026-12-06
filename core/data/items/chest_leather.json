@@ -2,20 +2,18 @@
   "id": "item.chest_leather",
   "name": "皮甲衣",
   "type": "equipment",
+  "armor_slot": "chest",
+  "armor": 2,
+  "armor_value": 2,
   "max_stack": 1,
   "rarity": 1,
-  "description": "厚实的皮革胸甲，护甲值+4",
+  "description": "厚实的皮革胸甲，护甲 +2，保暖 +1",
   "icon": "assets/textures/items/leather.png",
   "sell_value": 7,
   "weight": 1.2,
-  "armor": 4,
-  "color": [0.55, 0.38, 0.21],
-  "equip_visual": {
-    "atlas": "assets/textures/items/equipment/chest_leather_gen.png",
-    "orientations": {
-      "front": {"region": [0, 0, 48, 48], "offset": [0, 0]},
-      "side": {"region": [48, 0, 48, 48], "offset": [0, 0]},
-      "back": {"region": [96, 0, 48, 48], "offset": [0, 0]}
-    }
-  }
+  "warmth": 1,
+  "durability": 120,
+  "max_durability": 120,
+  "repair_material": "item.fiber",
+  "color": [0.55, 0.38, 0.21]
 }

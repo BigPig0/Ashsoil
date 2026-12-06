@@ -3,7 +3,7 @@
   "name": "铁护腿",
   "result": {"id": "item.legs_iron", "count": 1},
   "materials": [
-    {"id": "item.iron_ore", "count": 7},
+    {"id": "item.iron_bar", "count": 5},
     {"id": "item.fiber", "count": 2}
   ],
   "craft_time": 3.5,

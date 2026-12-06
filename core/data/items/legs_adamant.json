@@ -1,0 +1,17 @@
+{
+  "id": "item.legs_adamant",
+  "name": "精金护腿",
+  "type": "armor",
+  "armor_slot": "legs",
+  "armor_value": 5,
+  "max_stack": 1,
+  "rarity": 3,
+  "description": "精金锻造的护腿，护甲 +5，保暖 +1",
+  "sell_value": 50,
+  "weight": 3.2,
+  "warmth": 1,
+  "durability": 400,
+  "max_durability": 400,
+  "repair_material": "item.adamant_bar",
+  "color": [0.48, 0.6, 0.34]
+}

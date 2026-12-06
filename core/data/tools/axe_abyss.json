@@ -1,0 +1,26 @@
+{
+  "id": "tool.axe.abyss",
+  "name": "深渊斧",
+  "type": "axe",
+  "category": "tool",
+  "weapon_length": 22,
+  "level": 4,
+  "damage": 20,
+  "attack_speed": 1.0,
+  "knockback": 2.4,
+  "crit_chance": 0.10,
+  "mining_power": 15,
+  "reach_min": -2,
+  "reach_max": 1,
+  "attack_types": [
+    {"method": "melee", "attack_type": "chop", "damage_type": "physical", "power": 24, "range": 64, "cooldown": 0.55},
+    {"method": "melee", "attack_type": "attack", "damage_type": "physical", "power": 20, "range": 80, "cooldown": 0.5, "knockback": 2.4, "crit_chance": 0.10}
+  ],
+  "durability": 600,
+  "max_durability": 600,
+  "repair_material": "item.abyss_alloy",
+  "craft_cost": [
+    {"id": "item.wood", "count": 2},
+    {"id": "item.abyss_alloy", "count": 4}
+  ]
+}

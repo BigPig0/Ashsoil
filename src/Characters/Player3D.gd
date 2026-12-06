@@ -364,9 +364,12 @@ func _apply_temperature_damage(delta: float) -> void:
 
 func take_damage(amount: float, source: Node = null) -> void:
 	## 受击（CombatSystem.deal_damage → entity_damaged MOD 钩子后调用）；护盾减半 + 护甲减伤（≥1）
+	## 内容体系 §6.1：受击随机防具部位耐久 -1，归零该件护甲失效（保留可修复）
 	var final_amount: float = amount * (0.5 if _shield_timer > 0.0 else 1.0)
 	final_amount = maxf(1.0, final_amount - player_armor)
 	hp = maxf(0.0, hp - final_amount)
+	if amount > 0.0:
+		_damage_armor_durability()
 	if _model != null:
 		_model.play_flash()
 	hp_changed.emit(hp, max_hp)
@@ -442,7 +445,7 @@ func _handle_attack_move(delta: float) -> bool:
 				else:
 					_attack_target.take_damage(ctx.get("damage", FIST_DAMAGE), self)
 			elif _attack_target is WorldProp:
-				var err: String = (_attack_target as WorldProp).hit_by_tool(ctx.get("attack_types", []), ctx.get("damage", FIST_DAMAGE), self)
+				var err: String = (_attack_target as WorldProp).hit_by_tool(ctx.get("attack_types", []), ctx.get("damage", FIST_DAMAGE), self, int(ctx.get("tool_level", 0)))
 				if err != "":
 					notify_toast.emit(err)
 					_attack_target = null
@@ -475,7 +478,7 @@ func _attack_context(target: Node3D) -> Dictionary:
 		# 远程武器不能采集物件（对齐 2D：采集需近战工具）
 		if method == "arrow":
 			return {"ok": false, "reason": "远程武器无法采集，请切换近战工具", "cooldown": cooldown}
-		return {"ok": true, "attack_types": entries, "damage": damage, "cooldown": cooldown, "method": method}
+		return {"ok": true, "attack_types": entries, "damage": damage, "cooldown": cooldown, "method": method, "tool_level": int(tool.get("level", 0))}
 	# 生物目标
 	if method == "arrow":
 		# 弓：消耗箭矢，远程弹射
@@ -616,7 +619,7 @@ func get_save_snapshot() -> Dictionary:
 
 # ---------- 装备六槽（§2.19 移植） ----------
 
-## 物品 type → 装备槽位映射
+## 物品 type → 装备槽位映射（旧版 type 兼容）
 const EQUIP_SLOT_MAP: Dictionary = {
 	"helmet": "head", "equipment": "body_top", "chest": "body_top",
 	"legs": "body_bottom", "pants": "body_bottom", "boots": "shoes", "shoes": "shoes",
@@ -624,8 +627,20 @@ const EQUIP_SLOT_MAP: Dictionary = {
 	"shield": "left_hand",
 }
 
+## 防具部位（items.armor_slot）→ 装备六槽映射（内容体系 §6.1：head/chest/legs/boots）
+const ARMOR_SLOT_MAP: Dictionary = {
+	"head": "head", "chest": "body_top", "legs": "body_bottom", "boots": "shoes",
+}
+
 func _slot_for_item(item: Dictionary) -> String:
 	var item_type: String = str(item.get("type", ""))
+	# 新版防具：type=armor + armor_slot（旧版 helmet/equipment/legs/boots 也带 armor_slot）
+	var armor_slot: String = str(item.get("armor_slot", ""))
+	if item_type == "armor" or armor_slot != "":
+		if ARMOR_SLOT_MAP.has(armor_slot):
+			return str(ARMOR_SLOT_MAP[armor_slot])
+		if item_type == "armor":
+			return ""
 	if EQUIP_SLOT_MAP.has(item_type):
 		return str(EQUIP_SLOT_MAP[item_type])
 	# 武器类目：category tool/weapon 且 id 前缀 tool. → 右手
@@ -635,14 +650,16 @@ func _slot_for_item(item: Dictionary) -> String:
 
 
 func equip_item(item: Dictionary) -> bool:
-	## 装备：按 type 定槽，原装备回背包；武器装备后成为攻击上下文
+	## 装备：按 type/armor_slot 定槽，原装备回背包；武器装备后成为攻击上下文
 	var slot: String = _slot_for_item(item)
 	if slot == "":
 		return false
 	if not inv.consume_item(str(item.get("id", "")), 1):
 		return false
+	var equipped: Dictionary = item.duplicate(true)
+	_init_item_durability(equipped)
 	var previous: Dictionary = equipment.get(slot, {})
-	equipment[slot] = item.duplicate(true)
+	equipment[slot] = equipped
 	if not previous.is_empty():
 		add_item(str(previous.get("id", "")), 1)
 	_recalc_equipment()
@@ -666,14 +683,172 @@ func unequip_slot(slot: String) -> bool:
 
 
 func _recalc_equipment() -> void:
-	## 装备加成：护甲 = 天赋护甲 + 装备护甲累加
+	## 装备加成：护甲 = 天赋护甲 + 装备护甲累加（防具耐久归零时护甲失效，保留可修复）
 	var bonus: Dictionary = get_talent_stat_bonus()
 	var equip_armor: float = 0.0
 	for slot in equipment.keys():
 		var item: Dictionary = equipment[slot]
-		if not item.is_empty():
-			equip_armor += float(item.get("armor", 0))
+		if item.is_empty():
+			continue
+		if item.has("durability") and int(item.get("durability", 0)) <= 0:
+			continue
+		equip_armor += float(item.get("armor_value", item.get("armor", 0)))
 	player_armor = float(int(bonus.get("armor", 0))) + equip_armor
+
+
+func _init_item_durability(item: Dictionary) -> void:
+	## 装备/防具耐久初始化：旧存档或测试构造的最小字典 → 补全数据默认耐久
+	if item.has("durability"):
+		return
+	var item_id: String = str(item.get("id", ""))
+	var data_v = DataRegistry.get_item(item_id)
+	if not (data_v is Dictionary) or (data_v as Dictionary).is_empty():
+		data_v = DataRegistry.get_data("tools", item_id)
+	if not (data_v is Dictionary):
+		return
+	var data: Dictionary = data_v
+	if not data.has("durability") and not data.has("max_durability"):
+		return
+	item["durability"] = int(data.get("durability", data.get("max_durability", 100)))
+	item["max_durability"] = int(data.get("max_durability", data.get("durability", 100)))
+	if not item.has("armor_value") and not item.has("armor") and data.has("armor_value"):
+		item["armor_value"] = int(data.get("armor_value", 0))
+
+
+func _damage_armor_durability() -> void:
+	## 受击：随机一件有效防具耐久 -1；归零该部位护甲失效（内容体系 §6.1）
+	var candidates: Array = []
+	for slot in ["head", "body_top", "body_bottom", "shoes"]:
+		var item_v = equipment.get(slot, null)
+		if item_v is Dictionary:
+			var item: Dictionary = item_v
+			if item.has("durability") and int(item.get("durability", 0)) > 0:
+				candidates.append(slot)
+	if candidates.is_empty():
+		return
+	var slot_pick: String = str(candidates[randi() % candidates.size()])
+	var armor_item: Dictionary = equipment[slot_pick]
+	armor_item["durability"] = maxi(0, int(armor_item["durability"]) - 1)
+	if int(armor_item["durability"]) <= 0:
+		notify_toast.emit("%s 已损坏（护甲失效，可在制作面板修复）" % str(armor_item.get("name", "防具")))
+		_recalc_equipment()
+	equipment_changed.emit()
+
+
+func get_warmth_bonus() -> float:
+	## 保暖值合计（内容体系 §6.2：接入温度系统的查询接口；MOD 可覆盖）
+	var total: float = 0.0
+	for slot in ["head", "body_top", "body_bottom", "shoes"]:
+		var item_v = equipment.get(slot, null)
+		if not (item_v is Dictionary):
+			continue
+		var item: Dictionary = item_v
+		if item.has("durability") and int(item.get("durability", 0)) <= 0:
+			continue
+		total += float(item.get("warmth", 0))
+	return total
+
+
+func get_repair_options() -> Array:
+	## 制作面板修复区：装备 + 快捷栏 + 背包中耐久未满的工具/防具（内容体系 §4.4）
+	var options: Array = []
+	for slot in ["head", "body_top", "body_bottom", "shoes", "left_hand", "right_hand"]:
+		var item_v = equipment.get(slot, null)
+		if item_v is Dictionary:
+			var opt: Dictionary = _build_repair_option(item_v, "equipment", slot, -1)
+			if not opt.is_empty():
+				options.append(opt)
+	for i in inv.hotbar.size():
+		if inv.hotbar[i] is Dictionary:
+			var opt: Dictionary = _build_repair_option(inv.hotbar[i], "hotbar", "", i)
+			if not opt.is_empty():
+				options.append(opt)
+	for i in inv.inventory.size():
+		if inv.inventory[i] is Dictionary:
+			var opt: Dictionary = _build_repair_option(inv.inventory[i], "inventory", "", i)
+			if not opt.is_empty():
+				options.append(opt)
+	return options
+
+
+func _build_repair_option(item: Dictionary, location: String, equip_slot: String, index: int) -> Dictionary:
+	var item_id: String = str(item.get("id", ""))
+	var is_armor: bool = str(item.get("type", "")) == "armor" or str(item.get("armor_slot", "")) != ""
+	if not item_id.begins_with("tool.") and not is_armor:
+		return {}
+	if not item.has("durability"):
+		return {}
+	var durability: int = int(item.get("durability", 0))
+	var max_dur: int = int(item.get("max_durability", 0))
+	if max_dur <= 0 or durability >= max_dur:
+		return {}
+	var material: String = _repair_material_of(item)
+	if material == "":
+		return {}
+	return {
+		"name": str(item.get("name", item_id)),
+		"item_id": item_id,
+		"location": location,
+		"equip_slot": equip_slot,
+		"index": index,
+		"durability": durability,
+		"max_durability": max_dur,
+		"repair_amount": int(ceili(float(max_dur) * 0.25)),
+		"repair_material": material,
+		"repair_material_count": 1,
+	}
+
+
+func _repair_material_of(item: Dictionary) -> String:
+	## 修复材料：tools/items 数据的 repair_material 字段（同材质锭/纤维/木材）
+	var item_id: String = str(item.get("id", ""))
+	var data_v = DataRegistry.get_data("tools", item_id)
+	if not (data_v is Dictionary) or (data_v as Dictionary).is_empty():
+		data_v = DataRegistry.get_item(item_id)
+	if data_v is Dictionary:
+		return str((data_v as Dictionary).get("repair_material", ""))
+	return ""
+
+
+func repair_item(option: Dictionary) -> bool:
+	## 修复：消耗 repair_material×1 → 恢复 25% 耐久（向上取整，上限最大耐久）
+	var item: Dictionary = _item_by_repair_option(option)
+	if item.is_empty():
+		return false
+	var max_dur: int = int(item.get("max_durability", 0))
+	if max_dur <= 0 or int(item.get("durability", 0)) >= max_dur:
+		return false
+	var material: String = str(option.get("repair_material", ""))
+	var material_count: int = int(option.get("repair_material_count", 1))
+	if material == "" or material_count <= 0 or not consume_item(material, material_count):
+		return false
+	var repair_amount: int = maxi(1, int(option.get("repair_amount", int(ceili(float(max_dur) * 0.25)))))
+	item["durability"] = mini(max_dur, int(item.get("durability", 0)) + repair_amount)
+	notify_toast.emit("修复 %s（耐久 %d/%d）" % [str(item.get("name", "?")), int(item["durability"]), max_dur])
+	if str(option.get("location", "")) == "equipment":
+		_recalc_equipment()
+		equipment_changed.emit()
+	inventory_changed.emit()
+	return true
+
+
+func _item_by_repair_option(option: Dictionary) -> Dictionary:
+	var location: String = str(option.get("location", ""))
+	var index: int = int(option.get("index", -1))
+	if location == "equipment":
+		var equip_v = equipment.get(str(option.get("equip_slot", "")), null)
+		return equip_v if equip_v is Dictionary else {}
+	if location == "hotbar":
+		if index < 0 or index >= inv.hotbar.size():
+			return {}
+		var hotbar_v = inv.hotbar[index]
+		return hotbar_v if hotbar_v is Dictionary else {}
+	if location == "inventory":
+		if index < 0 or index >= inv.inventory.size():
+			return {}
+		var inv_v = inv.inventory[index]
+		return inv_v if inv_v is Dictionary else {}
+	return {}
 
 
 func _apply_equipment_visuals() -> void:

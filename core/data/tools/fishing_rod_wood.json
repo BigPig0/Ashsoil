@@ -1,0 +1,16 @@
+{
+  "id": "tool.fishing_rod.wood",
+  "name": "木钓竿",
+  "type": "fishing_rod",
+  "category": "tool",
+  "level": 1,
+  "damage": 1,
+  "fishing_power": 1,
+  "durability": 80,
+  "max_durability": 80,
+  "repair_material": "item.wood",
+  "craft_cost": [
+    {"id": "item.wood", "count": 6},
+    {"id": "item.fiber", "count": 2}
+  ]
+}

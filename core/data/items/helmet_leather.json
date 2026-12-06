@@ -2,20 +2,18 @@
   "id": "item.helmet_leather",
   "name": "皮帽",
   "type": "helmet",
+  "armor_slot": "head",
+  "armor": 1,
+  "armor_value": 1,
   "max_stack": 1,
   "rarity": 1,
-  "description": "皮革缝制的简易帽子，护甲值+2",
+  "description": "皮革缝制的简易帽子，护甲 +1，保暖 +1",
   "icon": "assets/textures/items/leather.png",
   "sell_value": 4,
   "weight": 0.5,
-  "armor": 2,
-  "color": [0.62, 0.45, 0.26],
-  "equip_visual": {
-    "atlas": "assets/textures/items/equipment/helmet_leather_gen.png",
-    "orientations": {
-      "front": {"region": [0, 0, 48, 48], "offset": [0, 0]},
-      "side": {"region": [48, 0, 48, 48], "offset": [0, 0]},
-      "back": {"region": [96, 0, 48, 48], "offset": [0, 0]}
-    }
-  }
+  "warmth": 1,
+  "durability": 120,
+  "max_durability": 120,
+  "repair_material": "item.fiber",
+  "color": [0.62, 0.45, 0.26]
 }

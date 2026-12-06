@@ -12,8 +12,9 @@
   "defense": 6,
   "durability": 80,
   "max_durability": 80,
+  "repair_material": "item.iron_bar",
   "craft_cost": [
     {"id": "item.wood", "count": 4},
-    {"id": "item.iron_ingot", "count": 4}
+    {"id": "item.iron_bar", "count": 4}
   ]
 }

@@ -1,0 +1,16 @@
+{
+  "id": "tool.fishing_rod.iron",
+  "name": "铁钓竿",
+  "type": "fishing_rod",
+  "category": "tool",
+  "level": 2,
+  "damage": 2,
+  "fishing_power": 2,
+  "durability": 160,
+  "max_durability": 160,
+  "repair_material": "item.iron_bar",
+  "craft_cost": [
+    {"id": "item.iron_bar", "count": 3},
+    {"id": "item.fiber", "count": 2}
+  ]
+}
