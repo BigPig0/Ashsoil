@@ -106,6 +106,13 @@ func _run_checks() -> void:
 	_check("buff row visible", _main._buff_row.visible, "")
 	var warm_icon: PanelContainer = _main._buff_icons.get("buff.warm_tea", null)
 	_check("buff icon short label", warm_icon != null and (warm_icon.get_child(0) as Label).text == "暖", "")
+	var warm_corner: Label = warm_icon.get_node_or_null("Corner") as Label
+	_check("buff icon countdown minutes", warm_corner != null and warm_corner.text == "5m", warm_corner.text if warm_corner != null else "")
+	player._warm_tea_timer = 5.0
+	_main._refresh_buff_icons(0.0)
+	_check("buff icon countdown updates", warm_corner != null and warm_corner.text == "5s", warm_corner.text if warm_corner != null else "")
+	var set_icon: PanelContainer = _main._buff_icons.get("buff.armor_set.iron", null)
+	_check("permanent buff no countdown", set_icon != null and set_icon.get_node_or_null("Corner") == null, "")
 	# 到期自动移除：暖茶计时归零后下一帧刷新即消失
 	player._warm_tea_timer = 0.05
 	for i in 20:
@@ -126,6 +133,8 @@ func _run_checks() -> void:
 	_check("debuff icon shown", _main._buff_icons.has("buff.bleeding"), str(_main._buff_icons.keys()))
 	var debuff_icon: PanelContainer = _main._buff_icons.get("buff.bleeding", null)
 	_check("debuff tooltip countdown", debuff_icon != null and debuff_icon.tooltip_text.contains("流血") and debuff_icon.tooltip_text.contains("剩余"), debuff_icon.tooltip_text if debuff_icon != null else "")
+	var debuff_corner: Label = debuff_icon.get_node_or_null("Corner") as Label
+	_check("debuff countdown label", debuff_corner != null and debuff_corner.text == "10s", debuff_corner.text if debuff_corner != null else "")
 	var debuff_entry: Dictionary = {}
 	for b in player.get_active_buffs():
 		if str((b as Dictionary).get("id", "")) == "buff.bleeding":

@@ -553,7 +553,8 @@ func _get_nearby_station_types() -> Array:
 		if not (rt is Dictionary):
 			continue
 		var rt_id: String = str((rt as Dictionary).get("id", ""))
-		var required: String = str((rt as Dictionary).get("required_building", ""))
+		var required_v = (rt as Dictionary).get("required_building", "")
+		var required: String = "" if required_v == null else str(required_v)
 		if required == "" or nearby_ids.has(required) or unlocked.has(rt_id):
 			types.append(rt_id)
 	if types.is_empty():
@@ -664,13 +665,18 @@ func _refresh_buff_icons(delta: float = 0.0) -> void:
 	if buffs.is_empty():
 		return
 	_buff_tooltip_timer -= delta
-	if _buff_tooltip_timer > 0.0:
+	if _buff_tooltip_timer > 0.0 and delta > 0.0:
 		return
 	_buff_tooltip_timer = BUFF_TOOLTIP_REFRESH
 	for b in buffs:
-		var icon: PanelContainer = _buff_icons.get(str((b as Dictionary).get("id", "")), null)
-		if icon != null:
-			icon.tooltip_text = _buff_tooltip_text(b)
+		var buff: Dictionary = b
+		var icon: PanelContainer = _buff_icons.get(str(buff.get("id", "")), null)
+		if icon == null:
+			continue
+		icon.tooltip_text = _buff_tooltip_text(buff)
+		var corner: Label = icon.get_node_or_null("Corner") as Label
+		if corner != null:
+			corner.text = _buff_corner_text(buff)
 
 
 func _rebuild_buff_icons(buffs: Array) -> void:
@@ -681,11 +687,25 @@ func _rebuild_buff_icons(buffs: Array) -> void:
 		var buff: Dictionary = b
 		var icon_color: Color = buff.get("color", Color(0.78, 0.63, 0.35))
 		var icon: PanelContainer = UITheme3D.buff_icon(
-			str(buff.get("short", "?")), icon_color, 26.0, bool(buff.get("negative", false)))
+			str(buff.get("short", "?")), icon_color, 26.0,
+			bool(buff.get("negative", false)), _buff_corner_text(buff))
 		icon.name = "Buff_" + str(buff.get("id", "")).replace(".", "_")
 		icon.tooltip_text = _buff_tooltip_text(buff)
 		_buff_row.add_child(icon)
 		_buff_icons[str(buff.get("id", ""))] = icon
+
+
+func _buff_corner_text(buff: Dictionary) -> String:
+	## 图标右下角：多层显示 ×N，否则显示剩余时间（m/s），常驻不显示
+	var stacks: int = int(buff.get("stacks", 1))
+	if stacks > 1:
+		return "×%d" % stacks
+	var remaining: float = float(buff.get("remaining", -1.0))
+	if remaining < 0.0:
+		return ""
+	if remaining >= 60.0:
+		return "%dm" % int(ceilf(remaining / 60.0))
+	return "%ds" % int(ceilf(remaining))
 
 
 func _buff_tooltip_text(buff: Dictionary) -> String:

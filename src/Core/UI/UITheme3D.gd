@@ -379,8 +379,8 @@ static func hud_bar(bar_width: float, bar_height: float, fill_color: Color, max_
 	return bar
 
 
-static func buff_icon(short_text: String, color: Color, icon_size: float = 26.0, negative: bool = false) -> PanelContainer:
-	## HUD Buff/Debuff 图标（策划 §8.1 左上）：彩色方格 + 居中短标签 + tooltip；负面状态用暗红底
+static func buff_icon(short_text: String, color: Color, icon_size: float = 26.0, negative: bool = false, corner_text: String = "") -> PanelContainer:
+	## HUD Buff/Debuff 图标（策划 §8.1 左上）：彩色方格 + 居中短标签 + 右下角倒计时/层数 + tooltip；负面状态用暗红底
 	var panel: PanelContainer = PanelContainer.new()
 	panel.custom_minimum_size = Vector2(icon_size, icon_size)
 	panel.size = Vector2(icon_size, icon_size)
@@ -402,6 +402,13 @@ static func buff_icon(short_text: String, color: Color, icon_size: float = 26.0,
 	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(text)
+	if not corner_text.is_empty():
+		var corner: Label = label(corner_text, 9, Color(0.97, 0.95, 0.90))
+		corner.name = "Corner"
+		corner.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		corner.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(corner)
 	return panel
 
 
