@@ -91,6 +91,7 @@ const SPRINT_DOUBLE_TAP_WINDOW: float = 0.35	## 双击方向判定窗口（秒�
 const SPRINT_ACTIONS: Array = ["move_up", "move_down", "move_left", "move_right"]
 var is_night: bool = false						## 夜晚标记（Main3D 每帧注入，深渊套装视界用）
 var _active_set_buff: Dictionary = {}			## 当前激活的套装 buff 数据（buffs JSON）
+var _debuffs: Dictionary = {}					## 当前负面状态 id → 实例（通用容器，供敌人/环境效果接入）
 var _sprint_timer: float = 0.0					## 猎手疾跑剩余时间
 var _sprint_cooldown: float = 0.0				## 猎手疾跑冷却
 var _guard_timer: float = 0.0					## 铁壁：受击后减伤窗口
@@ -470,7 +471,89 @@ func get_active_buffs() -> Array:
 			"duration": SPEED_BUFF_DURATION,
 			"color": Color(0.40, 0.85, 0.90),
 		})
+	for key in _debuffs.keys():
+		var inst: Dictionary = (_debuffs[key] as Dictionary).duplicate()
+		inst["negative"] = true
+		result.append(inst)
 	return result
+
+
+func apply_debuff(buff_id: String, duration: float = -1.0) -> bool:
+	## 施加负面状态（通用容器）：数据来自 buffs JSON（type=negative），供敌人 buff_apply/环境效果接入
+	## duration ≤ 0 时取数据 duration；不可叠加仅刷新时长，可叠加按 max_stacks 累层
+	var data_v = DataRegistry.get_buff(buff_id)
+	if not (data_v is Dictionary):
+		return false
+	var data: Dictionary = data_v
+	var total: float = duration
+	if total <= 0.0:
+		total = float(data.get("duration", 5.0))
+	total = maxf(total, 0.1)
+	var stacks: int = 1
+	var existing_v = _debuffs.get(buff_id, null)
+	if existing_v is Dictionary and bool(data.get("stackable", false)):
+		stacks = mini(int((existing_v as Dictionary).get("stacks", 1)) + 1, maxi(int(data.get("max_stacks", 1)), 1))
+	var effects: Dictionary = {}
+	if data.get("effects", null) is Dictionary:
+		effects = (data.get("effects") as Dictionary).duplicate(true)
+	var name_text: String = str(data.get("name", buff_id))
+	var desc: String = str(data.get("description", ""))
+	if desc == "":
+		desc = _describe_debuff_effects(effects, float(data.get("tick_interval", 1.0)))
+	_debuffs[buff_id] = {
+		"id": buff_id,
+		"name": name_text,
+		"short": name_text.substr(0, 1),
+		"desc": desc,
+		"remaining": total,
+		"duration": total,
+		"color": Color.from_string(str(data.get("icon_color", "#d05a4a")), Color(0.82, 0.35, 0.30)),
+		"negative": true,
+		"stacks": stacks,
+		"effects": effects,
+	}
+	return true
+
+
+func remove_debuff(buff_id: String) -> void:
+	_debuffs.erase(buff_id)
+
+
+func clear_debuffs() -> void:
+	_debuffs.clear()
+
+
+func has_debuff(buff_id: String) -> bool:
+	return _debuffs.has(buff_id)
+
+
+func _describe_debuff_effects(effects: Dictionary, tick: float) -> String:
+	## 无 description 时按 effects 生成中文说明（buffs JSON 负向状态 schema）
+	var parts: Array[String] = []
+	var hp_regen: float = float(effects.get("hp_regen", 0.0))
+	if not is_zero_approx(hp_regen):
+		parts.append("每 %.0f 秒生命 %d" % [maxf(tick, 0.1), int(hp_regen)])
+	var speed_mod: float = float(effects.get("speed_mod", 0.0))
+	if not is_zero_approx(speed_mod):
+		parts.append("移速 %d%%" % int(roundf(speed_mod * 100.0)))
+	var damage_mod: float = float(effects.get("damage_mod", 0.0))
+	if not is_zero_approx(damage_mod):
+		parts.append("伤害 %d%%" % int(roundf(damage_mod * 100.0)))
+	var defense_mod: float = float(effects.get("defense_mod", 0.0))
+	if not is_zero_approx(defense_mod):
+		parts.append("防御 %d%%" % int(roundf(defense_mod * 100.0)))
+	return "，".join(parts)
+
+
+func _update_debuffs(delta: float) -> void:
+	## 负面状态计时递减，到期移除
+	if _debuffs.is_empty():
+		return
+	for buff_id in _debuffs.keys():
+		var inst: Dictionary = _debuffs[buff_id]
+		inst["remaining"] = float(inst.get("remaining", 0.0)) - delta
+		if float(inst["remaining"]) <= 0.0:
+			_debuffs.erase(buff_id)
 
 
 func get_move_speed_multiplier() -> float:
@@ -626,6 +709,7 @@ func _physics_process(delta: float) -> void:
 	_shield_timer = maxf(_shield_timer - delta, 0.0)
 	_speed_buff_timer = maxf(_speed_buff_timer - delta, 0.0)
 	_update_armor_set_timers(delta)
+	_update_debuffs(delta)
 	_update_status(delta)
 	_update_fishing(delta)
 	_update_warmth_buff(delta)
@@ -684,6 +768,7 @@ func revive_at(pos: Vector3) -> void:
 	global_position = pos
 	velocity = Vector3.ZERO
 	_attack_target = null
+	clear_debuffs()
 	cancel_move()
 	hp_changed.emit(hp, max_hp)
 

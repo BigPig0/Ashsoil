@@ -379,13 +379,16 @@ static func hud_bar(bar_width: float, bar_height: float, fill_color: Color, max_
 	return bar
 
 
-static func buff_icon(short_text: String, color: Color, icon_size: float = 26.0) -> PanelContainer:
-	## HUD Buff/Debuff 图标（策划 §8.1 左上）：彩色方格 + 居中短标签 + tooltip
+static func buff_icon(short_text: String, color: Color, icon_size: float = 26.0, negative: bool = false) -> PanelContainer:
+	## HUD Buff/Debuff 图标（策划 §8.1 左上）：彩色方格 + 居中短标签 + tooltip；负面状态用暗红底
 	var panel: PanelContainer = PanelContainer.new()
 	panel.custom_minimum_size = Vector2(icon_size, icon_size)
 	panel.size = Vector2(icon_size, icon_size)
 	var s: StyleBoxFlat = StyleBoxFlat.new()
-	s.bg_color = Color(color.r * 0.35, color.g * 0.35, color.b * 0.35, 0.92)
+	if negative:
+		s.bg_color = Color(0.30, 0.06, 0.06, 0.92)
+	else:
+		s.bg_color = Color(color.r * 0.35, color.g * 0.35, color.b * 0.35, 0.92)
 	s.border_color = color
 	s.set_border_width_all(2)
 	s.set_corner_radius_all(5)

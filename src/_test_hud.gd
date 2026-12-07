@@ -118,6 +118,30 @@ func _run_checks() -> void:
 	_main._refresh_buff_icons(0.0)
 	_check("buff icons cleared", _main._buff_icons.is_empty() and not _main._buff_row.visible, "count=%d" % _main._buff_icons.size())
 
+	# ③c Debuff 通用容器（buffs JSON 负向状态）：施加/图标/负向标记/移除/到期
+	_check("debuff data resolvable", DataRegistry.get_buff("buff.bleeding") is Dictionary, "")
+	_check("unknown debuff rejected", not player.apply_debuff("buff.not_exist"), "")
+	_check("debuff applied", player.apply_debuff("buff.bleeding") and player.has_debuff("buff.bleeding"), "")
+	_main._refresh_buff_icons(0.0)
+	_check("debuff icon shown", _main._buff_icons.has("buff.bleeding"), str(_main._buff_icons.keys()))
+	var debuff_icon: PanelContainer = _main._buff_icons.get("buff.bleeding", null)
+	_check("debuff tooltip countdown", debuff_icon != null and debuff_icon.tooltip_text.contains("流血") and debuff_icon.tooltip_text.contains("剩余"), debuff_icon.tooltip_text if debuff_icon != null else "")
+	var debuff_entry: Dictionary = {}
+	for b in player.get_active_buffs():
+		if str((b as Dictionary).get("id", "")) == "buff.bleeding":
+			debuff_entry = b
+	_check("debuff entry marked negative", bool(debuff_entry.get("negative", false)), str(debuff_entry))
+	_check("debuff duration from data", is_equal_approx(float(debuff_entry.get("remaining", 0.0)), 10.0), str(debuff_entry.get("remaining", 0.0)))
+	player.remove_debuff("buff.bleeding")
+	_main._refresh_buff_icons(0.0)
+	_check("debuff removed", not player.has_debuff("buff.bleeding") and not _main._buff_icons.has("buff.bleeding"), "")
+	# 到期自动移除（短时长注入）
+	player.apply_debuff("buff.bleeding", 0.05)
+	for i in 20:
+		await get_tree().physics_frame
+	_main._refresh_buff_icons(0.0)
+	_check("debuff expires with timer", not player.has_debuff("buff.bleeding") and _main._buff_icons.is_empty(), str(_main._buff_icons.keys()))
+
 	# ④ 天赋面板：展示型（开局随机 + 学习的都显示，格子无学习按钮）
 	_main.talent_ui.open()
 	_check("talent ui opens", _main.talent_ui.is_open(), "")

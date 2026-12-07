@@ -680,7 +680,8 @@ func _rebuild_buff_icons(buffs: Array) -> void:
 	for b in buffs:
 		var buff: Dictionary = b
 		var icon_color: Color = buff.get("color", Color(0.78, 0.63, 0.35))
-		var icon: PanelContainer = UITheme3D.buff_icon(str(buff.get("short", "?")), icon_color)
+		var icon: PanelContainer = UITheme3D.buff_icon(
+			str(buff.get("short", "?")), icon_color, 26.0, bool(buff.get("negative", false)))
 		icon.name = "Buff_" + str(buff.get("id", "")).replace(".", "_")
 		icon.tooltip_text = _buff_tooltip_text(buff)
 		_buff_row.add_child(icon)
@@ -696,7 +697,11 @@ func _buff_tooltip_text(buff: Dictionary) -> String:
 		if duration > 0.0:
 			time_text += " / 共 %d 秒" % int(duration)
 	var desc: String = str(buff.get("desc", ""))
-	var text: String = "%s（%s）" % [str(buff.get("name", "")), time_text]
+	var title: String = str(buff.get("name", ""))
+	var stacks: int = int(buff.get("stacks", 1))
+	if stacks > 1:
+		title += " ×%d" % stacks
+	var text: String = "%s（%s）" % [title, time_text]
 	if desc != "":
 		text += "\n" + desc
 	return text
