@@ -24,7 +24,7 @@ d:\Code\Ashsoil\
 │   ├── Combat/                  # Projectile3D（3D 弹射物）
 │   ├── Terrain/                 # TerrainWorld / TerrainChunk / WorldProp / BuildingProp / CampfireProp / ItemPickup
 │   ├── Core/
-│   │   ├── Autoload/            # 13 个 Autoload 单例（见下文）
+│   │   ├── Autoload/            # 16 个 Autoload 单例（见下文）
 │   │   ├── Data/                # Congenital（先天候选）
 │   │   ├── Skills/              # SkillBase / PassiveTalent / SkillOriginRegistry + Passive origins（MOD 技能 API）
 │   │   ├── Systems/             # TimeSystem / CombatSystem / SpawnSystem3D / DayNightLighting
