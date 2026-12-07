@@ -554,12 +554,13 @@ func _apply_temperature_damage(delta: float) -> void:
 	## 环境温度（§2.5 移植）：保暖值抵消寒冷（1 点 = 1°C）；严寒(<0°C)/酷热(>40°C) 缓慢掉血
 	## 暖茶增益期间寒冷掉血减半（内容体系 §8.1）
 	var effective_temp: float = environment_temperature + get_warmth_bonus()
+	var temp_mult: float = DifficultyManager.get_temperature_mult()
 	if effective_temp < 0.0:
-		var rate: float = 0.6 * (0.5 if _warm_tea_timer > 0.0 else 1.0)
+		var rate: float = 0.6 * temp_mult * (0.5 if _warm_tea_timer > 0.0 else 1.0)
 		hp = maxf(1.0, hp - delta * rate)
 		hp_changed.emit(hp, max_hp)
 	elif effective_temp > 40.0:
-		hp = maxf(1.0, hp - delta * 0.6)
+		hp = maxf(1.0, hp - delta * 0.6 * temp_mult)
 		hp_changed.emit(hp, max_hp)
 
 
@@ -672,6 +673,18 @@ func _handle_attack_move(delta: float) -> bool:
 					notify_toast.emit(err)
 					_attack_target = null
 					return true
+			elif _attack_target is BuildingProp:
+				var err_b: String = (_attack_target as BuildingProp).hit_by_tool(ctx.get("attack_types", []), ctx.get("damage", FIST_DAMAGE), self)
+				if err_b != "":
+					notify_toast.emit(err_b)
+					_attack_target = null
+					return true
+			elif _attack_target is CampfireProp:
+				var err_c: String = (_attack_target as CampfireProp).hit_by_tool(ctx.get("attack_types", []), ctx.get("damage", FIST_DAMAGE), self)
+				if err_c != "":
+					notify_toast.emit(err_c)
+					_attack_target = null
+					return true
 			_consume_durability()
 	return true
 
@@ -680,7 +693,7 @@ func _attack_context(target: Node3D) -> Dictionary:
 	## 攻击上下文：从选中工具取 attack_types 条目（V4.0 移植 §2.7 工具系统）
 	var tool: Dictionary = get_selected_tool()
 	if tool.is_empty():
-		# 空手：可采草/灌木（harvest），无法砍树/挖矿
+		# 空手：可采草/灌木（harvest），无法砍树/挖矿/拆建筑
 		if target is WorldProp:
 			var can_harvest: bool = false
 			for interaction in (target as WorldProp).object_data.get("interactions", []):
@@ -690,6 +703,8 @@ func _attack_context(target: Node3D) -> Dictionary:
 			if not can_harvest:
 				return {"ok": false, "reason": "空手无法采集，请装备工具（B 背包查看）", "cooldown": ATTACK_COOLDOWN}
 			return {"ok": true, "attack_types": [{"attack_type": "harvest"}], "damage": 2.0, "cooldown": ATTACK_COOLDOWN, "method": "melee"}
+		if target is BuildingProp or target is CampfireProp:
+			return {"ok": false, "reason": "需要镐类工具拆除建筑", "cooldown": ATTACK_COOLDOWN}
 		return {"ok": true, "attack_types": [{"attack_type": "attack"}], "damage": FIST_DAMAGE, "cooldown": ATTACK_COOLDOWN, "method": "melee"}
 	var entries: Array = tool.get("attack_types", [])
 	# 目标是生物 → 用 attack 条目；目标是物件 → 物件侧按 attack_types 匹配（此处只取方法与冷却）
@@ -704,6 +719,18 @@ func _attack_context(target: Node3D) -> Dictionary:
 	var cooldown: float = float(entry.get("cooldown", 0.8))
 	if cooldown <= 0.0:
 		cooldown = maxf(1.0 / maxf(float(tool.get("attack_speed", 1.0)), 0.1), 0.2)
+	if target is BuildingProp or target is CampfireProp:
+		# 建筑拆除：仅镐类工具（mine 条目），远程武器不可拆
+		if method == "arrow":
+			return {"ok": false, "reason": "远程武器无法拆除建筑，请切换镐类工具", "cooldown": cooldown}
+		var can_mine: bool = false
+		for e in entries:
+			if e is Dictionary and str((e as Dictionary).get("attack_type", "")) == "mine":
+				can_mine = true
+				break
+		if not can_mine:
+			return {"ok": false, "reason": "需要镐类工具拆除建筑", "cooldown": cooldown}
+		return {"ok": true, "attack_types": entries, "damage": damage + get_accessory_bonus("mining_power"), "cooldown": cooldown, "method": method, "tool_level": int(tool.get("level", 0))}
 	if target is WorldProp:
 		# 远程武器不能采集物件（对齐 2D：采集需近战工具）
 		if method == "arrow":
@@ -1251,7 +1278,7 @@ func restore_equipment(data: Dictionary) -> void:
 func _update_status(delta: float) -> void:
 	## 状态衰减：饱食 -0.5/分 / 饥渴 -0.8/分（现实时间）；归零 → 缓慢掉血
 	var before: Vector3 = Vector3(hunger, thirst, stamina)
-	hunger = maxf(0.0, hunger - delta * (0.5 / 60.0))
+	hunger = maxf(0.0, hunger - delta * (0.5 / 60.0) * DifficultyManager.get_hunger_drain_mult())
 	thirst = maxf(0.0, thirst - delta * (0.8 / 60.0))
 	stamina = minf(100.0, stamina + delta * 12.0)		# 体力快速回复
 	if hunger <= 0.0 or thirst <= 0.0:

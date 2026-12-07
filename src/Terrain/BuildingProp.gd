@@ -3,15 +3,25 @@ class_name BuildingProp
 ## 建筑实体（Phase 5）：buildings JSON 数据驱动放置 + Low-Poly 占位视觉 + 名字标签
 ##
 ## 特例：building.campfire 使用 CampfireProp（带光源）；其余为占位盒体
-## interactable 建筑的交互（工作台制作等）Phase 5 后期接通
+## 拆除（§2.10）：镐类工具攻击扣 hp，归零后发出 destroyed，由 Main3D 发放 salvage 回收材料
+
+signal destroyed(prop: Node3D)
+
+const FLASH_TIME: float = 0.15
 
 var building_data: Dictionary = {}
+var hp: float = 100.0
+var max_hp: float = 100.0
 
 var _label: Label3D = null
+var _material: StandardMaterial3D = null
+var _flash_timer: float = 0.0
 
 
 func setup(data: Dictionary) -> void:
 	building_data = data
+	hp = float(data.get("hp", 100))
+	max_hp = hp
 
 
 func _ready() -> void:
@@ -22,6 +32,7 @@ func _ready() -> void:
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.albedo_color = Color(0.62, 0.5, 0.36)
 	mat.roughness = 1.0
+	_material = mat
 	var body: MeshInstance3D = MeshInstance3D.new()
 	var box: BoxMesh = BoxMesh.new()
 	box.size = Vector3(width, 1.4, depth)
@@ -46,3 +57,31 @@ func _ready() -> void:
 		pass	# 碰撞体已生效
 	else:
 		col.disabled = true
+
+
+func hit_by_tool(attack_types: Array, damage: float, _source: Node) -> String:
+	## 拆除（§2.10）：仅镐类工具（attack_type=mine）可拆；hp 归零发出 destroyed
+	if not bool(building_data.get("destructible", true)):
+		return "该建筑无法拆除"
+	var can_mine: bool = false
+	for at in attack_types:
+		if at is Dictionary and str((at as Dictionary).get("attack_type", "")) == "mine":
+			can_mine = true
+			break
+	if not can_mine:
+		return "需要镐类工具拆除建筑"
+	hp = maxf(0.0, hp - damage)
+	_flash_timer = FLASH_TIME
+	if _label != null:
+		_label.text = "%s %d" % [str(building_data.get("name", "建筑")), int(ceili(hp))]
+	if hp <= 0.0:
+		destroyed.emit(self)
+	return ""
+
+
+func _process(delta: float) -> void:
+	if _flash_timer > 0.0:
+		_flash_timer = maxf(_flash_timer - delta, 0.0)
+		if _material != null:
+			_material.emission_enabled = _flash_timer > 0.0
+			_material.emission = Color(0.7, 0.1, 0.1)

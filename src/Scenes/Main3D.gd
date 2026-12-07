@@ -760,6 +760,9 @@ func _on_player_died() -> void:
 	var death_rule: String = "all"
 	if GameManager.current_world_meta is Dictionary:
 		death_rule = str(GameManager.current_world_meta.get("death_rule", "all"))
+	# §12.2：噩梦难度强制全部掉落（覆盖创建界面选择）
+	if DifficultyManager.get_difficulty() == 3:
+		death_rule = "all"
 	var death_pos: Vector3 = player.global_position
 	var dropped: Array = []
 	match death_rule:
@@ -1155,11 +1158,13 @@ func try_place_building(building: Dictionary, pos: Vector3) -> bool:
 		player.consume_materials(costs)
 	if str(building.get("id", "")) == "building.campfire":
 		var fire: CampfireProp = CampfireProp.new()
+		fire.destroyed.connect(_on_building_destroyed)
 		add_child(fire)
 		fire.global_position = pos
 	else:
 		var prop: BuildingProp = BuildingProp.new()
 		prop.setup(building)
+		prop.destroyed.connect(_on_building_destroyed)
 		add_child(prop)
 		prop.global_position = pos
 	_show_toast("已建造 %s" % str(building.get("name", "")))
@@ -1173,6 +1178,39 @@ func _format_costs(costs: Array) -> String:
 		var item: Dictionary = DataRegistry.get_item(str(cost.get("id", "")))
 		parts.append("%s×%d" % [str(item.get("name", cost.get("id"))), int(cost.get("count", 1))])
 	return " ".join(parts)
+
+
+func _has_mine_tool_selected() -> bool:
+	## 选中工具是否可拆除建筑（attack_types 含 mine）
+	if player == null:
+		return false
+	var tool: Dictionary = player.get_selected_tool()
+	for entry in tool.get("attack_types", []):
+		if entry is Dictionary and str((entry as Dictionary).get("attack_type", "")) == "mine":
+			return true
+	return false
+
+
+func _on_building_destroyed(prop: Node3D) -> void:
+	## 建筑拆除（§2.10）：按 salvage 回收材料；复活点被拆则重置复活位置
+	var salvage: Array = []
+	var display_name: String = "建筑"
+	if prop is BuildingProp:
+		var data: Dictionary = (prop as BuildingProp).building_data
+		salvage = data.get("salvage", [])
+		display_name = str(data.get("name", "建筑"))
+		if str(data.get("id", "")) == "building.spawn_point" and player != null \
+				and player.respawn_point.distance_to(prop.global_position) <= 2.0:
+			player.respawn_point = Vector3.ZERO
+			_show_toast("复活点已被拆除，复活位置恢复为默认出生点")
+	elif prop is CampfireProp:
+		var fire: CampfireProp = prop
+		salvage = fire.building_data.get("salvage", [])
+		display_name = str(fire.building_data.get("name", "篝火"))
+	_apply_drops_to_player(salvage)
+	_show_toast("已拆除 %s" % display_name)
+	_world_live_save_debounce = 3.0
+	prop.queue_free()
 
 
 func create_farm_plot(pos: Vector3) -> WorldProp:
@@ -1955,9 +1993,11 @@ func _collect_entities_snapshot() -> Dictionary:
 			continue
 		var pos: Vector3 = (node as Node3D).global_position
 		if node is CampfireProp:
-			buildings.append({"type": "campfire", "id": "building.campfire", "pos": [pos.x, pos.y, pos.z]})
+			buildings.append({"type": "campfire", "id": "building.campfire", "pos": [pos.x, pos.y, pos.z],
+				"hp": (node as CampfireProp).hp})
 		elif node is BuildingProp:
-			buildings.append({"type": "building", "id": str((node as BuildingProp).building_data.get("id", "")), "pos": [pos.x, pos.y, pos.z]})
+			buildings.append({"type": "building", "id": str((node as BuildingProp).building_data.get("id", "")),
+				"pos": [pos.x, pos.y, pos.z], "hp": (node as BuildingProp).hp})
 	var pickups: Array = []
 	for node in get_tree().get_nodes_in_group("item_pickups"):
 		if node is ItemPickup:
@@ -2031,7 +2071,9 @@ func _restore_entities(snapshot: Dictionary) -> bool:
 			continue
 		if str(entry.get("type", "")) == "campfire":
 			var fire: CampfireProp = CampfireProp.new()
+			fire.destroyed.connect(_on_building_destroyed)
 			add_child(fire)
+			fire.hp = clampf(float(entry.get("hp", fire.max_hp)), 1.0, fire.max_hp)
 			fire.global_position = world_pos
 			restored += 1
 		else:
@@ -2040,6 +2082,8 @@ func _restore_entities(snapshot: Dictionary) -> bool:
 				continue
 			var prop: BuildingProp = BuildingProp.new()
 			prop.setup(result)
+			prop.hp = clampf(float(entry.get("hp", prop.max_hp)), 1.0, prop.max_hp)
+			prop.destroyed.connect(_on_building_destroyed)
 			add_child(prop)
 			prop.global_position = world_pos
 			restored += 1
@@ -2228,8 +2272,19 @@ func _unhandled_input(event: InputEvent) -> void:	## 正常模式左键路由（
 			elif str(building.building_data.get("id", "")) == "building.stove" \
 					and building.global_position.distance_to(player.global_position) <= 3.5:
 				crafting_ui.open()
+			elif _has_mine_tool_selected():
+				# 拆除（§2.10）：选中镐类工具 → 走近自动挥击，hp 归零回收部分材料
+				player.set_attack_target(building)
+				_show_move_marker(building.global_position, Color(0.85, 0.55, 0.3))
 			else:
 				_show_toast(str(building.building_data.get("name", "建筑")))
+		elif collider is CampfireProp:
+			# 篝火拆除（§2.10）：选中镐类工具 → 走近自动挥击
+			if _has_mine_tool_selected():
+				player.set_attack_target(collider)
+				_show_move_marker((collider as CampfireProp).global_position, Color(0.85, 0.55, 0.3))
+			else:
+				_show_toast("篝火")
 		elif collider is WorldProp:
 			_handle_prop_click(collider as WorldProp)
 		else:

@@ -14,11 +14,11 @@ extends Node
 ##   enemy_damage_mult    丧尸伤害倍率
 ##   enemy_speed_mult     丧尸移速倍率
 ##   night_spawn_mult     夜间生成数倍率
-##   hunger_drain_mult    饥饿消耗倍率（预留，本体无饥饿系统）
-##   temperature_mult     温度伤害倍率（预留，本体无温度伤害）
-##   resource_drop_mult   资源产出倍率（影响 drops 数量）
+##   hunger_drain_mult    饥饿消耗倍率（Player3D._update_status）
+##   temperature_mult     温度伤害倍率（Player3D._apply_temperature_damage）
+##   resource_drop_mult   资源产出倍率（NPC3D 死亡掉落数量）
 ##   death_rule           死亡掉落规则（all/hotbar/none，独立于难度，但噩梦强制 all）
-##   blood_moon_freq      血月频率（预留，本体无血月）
+##   blood_moon_freq      血月频率（每晚触发概率，SpawnSystem3D）
 
 signal difficulty_changed(difficulty: int)
 
@@ -284,16 +284,15 @@ func get_max_enemies() -> int:
 	return int(_params.get("max_enemies", 15))
 
 func get_hunger_drain_mult() -> float:
-	## 预留：本体无饥饿系统，MOD 可读取此值
+	## 饥饿消耗倍率（Player3D 状态条消耗）
 	return float(_params.get("hunger_drain_mult", 1.0))
 
 func get_temperature_mult() -> float:
-	## 预留：本体无温度伤害，MOD 可读取此值
+	## 温度伤害倍率（Player3D 严寒/酷热掉血）
 	return float(_params.get("temperature_mult", 1.0))
 
 func get_resource_drop_mult() -> float:
-	## 资源产出倍率（影响掉落数量）
-	## 注意：NPC._on_death 中的 drops 数量需乘以此值
+	## 资源产出倍率（NPC3D 死亡掉落数量）
 	return float(_params.get("resource_drop_mult", 1.0))
 
 func get_death_rule() -> String:

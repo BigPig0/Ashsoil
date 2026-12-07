@@ -34,7 +34,9 @@ func _blood_moon_notify() -> void:
 	blood_moon_toast.emit()
 var _enemy_pool: Array[Dictionary] = []
 var _animal_pool: Array[Dictionary] = []
-var _day_at_last_night: int = -1		## 血月判定：每第 3 天的夜晚触发
+var _day_at_last_night: int = -1		## 血月提示：同一夜晚只公告一次
+var _blood_moon_rolled_day: int = -1	## 血月判定缓存：避免每次生成 tick 重复随机
+var _blood_moon_active_night: bool = false
 var _event_pool: Array[Dictionary] = []	## 事件池（events 类别全量，本体 + MOD 按 namespace 合并，§12.2）
 var _active_event: Dictionary = {}		## 当前激活事件数据
 var _event_active: bool = false
@@ -47,11 +49,14 @@ var _ecology_cfg: Dictionary = {}		## 地貌带阈值与配额（worldgen/ecolog
 
 
 func _is_blood_moon_night() -> bool:
-	## 血月（§事件框架简化）：每第 3 天的夜晚，丧尸上限 ×2
+	## 血月（§12.2）：按难度 blood_moon_freq 每晚判定一次（简单 0 / 普通 5% / 困难 10% / 噩梦 20%）
 	if time_system == null or time_system.is_daytime():
 		return false
 	var day: int = time_system.get_day()
-	return day % 3 == 0
+	if _blood_moon_rolled_day != day:
+		_blood_moon_rolled_day = day
+		_blood_moon_active_night = randf() < DifficultyManager.get_blood_moon_freq()
+	return _blood_moon_active_night
 
 
 func _ready() -> void:

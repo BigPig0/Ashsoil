@@ -717,7 +717,7 @@ func _spawn_loot_entry(drop_id: String, count: float) -> void:
 	if not (item_v is Dictionary):
 		return
 	var item: Dictionary = (item_v as Dictionary).duplicate(true)
-	item["quantity"] = maxi(1, int(round(count * loot_mult)))
+	item["quantity"] = maxi(1, int(round(count * loot_mult * DifficultyManager.get_resource_drop_mult())))
 	var pickup: ItemPickup = ItemPickup.new()
 	pickup.setup(item)
 	parent_node.add_child(pickup)

@@ -4,9 +4,14 @@ class_name CampfireProp
 ##
 ## 数据：light_radius（照明半径）等字段读自 DataRegistry，不硬编码
 ## 视觉：交叉木柴（Low-Poly 盒体）+ 自发光火焰锥；夜晚是主要光源（策划 ⚡.5）
+## 拆除（§2.10）：镐类工具攻击扣 hp，归零后发出 destroyed，由 Main3D 发放 salvage 回收材料
+
+signal destroyed(prop: Node3D)
 
 var building_data: Dictionary = {}
 var light_radius: float = 6.0
+var hp: float = 50.0
+var max_hp: float = 50.0
 
 var _light: OmniLight3D = null
 var _flame: MeshInstance3D = null
@@ -21,6 +26,8 @@ func _ready() -> void:
 	var data_result = DataRegistry.get_data("buildings", "building.campfire")
 	building_data = data_result if data_result is Dictionary else {}
 	light_radius = float(building_data.get("light_radius", 6.0))
+	hp = float(building_data.get("hp", 50))
+	max_hp = hp
 	_build_visuals()
 	_time_system = get_tree().get_first_node_in_group("time_system") as TimeSystem
 	if _time_system != null:
@@ -30,6 +37,23 @@ func _ready() -> void:
 
 func _on_weather_changed(_weather: String) -> void:
 	_apply_weather_light()
+
+
+func hit_by_tool(attack_types: Array, damage: float, _source: Node) -> String:
+	## 拆除（§2.10）：仅镐类工具（attack_type=mine）可拆；hp 归零发出 destroyed
+	if not bool(building_data.get("destructible", true)):
+		return "该建筑无法拆除"
+	var can_mine: bool = false
+	for at in attack_types:
+		if at is Dictionary and str((at as Dictionary).get("attack_type", "")) == "mine":
+			can_mine = true
+			break
+	if not can_mine:
+		return "需要镐类工具拆除建筑"
+	hp = maxf(0.0, hp - damage)
+	if hp <= 0.0:
+		destroyed.emit(self)
+	return ""
 
 
 func _apply_weather_light() -> void:
