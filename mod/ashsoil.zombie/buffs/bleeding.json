@@ -3,6 +3,7 @@
   "name": "流血",
   "type": "negative",
   "duration": 10,
+  "icon_color": "#c0453a",
   "effects": {"hp_regen": -2, "speed_mod": 0, "damage_mod": 0, "defense_mod": 0},
   "stackable": false,
   "max_stacks": 1,

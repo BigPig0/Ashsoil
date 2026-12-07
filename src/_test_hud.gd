@@ -142,6 +142,29 @@ func _run_checks() -> void:
 	_main._refresh_buff_icons(0.0)
 	_check("debuff expires with timer", not player.has_debuff("buff.bleeding") and _main._buff_icons.is_empty(), str(_main._buff_icons.keys()))
 
+	# ③d 环境负面效果（worldgen.environment.default）：严寒失温 / 酷热中暑 + 减速 + DoT 结算
+	_check("environment config resolvable", DataRegistry.get_data("worldgen", "worldgen.environment.default") is Dictionary, "")
+	player.clear_debuffs()
+	player.weather_speed_mult = 1.0
+	var base_mult: float = player.get_move_speed_multiplier()
+	player.environment_temperature = -20.0
+	player._apply_temperature_damage(0.1)
+	_main._refresh_buff_icons(0.0)
+	_check("cold debuff applied", player.has_debuff("buff.cold") and _main._buff_icons.has("buff.cold"), str(_main._buff_icons.keys()))
+	_check("cold debuff slows movement", absf(player.get_move_speed_multiplier() - base_mult * 0.9) < 0.001, "%.3f vs %.3f" % [player.get_move_speed_multiplier(), base_mult * 0.9])
+	player.environment_temperature = 60.0
+	player._apply_temperature_damage(0.1)
+	_main._refresh_buff_icons(0.0)
+	_check("heat debuff applied", player.has_debuff("buff.heatstroke") and _main._buff_icons.has("buff.heatstroke"), str(_main._buff_icons.keys()))
+	player.clear_debuffs()
+	# DoT：中毒每秒 -1 生命（buffs JSON effects.hp_regen）
+	var hp_before_tick: float = player.hp
+	player.apply_debuff("buff.poison")
+	player._update_debuffs(1.01)
+	_check("debuff dot ticks hp loss", is_equal_approx(hp_before_tick - player.hp, 1.0), "hp %.1f→%.1f" % [hp_before_tick, player.hp])
+	player.clear_debuffs()
+	_main._refresh_buff_icons(0.0)
+
 	# ④ 天赋面板：展示型（开局随机 + 学习的都显示，格子无学习按钮）
 	_main.talent_ui.open()
 	_check("talent ui opens", _main.talent_ui.is_open(), "")

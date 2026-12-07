@@ -1,0 +1,12 @@
+{
+  "id": "worldgen.environment.default",
+  "name": "环境负面效果默认值",
+  "description": "温度阈值/掉血速率/负面状态（MOD 可按同名 ID 覆盖）",
+  "cold_threshold_c": 0.0,
+  "heat_threshold_c": 40.0,
+  "cold_damage_per_sec": 0.6,
+  "heat_damage_per_sec": 0.6,
+  "cold_debuff": "buff.cold",
+  "heat_debuff": "buff.heatstroke",
+  "debuff_duration": 5.0
+}

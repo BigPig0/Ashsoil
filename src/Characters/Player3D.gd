@@ -59,6 +59,7 @@ var combat_system: CombatSystem = null		## 战斗系统（Main3D 注入，走 en
 var _nav_agent: NavigationAgent3D = null
 var terrain_ref: TerrainWorld = null
 var environment_temperature: float = 20.0	## 环境温度（Main3D 每帧注入，§2.5 效果）
+var _environment_cfg: Dictionary = {}		## 环境负面效果配置（worldgen.environment.default，懒加载缓存）
 var weather_speed_mult: float = 1.0			## 天气移速倍率（Main3D 每帧注入，§2.4）
 var weather_shake: float = 0.0				## 天气镜头震动强度（Main3D 每帧注入，§2.4）
 var _shake_time: float = 0.0
@@ -511,6 +512,8 @@ func apply_debuff(buff_id: String, duration: float = -1.0) -> bool:
 		"negative": true,
 		"stacks": stacks,
 		"effects": effects,
+		"tick_interval": float(data.get("tick_interval", 1.0)),
+		"tick_timer": 0.0,
 	}
 	return true
 
@@ -546,7 +549,7 @@ func _describe_debuff_effects(effects: Dictionary, tick: float) -> String:
 
 
 func _update_debuffs(delta: float) -> void:
-	## 负面状态计时递减，到期移除
+	## 负面状态：计时递减 + 按 tick_interval 结算生命流失，到期移除
 	if _debuffs.is_empty():
 		return
 	for buff_id in _debuffs.keys():
@@ -554,13 +557,42 @@ func _update_debuffs(delta: float) -> void:
 		inst["remaining"] = float(inst.get("remaining", 0.0)) - delta
 		if float(inst["remaining"]) <= 0.0:
 			_debuffs.erase(buff_id)
+			continue
+		var tick: float = maxf(float(inst.get("tick_interval", 1.0)), 0.05)
+		inst["tick_timer"] = float(inst.get("tick_timer", 0.0)) + delta
+		while float(inst["tick_timer"]) >= tick:
+			inst["tick_timer"] = float(inst["tick_timer"]) - tick
+			_apply_debuff_tick(inst)
+
+
+func _apply_debuff_tick(inst: Dictionary) -> void:
+	## 负向状态结算：hp_regen<0 转为生命流失（不受护甲/护盾影响；创造模式免疫）
+	if creative_mode or hp <= 0.0:
+		return
+	var effects_v = inst.get("effects", null)
+	if not (effects_v is Dictionary):
+		return
+	var hp_regen: float = float((effects_v as Dictionary).get("hp_regen", 0.0))
+	if hp_regen >= 0.0:
+		return
+	var loss: float = -hp_regen * maxi(int(inst.get("stacks", 1)), 1)
+	hp = maxf(0.0, hp - loss)
+	hp_changed.emit(hp, max_hp)
+	if hp <= 0.0:
+		died.emit()
 
 
 func get_move_speed_multiplier() -> float:
-	## 移动倍率：现有异能加速 ×1.5 + 皮甲套装疾跑 + 配饰移速（迅捷之靴）+ 天气修正（§2.4）
+	## 移动倍率：现有异能加速 ×1.5 + 皮甲套装疾跑 + 负面状态减速 + 配饰移速（迅捷之靴）+ 天气修正（§2.4）
 	var multiplier: float = 1.5 if _speed_buff_timer > 0.0 else 1.0
 	if _sprint_timer > 0.0:
 		multiplier *= 1.0 + float(_active_set_buff.get("move_bonus", 0.15))
+	var debuff_speed: float = 0.0
+	for inst in _debuffs.values():
+		var effects_v = (inst as Dictionary).get("effects", null)
+		if effects_v is Dictionary:
+			debuff_speed += float((effects_v as Dictionary).get("speed_mod", 0.0)) * maxi(int((inst as Dictionary).get("stacks", 1)), 1)
+	multiplier *= clampf(1.0 + debuff_speed, 0.1, 3.0)
 	return multiplier * (1.0 + get_accessory_bonus("move_speed")) * weather_speed_mult
 
 
@@ -720,17 +752,41 @@ func _physics_process(delta: float) -> void:
 
 
 func _apply_temperature_damage(delta: float) -> void:
-	## 环境温度（§2.5 移植）：保暖值抵消寒冷（1 点 = 1°C）；严寒(<0°C)/酷热(>40°C) 缓慢掉血
+	## 环境温度（§2.5 移植）：保暖值抵消寒冷（1 点 = 1°C）；阈值/掉血速率/负面状态读 worldgen.environment.default
 	## 暖茶增益期间寒冷掉血减半（内容体系 §8.1）
+	var cfg: Dictionary = _get_environment_cfg()
 	var effective_temp: float = environment_temperature + get_warmth_bonus()
 	var temp_mult: float = DifficultyManager.get_temperature_mult()
-	if effective_temp < 0.0:
-		var rate: float = 0.6 * temp_mult * (0.5 if _warm_tea_timer > 0.0 else 1.0)
+	var debuff_duration: float = float(cfg.get("debuff_duration", 5.0))
+	if effective_temp < float(cfg.get("cold_threshold_c", 0.0)):
+		var rate: float = float(cfg.get("cold_damage_per_sec", 0.6)) * temp_mult * (0.5 if _warm_tea_timer > 0.0 else 1.0)
 		hp = maxf(1.0, hp - delta * rate)
 		hp_changed.emit(hp, max_hp)
-	elif effective_temp > 40.0:
-		hp = maxf(1.0, hp - delta * 0.6 * temp_mult)
+		_refresh_environment_debuff(str(cfg.get("cold_debuff", "")), debuff_duration)
+	elif effective_temp > float(cfg.get("heat_threshold_c", 40.0)):
+		var heat_rate: float = float(cfg.get("heat_damage_per_sec", 0.6)) * temp_mult
+		hp = maxf(1.0, hp - delta * heat_rate)
 		hp_changed.emit(hp, max_hp)
+		_refresh_environment_debuff(str(cfg.get("heat_debuff", "")), debuff_duration)
+
+
+func _get_environment_cfg() -> Dictionary:
+	## 环境负面效果配置（数据驱动，MOD 可覆盖 worldgen.environment.default）；缺失时返回空字典走内置回退
+	if not _environment_cfg.is_empty():
+		return _environment_cfg
+	var data_v = DataRegistry.get_data("worldgen", "worldgen.environment.default")
+	if data_v is Dictionary and not (data_v as Dictionary).is_empty():
+		_environment_cfg = data_v
+	return _environment_cfg
+
+
+func _refresh_environment_debuff(buff_id: String, duration: float) -> void:
+	## 环境负面状态：暴露期间保持，离开环境后到时自然消失（剩余过半才刷新，避免每帧重建）
+	if buff_id.is_empty():
+		return
+	if has_debuff(buff_id) and float((_debuffs[buff_id] as Dictionary).get("remaining", 0.0)) > duration * 0.5:
+		return
+	apply_debuff(buff_id, duration)
 
 
 func take_damage(amount: float, source: Node = null) -> void:

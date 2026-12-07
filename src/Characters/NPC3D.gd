@@ -75,6 +75,7 @@ var _terrain_world: TerrainWorld = null
 var _abilities: Array = []				## ability 数据字典列表
 var _ability_timers: Dictionary = {}	## ability_id → 冷却剩余
 var _ranged_ability: Dictionary = {}	## 有 projectile 的主动异能（远程型）
+var _melee_ability: Dictionary = {}		## 带 buff_apply 的主动近战（如丧尸撕咬附加流血）
 var _trigger_ability: Dictionary = {}	## trigger 异能（死亡爆炸等）
 var _charge_ability: Dictionary = {}	## 冲刺异能
 var _charge_timer: float = 0.0
@@ -160,6 +161,8 @@ func _load_abilities(ability_ids: Array) -> void:
 					_ranged_ability = ability
 				elif String(ability.get("animation", "")) == "charge":
 					_charge_ability = ability
+				elif ability.has("buff_apply"):
+					_melee_ability = ability
 			"trigger":
 				_trigger_ability = ability
 
@@ -396,6 +399,7 @@ func _run_fsm(delta: float) -> void:
 						combat_system.deal_damage(self, player_ref, int(damage))
 					else:
 						player_ref.take_damage(damage, self)
+					_apply_melee_buff(player_ref)
 	velocity.x = flat.x
 	velocity.z = flat.y
 
@@ -422,7 +426,7 @@ func _steer_toward(dir: Vector3, delta: float) -> Vector2:
 
 
 func _fire_spit(dir: Vector3) -> void:
-	## 远程喷射（ability.projectile → projectiles 数据取速度；伤害走 deal_damage）
+	## 远程喷射（ability.projectile → projectiles 数据取速度；伤害走 deal_damage；命中可附加 buff）
 	var projectile_data: Dictionary = {}
 	var proj_result = DataRegistry.get_data("projectiles", str(_ranged_ability.get("projectile", "")))
 	if proj_result is Dictionary:
@@ -436,12 +440,26 @@ func _fire_spit(dir: Vector3) -> void:
 		float(projectile_data.get("lifetime", 2.0)),
 		Color(0.4, 0.75, 0.2)
 	)
+	# buff_apply/buff_chance（策划 §2.18.7）：命中后由弹射物施加负面状态
+	spit.buff_apply = str(_ranged_ability.get("buff_apply", ""))
+	spit.buff_chance = float(_ranged_ability.get("buff_chance", 1.0))
 	# 出生位置必须在 add_child 之前设置——Projectile3D._ready 依据该位置计算瞄准方向
 	spit.global_position = global_position + Vector3(0, 1.3, 0) + dir * 0.5
 	get_parent().add_child(spit)
 	spit.set_combat_system(combat_system)
 	if _visual != null:
 		_visual.play_attack()
+
+
+func _apply_melee_buff(target: Node3D) -> void:
+	## 近战命中附加负面状态（ability.buff_apply/buff_chance）；目标需实现 apply_debuff
+	if _melee_ability.is_empty() or target == null or not is_instance_valid(target):
+		return
+	var buff_id: String = str(_melee_ability.get("buff_apply", ""))
+	if buff_id.is_empty() or randf() > clampf(float(_melee_ability.get("buff_chance", 1.0)), 0.0, 1.0):
+		return
+	if target.has_method("apply_debuff"):
+		target.call("apply_debuff", buff_id)
 
 
 func take_damage(amount: float, source: Node = null) -> void:

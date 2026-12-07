@@ -1,0 +1,12 @@
+{
+  "id": "buff.cold",
+  "name": "失温",
+  "type": "negative",
+  "duration": 5,
+  "icon_color": "#6da8e8",
+  "description": "体温过低：移速 -10%（严寒环境持续掉血）",
+  "effects": {"hp_regen": 0, "speed_mod": -0.1, "damage_mod": 0, "defense_mod": 0},
+  "stackable": false,
+  "max_stacks": 1,
+  "tick_interval": 1.0
+}

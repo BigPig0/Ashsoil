@@ -11,6 +11,8 @@ var damage: float = 5.0
 var speed: float = 12.0
 var lifetime: float = 2.0
 var color: Color = Color(0.4, 0.75, 0.2)
+var buff_apply: String = ""		## 命中附加的负面状态 ID（ability.buff_apply，策划 §2.18.7）
+var buff_chance: float = 1.0	## 附加概率
 
 ## 点目标模式（玩家技能）：飞向目标点，到达后按 aoe 溅射（无节点目标）
 var point_mode: bool = false
@@ -149,7 +151,18 @@ func _hit() -> void:
 		combat_system_ref().deal_damage(_source, _target, int(damage))
 	elif _target.has_method("take_damage"):
 		_target.take_damage(damage, _source)
+	_try_apply_buff(_target)
 	queue_free()
+
+
+func _try_apply_buff(target: Node3D) -> void:
+	## 命中附加负面状态（能力数据 buff_apply/buff_chance；目标需实现 apply_debuff）
+	if buff_apply.is_empty() or target == null or not is_instance_valid(target):
+		return
+	if randf() > clampf(buff_chance, 0.0, 1.0):
+		return
+	if target.has_method("apply_debuff"):
+		target.call("apply_debuff", buff_apply)
 
 
 func set_combat_system(system: CombatSystem) -> void:

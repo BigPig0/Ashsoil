@@ -67,6 +67,27 @@ func _run_chase_checks() -> void:
 			break
 	_check("npc attacks player", _player.hp < hp_before, "%.0f→%.0f" % [hp_before, _player.hp])
 
+	# ②b 敌人攻击附加 buff（策划 §2.18.7）：撕咬数据 + 近战施加流血
+	var bite_data = DataRegistry.get_data("abilities", "ability.bite")
+	_check("bite ability has buff_apply", bite_data is Dictionary and str((bite_data as Dictionary).get("buff_apply", "")) == "buff.bleeding", "")
+	_check("melee ability auto-bound", not _npc._melee_ability.is_empty(), str(_npc._melee_ability.get("id", "")))
+	_npc._melee_ability = (_npc._melee_ability as Dictionary).duplicate(true)
+	_npc._melee_ability["buff_chance"] = 1.0
+	_npc._apply_melee_buff(_player)
+	_check("melee buff applied to player", _player.has_debuff("buff.bleeding"), "")
+	_player.clear_debuffs()
+	# ②c 远程弹射物命中附加 buff + 毒液数据存在
+	var spit_data = DataRegistry.get_data("abilities", "ability.poison_spit")
+	_check("poison spit has buff_apply", spit_data is Dictionary and str((spit_data as Dictionary).get("buff_apply", "")) == "buff.poison", "")
+	var proj: Projectile3D = Projectile3D.new()
+	proj.buff_apply = "buff.poison"
+	proj.buff_chance = 1.0
+	add_child(proj)
+	proj._try_apply_buff(_player)
+	_check("projectile buff applied to player", _player.has_debuff("buff.poison"), "")
+	proj.queue_free()
+	_player.clear_debuffs()
+
 	# ③ 玩家点击攻击：目标走向敌人并打死后清除
 	var player_pos: Vector3 = _player.global_position
 	_player.set_attack_target(_npc)
