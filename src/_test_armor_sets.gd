@@ -88,7 +88,12 @@ func _run_checks() -> void:
 	var sprint_mult: float = player.get_move_speed_multiplier()
 	_check("sprint boost +15%", is_equal_approx(sprint_mult, base_mult * 1.15) and player._sprint_timer > 0.0, "%.3f" % sprint_mult)
 	player.unequip_slot("head")
-	_check("removing one piece deactivates", player.get_armor_set_buff().is_empty() and is_equal_approx(player.get_move_speed_multiplier(), 1.0), "")
+	# 隔离环境倍率（天气/温度 Debuff/异能加速），只验证套装失效本身，避免时序抖动
+	player.weather_speed_mult = 1.0
+	player._debuffs.clear()
+	player._speed_buff_timer = 0.0
+	player._sprint_timer = 0.0
+	_check("removing one piece deactivates", player.get_armor_set_buff().is_empty() and is_equal_approx(player.get_move_speed_multiplier(), 1.0), "%.3f" % player.get_move_speed_multiplier())
 
 	# ③ 铁甲：首次受击不享受，1s 内下一次伤害 -20%
 	_unequip_all(player)

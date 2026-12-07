@@ -11,7 +11,7 @@ extends Node
 ##
 ## 音频资源约定（策划案 §9.2）：
 ##   - BGM: res://assets/audio/bgm/{name}.ogg
-##   - SFX: res://assets/audio/sfx/{name}.ogg
+##   - SFX: res://assets/audio/sfx/{name}.ogg（缺失时回退同名 .wav 占位音效）
 ##   - 资源不存在时静默失败，不报错（避免阻碍开发）
 ##
 ## 使用方式：
@@ -216,12 +216,13 @@ func set_combat_mode(active: bool) -> void:
 # 资源加载
 # ============================================================
 func _load_audio(relative_path: String) -> AudioStream:
-	## 加载音频资源（路径格式 res://assets/audio/{relative_path}.ogg）
-	## 资源不存在返回 null
-	var path: String = "res://assets/audio/%s.ogg" % relative_path
-	if not ResourceLoader.exists(path):
-		return null
-	return load(path) as AudioStream
+	## 加载音频资源：优先 .ogg（正式资源），回退 .wav（程序化占位音效）
+	## 资源不存在返回 null（静默失败）
+	for ext in [".ogg", ".wav"]:
+		var path: String = "res://assets/audio/%s%s" % [relative_path, ext]
+		if ResourceLoader.exists(path):
+			return load(path) as AudioStream
+	return null
 
 # ============================================================
 # 事件回调（自动切换 BGM）
@@ -276,9 +277,12 @@ func _load_settings() -> void:
 
 func _save_settings() -> void:
 	## 保存音量设置到 user://settings.json
-	var data: Dictionary = {"volumes": {}}
+	## 合并写入：保留 controls（键位）/ accessibility / video 等其它段，避免互相覆盖
+	var data: Dictionary = _read_json(_settings_path)
+	var volumes: Dictionary = {}
 	for channel in _volumes:
-		data["volumes"][str(channel)] = _volumes[channel]
+		volumes[str(channel)] = _volumes[channel]
+	data["volumes"] = volumes
 	var file: FileAccess = FileAccess.open(_settings_path, FileAccess.WRITE)
 	if file == null:
 		return

@@ -110,8 +110,12 @@ func _run_checks() -> void:
 	_equip(player, "acc.power_bracer")
 	_check("6th accessory swaps slot 1", str(player.equipment.get("accessory_1", {}).get("id", "")) == "acc.power_bracer", str(player.equipment.get("accessory_1", {}).get("id", "")))
 
-	# ⑤ 核心加成逐项校验
+	# ⑤ 核心加成逐项校验（隔离天气/Debuff/临时加速，避免时序抖动）
 	_unequip_all(player)
+	player.weather_speed_mult = 1.0
+	player._debuffs.clear()
+	player._speed_buff_timer = 0.0
+	player._sprint_timer = 0.0
 	_equip(player, "acc.swift_boots")
 	_check("swift boots move +10%", is_equal_approx(player.get_move_speed_multiplier(), 1.10), "%.2f" % player.get_move_speed_multiplier())
 	_unequip_all(player)

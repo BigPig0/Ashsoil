@@ -38,6 +38,11 @@ var _screenshake_check: CheckBox
 var _hold_to_act_check: CheckBox
 var _auto_pause_check: CheckBox
 
+## 控制自定义：{ action: Button }
+var _binding_buttons: Dictionary = {}
+var _capturing_action: String = ""
+var _capturing_button: Button = null
+
 # ============================================================
 # Lifecycle
 # ============================================================
@@ -269,21 +274,87 @@ func _build_control_tab() -> void:
 	_control_panel.name = "控制"
 	_tab_container.add_child(_control_panel)
 
-	var hint: Label = Label.new()
-	hint.text = "按键重映射功能将在后续版本提供\n当前默认键位：\nWASD 移动 / 左键攻击 / 右键交互\n1-0 快捷栏 / B 背包 / C 制作 / M 地图\nE 交互 / Q 丢弃 / X 删除 / Esc 暂停"
-	hint.position = Vector2(20, 20)
-	hint.size = Vector2(560, 200)
-	hint.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8))
+	# §10.4 按键重绑定：分组列表（滚动）+ 恢复默认
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.position = Vector2(20, 12)
+	scroll.size = Vector2(560, 286)
+	_control_panel.add_child(scroll)
+
+	var list: VBoxContainer = VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 4)
+	scroll.add_child(list)
+
+	_binding_buttons.clear()
+	for group in ControlsManager.ACTION_GROUPS:
+		var group_label: Label = UITheme3D.label(String(group.get("name", "")), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
+		list.add_child(group_label)
+		for action_v in group.get("actions", []):
+			var action: String = String(action_v)
+			var row: HBoxContainer = HBoxContainer.new()
+			row.add_theme_constant_override("separation", 12)
+
+			var name_label: Label = UITheme3D.label(String(ControlsManager.ACTION_LABELS.get(action, action)), UITheme3D.FONT_BODY)
+			name_label.custom_minimum_size = Vector2(170, 28)
+			row.add_child(name_label)
+
+			var binding_btn: Button = UITheme3D.ghost_button(ControlsManager.get_binding_text(action), Vector2(150, 30))
+			binding_btn.pressed.connect(_start_capture.bind(action, binding_btn))
+			row.add_child(binding_btn)
+			_binding_buttons[action] = binding_btn
+			list.add_child(row)
+
+	var reset_btn: Button = UITheme3D.ghost_button("恢复默认键位", Vector2(170, 32))
+	reset_btn.position = Vector2(20, 306)
+	reset_btn.pressed.connect(func() -> void:
+		ControlsManager.reset_all()
+		_refresh_binding_buttons())
+	_control_panel.add_child(reset_btn)
+
+	var hint: Label = UITheme3D.label("点击键位按钮后按下新键；Esc 取消", UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
+	hint.position = Vector2(210, 312)
 	_control_panel.add_child(hint)
+
+
+func _start_capture(action: String, button: Button) -> void:
+	## 进入按键捕获：按钮显示提示，下一次键盘/鼠标按键即绑定
+	if _capturing_action != "":
+		_refresh_binding_buttons()
+	_capturing_action = action
+	_capturing_button = button
+	button.text = "按下按键…"
+
+
+func _finish_capture(action: String, event: InputEvent) -> void:
+	_capturing_action = ""
+	_capturing_button = null
+	if ControlsManager.rebind(action, event):
+		AudioManager.play_ui("menu_open")
+	_refresh_binding_buttons()
+
+
+func _cancel_capture() -> void:
+	_capturing_action = ""
+	_capturing_button = null
+	_refresh_binding_buttons()
+
+
+func _refresh_binding_buttons() -> void:
+	for action in _binding_buttons:
+		var button: Button = _binding_buttons[action]
+		if is_instance_valid(button):
+			button.text = ControlsManager.get_binding_text(String(action))
 
 # ============================================================
 # Public API
 # ============================================================
 func show_panel() -> void:
 	visible = true
+	_refresh_binding_buttons()
 	AudioManager.play_ui("menu_open")
 
 func hide_panel() -> void:
+	_cancel_capture()
 	visible = false
 	AudioManager.play_ui("menu_close")
 
@@ -372,6 +443,22 @@ func _write_settings(settings: Dictionary) -> void:
 # ============================================================
 func _input(event: InputEvent) -> void:
 	if not visible:
+		return
+	# 按键捕获优先：Esc 取消，其它按键/鼠标键完成绑定
+	if _capturing_action != "":
+		if event is InputEventKey:
+			var key_event: InputEventKey = event as InputEventKey
+			if key_event.pressed and not key_event.echo:
+				if int(key_event.keycode) == KEY_ESCAPE or int(key_event.physical_keycode) == KEY_ESCAPE:
+					_cancel_capture()
+				else:
+					_finish_capture(_capturing_action, key_event)
+				get_viewport().set_input_as_handled()
+		elif event is InputEventMouseButton:
+			var mouse_event: InputEventMouseButton = event as InputEventMouseButton
+			if mouse_event.pressed:
+				_finish_capture(_capturing_action, mouse_event)
+				get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey:
 		var key_event: InputEventKey = event as InputEventKey
