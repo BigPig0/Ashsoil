@@ -100,7 +100,7 @@ func _run_checks() -> void:
 		meta_confirmed.append(meta))
 	world_creation._on_confirm()
 	_check("world form meta full", meta_confirmed.size() == 1 and (meta_confirmed[0] as Dictionary).get("world_name", "") == "3D新世界" and int((meta_confirmed[0] as Dictionary).get("seed", 0)) == String("myseed3d").hash() and int((meta_confirmed[0] as Dictionary).get("difficulty", 0)) == 2 and str((meta_confirmed[0] as Dictionary).get("temperature_mode", "")) == "cold" and str((meta_confirmed[0] as Dictionary).get("death_rule", "")) == "hotbar" and float((meta_confirmed[0] as Dictionary).get("cycle_duration_seconds", 0)) == 600.0, "")
-	_check("world size stored", meta_confirmed.size() == 1 and (meta_confirmed[0] as Dictionary).get("world_size", []) == [800, 800], str(meta_confirmed))
+	_check("world size stored", meta_confirmed.size() == 1 and (meta_confirmed[0] as Dictionary).get("world_size", []) == [2048, 2048], str(meta_confirmed))
 
 	print("RESULT: %s (%d fails)" % ["ALL PASS" if _fails == 0 else "HAS FAILS", _fails])
 	get_tree().quit(0 if _fails == 0 else 1)

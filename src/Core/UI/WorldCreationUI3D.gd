@@ -6,12 +6,13 @@ class_name WorldCreationUI3D
 signal confirmed(world_meta: Dictionary)
 signal cancelled
 
+## §2.1.1 世界大小：小 512×512 / 中 1024×1024 / 大 2048×2048（单位：米，1 tile = 1 m）
 const SIZE_OPTIONS: Array[Vector2] = [
-	Vector2(200, 200),  # 小
-	Vector2(400, 400),  # 中
-	Vector2(800, 800)   # 大
+	Vector2(512, 512),    # 小
+	Vector2(1024, 1024),  # 中
+	Vector2(2048, 2048)   # 大
 ]
-const SIZE_NAMES: Array[String] = ["小 (200×200)", "中 (400×400)", "大 (800×800)"]
+const SIZE_NAMES: Array[String] = ["小 (512×512)", "中 (1024×1024)", "大 (2048×2048)"]
 const DIFFICULTY_NAMES: Array[String] = ["简单", "普通（推荐）", "困难", "噩梦"]
 const DEATH_RULE_NAMES: Array[String] = ["全部掉落", "保留快捷栏", "全部保留"]
 const DEATH_RULE_VALUES: Array[String] = ["all", "hotbar", "none"]

@@ -1,7 +1,7 @@
 {
   "id": "terrain.stone",
   "name": "石头地面",
-  "enabled": false,
+  "enabled": true,
   "color": [120, 120, 120],
   "walk_speed": 1.0,
   "dig_hardness": "high",

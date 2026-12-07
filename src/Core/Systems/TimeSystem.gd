@@ -89,6 +89,9 @@ var cycle_duration_seconds: float = 900.0  # 游戏内一天对应的现实秒�
 var sunrise_hour: float = 6.0      # 游戏内日出时间（小时浮点）
 var sunset_hour: float = 18.0       # 游戏内日落时间（小时浮点）
 var transition_duration: float = 3600.0  # 过渡时长（游戏内秒）
+## §2.1.4 黄昏/黎明过渡：各占白天/夜晚时长的 15%，且不超过 3 分钟现实时间
+const TRANSITION_RATIO: float = 0.15
+const TRANSITION_MAX_REAL_SECONDS: float = 180.0
 var _last_day: int = 0
 var _last_period: String = ""
 var _last_weather_transition: float = -1.0
@@ -412,19 +415,66 @@ func get_day() -> int:
 func is_daytime() -> bool:
 	return GameManager.is_daytime()
 
+func get_transition_lengths() -> Dictionary:
+	## §2.1.4 黄昏/黎明的游戏内小时数：
+	##   黄昏 = 白天时长 × 15%，黎明 = 夜晚时长 × 15%，各不超过 3 分钟现实时间
+	## 注：以配置的日出/日落为准（与 get_game_hour / is_daytime 的实际昼夜窗口一致）
+	var day_hours: float = maxf(sunset_hour - sunrise_hour, 0.0)
+	var night_hours: float = maxf(24.0 - day_hours, 0.0)
+	var cap_hours: float = (TRANSITION_MAX_REAL_SECONDS / maxf(cycle_duration_seconds, 1.0)) * 24.0
+	return {
+		"dusk": minf(day_hours * TRANSITION_RATIO, cap_hours),
+		"dawn": minf(night_hours * TRANSITION_RATIO, cap_hours),
+	}
+
 func get_time_period() -> String:
-	## 时段：基于游戏内小时判定（morning/noon/evening/night）
+	## 时段（§2.1.4）：dawn（黎明）/ morning / noon / dusk（黄昏）/ night
+	## 黄昏占白天末尾 15%、黎明占夜晚末尾 15%（各不超过 3 分钟现实时间）
 	var hour: float = get_game_hour()
 	var sunrise: float = sunrise_hour
 	var sunset: float = sunset_hour
-	if hour < sunrise:
-		return "night"
-	elif hour < (sunrise + sunset) * 0.5:
-		return "morning"
-	elif hour < sunset:
+	if sunset <= sunrise:
+		# 异常配置（极昼等）：退化为简单昼夜二分
+		return "morning" if hour >= sunrise and hour < sunset else "night"
+	var day_hours: float = sunset - sunrise
+	var night_hours: float = 24.0 - day_hours
+	var lens: Dictionary = get_transition_lengths()
+	var dusk_len: float = minf(float(lens["dusk"]), day_hours * 0.5)
+	var dawn_len: float = minf(float(lens["dawn"]), night_hours * 0.5)
+	if hour >= sunrise and hour < sunset:
+		if dusk_len > 0.0 and hour >= sunset - dusk_len:
+			return "dusk"
+		if hour < sunrise + (day_hours - dusk_len) * 0.5:
+			return "morning"
 		return "noon"
-	else:
-		return "night"
+	# 夜晚区间 [sunset, sunrise)（跨午夜）：末尾 dawn_len 为黎明
+	var until_sunrise: float = (24.0 - hour) + sunrise if hour >= sunset else sunrise - hour
+	if dawn_len > 0.0 and until_sunrise <= dawn_len:
+		return "dawn"
+	return "night"
+
+func get_daylight_ratio() -> float:
+	## 光照强度比例（0 = 夜晚，1 = 白天）：仅在黎明/黄昏过渡窗口内平滑渐变
+	## 供 DayNightLighting 驱动太阳能量/环境光/天空明暗（策划 §2.1.4 / ⚡.5）
+	var hour: float = get_game_hour()
+	var sunrise: float = sunrise_hour
+	var sunset: float = sunset_hour
+	if sunset <= sunrise:
+		return 1.0 if hour >= sunrise and hour < sunset else 0.0
+	var day_hours: float = sunset - sunrise
+	var night_hours: float = 24.0 - day_hours
+	var lens: Dictionary = get_transition_lengths()
+	var dusk_len: float = minf(float(lens["dusk"]), day_hours * 0.5)
+	var dawn_len: float = minf(float(lens["dawn"]), night_hours * 0.5)
+	if hour >= sunrise and hour < sunset:
+		if dusk_len > 0.0 and hour >= sunset - dusk_len:
+			return smoothstep(0.0, 1.0, (sunset - hour) / dusk_len)
+		return 1.0
+	if dawn_len > 0.0:
+		var until_sunrise: float = (24.0 - hour) + sunrise if hour >= sunset else sunrise - hour
+		if until_sunrise <= dawn_len:
+			return smoothstep(0.0, 1.0, 1.0 - until_sunrise / dawn_len)
+	return 0.0
 
 func get_season_name() -> String:
 	var season: int = _season_archive[_season_index].get("season", Season.SPRING)

@@ -27,19 +27,21 @@ func _process(_delta: float) -> void:
 	if sun_light == null or environment == null or time_system == null:
 		return
 	var hour: float = time_system.get_game_hour()
-	# 白天强度 s：日出 0 → 正午 1 → 日落 0（连续平滑，含晨昏过渡）
+	var day_len: float = maxf(time_system.sunset_hour - time_system.sunrise_hour, 0.001)
+	# 太阳高度弧线（正午最高）仅用于方向/颜色；明暗强度由 §2.1.4 黎明/黄昏过渡窗口决定
 	var s: float = 0.0
 	if hour >= time_system.sunrise_hour and hour <= time_system.sunset_hour:
-		var p: float = (hour - time_system.sunrise_hour) / maxf(time_system.sunset_hour - time_system.sunrise_hour, 0.001)
+		var p: float = (hour - time_system.sunrise_hour) / day_len
 		s = sin(p * PI)
-	var day_strength: float = smoothstep(0.0, 0.3, s)
+	var day_strength: float = time_system.get_daylight_ratio()
 
-	# 太阳/月亮方向与能量
-	if s > 0.005:
-		var azimuth: float = lerp(55.0, 295.0, (hour - time_system.sunrise_hour) / maxf(time_system.sunset_hour - time_system.sunrise_hour, 0.001))
+	# 太阳/月亮方向与能量（黎明窗口提前切换为低角度太阳）
+	if s > 0.005 or day_strength > 0.01:
+		var p_arc: float = clampf((hour - time_system.sunrise_hour) / day_len, 0.0, 1.0)
+		var azimuth: float = lerp(55.0, 295.0, p_arc)
 		var elevation: float = lerpf(6.0, 68.0, s)
 		sun_light.rotation_degrees = Vector3(-elevation, azimuth, 0.0)
-		sun_light.light_energy = lerpf(0.25, DAY_SUN_ENERGY, day_strength)
+		sun_light.light_energy = lerpf(0.05, DAY_SUN_ENERGY, day_strength)
 		# 晨昏偏橙、正午偏白
 		var dusk_factor: float = 1.0 - smoothstep(0.1, 0.4, s)
 		sun_light.light_color = SUN_COLOR_NOON.lerp(SUN_COLOR_DUSK, dusk_factor)

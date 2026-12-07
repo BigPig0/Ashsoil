@@ -117,14 +117,14 @@ func create_new_world(config: Dictionary) -> Dictionary:
 		else:
 			seed_value = seed_str.hash()
 	# world_size 存为 [x, y] 数组，避免 JSON 序列化 Vector2 为字符串
-	var size_val: Variant = config.get("world_size", Vector2(400, 400))
+	var size_val: Variant = config.get("world_size", Vector2(1024, 1024))
 	var size_array: Array = []
 	if size_val is Vector2:
 		size_array = [int((size_val as Vector2).x), int((size_val as Vector2).y)]
 	elif size_val is Array:
 		size_array = (size_val as Array).duplicate()
 	else:
-		size_array = [400, 400]
+		size_array = [1024, 1024]
 	# 昼夜配置：循环总时长（现实秒）/ 日出时间（游戏内 HH:MM）/ 日落时间 / 过渡时长（游戏内秒）
 	# 旧字段 day_duration/night_duration 不再使用，但 is_daytime() 等历史 API 在旧存档读取时仍回退到默认值
 	var world_meta: Dictionary = {
