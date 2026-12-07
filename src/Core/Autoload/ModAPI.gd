@@ -72,8 +72,17 @@ func override_data(mod_id: String, target_full_id: String, data: Dictionary, fie
 	return DataRegistry.override_data(mod_id, target_full_id, data, fields)
 
 func get_data(id: String, category: String = "") -> Dictionary:
-	## 短引用查询
+	## 短引用查询（无调用方上下文时按 core 优先解析；MOD 内建议用 resolve_data）
 	return DataRegistry.get_data_by_id(id, category)
+
+func resolve_data(mod_id: String, id: String, category: String = "") -> Dictionary:
+	## §2.14.3.5 按 MOD 依赖链解析短引用：自身 → 直接依赖 → 传递依赖 → core
+	## 全限定引用（ns:id）仅当目标命名空间在依赖链内时可见
+	return DataRegistry.get_data_in_context(mod_id, id, category)
+
+func can_override(mod_id: String, target_full_id: String) -> bool:
+	## §2.14.3.2 判断 MOD 是否有权覆盖目标（依赖链可见性）
+	return DataRegistry.can_override(mod_id, target_full_id)
 
 func get_data_in(mod_id: String, id: String, category: String = "") -> Dictionary:
 	## 精确查询指定命名空间

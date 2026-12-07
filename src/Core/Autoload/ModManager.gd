@@ -97,6 +97,7 @@ func _initialize() -> void:
 	_scan_mods()
 	var result: int = _resolve_dependencies()
 	if result == OK:
+		_build_namespace_visibility()  # §2.14.2.1 依赖链 = 可见性
 		_load_core_data()
 		_load_mods()
 		is_loaded = true
@@ -230,6 +231,48 @@ func _resolve_dependencies() -> int:
 	return OK
 
 # ============================================================
+# Namespace Visibility (§2.14.2.1)
+# ============================================================
+func _build_namespace_visibility() -> void:
+	## 构建"依赖链 = 可见性"图并注入 DataRegistry
+	## 解析顺序（§2.14.3.5）：自身 → 直接依赖（manifest 声明顺序）→ 传递依赖（拓扑顺序）→ core
+	var graph: Dictionary = {}
+	for mod_id in _mods:
+		var order: Array = [mod_id]
+		var mod: ModInfo = _mods[mod_id]
+		# 1. 直接依赖（保持 manifest 声明顺序；core 恒为最低优先级，最后补）
+		for dep in mod.get_dependency_ids():
+			if dep == "" or dep == mod_id or dep == "core" or order.has(dep):
+				continue
+			order.append(dep)
+		# 2. 传递依赖（按加载顺序补全）
+		for dep_id in _load_order:
+			if dep_id == mod_id or order.has(dep_id):
+				continue
+			if _depends_on(mod_id, dep_id):
+				order.append(dep_id)
+		# 3. 本体兜底
+		if not order.has("core"):
+			order.append("core")
+		graph[mod_id] = order
+	graph["core"] = ["core"]
+	DataRegistry.set_namespace_visibility(graph)
+
+func _depends_on(mod_id: String, target: String, visited: Dictionary = {}) -> bool:
+	## 判断 mod_id 是否（直接或传递）依赖 target
+	if visited.has(mod_id):
+		return false
+	visited[mod_id] = true
+	if not _mods.has(mod_id):
+		return false
+	for dep in _mods[mod_id].get_dependency_ids():
+		if dep == target:
+			return true
+		if _depends_on(dep, target, visited):
+			return true
+	return false
+
+# ============================================================
 # MOD Loading
 # ============================================================
 func _load_core_data() -> void:
@@ -304,17 +347,25 @@ func _register_mod_data_dir(mod_id: String, category: String, dir_path: String) 
 	dir.list_dir_end()
 
 func _try_apply_override(mod_id: String, item: Dictionary) -> bool:
-	## MOD 覆盖声明（§2.15 数据向前覆盖）：
-	## {"override": "core:event.beast_tide", "fields": ["enabled"], "enabled": false}
-	## fields 为空 = 整体替换；无 override 字段返回 false（按普通注册处理）
+	## MOD 覆盖声明（§2.14.3.2 / §2.14.3.3）：
+	##   { "id": "...", "override": "core:...", "override_fields": ["durability"], "data": {...} }
+	## 兼容旧写法：覆盖字段直接写在条目顶层，字段列表键名为 "fields"
+	## 字段列表为空 = 整体替换；无 override 字段返回 false（按普通注册处理）
 	if not item.has("override"):
 		return false
 	var target: String = str(item.get("override", ""))
-	var payload: Dictionary = item.duplicate(true)
-	payload.erase("override")
-	var fields_v = payload.get("fields", [])
+	# 有效载荷：优先取 data 子对象（策划案格式），否则条目自身（旧写法）
+	var payload: Dictionary = {}
+	var nested = item.get("data", null)
+	if nested is Dictionary:
+		payload = (nested as Dictionary).duplicate(true)
+	else:
+		payload = item.duplicate(true)
+		payload.erase("override")
+		payload.erase("fields")
+		payload.erase("override_fields")
+	var fields_v = item.get("override_fields", item.get("fields", []))
 	var fields: Array = fields_v if fields_v is Array else []
-	payload.erase("fields")
 	return DataRegistry.override_data(mod_id, target, payload, fields)
 
 func _register_mod_data_file(mod_id: String, category: String, json_path: String) -> void:

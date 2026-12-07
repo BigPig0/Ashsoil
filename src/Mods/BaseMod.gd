@@ -83,6 +83,13 @@ func _internal_unload() -> void:
 	_on_unload()
 
 # ============================================================
+# Data Helpers (§2.14.3.5 依赖链解析)
+# ============================================================
+func get_data(id: String, category: String = "") -> Dictionary:
+	## 按本 MOD 依赖链解析短引用：自身 → 直接依赖 → 传递依赖 → core
+	return DataRegistry.get_data_in_context(mod_id, id, category)
+
+# ============================================================
 # Utility
 # ============================================================
 func log(msg: String) -> void:

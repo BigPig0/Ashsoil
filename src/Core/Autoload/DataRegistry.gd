@@ -38,6 +38,10 @@ var _is_ready: bool = false
 # variant 的 interactions 完全覆盖父对象（无继承）
 var _object_index: Dictionary = {}
 
+# §2.14.2.1 命名空间可见性图（ModManager 依赖拓扑排序后注入）
+# { ns: [按解析顺序排列的可见命名空间...] }，顺序 = 自身 → 直接依赖（声明序）→ 传递依赖（拓扑序）→ core
+var _ns_visibility: Dictionary = {}
+
 const DEFAULT_NS := "core"
 
 # ============================================================
@@ -50,6 +54,7 @@ class Entry:
 	var data: Dictionary     # 当前生效数据
 	var original: Dictionary # 原始数据（首次注册）
 	var override_chain: Array  # 覆盖链 [{ ns, data, fields }]
+	var category: String = ""  # 所属类别（注册表元数据，整体覆盖后保留）
 
 	func _init(p_ns: String, p_id: String, p_data: Dictionary) -> void:
 		ns = p_ns
@@ -66,11 +71,50 @@ class Entry:
 		if fields.is_empty():
 			# 整体替换
 			data = override_data.duplicate(true)
+			# id/category 是注册表元数据，覆盖载荷遗漏时回填，避免条目失联
+			if not data.has("id"):
+				data["id"] = id
+			if not data.has("category") and category != "":
+				data["category"] = category
 		else:
 			# 只替换指定字段
 			for field in fields:
 				if override_data.has(field):
 					data[field] = override_data[field]
+
+# ============================================================
+# Public API - Namespace Visibility (§2.14.2.1 依赖 = 可见性)
+# ============================================================
+func set_namespace_visibility(graph: Dictionary) -> void:
+	## 由 ModManager 在依赖拓扑排序后注入可见性图
+	## graph = { ns: [自身, 直接依赖..., 传递依赖..., "core"] }
+	_ns_visibility = graph.duplicate(true)
+
+func get_namespace_visibility_graph() -> Dictionary:
+	## 返回可见性图副本（调试/测试用）
+	return _ns_visibility.duplicate(true)
+
+func get_namespace_visibility(ns: String) -> Array:
+	## 获取某命名空间的短引用解析顺序；未登记返回空数组
+	var chain = _ns_visibility.get(ns, [])
+	return chain.duplicate() if chain is Array else []
+
+func is_namespace_visible(caller_ns: String, target_ns: String) -> bool:
+	## 判断 target_ns 的数据对 caller_ns 是否可见
+	## core 对所有命名空间可见；自身始终可见；未登记可见性图的命名空间不限制（本体/测试）
+	if target_ns == DEFAULT_NS or caller_ns == target_ns:
+		return true
+	if caller_ns == DEFAULT_NS or not _ns_visibility.has(caller_ns):
+		return true
+	var chain: Array = _ns_visibility[caller_ns]
+	return chain.has(target_ns)
+
+func can_override(ns: String, target_full_id: String) -> bool:
+	## §2.14.3.2：只能覆盖依赖链内可见命名空间的数据
+	var parts: PackedStringArray = target_full_id.split(":", true, 1)
+	if parts.size() != 2:
+		return false
+	return is_namespace_visible(ns, parts[0])
 
 # ============================================================
 # Public API - Registration (V3.0 命名空间感知)
@@ -98,6 +142,7 @@ func register_data(ns: String, id: String, data: Dictionary, category: String = 
 		return false
 
 	var entry: Entry = Entry.new(ns, logical_id, data)
+	entry.category = cat
 	# 自动补 category 字段（如未指定）
 	if not entry.data.has("category"):
 		entry.data["category"] = cat
@@ -116,6 +161,10 @@ func override_data(ns: String, target_full_id: String, data: Dictionary, fields:
 
 	var target_ns: String = parts[0]
 	var target_id: String = parts[1]
+	# §2.14.3.2 依赖 = 可见性：不可见命名空间的数据禁止覆盖
+	if not is_namespace_visible(ns, target_ns):
+		push_error("DataRegistry: %s 无权覆盖不可见命名空间 %s 的数据 %s" % [ns, target_ns, target_full_id])
+		return false
 	# 通过数据中的 category 字段或遍历查找目标
 	var cat: String = String(data.get("category", ""))
 	var entry: Entry = null
@@ -169,6 +218,32 @@ func get_data_by_ns(ns: String, id: String, category: String = "") -> Dictionary
 	for cat in categories:
 		if _registry.has(cat) and _registry[cat].has(full_id):
 			return _registry[cat][full_id].data
+	return {}
+
+func get_data_in_context(caller_ns: String, id: String, category: String = "") -> Dictionary:
+	## §2.14.3.5 短引用解析（按引用方依赖链）：
+	##   自身命名空间 → 直接依赖（声明顺序）→ 传递依赖（拓扑顺序）→ core
+	## id 为全限定格式（ns:id）时按精确查询处理，但目标命名空间必须对 caller_ns 可见
+	if id.contains(":"):
+		var parts: PackedStringArray = id.split(":", true, 1)
+		if parts.size() == 2:
+			if not is_namespace_visible(caller_ns, parts[0]):
+				return {}
+			return get_data_by_ns(parts[0], parts[1], category)
+	var order: Array = get_namespace_visibility(caller_ns)
+	if order.is_empty():
+		# 未注入可见性图：回退旧行为（core 优先 + 字母序）
+		return get_data_by_id(id, category)
+	if not order.has(caller_ns):
+		order.push_front(caller_ns)
+	if not order.has(DEFAULT_NS):
+		order.append(DEFAULT_NS)
+	var categories: Array = [category] if category != "" else _registry.keys()
+	for ns in order:
+		var full_id: String = "%s:%s" % [ns, id]
+		for cat in categories:
+			if _registry.has(cat) and _registry[cat].has(full_id):
+				return _registry[cat][full_id].data
 	return {}
 
 func get_original(full_id: String, category: String = "") -> Dictionary:
@@ -234,6 +309,7 @@ func register(category: String, data: Dictionary) -> void:
 		_registry[category][full_id].apply_override(DEFAULT_NS, data, [])
 	else:
 		var entry: Entry = Entry.new(DEFAULT_NS, logical_id, data)
+		entry.category = category
 		if not entry.data.has("category"):
 			entry.data["category"] = category
 		_registry[category][full_id] = entry
