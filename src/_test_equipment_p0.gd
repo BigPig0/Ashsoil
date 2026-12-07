@@ -144,8 +144,8 @@ func _run_checks() -> void:
 	_check("P0 recipe references resolvable", unresolved.is_empty(), str(unresolved))
 
 	# ④ 矿物 mine_tier 数据
-	var ore_tiers: Dictionary = {"ore.coal": 1, "ore.iron": 1, "ore.adamantine": 2, "ore.abyss": 3}
-	var ore_objects: Dictionary = {"ore.coal": "object.ore_coal", "ore.iron": "object.ore_iron", "ore.adamantine": "object.ore_adamant", "ore.abyss": "object.ore_abyss"}
+	var ore_tiers: Dictionary = {"ore.coal": 1, "ore.iron": 1, "ore.adamantine": 2}
+	var ore_objects: Dictionary = {"ore.coal": "object.ore_coal", "ore.iron": "object.ore_iron", "ore.adamantine": "object.ore_adamant"}
 	var ore_bad: Array = []
 	for ore_id in ore_tiers.keys():
 		var ore_data = DataRegistry.get_data("ores", str(ore_id))

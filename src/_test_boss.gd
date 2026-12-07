@@ -136,6 +136,9 @@ func _run_checks() -> void:
 			_check("boss enters phase 2", boss._boss_phase == 2, str(boss._boss_phase))
 			_check("boss phase 2 damage up", boss.damage > damage_before, "%.0f→%.0f" % [damage_before, boss.damage])
 			_check("boss stage event emitted", _stage_events >= 1, str(_stage_events))
+			# §12.5 阶段切换反馈：红色闪光 + 镜头震动
+			_check("boss stage flash active", _main._boss_flash_timer > 0.0, "%.2f" % _main._boss_flash_timer)
+			_check("boss stage shake active", _player._impact_shake > 0.0, "%.2f" % _player._impact_shake)
 			# 锁场：玩家跑出 15m → Boss 回血
 			boss.hp = boss.max_hp * 0.5
 			var hp_before: float = boss.hp

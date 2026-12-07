@@ -13,6 +13,7 @@ const WORLD_SEED: int = 20261205
 const BRUSH_RADIUS_DEFAULT: float = 6.0
 const BRUSH_STRENGTH_DEFAULT: float = 0.6
 const MOVE_MARKER_LIFE: float = 0.6
+const BOSS_FLASH_DURATION: float = 0.4		## Boss 阶段切换红色闪光时长（§12.5）
 
 var terrain_world: TerrainWorld = null
 var player: Player3D = null
@@ -54,6 +55,7 @@ var _pitch_slider: HSlider = null
 var _camera_cfg: Dictionary = {}
 var _status_bars: Dictionary = {}
 var _tint_rect: ColorRect = null
+var _boss_flash_timer: float = 0.0		## Boss 阶段红色闪光剩余时间（覆盖温度染色）
 var large_map: LargeMapUI3D = null
 ## 相机配置（user://config/game_config.json，调试面板保存后固化）
 const CONFIG_PATH: String = "user://config/game_config.json"
@@ -156,8 +158,16 @@ func _on_event_ended(data) -> void:
 
 
 func _on_boss_stage_changed(data) -> void:
-	if data is Dictionary:
-		_show_toast("%s 进入第 %d 阶段！" % [str((data as Dictionary).get("npc_id", "Boss")), int((data as Dictionary).get("phase", 2))])
+	if not (data is Dictionary):
+		return
+	var npc_id: String = str((data as Dictionary).get("npc_id", "Boss"))
+	var phase: int = int((data as Dictionary).get("phase", 2))
+	_show_toast("%s 进入第 %d 阶段！" % [npc_id, phase])
+	# §12.5 阶段切换反馈：镜头震动 + 红色闪光 + 音效
+	if player != null:
+		player.add_camera_shake(0.6)
+	_boss_flash_timer = BOSS_FLASH_DURATION
+	AudioManager.play_sfx("boss_phase")
 
 
 func _on_boss_defeated(data) -> void:
@@ -2395,6 +2405,11 @@ func _process(delta: float) -> void:
 				_tint_rect.color = Color(1.0, 0.45, 0.1, 0.12)
 			else:
 				_tint_rect.color = Color(0, 0, 0, 0)
+	# Boss 阶段切换红色闪光（§12.5）：覆盖温度染色，随时间衰减
+	if _boss_flash_timer > 0.0:
+		_boss_flash_timer = maxf(0.0, _boss_flash_timer - delta)
+		if _tint_rect != null:
+			_tint_rect.color = Color(0.85, 0.1, 0.1, 0.30 * (_boss_flash_timer / BOSS_FLASH_DURATION))
 	# 作物生长标签刷新（可视化进度）
 	for prop in get_tree().get_nodes_in_group("world_props"):
 		if prop is WorldProp and (prop as WorldProp).kind == WorldProp.Kind.CROP and (prop as WorldProp).is_planted:

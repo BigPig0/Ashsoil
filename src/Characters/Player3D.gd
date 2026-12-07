@@ -62,6 +62,8 @@ var environment_temperature: float = 20.0	## 环境温度（Main3D 每帧注入�
 var weather_speed_mult: float = 1.0			## 天气移速倍率（Main3D 每帧注入，§2.4）
 var weather_shake: float = 0.0				## 天气镜头震动强度（Main3D 每帧注入，§2.4）
 var _shake_time: float = 0.0
+var _impact_shake: float = 0.0				## 一次性冲击震动强度（Boss 阶段等，随时间衰减）
+const IMPACT_SHAKE_DECAY: float = 1.8		## 冲击震动衰减速度（强度/秒）
 
 ## 钓鱼（内容体系 §4.3）：选中钓竿点击水面 → 等待咬钩 → 0.8s 窗口内点击起竿
 const FISHING_IDLE: int = 0
@@ -487,16 +489,28 @@ func _process(delta: float) -> void:
 	_update_camera_rig()
 
 
+func add_camera_shake(strength: float) -> void:
+	## 一次性冲击震动（Boss 阶段切换等），与天气震动取最大值，随时间衰减
+	_impact_shake = maxf(_impact_shake, strength)
+
+
 func _apply_weather_shake(delta: float) -> void:
-	## 暴风雨镜头震动（§2.4.1）；无障碍"屏幕震动"关闭时不动
+	## 镜头震动：暴风雨持续震动（§2.4.1）+ 一次性冲击震动；无障碍"屏幕震动"关闭时不动
+	if _impact_shake > 0.0:
+		_impact_shake = maxf(0.0, _impact_shake - IMPACT_SHAKE_DECAY * delta)
 	if _camera == null:
 		return
-	if weather_shake <= 0.0 or not AccessibilityManager.is_screenshake_enabled():
+	if not AccessibilityManager.is_screenshake_enabled():
+		_camera.h_offset = 0.0
+		_camera.v_offset = 0.0
+		return
+	var strength: float = maxf(weather_shake, _impact_shake)
+	if strength <= 0.0:
 		_camera.h_offset = 0.0
 		_camera.v_offset = 0.0
 		return
 	_shake_time += delta
-	var amp: float = weather_shake * 0.06
+	var amp: float = strength * 0.06
 	_camera.h_offset = sin(_shake_time * 37.0) * amp
 	_camera.v_offset = cos(_shake_time * 43.0) * amp
 

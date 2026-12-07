@@ -15,8 +15,7 @@
   "ores": [
     {"id": "object.ore_coal", "count": 10, "min_dist": 12.0, "min_height": -100.0},
     {"id": "object.ore_iron", "count": 8, "min_dist": 14.0, "min_height": -100.0},
-    {"id": "object.ore_adamant", "count": 5, "min_dist": 28.0, "min_height": 2.0},
-    {"id": "object.ore_abyss", "count": 3, "min_dist": 42.0, "min_height": 5.0}
+    {"id": "object.ore_adamant", "count": 5, "min_dist": 28.0, "min_height": 2.0}
   ],
   "plants": [
     {"id": "object.fiber_bush", "count": 18, "min_dist": 8.0, "max_dist": 48.0, "min_height": -100.0},
@@ -27,8 +26,7 @@
   ],
   "chests": [
     {"id": "object.chest_wood", "count": 6, "min_dist": 15.0, "max_dist": 60.0, "min_height": -100.0},
-    {"id": "object.chest_cave", "count": 4, "min_dist": 30.0, "max_dist": 75.0, "min_height": -100.0},
-    {"id": "object.chest_abyss", "count": 3, "min_dist": 45.0, "max_dist": 90.0, "min_height": 5.0}
+    {"id": "object.chest_cave", "count": 4, "min_dist": 30.0, "max_dist": 75.0, "min_height": -100.0}
   ],
   "ore_max_dist": 72.0,
   "ore_attempts_per_target": 80,

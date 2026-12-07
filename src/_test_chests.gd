@@ -27,8 +27,8 @@ func _on_mods_loaded(_data = null) -> void:
 
 
 func _run_checks() -> void:
-	# ① 三种宝箱数据与掉落引用
-	var chest_ids: Array = ["object.chest_wood", "object.chest_cave", "object.chest_abyss"]
+	# ① 两种宝箱数据与掉落引用
+	var chest_ids: Array = ["object.chest_wood", "object.chest_cave"]
 	var chest_bad: Array = []
 	var drop_bad: Array = []
 	for cid in chest_ids:
@@ -41,11 +41,11 @@ func _run_checks() -> void:
 				var did: String = str((drop as Dictionary).get("id", ""))
 				if DataRegistry.get_item(did) == null and DataRegistry.get_data("tools", did) == null:
 					drop_bad.append(did)
-	_check("3 chest objects exist", chest_bad.is_empty(), str(chest_bad))
+	_check("2 chest objects exist", chest_bad.is_empty(), str(chest_bad))
 	_check("chest drops resolve to items", drop_bad.is_empty(), str(drop_bad))
 	var wg = DataRegistry.get_data("worldgen", "worldgen.scatter.default")
 	var chest_specs: Array = (wg as Dictionary).get("chests", []) if wg is Dictionary else []
-	_check("worldgen chest config", chest_specs.size() == 3, str(chest_specs.size()))
+	_check("worldgen chest config", chest_specs.size() == 2, str(chest_specs.size()))
 
 	# ② 场景生成宝箱
 	_main = Main3D.new()
