@@ -14,6 +14,7 @@ const BRUSH_RADIUS_DEFAULT: float = 6.0
 const BRUSH_STRENGTH_DEFAULT: float = 0.6
 const MOVE_MARKER_LIFE: float = 0.6
 const BOSS_FLASH_DURATION: float = 0.4		## Boss 阶段切换红色闪光时长（§12.5）
+const DEATH_DROP_LIFETIME_FALLBACK: float = 600.0	## 死亡掉落包存在时长兜底（秒，§2.12）
 
 var terrain_world: TerrainWorld = null
 var player: Player3D = null
@@ -784,9 +785,11 @@ func _on_player_died() -> void:
 		_:
 			dropped = player.inv.drop_all()
 	var index: int = 0
+	var drop_lifetime: float = _get_death_drop_lifetime()
 	for item in dropped:
 		var pickup: ItemPickup = ItemPickup.new()
 		pickup.setup(item)
+		pickup.lifetime = drop_lifetime
 		add_child(pickup)
 		var offset: Vector3 = Vector3(randf_range(-1.2, 1.2), 0, randf_range(-1.2, 1.2))
 		var ppos: Vector3 = death_pos + offset
@@ -802,6 +805,15 @@ func _on_player_died() -> void:
 	else:
 		_show_toast("你被击倒了！%d 组物品掉落在死亡地点，回去拾取" % dropped.size())
 	AudioManager.play_sfx("player_death")
+
+
+func _get_death_drop_lifetime() -> float:
+	## 死亡掉落包存在时长（§2.12）：worldgen.rules.default.death_drop_lifetime_seconds，缺失回退
+	var rules_v = DataRegistry.get_data("worldgen", "worldgen.rules.default")
+	if rules_v is Dictionary:
+		return maxf(0.0, float((rules_v as Dictionary).get(
+			"death_drop_lifetime_seconds", DEATH_DROP_LIFETIME_FALLBACK)))
+	return DEATH_DROP_LIFETIME_FALLBACK
 
 
 # ---------- 采集物散布（Phase 5） ----------
@@ -2012,7 +2024,12 @@ func _collect_entities_snapshot() -> Dictionary:
 	for node in get_tree().get_nodes_in_group("item_pickups"):
 		if node is ItemPickup:
 			var pos: Vector3 = (node as Node3D).global_position
-			pickups.append({"item": (node as ItemPickup).item_data.duplicate(true), "pos": [pos.x, pos.y, pos.z]})
+			pickups.append({
+				"item": (node as ItemPickup).item_data.duplicate(true),
+				"pos": [pos.x, pos.y, pos.z],
+				"lifetime": (node as ItemPickup).lifetime,
+				"age": (node as ItemPickup)._age,
+			})
 	return {"props": props, "buildings": buildings, "pickups": pickups}
 
 
@@ -2110,6 +2127,8 @@ func _restore_entities(snapshot: Dictionary) -> bool:
 			continue
 		var pickup: ItemPickup = ItemPickup.new()
 		pickup.setup(item)
+		pickup.lifetime = float(entry.get("lifetime", -1.0))
+		pickup._age = float(entry.get("age", 0.0))
 		add_child(pickup)
 		pickup.global_position = world_pos
 		restored += 1

@@ -39,6 +39,14 @@ func _save_current_char_state() -> void:
 		_main._save_current_character_world_state()
 
 
+func _count_lifetime_pickups(target_lifetime: float) -> int:
+	var n: int = 0
+	for node in get_tree().get_nodes_in_group("item_pickups"):
+		if node is ItemPickup and is_equal_approx((node as ItemPickup).lifetime, target_lifetime):
+			n += 1
+	return n
+
+
 func _on_mods_loaded(_data = null) -> void:
 	# 创建世界（供持久层绑定 world_id）
 	var meta: Dictionary = GameManager.create_new_world({"world_name": "持久测试", "seed_str": "persist", "difficulty": 1, "death_rule": "all", "world_size": Vector2(400, 400)})
@@ -107,6 +115,34 @@ func _on_mods_loaded(_data = null) -> void:
 	main_b.terrain_world.world_bounds = Vector2i(400, 400)
 	var outside: TerrainChunk = main_b.terrain_world.create_chunk(Vector2i(50, 50))
 	_check("world bounds block chunks", outside == null, "")
+
+	# ⑥ 死亡掉落包过期（§2.12）：数据驱动时长 + 快照保留剩余时间 + 到期消失
+	var rules_v = DataRegistry.get_data("worldgen", "worldgen.rules.default")
+	_check("death drop lifetime config exists", rules_v is Dictionary
+		and float((rules_v as Dictionary).get("death_drop_lifetime_seconds", 0.0)) > 0.0, str(rules_v))
+	var lifetime_cfg: float = main_b._get_death_drop_lifetime()
+	_check("death drop lifetime read from data", is_equal_approx(lifetime_cfg, 600.0), "%.0f" % lifetime_cfg)
+	player_b.add_item("item.wood", 3)
+	var death_pickups_before: int = _count_lifetime_pickups(lifetime_cfg)
+	main_b._on_player_died()
+	await get_tree().process_frame
+	_check("death drop pickups carry lifetime", _count_lifetime_pickups(lifetime_cfg) > death_pickups_before,
+		"%d→%d" % [death_pickups_before, _count_lifetime_pickups(lifetime_cfg)])
+	var temp_drop: ItemPickup = ItemPickup.new()
+	temp_drop.setup({"id": "item.wood", "name": "木材", "quantity": 1})
+	temp_drop.lifetime = 100.0
+	temp_drop._age = 30.0
+	main_b.add_child(temp_drop)
+	temp_drop.global_position = Vector3(30, main_b.terrain_world.get_height(30, 30) + 0.1, 30)
+	var remaining: float = -1.0
+	for entry in main_b._collect_entities_snapshot().get("pickups", []):
+		if entry is Dictionary and is_equal_approx(float(entry.get("lifetime", -1.0)), 100.0):
+			remaining = 100.0 - float(entry.get("age", 0.0))
+	_check("pickup remaining lifetime persisted", is_equal_approx(remaining, 70.0), "%.0f" % remaining)
+	temp_drop.lifetime = 0.05
+	temp_drop._age = 0.0
+	await get_tree().create_timer(0.2).timeout
+	_check("pickup expires after lifetime", not is_instance_valid(temp_drop) or temp_drop.is_queued_for_deletion(), "")
 
 	print("RESULT: %s (%d fails)" % ["ALL PASS" if _fails == 0 else "HAS FAILS", _fails])
 	get_tree().quit(0 if _fails == 0 else 1)

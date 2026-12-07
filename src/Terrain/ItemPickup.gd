@@ -3,6 +3,9 @@ class_name ItemPickup
 ## 地面掉落物（Phase 5 后期，策划 §2.12 死亡掉落）：低模方块 + 名字标签，点击拾取入包
 
 var item_data: Dictionary = {}
+## 存在时长（秒）；<= 0 表示永久存在（§2.12 死亡掉落包按世界规则设置）
+var lifetime: float = -1.0
+var _age: float = 0.0
 
 var _label: Label3D = null
 var _mesh: MeshInstance3D = null
@@ -40,6 +43,12 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	# 到期消失（死亡掉落包）；永久掉落物 lifetime <= 0
+	if lifetime > 0.0:
+		_age += delta
+		if _age >= lifetime:
+			queue_free()
+			return
 	# 上下浮动 + 自旋（拾取目标显眼）
 	if _mesh != null:
 		_mesh.rotation.y += delta * 1.5
