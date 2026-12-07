@@ -76,6 +76,7 @@ var _fishing_tool: Dictionary = {}
 
 ## 暖茶保暖增益（内容体系 §8.1：保温 5min，寒冷消耗 -50%）
 var _warm_tea_timer: float = 0.0
+var _warm_tea_duration: float = 0.0		## 本次暖茶总时长（HUD 图标进度展示用）
 var _warm_tea_bonus: float = 0.0
 
 ## 完整背包（Phase 5 后期：从 2D Character.gd 物品语义移植的纯数据层，100 格 + 快捷栏）
@@ -97,6 +98,8 @@ var _last_direction_taps: Dictionary = {}		## 方向键 → 上次按下时刻�
 var _set_vision_light: OmniLight3D = null		## 深渊视界微光
 
 var _skill_cooldowns: Dictionary = {}		## skill_id → 剩余冷却
+const SHIELD_DURATION: float = 8.0			## 异能护盾持续时间（秒）
+const SPEED_BUFF_DURATION: float = 6.0		## 异能加速持续时间（秒）
 var _shield_timer: float = 0.0
 var _speed_buff_timer: float = 0.0
 
@@ -400,6 +403,74 @@ func has_armor_set_effect(effect_name: String) -> bool:
 
 func get_armor_set_buff() -> Dictionary:
 	return _active_set_buff
+
+
+func get_active_buffs() -> Array:
+	## HUD Buff/Debuff 图标列表（策划 §8.1 左上）：汇总当前生效的增益
+	## 返回 [{id, name, short, desc, remaining, duration, color}]；remaining/duration < 0 表示常驻
+	var result: Array = []
+	if not _active_set_buff.is_empty():
+		var set_name: String = str(_active_set_buff.get("name", "套装"))
+		result.append({
+			"id": str(_active_set_buff.get("id", "buff.armor_set")),
+			"name": set_name,
+			"short": set_name.substr(0, 1),
+			"desc": str(_active_set_buff.get("description", "")),
+			"remaining": -1.0,
+			"duration": -1.0,
+			"color": Color.from_string(str(_active_set_buff.get("icon_color", "#c8a15a")), Color(0.78, 0.63, 0.35)),
+		})
+	if _warm_tea_timer > 0.0:
+		result.append({
+			"id": "buff.warm_tea",
+			"name": "暖茶保暖",
+			"short": "暖",
+			"desc": "保暖 +%d，寒冷掉血减半" % int(_warm_tea_bonus),
+			"remaining": _warm_tea_timer,
+			"duration": _warm_tea_duration,
+			"color": Color(0.95, 0.62, 0.25),
+		})
+	if _sprint_timer > 0.0 and has_armor_set_effect("sprint_boost"):
+		result.append({
+			"id": "buff.sprint",
+			"name": "猎手疾跑",
+			"short": "疾",
+			"desc": "移速 +%d%%" % int(roundf(float(_active_set_buff.get("move_bonus", 0.15)) * 100.0)),
+			"remaining": _sprint_timer,
+			"duration": float(_active_set_buff.get("duration", 2.0)),
+			"color": Color(0.55, 0.85, 0.35),
+		})
+	if _guard_timer > 0.0 and has_armor_set_effect("guard"):
+		result.append({
+			"id": "buff.guard",
+			"name": "铁壁",
+			"short": "铁",
+			"desc": "下次受击伤害 -%d%%" % int(roundf(float(_active_set_buff.get("damage_reduction", 0.2)) * 100.0)),
+			"remaining": _guard_timer,
+			"duration": float(_active_set_buff.get("duration", 1.0)),
+			"color": Color(0.75, 0.75, 0.80),
+		})
+	if _shield_timer > 0.0:
+		result.append({
+			"id": "buff.shield",
+			"name": "护盾",
+			"short": "盾",
+			"desc": "受到伤害减半",
+			"remaining": _shield_timer,
+			"duration": SHIELD_DURATION,
+			"color": Color(0.62, 0.52, 0.90),
+		})
+	if _speed_buff_timer > 0.0:
+		result.append({
+			"id": "buff.speed",
+			"name": "迅捷",
+			"short": "速",
+			"desc": "移速 ×1.5",
+			"remaining": _speed_buff_timer,
+			"duration": SPEED_BUFF_DURATION,
+			"color": Color(0.40, 0.85, 0.90),
+		})
+	return result
 
 
 func get_move_speed_multiplier() -> float:
@@ -1312,7 +1383,8 @@ func consume_food(item: Dictionary) -> void:
 	var warmth_gain: float = float(item.get("warmth_bonus", 0.0))
 	if warmth_gain > 0.0:
 		_warm_tea_bonus = warmth_gain
-		_warm_tea_timer = float(item.get("warmth_duration", 300.0))
+		_warm_tea_duration = float(item.get("warmth_duration", 300.0))
+		_warm_tea_timer = _warm_tea_duration
 	hunger = minf(100.0, hunger + hunger_gain)
 	thirst = minf(100.0, thirst + thirst_gain)
 	hp = minf(max_hp, hp + hp_gain)
@@ -1466,11 +1538,11 @@ func _dispatch_skill_effects(skill_item: Dictionary, effects: Array, damage: flo
 				_spawn_skill_ring(global_position, 1.2, Color(0.3, 0.9, 0.4))
 				dispatched = true
 			"armor", "shield":
-				_shield_timer = 8.0
+				_shield_timer = SHIELD_DURATION
 				_spawn_skill_ring(global_position, 1.4, Color(0.7, 0.5, 0.9))
 				dispatched = true
 			"speed_boost", "haste", "swift":
-				_speed_buff_timer = 6.0
+				_speed_buff_timer = SPEED_BUFF_DURATION
 				_spawn_skill_ring(global_position, 1.2, Color(0.4, 0.9, 0.9))
 				dispatched = true
 			"teleport":

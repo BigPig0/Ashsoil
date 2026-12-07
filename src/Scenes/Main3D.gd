@@ -15,6 +15,7 @@ const BRUSH_STRENGTH_DEFAULT: float = 0.6
 const MOVE_MARKER_LIFE: float = 0.6
 const BOSS_FLASH_DURATION: float = 0.4		## Boss 阶段切换红色闪光时长（§12.5）
 const DEATH_DROP_LIFETIME_FALLBACK: float = 600.0	## 死亡掉落包存在时长兜底（秒，§2.12）
+const BUFF_TOOLTIP_REFRESH: float = 0.5			## Buff 图标 tooltip 剩余时间刷新间隔（秒）
 
 var terrain_world: TerrainWorld = null
 var player: Player3D = null
@@ -55,6 +56,10 @@ var _dist_label: Label = null
 var _pitch_slider: HSlider = null
 var _camera_cfg: Dictionary = {}
 var _status_bars: Dictionary = {}
+var _buff_row: HBoxContainer = null			## 左上 Buff/Debuff 图标行（策划 §8.1）
+var _buff_icons: Dictionary = {}			## buff id → 图标控件
+var _buff_signature: String = ""			## 当前图标签名（id 列表），变化时才重建
+var _buff_tooltip_timer: float = 0.0		## tooltip 剩余时间刷新节流
 var _tint_rect: ColorRect = null
 var _boss_flash_timer: float = 0.0		## Boss 阶段红色闪光剩余时间（覆盖温度染色）
 var large_map: LargeMapUI3D = null
@@ -642,6 +647,59 @@ func _refresh_status_bars() -> void:
 		(_status_bars[key] as ProgressBar).value = {
 			"hunger": player.hunger, "thirst": player.thirst, "stamina": player.stamina,
 		}.get(key, 0.0)
+
+
+func _refresh_buff_icons(delta: float = 0.0) -> void:
+	## 左上 Buff/Debuff 图标列表（策划 §8.1）：图标签名变化才重建，剩余时间按 0.5s 节流刷新 tooltip
+	if _buff_row == null or player == null:
+		return
+	var buffs: Array = player.get_active_buffs()
+	var signature: String = ""
+	for b in buffs:
+		signature += str((b as Dictionary).get("id", "")) + ","
+	if signature != _buff_signature:
+		_buff_signature = signature
+		_rebuild_buff_icons(buffs)
+	_buff_row.visible = not buffs.is_empty()
+	if buffs.is_empty():
+		return
+	_buff_tooltip_timer -= delta
+	if _buff_tooltip_timer > 0.0:
+		return
+	_buff_tooltip_timer = BUFF_TOOLTIP_REFRESH
+	for b in buffs:
+		var icon: PanelContainer = _buff_icons.get(str((b as Dictionary).get("id", "")), null)
+		if icon != null:
+			icon.tooltip_text = _buff_tooltip_text(b)
+
+
+func _rebuild_buff_icons(buffs: Array) -> void:
+	for child in _buff_row.get_children():
+		child.queue_free()
+	_buff_icons.clear()
+	for b in buffs:
+		var buff: Dictionary = b
+		var icon_color: Color = buff.get("color", Color(0.78, 0.63, 0.35))
+		var icon: PanelContainer = UITheme3D.buff_icon(str(buff.get("short", "?")), icon_color)
+		icon.name = "Buff_" + str(buff.get("id", "")).replace(".", "_")
+		icon.tooltip_text = _buff_tooltip_text(buff)
+		_buff_row.add_child(icon)
+		_buff_icons[str(buff.get("id", ""))] = icon
+
+
+func _buff_tooltip_text(buff: Dictionary) -> String:
+	var remaining: float = float(buff.get("remaining", -1.0))
+	var duration: float = float(buff.get("duration", -1.0))
+	var time_text: String = "常驻"
+	if remaining >= 0.0:
+		time_text = "剩余 %d 秒" % int(ceilf(remaining))
+		if duration > 0.0:
+			time_text += " / 共 %d 秒" % int(duration)
+	var desc: String = str(buff.get("desc", ""))
+	var text: String = "%s（%s）" % [str(buff.get("name", "")), time_text]
+	if desc != "":
+		text += "\n" + desc
+	return text
 
 
 func _refresh_skill_hud() -> void:
@@ -1378,6 +1436,12 @@ func _build_hud() -> void:
 	_energy_bar = UITheme3D.hud_bar(236.0, 9.0, UITheme3D.ENERGY_COLOR)
 	energy_row.add_child(_energy_bar)
 	pf.add_child(energy_row)
+	# Buff/Debuff 图标行（策划 §8.1 左上；无增益时隐藏，由 _refresh_buff_icons 维护）
+	_buff_row = HBoxContainer.new()
+	_buff_row.name = "BuffRow"
+	_buff_row.add_theme_constant_override("separation", 4)
+	_buff_row.visible = false
+	pf.add_child(_buff_row)
 	var hud_divider: ColorRect = ColorRect.new()
 	hud_divider.color = Color(0.32, 0.28, 0.22, 0.7)
 	hud_divider.custom_minimum_size = Vector2(0, 1)
@@ -2436,6 +2500,7 @@ func _process(delta: float) -> void:
 	_update_herb_respawns()
 	_update_campfire_cooking(delta)
 	_refresh_attr_panel()
+	_refresh_buff_icons(delta)
 	# 走近自动拾取
 	if _pending_pickup != null:
 		if not is_instance_valid(_pending_pickup):

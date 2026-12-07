@@ -379,6 +379,29 @@ static func hud_bar(bar_width: float, bar_height: float, fill_color: Color, max_
 	return bar
 
 
+static func buff_icon(short_text: String, color: Color, icon_size: float = 26.0) -> PanelContainer:
+	## HUD Buff/Debuff 图标（策划 §8.1 左上）：彩色方格 + 居中短标签 + tooltip
+	var panel: PanelContainer = PanelContainer.new()
+	panel.custom_minimum_size = Vector2(icon_size, icon_size)
+	panel.size = Vector2(icon_size, icon_size)
+	var s: StyleBoxFlat = StyleBoxFlat.new()
+	s.bg_color = Color(color.r * 0.35, color.g * 0.35, color.b * 0.35, 0.92)
+	s.border_color = color
+	s.set_border_width_all(2)
+	s.set_corner_radius_all(5)
+	s.content_margin_left = 0.0
+	s.content_margin_right = 0.0
+	s.content_margin_top = 0.0
+	s.content_margin_bottom = 0.0
+	panel.add_theme_stylebox_override("panel", s)
+	var text: Label = label(short_text, FONT_SMALL, Color(1.0, 0.97, 0.92))
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(text)
+	return panel
+
+
 static func apply_line_edit(edit: LineEdit, min_size: Vector2 = Vector2(260, 34)) -> void:
 	## 输入框：深底 + 暗边 + 聚焦亮金
 	edit.custom_minimum_size = min_size

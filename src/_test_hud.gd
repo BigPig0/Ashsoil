@@ -89,6 +89,35 @@ func _run_checks() -> void:
 	player.take_damage(20.0)
 	_check("shield halves damage", absf((hp0 - player.hp) - 10.0) < 0.5, "lost=%.0f" % (hp0 - player.hp))
 
+	# ③b Buff/Debuff 图标列表（策划 §8.1 左上）：图标随 buff 增减、tooltip 剩余时间、到期移除
+	_main._refresh_buff_icons(0.0)
+	_check("buff row exists", _main._buff_row != null, "")
+	_check("buff icon for shield", _main._buff_icons.has("buff.shield"), str(_main._buff_icons.keys()))
+	var shield_icon: PanelContainer = _main._buff_icons.get("buff.shield", null)
+	_check("buff tooltip shows remaining", shield_icon != null and shield_icon.tooltip_text.contains("剩余"), shield_icon.tooltip_text if shield_icon != null else "")
+	player._warm_tea_bonus = 5.0
+	player._warm_tea_duration = 300.0
+	player._warm_tea_timer = 300.0
+	player._active_set_buff = {"id": "buff.armor_set.iron", "name": "铁壁", "description": "4 件套：受击后 1 秒内受到的下次伤害 -20%", "effect": "guard", "duration": 1.0, "icon_color": "#c8b08a"}
+	_main._refresh_buff_icons(0.0)
+	_check("buff icon for warm tea", _main._buff_icons.has("buff.warm_tea"), str(_main._buff_icons.keys()))
+	_check("buff icon for armor set", _main._buff_icons.has("buff.armor_set.iron"), "")
+	_check("buff icon count", _main._buff_icons.size() == 3, "count=%d" % _main._buff_icons.size())
+	_check("buff row visible", _main._buff_row.visible, "")
+	var warm_icon: PanelContainer = _main._buff_icons.get("buff.warm_tea", null)
+	_check("buff icon short label", warm_icon != null and (warm_icon.get_child(0) as Label).text == "暖", "")
+	# 到期自动移除：暖茶计时归零后下一帧刷新即消失
+	player._warm_tea_timer = 0.05
+	for i in 20:
+		await get_tree().physics_frame
+	_main._refresh_buff_icons(0.0)
+	_check("buff icon expires with timer", not _main._buff_icons.has("buff.warm_tea"), str(_main._buff_icons.keys()))
+	# 清空全部增益 → 图标行隐藏
+	player._shield_timer = 0.0
+	player._active_set_buff = {}
+	_main._refresh_buff_icons(0.0)
+	_check("buff icons cleared", _main._buff_icons.is_empty() and not _main._buff_row.visible, "count=%d" % _main._buff_icons.size())
+
 	# ④ 天赋面板：展示型（开局随机 + 学习的都显示，格子无学习按钮）
 	_main.talent_ui.open()
 	_check("talent ui opens", _main.talent_ui.is_open(), "")
