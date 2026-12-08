@@ -28,6 +28,23 @@ func _ready() -> void:
 	visible = false
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_build_ui()
+	I18nManager.language_changed.connect(_on_language_changed)
+
+
+func _on_language_changed(_lang: String) -> void:
+	## 语言切换：重建面板并恢复选中项
+	var was_visible: bool = visible
+	var prev_selected: String = _selected_mod_id
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()
+	_detail_labels.clear()
+	_mod_checkboxes.clear()
+	_build_ui()
+	_refresh_list()
+	if not prev_selected.is_empty():
+		_select_mod(prev_selected)
+	visible = was_visible
 
 # ============================================================
 # UI 构建
@@ -41,14 +58,14 @@ func _build_ui() -> void:
 
 	# 标题
 	var title: Label = Label.new()
-	title.text = "MOD 管理"
+	title.text = I18nManager.t("ui.mods.title")
 	title.add_theme_font_size_override("font_size", 28)
 	title.position = Vector2(40, 30)
 	title.size = Vector2(400, 40)
 	add_child(title)
 
 	var subtitle: Label = Label.new()
-	subtitle.text = "启用/禁用将在下次启动游戏时生效"
+	subtitle.text = I18nManager.t("ui.mods.subtitle")
 	subtitle.add_theme_font_size_override("font_size", 14)
 	subtitle.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8))
 	subtitle.position = Vector2(40, 75)
@@ -74,7 +91,7 @@ func _build_ui() -> void:
 	add_child(_detail_panel)
 
 	var detail_title: Label = Label.new()
-	detail_title.text = "MOD 详情"
+	detail_title.text = I18nManager.t("ui.mods.detail_title")
 	detail_title.add_theme_font_size_override("font_size", 20)
 	detail_title.position = Vector2(20, 15)
 	detail_title.size = Vector2(400, 30)
@@ -98,7 +115,7 @@ func _build_ui() -> void:
 
 	# 底部按钮
 	var back_btn: Button = Button.new()
-	back_btn.text = "返回"
+	back_btn.text = I18nManager.t("ui.common.back")
 	back_btn.position = Vector2(40, 700)
 	back_btn.size = Vector2(120, 40)
 	back_btn.add_theme_font_size_override("font_size", 16)
@@ -106,7 +123,7 @@ func _build_ui() -> void:
 	add_child(back_btn)
 
 	var reload_btn: Button = Button.new()
-	reload_btn.text = "刷新列表"
+	reload_btn.text = I18nManager.t("ui.mods.reload")
 	reload_btn.position = Vector2(180, 700)
 	reload_btn.size = Vector2(120, 40)
 	reload_btn.add_theme_font_size_override("font_size", 16)
@@ -151,7 +168,7 @@ func _add_core_entry() -> void:
 	row.add_theme_constant_override("separation", 8)
 
 	var name_label: Label = Label.new()
-	name_label.text = "Ashsoil: Awakening Land (本体)"
+	name_label.text = I18nManager.t("ui.mods.core_name")
 	name_label.add_theme_font_size_override("font_size", 15)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.add_theme_color_override("font_color", Color(0.9, 0.85, 0.5))
@@ -164,7 +181,7 @@ func _add_core_entry() -> void:
 	row.add_child(version_label)
 
 	var core_check: CheckBox = CheckBox.new()
-	core_check.text = "本体"
+	core_check.text = I18nManager.t("ui.mods.core_check")
 	core_check.disabled = true
 	core_check.button_pressed = true
 	row.add_child(core_check)
@@ -200,17 +217,17 @@ func _add_mod_entry(mod_info) -> void:
 	# 加载状态指示
 	var status_label: Label = Label.new()
 	if mod_info.loaded:
-		status_label.text = "[已加载]"
+		status_label.text = I18nManager.t("ui.mods.loaded_tag")
 		status_label.add_theme_color_override("font_color", Color(0.5, 0.9, 0.5))
 	else:
-		status_label.text = "[未加载]"
+		status_label.text = I18nManager.t("ui.mods.not_loaded_tag")
 		status_label.add_theme_color_override("font_color", Color(0.8, 0.6, 0.3))
 	status_label.add_theme_font_size_override("font_size", 12)
 	row.add_child(status_label)
 
 	# 启用开关
 	var check: CheckBox = CheckBox.new()
-	check.text = "启用"
+	check.text = I18nManager.t("ui.mods.enable")
 	check.button_pressed = ModManager.is_mod_enabled(mod_info.id)
 	check.toggled.connect(_on_mod_toggled.bind(mod_info.id))
 	row.add_child(check)
@@ -231,56 +248,64 @@ func _update_detail() -> void:
 	if info == null:
 		# 选中了本体
 		if _selected_mod_id == "core":
-			_set_label("id", "ID: core")
-			_set_label("name", "名称: Ashsoil: Awakening Land (本体)")
-			_set_label("version", "版本: 1.0")
-			_set_label("author", "作者: Ashsoil Team")
-			_set_label("api_version", "API 版本: 1.0")
-			_set_label("load_priority", "加载优先级: -∞ (最先加载)")
-			_set_label("entry_point", "入口脚本: (无)")
-			_set_label("loaded", "状态: 已加载")
-			_set_label("dependencies", "依赖: (无)")
-			_set_label("conflicts", "冲突: 无")
-			_set_label("description", "描述: 游戏本体，所有核心系统的容器")
+			_set_label("id", I18nManager.t("ui.mods.field.id", {"value": "core"}))
+			_set_label("name", I18nManager.t("ui.mods.field.name", {"value": I18nManager.t("ui.mods.core_name")}))
+			_set_label("version", I18nManager.t("ui.mods.field.version", {"value": "1.0"}))
+			_set_label("author", I18nManager.t("ui.mods.field.author", {"value": "Ashsoil Team"}))
+			_set_label("api_version", I18nManager.t("ui.mods.field.api_version", {"value": "1.0"}))
+			_set_label("load_priority", I18nManager.t("ui.mods.field.load_priority", {"value": I18nManager.t("ui.mods.core_priority")}))
+			_set_label("entry_point", I18nManager.t("ui.mods.field.entry_point", {"value": I18nManager.t("ui.mods.none")}))
+			_set_label("loaded", I18nManager.t("ui.mods.field.loaded", {"value": I18nManager.t("ui.mods.status_loaded")}))
+			_set_label("dependencies", I18nManager.t("ui.mods.field.dependencies", {"value": I18nManager.t("ui.mods.none")}))
+			_set_label("conflicts", I18nManager.t("ui.mods.field.conflicts", {"value": I18nManager.t("ui.mods.no_conflicts")}))
+			_set_label("description", I18nManager.t("ui.mods.field.description", {"value": I18nManager.t("ui.mods.core_description")}))
 		return
 
-	_set_label("id", "ID: %s" % info.id)
-	_set_label("name", "名称: %s" % info.name)
-	_set_label("version", "版本: %s" % info.version)
-	var author: String = String(info.manifest.get("author", "未知"))
-	_set_label("author", "作者: %s" % author)
-	_set_label("api_version", "API 版本: %s" % (info.api_version if not info.api_version.is_empty() else "(未声明)"))
-	_set_label("load_priority", "加载优先级: %d" % info.load_priority)
-	_set_label("entry_point", "入口脚本: %s" % (info.entry_point if not info.entry_point.is_empty() else "(无)"))
-	_set_label("loaded", "状态: %s" % ("已加载" if info.loaded else "未加载"))
+	_set_label("id", I18nManager.t("ui.mods.field.id", {"value": info.id}))
+	_set_label("name", I18nManager.t("ui.mods.field.name", {"value": info.name}))
+	_set_label("version", I18nManager.t("ui.mods.field.version", {"value": info.version}))
+	var author: String = String(info.manifest.get("author", I18nManager.t("ui.mods.unknown")))
+	_set_label("author", I18nManager.t("ui.mods.field.author", {"value": author}))
+	_set_label("api_version", I18nManager.t("ui.mods.field.api_version", {
+		"value": info.api_version if not info.api_version.is_empty() else I18nManager.t("ui.mods.undeclared"),
+	}))
+	_set_label("load_priority", I18nManager.t("ui.mods.field.load_priority", {"value": info.load_priority}))
+	_set_label("entry_point", I18nManager.t("ui.mods.field.entry_point", {
+		"value": info.entry_point if not info.entry_point.is_empty() else I18nManager.t("ui.mods.none"),
+	}))
+	_set_label("loaded", I18nManager.t("ui.mods.field.loaded", {
+		"value": I18nManager.t("ui.mods.status_loaded") if info.loaded else I18nManager.t("ui.mods.status_not_loaded"),
+	}))
 
 	# 依赖关系
 	var dep_ids: Array[String] = info.get_dependency_ids()
 	var dep_check: Dictionary = ModManager.check_dependencies_satisfied(info.id)
 	if dep_ids.is_empty():
-		_set_label("dependencies", "依赖: (无)")
+		_set_label("dependencies", I18nManager.t("ui.mods.field.dependencies", {"value": I18nManager.t("ui.mods.none")}))
 	else:
-		var dep_text: String = "依赖:\n"
+		var dep_text: String = I18nManager.t("ui.mods.dependencies_header")
 		for dep_id in dep_ids:
-			var status: String = "✓ 已加载" if dep_check.get("loaded", []).has(dep_id) else "✗ 缺失"
-			dep_text += "  - %s: %s\n" % [dep_id, status]
+			var status: String = I18nManager.t("ui.mods.dep_loaded") if dep_check.get("loaded", []).has(dep_id) else I18nManager.t("ui.mods.dep_missing")
+			dep_text += I18nManager.t("ui.mods.dep_line", {"id": dep_id, "status": status})
 		if not bool(dep_check.get("satisfied", true)):
-			dep_text += "⚠ 依赖未满足，MOD 无法加载"
+			dep_text += I18nManager.t("ui.mods.dep_unsatisfied")
 		_set_label("dependencies", dep_text)
 
 	# 冲突检测
 	var conflicts: Array = ModManager.get_mod_conflicts(info.id)
 	if conflicts.is_empty():
-		_set_label("conflicts", "冲突: 无")
+		_set_label("conflicts", I18nManager.t("ui.mods.field.conflicts", {"value": I18nManager.t("ui.mods.no_conflicts")}))
 	else:
-		var conflict_text: String = "冲突:\n"
+		var conflict_text: String = I18nManager.t("ui.mods.conflicts_header")
 		for c in conflicts:
-			conflict_text += "  ⚠ [%s] 与 %s: %s\n" % [c.get("type", ""), c.get("with", ""), c.get("detail", "")]
+			conflict_text += I18nManager.t("ui.mods.conflict_line", {
+				"type": str(c.get("type", "")), "with": str(c.get("with", "")), "detail": str(c.get("detail", "")),
+			})
 		_set_label("conflicts", conflict_text)
 
 	# 描述
-	var description: String = String(info.manifest.get("description", "(无描述)"))
-	_set_label("description", "描述: %s" % description)
+	var description: String = String(info.manifest.get("description", I18nManager.t("ui.mods.no_description")))
+	_set_label("description", I18nManager.t("ui.mods.field.description", {"value": description}))
 
 func _set_label(field: String, text: String) -> void:
 	if _detail_labels.has(field):

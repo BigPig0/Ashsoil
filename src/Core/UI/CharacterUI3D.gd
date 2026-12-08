@@ -7,8 +7,9 @@ class_name CharacterUI3D
 signal closed
 
 var player: Player3D = null
-var character_name: String = "旅人"
+var character_name: String = ""
 var _panel: PanelContainer = null
+var _title_label: Label = null
 var _attr_label: Label = null
 var _talent_label: Label = null
 var _equip_list: VBoxContainer = null
@@ -28,7 +29,8 @@ func _ready() -> void:
 	var vbox: VBoxContainer = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 8)
 	_panel.add_child(vbox)
-	var title: Label = UITheme3D.label("角色数据（G/Esc 关闭）", UITheme3D.FONT_H2, UITheme3D.ACCENT)
+	var title: Label = UITheme3D.label(I18nManager.t("ui.character.title_full"), UITheme3D.FONT_H2, UITheme3D.ACCENT)
+	_title_label = title
 	vbox.add_child(title)
 	_attr_label = Label.new()
 	_attr_label.add_theme_font_size_override("font_size", 15)
@@ -44,6 +46,14 @@ func _ready() -> void:
 	_equip_list.add_theme_constant_override("separation", 4)
 	scroll.add_child(_equip_list)
 	visible = false
+	I18nManager.language_changed.connect(_on_language_changed)
+
+
+func _on_language_changed(_lang: String) -> void:
+	if _title_label != null:
+		_title_label.text = I18nManager.t("ui.character.title_full")
+	if visible:
+		refresh()
 
 
 func open() -> void:
@@ -65,55 +75,71 @@ func refresh() -> void:
 		return
 	var bonus: Dictionary = player.get_talent_stat_bonus()
 	var lines: PackedStringArray = PackedStringArray()
-	lines.append("姓名：%s" % character_name)
-	lines.append("生命：%d/%d    异能能量：%d/%d" % [int(player.hp), int(player.max_hp), int(player.energy), int(Player3D.ENERGY_MAX)])
-	lines.append("饱食：%d  饥渴：%d  体力：%d" % [int(player.hunger), int(player.thirst), int(player.stamina)])
-	lines.append("---------- 属性（基础+天赋） ----------")
-	for pair in [["strength", "力量"], ["defense", "防御"], ["intelligence", "智力"], ["ability", "异能"], ["charisma", "魅力"], ["luck", "幸运"]]:
+	var display_name: String = character_name if not character_name.is_empty() else I18nManager.t("game.character.default_name")
+	lines.append(I18nManager.t("ui.character.name", {"name": display_name}))
+	lines.append(I18nManager.t("ui.character.hp_energy", {
+		"hp": int(player.hp), "max_hp": int(player.max_hp),
+		"energy": int(player.energy), "max_energy": int(Player3D.ENERGY_MAX),
+	}))
+	lines.append(I18nManager.t("ui.character.status", {
+		"hunger": int(player.hunger), "thirst": int(player.thirst), "stamina": int(player.stamina),
+	}))
+	lines.append(I18nManager.t("ui.character.attr_divider"))
+	for pair in [["strength", "ui.character.attr.strength"], ["defense", "ui.character.attr.defense"], ["intelligence", "ui.character.attr.intelligence"], ["ability", "ui.character.attr.ability"], ["charisma", "ui.character.attr.charisma"], ["luck", "ui.character.attr.luck"]]:
 		var attr: String = pair[0]
-		var label: String = pair[1]
+		var label: String = I18nManager.t(String(pair[1]))
 		var base: int = int(player.attributes.get(attr, 10))
 		var extra: int = int(bonus.get(attr, 0))
 		if extra != 0:
-			lines.append("%s：%d（+%d）" % [label, base + extra, extra])
+			lines.append(I18nManager.t("ui.character.attr_value_bonus", {"label": label, "value": base + extra, "bonus": extra}))
 		else:
-			lines.append("%s：%d" % [label, base])
-	lines.append("护甲：%d    移速加成：%d" % [int(player.player_armor), int(bonus.get("agility", 0))])
+			lines.append(I18nManager.t("ui.character.attr_value", {"label": label, "value": base}))
+	lines.append(I18nManager.t("ui.character.armor_speed", {
+		"armor": int(player.player_armor), "speed": int(bonus.get("agility", 0)),
+	}))
 	_attr_label.text = "\n".join(lines)
 	# 装备六槽（§2.19 移植）
 	var slot_names: Dictionary = {
-		"head": "头部", "body_top": "上装", "body_bottom": "下装",
-		"shoes": "鞋", "left_hand": "左手", "right_hand": "右手",
-		"accessory_1": "配饰1", "accessory_2": "配饰2", "accessory_3": "配饰3",
-		"accessory_4": "配饰4", "accessory_5": "配饰5",
+		"head": "ui.character.slot.head", "body_top": "ui.character.slot.body_top",
+		"body_bottom": "ui.character.slot.body_bottom", "shoes": "ui.character.slot.shoes",
+		"left_hand": "ui.character.slot.left_hand", "right_hand": "ui.character.slot.right_hand",
+		"accessory_1": "ui.character.slot.accessory_1", "accessory_2": "ui.character.slot.accessory_2",
+		"accessory_3": "ui.character.slot.accessory_3", "accessory_4": "ui.character.slot.accessory_4",
+		"accessory_5": "ui.character.slot.accessory_5",
 	}
 	var equip_lines: PackedStringArray = PackedStringArray()
-	equip_lines.append("---------- 装备 ----------")
+	equip_lines.append(I18nManager.t("ui.character.equip_divider"))
 	# 已学天赋摘要（§2.18.12）
 	var learned: PackedStringArray = PackedStringArray()
 	for t in player.talents:
 		var data_v = DataRegistry.get_talent(str((t as Dictionary).get("id", "")))
 		if data_v is Dictionary:
 			learned.append(str((data_v as Dictionary).get("name", "?")))
-	equip_lines.append("已学天赋：%s" % ("、".join(learned) if learned.size() > 0 else "无"))
+	var learned_text: String = I18nManager.t("game.list_separator").join(learned) if learned.size() > 0 else I18nManager.t("ui.character.none")
+	equip_lines.append(I18nManager.t("ui.character.talents", {"list": learned_text}))
 	for slot in ["head", "body_top", "body_bottom", "shoes", "left_hand", "right_hand", "accessory_1", "accessory_2", "accessory_3", "accessory_4", "accessory_5"]:
 		var item: Dictionary = player.equipment.get(slot, {})
-		var slot_name: String = slot_names.get(slot, slot)
+		var slot_name: String = I18nManager.t(String(slot_names.get(slot, slot)))
 		if not item.is_empty():
 			var durability_text: String = ""
 			if item.has("durability"):
-				durability_text = "（耐久 %d）" % int(item["durability"])
+				durability_text = I18nManager.t("ui.character.durability", {"value": int(item["durability"])})
 			var effect_text: String = str(item.get("effect_text", ""))
 			if effect_text != "":
-				durability_text += "（%s）" % effect_text
-			equip_lines.append("%s：%s%s" % [slot_name, str(item.get("name", "?")), durability_text])
+				durability_text += I18nManager.t("ui.character.effect", {"value": effect_text})
+			equip_lines.append(I18nManager.t("ui.character.equip_line", {
+				"slot": slot_name, "name": str(item.get("name", "?")), "extra": durability_text,
+			}))
 		else:
-			equip_lines.append("%s：空" % slot_name)
+			equip_lines.append(I18nManager.t("ui.character.empty_slot", {"slot": slot_name}))
 	var set_buff: Dictionary = player.get_armor_set_buff()
 	if not set_buff.is_empty():
-		equip_lines.append("套装效果：%s - %s" % [str(set_buff.get("set_name", "套装")), str(set_buff.get("description", ""))])
+		equip_lines.append(I18nManager.t("ui.character.set_buff", {
+			"name": str(set_buff.get("set_name", I18nManager.t("ui.character.set_name_fallback"))),
+			"desc": str(set_buff.get("description", "")),
+		}))
 	# 可装备列表（背包中的装备物品）
-	equip_lines.append("---------- 可装备（点击装备） ----------")
+	equip_lines.append(I18nManager.t("ui.character.equippable_divider"))
 	_talent_label.text = "\n".join(equip_lines)
 	for child in _equip_list.get_children():
 		child.queue_free()
@@ -127,11 +153,14 @@ func refresh() -> void:
 			row.add_theme_constant_override("separation", 8)
 			_equip_list.add_child(row)
 			var info: Label = Label.new()
-			info.text = "%s ×%d [%s]" % [str(item.get("name", "?")), int(item.get("quantity", 1)), slot_names.get(slot, slot)]
+			info.text = I18nManager.t("ui.character.item_line", {
+				"name": str(item.get("name", "?")), "count": int(item.get("quantity", 1)),
+				"slot": I18nManager.t(String(slot_names.get(slot, slot))),
+			})
 			info.add_theme_font_size_override("font_size", 13)
 			row.add_child(info)
 			var equip_btn: Button = Button.new()
-			equip_btn.text = "装备"
+			equip_btn.text = I18nManager.t("ui.character.equip")
 			equip_btn.focus_mode = Control.FOCUS_NONE
 			equip_btn.pressed.connect(_on_equip_pressed.bind(item.duplicate(true)))
 			row.add_child(equip_btn)
@@ -142,11 +171,14 @@ func refresh() -> void:
 			var row2: HBoxContainer = HBoxContainer.new()
 			_equip_list.add_child(row2)
 			var info2: Label = Label.new()
-			info2.text = "%s：%s" % [slot_names.get(slot, slot), str(item.get("name", "?"))]
+			info2.text = I18nManager.t("ui.character.equip_line", {
+				"slot": I18nManager.t(String(slot_names.get(slot, slot))),
+				"name": str(item.get("name", "?")), "extra": "",
+			})
 			info2.add_theme_font_size_override("font_size", 13)
 			row2.add_child(info2)
 			var unequip_btn: Button = Button.new()
-			unequip_btn.text = "卸下"
+			unequip_btn.text = I18nManager.t("ui.character.unequip")
 			unequip_btn.focus_mode = Control.FOCUS_NONE
 			unequip_btn.pressed.connect(func() -> void:
 				player.unequip_slot(slot)
