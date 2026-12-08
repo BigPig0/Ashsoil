@@ -13,6 +13,7 @@ const CELL_PX: float = 4.0				## 每格像素（2m/格）
 var terrain_world: TerrainWorld = null
 var player: Player3D = null
 var _redraw_timer: float = 0.0
+var _open_btn: Button = null
 
 
 func _ready() -> void:
@@ -23,7 +24,8 @@ func _ready() -> void:
 	var open_btn: Button = Button.new()
 	open_btn.name = "OpenMapButton"
 	open_btn.text = "M"
-	open_btn.tooltip_text = "打开大地图 (M)"
+	open_btn.tooltip_text = I18nManager.t("ui.map.open_tooltip")
+	_open_btn = open_btn
 	open_btn.focus_mode = Control.FOCUS_NONE
 	open_btn.custom_minimum_size = Vector2(22, 22)
 	open_btn.size = Vector2(22, 22)
@@ -31,6 +33,12 @@ func _ready() -> void:
 	open_btn.add_theme_font_size_override("font_size", 12)
 	open_btn.pressed.connect(func() -> void: open_map_requested.emit())
 	add_child(open_btn)
+	I18nManager.language_changed.connect(_on_language_changed)
+
+
+func _on_language_changed(_lang: String) -> void:
+	if _open_btn != null:
+		_open_btn.tooltip_text = I18nManager.t("ui.map.open_tooltip")
 
 
 func _process(delta: float) -> void:

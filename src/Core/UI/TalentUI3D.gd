@@ -30,7 +30,7 @@ func _ready() -> void:
 	# 标题行：天赋 (N) + 关闭 X
 	var title_row: HBoxContainer = HBoxContainer.new()
 	vbox.add_child(title_row)
-	_title_label = UITheme3D.label("天赋 (0)", UITheme3D.FONT_H2, UITheme3D.ACCENT)
+	_title_label = UITheme3D.label(I18nManager.t("ui.talent.title", {"count": 0}), UITheme3D.FONT_H2, UITheme3D.ACCENT)
 	title_row.add_child(_title_label)
 	var spacer: Control = Control.new()
 	spacer.custom_minimum_size = Vector2(90, 0)
@@ -46,6 +46,12 @@ func _ready() -> void:
 	_grid.add_theme_constant_override("v_separation", 6)
 	vbox.add_child(_grid)
 	visible = false
+	I18nManager.language_changed.connect(_on_language_changed)
+
+
+func _on_language_changed(_lang: String) -> void:
+	if player != null:
+		refresh()
 
 
 func open() -> void:
@@ -63,7 +69,7 @@ func is_open() -> bool:
 
 
 func refresh() -> void:
-	_title_label.text = "天赋 (%d)" % player.talents.size()
+	_title_label.text = I18nManager.t("ui.talent.title", {"count": player.talents.size()})
 	for child in _grid.get_children():
 		child.queue_free()
 	for t in player.talents:

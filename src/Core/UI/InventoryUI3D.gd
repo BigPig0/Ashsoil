@@ -19,7 +19,9 @@ const GRID_COLS: int = 10
 
 ## 分页定义（对齐 2D InventoryUI：全部/武器/技能/工具/食物）
 const TABS: Array = [
-	["all", "全部"], ["weapon", "武器"], ["skill", "技能"], ["tool", "工具"], ["food", "食物"],
+	["all", "ui.inventory.tab.all"], ["weapon", "ui.inventory.tab.weapon"],
+	["skill", "ui.inventory.tab.skill"], ["tool", "ui.inventory.tab.tool"],
+	["food", "ui.inventory.tab.food"],
 ]
 
 var player: Player3D = null
@@ -43,6 +45,27 @@ func setup(p_player: Player3D) -> void:
 
 func _ready() -> void:
 	layer = 4
+	_build_ui()
+	I18nManager.language_changed.connect(_on_language_changed)
+
+
+func _on_language_changed(_lang: String) -> void:
+	## 语言切换：重建面板文案（保留快捷栏注册、手持物品与分页）
+	var was_visible: bool = visible
+	var hotbar_copy: Array = _hotbar_cells.duplicate()
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()
+	_cells.clear()
+	_tab_buttons.clear()
+	_build_ui()
+	_hotbar_cells = hotbar_copy
+	visible = was_visible
+	_update_ghost()
+	refresh()
+
+
+func _build_ui() -> void:
 	_panel = PanelContainer.new()
 	_panel.name = "InventoryPanel"
 	_panel.add_theme_stylebox_override("panel", UITheme3D.panel_style())
@@ -60,12 +83,12 @@ func _ready() -> void:
 	var title_row: HBoxContainer = HBoxContainer.new()
 	vbox.add_child(title_row)
 	var title: Label = Label.new()
-	title.text = "背包"
+	title.text = I18nManager.t("ui.inventory.title")
 	title.add_theme_font_size_override("font_size", 22)
 	title.add_theme_color_override("font_color", UITheme3D.TEXT)
 	title_row.add_child(title)
 	var caption: Label = Label.new()
-	caption.text = "左键拖动整组 · 拖到底部快捷栏可直接装备 · 右键点选拆分"
+	caption.text = I18nManager.t("ui.inventory.caption")
 	caption.add_theme_font_size_override("font_size", 13)
 	caption.add_theme_color_override("font_color", UITheme3D.TEXT_DIM)
 	caption.custom_minimum_size = Vector2(380, 0)
@@ -88,7 +111,7 @@ func _ready() -> void:
 	vbox.add_child(tabs_row)
 	for tab in TABS:
 		var btn: Button = Button.new()
-		btn.text = tab[1]
+		btn.text = I18nManager.t(String(tab[1]))
 		btn.toggle_mode = true
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.button_pressed = (tab[0] == _current_tab)
@@ -101,7 +124,7 @@ func _ready() -> void:
 	tabs_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tabs_row.add_child(tabs_spacer)
 	var sort_btn: Button = Button.new()
-	sort_btn.text = "整理"
+	sort_btn.text = I18nManager.t("ui.inventory.sort")
 	sort_btn.focus_mode = Control.FOCUS_NONE
 	UITheme3D.apply_button(sort_btn)
 	sort_btn.pressed.connect(_on_sort_pressed)
@@ -441,11 +464,12 @@ func refresh() -> void:
 	for i in _hotbar_cells.size():
 		_refresh_cell(_hotbar_cells[i], player.inv.hotbar[i], true)
 	if _held_item.is_empty():
-		_info_label.text = "左键拖动整组 / 右键点选一个 / 分页过滤 · 可直接拖到屏幕底部快捷栏"
+		_info_label.text = I18nManager.t("ui.inventory.hint")
 	else:
-		_info_label.text = "手持：%s ×%d（左键放下到空格或快捷栏，右键点同类格放回一个）" % [
-			str(_held_item.get("name", "?")), int(_held_item.get("quantity", 1)),
-		]
+		_info_label.text = I18nManager.t("ui.inventory.held", {
+			"name": str(_held_item.get("name", "?")),
+			"count": int(_held_item.get("quantity", 1)),
+		})
 
 
 func _refresh_cell(btn: Button, item, match_tab: bool) -> void:

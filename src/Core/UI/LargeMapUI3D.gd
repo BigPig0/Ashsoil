@@ -24,6 +24,9 @@ var _terrain_tex: ImageTexture = null
 var _tex_span: Rect2 = Rect2()
 var _tex_dirty: bool = true
 var _redraw_timer: float = 0.0
+var _title_label: Label = null
+var _hint_label: Label = null
+var _close_btn: Button = null
 
 
 func _ready() -> void:
@@ -40,14 +43,16 @@ func _ready() -> void:
 	add_child(_map)
 	# 标题
 	var title: Label = Label.new()
-	title.text = "世界地图"
+	title.text = I18nManager.t("ui.map.world_title")
+	_title_label = title
 	title.position = Vector2(24, 14)
 	title.add_theme_font_size_override("font_size", 24)
 	title.add_theme_color_override("font_color", Color(0.95, 0.85, 0.55))
 	_map.add_child(title)
 	# 底部提示
 	var hint: Label = Label.new()
-	hint.text = "M / Esc 关闭 · 黑色 = 未探索 · 视野外仅显示地形（不显示单位/怪物/物品）"
+	hint.text = I18nManager.t("ui.map.hint")
+	_hint_label = hint
 	hint.anchor_left = 0.0
 	hint.anchor_right = 1.0
 	hint.anchor_top = 1.0
@@ -61,7 +66,8 @@ func _ready() -> void:
 	# 关闭按钮
 	var close_btn: Button = Button.new()
 	close_btn.text = "×"
-	close_btn.tooltip_text = "关闭 (M / Esc)"
+	close_btn.tooltip_text = I18nManager.t("ui.map.close_tooltip")
+	_close_btn = close_btn
 	close_btn.focus_mode = Control.FOCUS_NONE
 	close_btn.custom_minimum_size = Vector2(40, 40)
 	close_btn.anchor_left = 1.0
@@ -74,6 +80,18 @@ func _ready() -> void:
 	close_btn.pressed.connect(close)
 	_map.add_child(close_btn)
 	visible = false
+	I18nManager.language_changed.connect(_on_language_changed)
+
+
+func _on_language_changed(_lang: String) -> void:
+	## 语言切换：更新标题/提示/按钮 tooltip
+	if _title_label != null:
+		_title_label.text = I18nManager.t("ui.map.world_title")
+	if _hint_label != null:
+		_hint_label.text = I18nManager.t("ui.map.hint")
+	if _close_btn != null:
+		_close_btn.tooltip_text = I18nManager.t("ui.map.close_tooltip")
+	_map.queue_redraw()
 
 
 func open() -> void:

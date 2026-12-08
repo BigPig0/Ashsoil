@@ -30,7 +30,7 @@ func _ready() -> void:
 	var vbox: VBoxContainer = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 8)
 	_panel.add_child(vbox)
-	_title = UITheme3D.label("制作（C/Esc 关闭）", UITheme3D.FONT_H2, UITheme3D.ACCENT)
+	_title = UITheme3D.label(I18nManager.t("ui.craft.title"), UITheme3D.FONT_H2, UITheme3D.ACCENT)
 	vbox.add_child(_title)
 	_scroll = ScrollContainer.new()
 	_scroll.custom_minimum_size = Vector2(420, 420)
@@ -39,6 +39,12 @@ func _ready() -> void:
 	_list_box.add_theme_constant_override("separation", 4)
 	_scroll.add_child(_list_box)
 	visible = false
+	I18nManager.language_changed.connect(_on_language_changed)
+
+
+func _on_language_changed(_lang: String) -> void:
+	if visible:
+		refresh()
 
 
 func open() -> void:
@@ -60,7 +66,7 @@ func refresh() -> void:
 		child.queue_free()
 	var available: Array = _available_recipe_types()
 	if _title != null:
-		_title.text = "制作（%s · C/Esc 关闭）" % _station_names(available)
+		_title.text = I18nManager.t("ui.craft.title_stations", {"stations": _station_names(available)})
 	# 配方区：按可用制作站过滤（basic 随处可用）
 	var recipes: Array = DataRegistry.get_all("recipes")
 	for recipe in recipes:
@@ -74,15 +80,15 @@ func refresh() -> void:
 		_list_box.add_child(row)
 		var info: Label = Label.new()
 		info.custom_minimum_size = Vector2(250, 0)
-		info.text = "%s\n  材料：%s" % [
-			str((recipe as Dictionary).get("name", "?")),
-			_format_materials((recipe as Dictionary).get("materials", [])),
-		]
+		info.text = I18nManager.t("ui.craft.recipe_line", {
+			"name": str((recipe as Dictionary).get("name", "?")),
+			"materials": _format_materials((recipe as Dictionary).get("materials", [])),
+		})
 		info.add_theme_font_size_override("font_size", 14)
 		row.add_child(info)
 		var can: bool = GameManager.is_creative() or player.has_materials((recipe as Dictionary).get("materials", []))
 		var btn: Button = Button.new()
-		btn.text = "制作" if can else "材料不足"
+		btn.text = I18nManager.t("ui.craft.craft") if can else I18nManager.t("ui.craft.missing")
 		btn.disabled = not can
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.pressed.connect(_on_craft_pressed.bind(recipe))
@@ -91,7 +97,7 @@ func refresh() -> void:
 	var repairs: Array = player.get_repair_options()
 	if not repairs.is_empty():
 		var divider: Label = Label.new()
-		divider.text = "---------- 修复 ----------"
+		divider.text = I18nManager.t("ui.craft.repair_divider")
 		divider.add_theme_font_size_override("font_size", 14)
 		divider.modulate = Color(0.85, 0.8, 0.65)
 		_list_box.add_child(divider)
@@ -103,14 +109,14 @@ func refresh() -> void:
 			_list_box.add_child(row2)
 			var info2: Label = Label.new()
 			info2.custom_minimum_size = Vector2(250, 0)
-			info2.text = "修复 %s（耐久 %d/%d → +%d）\n  材料：%s×%d" % [
-				str((option as Dictionary).get("name", "?")),
-				int((option as Dictionary).get("durability", 0)),
-				int((option as Dictionary).get("max_durability", 0)),
-				int((option as Dictionary).get("repair_amount", 0)),
-				_material_name(str((option as Dictionary).get("repair_material", ""))),
-				int((option as Dictionary).get("repair_material_count", 1)),
-			]
+			info2.text = I18nManager.t("ui.craft.repair_line", {
+				"name": str((option as Dictionary).get("name", "?")),
+				"current": int((option as Dictionary).get("durability", 0)),
+				"max": int((option as Dictionary).get("max_durability", 0)),
+				"amount": int((option as Dictionary).get("repair_amount", 0)),
+				"material": _material_name(str((option as Dictionary).get("repair_material", ""))),
+				"count": int((option as Dictionary).get("repair_material_count", 1)),
+			})
 			info2.add_theme_font_size_override("font_size", 14)
 			row2.add_child(info2)
 			var can_repair: bool = player.has_materials([{
@@ -118,7 +124,7 @@ func refresh() -> void:
 				"count": int((option as Dictionary).get("repair_material_count", 1)),
 			}])
 			var repair_btn: Button = Button.new()
-			repair_btn.text = "修复" if can_repair else "材料不足"
+			repair_btn.text = I18nManager.t("ui.craft.repair") if can_repair else I18nManager.t("ui.craft.missing")
 			repair_btn.disabled = not can_repair
 			repair_btn.focus_mode = Control.FOCUS_NONE
 			repair_btn.pressed.connect(_on_repair_pressed.bind(option))
@@ -140,7 +146,7 @@ func _station_names(available: Array) -> String:
 		var rt = DataRegistry.get_data("recipe_types", str(recipe_type_id))
 		if rt is Dictionary:
 			names.append(str((rt as Dictionary).get("name", recipe_type_id)))
-	return "、".join(names) if names.size() > 0 else "随身制作"
+	return I18nManager.t("game.list_separator").join(names) if names.size() > 0 else I18nManager.t("ui.craft.portable_station")
 
 
 func _material_name(item_id: String) -> String:
@@ -177,7 +183,7 @@ func _on_craft_pressed(recipe: Dictionary) -> void:
 func _on_repair_pressed(option: Dictionary) -> void:
 	if not player.repair_item(option):
 		return
-	_show_toast_line("✓ 修复 %s" % str(option.get("name", "?")))
+	_show_toast_line(I18nManager.t("ui.craft.repaired", {"name": str(option.get("name", "?"))}))
 	refresh()
 
 
@@ -187,7 +193,7 @@ func _show_crafted_toast(recipe: Dictionary) -> void:
 	var item_name: String = str(recipe.get("name", "?"))
 	if item is Dictionary:
 		item_name = str(item.get("name", item_name))
-	_show_toast_line("✓ 制作 %s ×%d" % [item_name, int(result.get("count", 1))])
+	_show_toast_line(I18nManager.t("ui.craft.crafted", {"name": item_name, "count": int(result.get("count", 1))}))
 
 
 func _show_toast_line(text: String) -> void:
