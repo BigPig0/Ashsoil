@@ -618,5 +618,22 @@
 	"game.food.consumed": "{verb}了 {name}（{effects}）",
 	"game.effect.hunger": "饱食+{value}",
 	"game.effect.thirst": "饥渴+{value}",
-	"game.effect.hp": "生命+{value}"
+	"game.effect.hp": "生命+{value}",
+	"game.tool.tier_low": "工具等级不足：只能挖出碎石，伤害减半",
+	"game.tool.need_action": "需要能进行「{action}」的工具",
+	"game.content.stump": "树桩",
+	"game.content.herb": "草药",
+	"game.content.chest": "宝箱",
+	"game.farm.plot_empty": "耕地（空）",
+	"game.farm.harvestable": "{name}（可收获）",
+	"game.farm.growth_label": "{name} {percent}%",
+	"game.npc.unknown": "未知生物",
+	"game.npc.elite_prefix": "精英",
+	"ui.main_menu.game_title": "灰 壤",
+	"game.building.cannot_demolish": "该建筑无法拆除",
+	"game.building.label": "{name} {hp}",
+	"ui.char_select.type.talent": "天赋",
+	"ui.char_select.type.skill": "技能",
+	"ui.char_select.type.item": "物品",
+	"ui.char_select.type.tool": "工具"
 }

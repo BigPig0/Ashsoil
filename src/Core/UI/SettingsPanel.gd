@@ -319,7 +319,7 @@ func _build_accessibility_tab() -> void:
 # ============================================================
 func _build_control_tab() -> void:
 	_control_panel = Control.new()
-	_control_panel.name = "控制"
+	_control_panel.name = I18nManager.t("ui.settings.tab.controls")
 	_tab_container.add_child(_control_panel)
 
 	# §10.4 按键重绑定：分组列表（滚动）+ 恢复默认

@@ -340,7 +340,7 @@ func _start_event(data: Dictionary = {}) -> void:
 	_last_event_day = time_system.get_day() if time_system != null else 0
 	EventBus.emit("event_started", {
 		"event_id": str(data.get("id", "event.unknown")),
-		"name": str(data.get("name", "事件")),
+		"name": str(data.get("name", I18nManager.t("game.event.name"))),
 		"announce": str(data.get("announce", "")),
 		"buff": data.get("buff", {}),
 		"waves": int(data.get("waves", 1)),
@@ -413,7 +413,7 @@ func _end_event() -> void:
 	_event_wave = 0
 	EventBus.emit("event_ended", {
 		"event_id": str(_active_event.get("id", "")),
-		"name": str(_active_event.get("name", "事件")),
+		"name": str(_active_event.get("name", I18nManager.t("game.event.name"))),
 	})
 	_active_event = {}
 

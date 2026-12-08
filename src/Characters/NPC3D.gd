@@ -19,7 +19,7 @@ const WANDER_RADIUS: float = 6.0
 const DEAD_FADE_TIME: float = 1.5
 
 var npc_id: String = ""
-var npc_name: String = "未知生物"
+var npc_name: String = I18nManager.t("game.npc.unknown")
 var enemy_data: Dictionary = {}
 var armor: float = 0.0
 var max_hp: float = 50.0
@@ -89,7 +89,7 @@ func setup(data: Dictionary, world: TerrainWorld, p_player: Player3D) -> void:
 	player_ref = p_player
 	enemy_data = data
 	npc_id = str(data.get("id", ""))
-	npc_name = str(data.get("name", "未知生物"))
+	npc_name = str(data.get("name", I18nManager.t("game.npc.unknown")))
 	max_hp = float(data.get("hp", 50))
 	hp = max_hp
 	move_speed = float(data.get("speed", 1.5))
@@ -247,7 +247,7 @@ func make_elite(rule: Dictionary) -> void:
 	damage *= float(rule.get("damage_mult", 1.5))
 	move_speed *= float(rule.get("speed_mult", 1.1))
 	loot_mult *= float(rule.get("loot_mult", 2.0))
-	npc_name = str(rule.get("name_prefix", "精英")) + " " + npc_name
+	npc_name = str(rule.get("name_prefix", I18nManager.t("game.npc.elite_prefix"))) + " " + npc_name
 	var gd_v = rule.get("guaranteed_drop", {})
 	if gd_v is Dictionary:
 		_elite_guaranteed_drop = gd_v

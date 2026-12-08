@@ -134,6 +134,15 @@ DataRegistry.override("items", "core:item.wood", override_data, "ashsoil.zombie"
 - 浮点比较用 `is_equal_approx(a, b)` 而非 `==`
 - `clampf(value, min, max)` 用于 float，`clampi(value, min, max)` 用于 int
 
+### 本地化（I18n）
+
+- **玩家可见文案必须走 key**：按钮/标签/Tooltip/Toast/提示/事件横幅统一用 `I18nManager.t("key", params)`，禁止硬编码中文；新增 key 必须同时写入 `src/I18n/zh_CN.json` 与 `src/I18n/en_US.json`（值保持现有中文原文）
+- **禁止定义 `tr()`**：会与 `Object.tr` 原生方法冲突，简写别名为 `t()`
+- **日志/断言不强制 i18n**：`print` / `push_error` / `push_warning` 可保留中文；内容数据名（`item.name` / `building.name` / `buff.name` / `npc.name` 等 JSON 字段）暂保持单语，后续 `name_key` 专项处理
+- **设置合并写入**：语言持久化在 `user://settings.json` 的 `language` 段，写入前必须读取合并，不得覆盖 `volumes` / `controls` / `accessibility` / `video` 段
+- **语言切换刷新**：面板订阅 `I18nManager.language_changed` 重建文案（保留表单值/选中项/快捷栏注册）；游戏内 HUD 静态文字即时刷新
+- **验证**：新增玩家可见文案后运行 `_test_i18n`（含代码字面量键静态扫描，确保两份 JSON 都有该键）
+
 ### 性能敏感场景
 
 - **每帧执行的代码**（`_process` / `_physics_process`）：避免 `get_nodes_in_group` 全量扫描，缓存引用

@@ -318,7 +318,11 @@ func _on_character_selected(index: int) -> void:
 					inbound_cat = "item"
 				elif DataRegistry.get_data("tools", skill_id) is Dictionary:
 					inbound_cat = "tool"
-			var type_label: String = String(Congenital.TYPE_LABELS.get(inbound_cat, I18nManager.t("ui.char_select.type_fallback")))
+			# 类型名按类别翻译（Congenital.TYPE_LABELS 保留为数据侧中文，避免影响数据/测试）
+			var type_key: String = "ui.char_select.type.%s" % inbound_cat
+			var type_label: String = I18nManager.t(type_key)
+			if type_label == type_key:
+				type_label = I18nManager.t("ui.char_select.type_fallback")
 			if (skill_name.is_empty() or skill_desc.is_empty()) and not skill_id.is_empty():
 				var skill_data: Dictionary = {}
 				match inbound_cat:

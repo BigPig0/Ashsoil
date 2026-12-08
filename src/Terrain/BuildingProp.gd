@@ -50,7 +50,7 @@ func _ready() -> void:
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.font_size = 22
 	_label.outline_size = 5
-	_label.text = str(building_data.get("name", "建筑"))
+	_label.text = str(building_data.get("name", I18nManager.t("game.building.name")))
 	_label.position = Vector3(0, 1.9, 0)
 	add_child(_label)
 	if bool(building_data.get("blocks_movement", false)):
@@ -62,18 +62,21 @@ func _ready() -> void:
 func hit_by_tool(attack_types: Array, damage: float, _source: Node) -> String:
 	## 拆除（§2.10）：仅镐类工具（attack_type=mine）可拆；hp 归零发出 destroyed
 	if not bool(building_data.get("destructible", true)):
-		return "该建筑无法拆除"
+		return I18nManager.t("game.building.cannot_demolish")
 	var can_mine: bool = false
 	for at in attack_types:
 		if at is Dictionary and str((at as Dictionary).get("attack_type", "")) == "mine":
 			can_mine = true
 			break
 	if not can_mine:
-		return "需要镐类工具拆除建筑"
+		return I18nManager.t("game.build.need_pickaxe")
 	hp = maxf(0.0, hp - damage)
 	_flash_timer = FLASH_TIME
 	if _label != null:
-		_label.text = "%s %d" % [str(building_data.get("name", "建筑")), int(ceili(hp))]
+		_label.text = I18nManager.t("game.building.label", {
+		"name": str(building_data.get("name", I18nManager.t("game.building.name"))),
+		"hp": int(ceili(hp)),
+	})
 	if hp <= 0.0:
 		destroyed.emit(self)
 	return ""

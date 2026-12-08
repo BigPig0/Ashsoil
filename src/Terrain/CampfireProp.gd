@@ -42,14 +42,14 @@ func _on_weather_changed(_weather: String) -> void:
 func hit_by_tool(attack_types: Array, damage: float, _source: Node) -> String:
 	## 拆除（§2.10）：仅镐类工具（attack_type=mine）可拆；hp 归零发出 destroyed
 	if not bool(building_data.get("destructible", true)):
-		return "该建筑无法拆除"
+		return I18nManager.t("game.building.cannot_demolish")
 	var can_mine: bool = false
 	for at in attack_types:
 		if at is Dictionary and str((at as Dictionary).get("attack_type", "")) == "mine":
 			can_mine = true
 			break
 	if not can_mine:
-		return "需要镐类工具拆除建筑"
+		return I18nManager.t("game.build.need_pickaxe")
 	hp = maxf(0.0, hp - damage)
 	if hp <= 0.0:
 		destroyed.emit(self)

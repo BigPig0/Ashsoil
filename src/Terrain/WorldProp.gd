@@ -105,7 +105,7 @@ func hit_by_tool(attack_types: Array, damage: float, source: Node, tool_level: i
 				if gated and not _tier_warned:
 					_tier_warned = true
 					if source is Player3D:
-						(source as Player3D).notify_toast.emit("工具等级不足：只能挖出碎石，伤害减半")
+						(source as Player3D).notify_toast.emit(I18nManager.t("game.tool.tier_low"))
 				if _label != null:
 					_label.text = "%s %d" % [str(object_data.get("name", "")), int(ceili(hp))]
 				if hp <= 0.0:
@@ -124,7 +124,7 @@ func hit_by_tool(attack_types: Array, damage: float, source: Node, tool_level: i
 	var at_data = DataRegistry.get_data("attack_types", "attack_type." + required)
 	if at_data is Dictionary and not at_data.is_empty():
 		need_name = str(at_data.get("name", required))
-	return "需要能进行「%s」的工具" % need_name
+	return I18nManager.t("game.tool.need_action", {"action": need_name})
 
 
 func take_damage(amount: float, source: Node = null) -> void:
@@ -369,20 +369,23 @@ func _refresh_label() -> void:
 		Kind.TREE, Kind.ROCK:
 			_label.text = "%s %d" % [str(object_data.get("name", "?")), int(ceili(hp))]
 		Kind.STUMP:
-			_label.text = str(object_data.get("name", "树桩"))
+			_label.text = str(object_data.get("name", I18nManager.t("game.content.stump")))
 		Kind.PLOT:
-			_label.text = "耕地（空）"
+			_label.text = I18nManager.t("game.farm.plot_empty")
 		Kind.CROP:
 			if not is_planted:
-				_label.text = "耕地（空）"
+				_label.text = I18nManager.t("game.farm.plot_empty")
 			elif is_mature:
-				_label.text = "%s（可收获）" % str(plant_data.get("name", "作物"))
+				_label.text = I18nManager.t("game.farm.harvestable", {"name": str(plant_data.get("name", I18nManager.t("game.crop")))})
 			else:
-				_label.text = "%s %d%%" % [str(plant_data.get("name", "作物")), int(growth_progress / growth_time * 100.0)]
+				_label.text = I18nManager.t("game.farm.growth_label", {
+					"name": str(plant_data.get("name", I18nManager.t("game.crop"))),
+					"percent": int(growth_progress / growth_time * 100.0),
+				})
 		Kind.HERB:
-			_label.text = str(object_data.get("name", "草药"))
+			_label.text = str(object_data.get("name", I18nManager.t("game.content.herb")))
 		Kind.CHEST:
-			_label.text = str(object_data.get("name", "宝箱"))
+			_label.text = str(object_data.get("name", I18nManager.t("game.content.chest")))
 
 
 func _refresh_crop_visual() -> void:

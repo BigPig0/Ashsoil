@@ -618,5 +618,22 @@
 	"game.food.consumed": "{verb} {name} ({effects})",
 	"game.effect.hunger": "Hunger+{value}",
 	"game.effect.thirst": "Thirst+{value}",
-	"game.effect.hp": "Health+{value}"
+	"game.effect.hp": "Health+{value}",
+	"game.tool.tier_low": "Tool tier too low: only rubble drops, damage halved",
+	"game.tool.need_action": "Requires a tool that can perform \"{action}\"",
+	"game.content.stump": "Stump",
+	"game.content.herb": "Herb",
+	"game.content.chest": "Chest",
+	"game.farm.plot_empty": "Farm Plot (Empty)",
+	"game.farm.harvestable": "{name} (Ready)",
+	"game.farm.growth_label": "{name} {percent}%",
+	"game.npc.unknown": "Unknown Creature",
+	"game.npc.elite_prefix": "Elite",
+	"ui.main_menu.game_title": "Ashsoil",
+	"game.building.cannot_demolish": "This building cannot be demolished",
+	"game.building.label": "{name} {hp}",
+	"ui.char_select.type.talent": "Talent",
+	"ui.char_select.type.skill": "Skill",
+	"ui.char_select.type.item": "Item",
+	"ui.char_select.type.tool": "Tool"
 }

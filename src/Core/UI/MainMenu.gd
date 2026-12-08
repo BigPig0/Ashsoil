@@ -76,7 +76,7 @@ func _build_home_panel() -> void:
 	title_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	title_box.add_theme_constant_override("separation", 6)
 	_home_panel.add_child(title_box)
-	var title: Label = UITheme3D.title_label("灰 壤", UITheme3D.FONT_TITLE, UITheme3D.ACCENT)
+	var title: Label = UITheme3D.title_label(I18nManager.t("ui.main_menu.game_title"), UITheme3D.FONT_TITLE, UITheme3D.ACCENT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
 	title.add_theme_constant_override("outline_size", 6)
