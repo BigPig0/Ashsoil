@@ -487,22 +487,22 @@ func get_season_name() -> String:
 
 func get_season_display_name() -> String:
 	match get_season_name():
-		"spring": return "春"
-		"summer": return "夏"
-		"autumn": return "秋"
-		"winter": return "冬"
+		"spring": return I18nManager.t("game.season.spring")
+		"summer": return I18nManager.t("game.season.summer")
+		"autumn": return I18nManager.t("game.season.autumn")
+		"winter": return I18nManager.t("game.season.winter")
 	return "?"
 
 ## §2.3.3 当前季节模式名称（HUD 显示用）
 func get_season_mode_name() -> String:
 	match _season_mode:
-		SeasonMode.FOUR_SEASON: return "四季分明"
-		SeasonMode.DUAL_SEASON: return "双季更替"
-		SeasonMode.ETERNAL: return "永恒一季"
-		SeasonMode.LONG_WINTER: return "长冬纪元"
-		SeasonMode.LONG_SUMMER: return "长夏纪元"
-		SeasonMode.CHAOS: return "混沌纪元"
-	return "未知"
+		SeasonMode.FOUR_SEASON: return I18nManager.t("game.season_mode.four_season")
+		SeasonMode.DUAL_SEASON: return I18nManager.t("game.season_mode.dual_season")
+		SeasonMode.ETERNAL: return I18nManager.t("game.season_mode.eternal")
+		SeasonMode.LONG_WINTER: return I18nManager.t("game.season_mode.long_winter")
+		SeasonMode.LONG_SUMMER: return I18nManager.t("game.season_mode.long_summer")
+		SeasonMode.CHAOS: return I18nManager.t("game.season_mode.chaos")
+	return I18nManager.t("game.season_mode.unknown")
 
 ## §2.3.4 当前季节剩余天数
 func get_season_remaining_days() -> int:
@@ -526,12 +526,12 @@ func get_weather_name() -> String:
 
 func get_weather_display_name() -> String:
 	match get_weather_name():
-		"clear": return "晴"
-		"cloudy": return "多云"
-		"rain": return "雨"
-		"storm": return "暴风雨"
-		"snow": return "雪"
-		"fog": return "雾"
+		"clear": return I18nManager.t("game.weather.clear")
+		"cloudy": return I18nManager.t("game.weather.cloudy")
+		"rain": return I18nManager.t("game.weather.rain")
+		"storm": return I18nManager.t("game.weather.storm")
+		"snow": return I18nManager.t("game.weather.snow")
+		"fog": return I18nManager.t("game.weather.fog")
 	return "?"
 
 func get_weather_movement_modifier() -> float:

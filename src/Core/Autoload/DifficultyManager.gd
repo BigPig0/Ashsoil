@@ -259,7 +259,14 @@ func get_difficulty() -> int:
 	return _current_difficulty
 
 func get_difficulty_name() -> String:
-	return String(_params.get("name", "普通"))
+	## 难度显示名按档位取翻译键（数据文件中的 name 仅作兜底）
+	var keys: Array[String] = [
+		"game.difficulty.easy", "game.difficulty.normal",
+		"game.difficulty.hard", "game.difficulty.nightmare",
+	]
+	if _current_difficulty >= 0 and _current_difficulty < keys.size():
+		return I18nManager.t(keys[_current_difficulty])
+	return String(_params.get("name", I18nManager.t("game.difficulty.normal")))
 
 func get_params() -> Dictionary:
 	## 获取当前难度的全部参数

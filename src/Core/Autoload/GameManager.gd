@@ -129,7 +129,7 @@ func create_new_world(config: Dictionary) -> Dictionary:
 	# 旧字段 day_duration/night_duration 不再使用，但 is_daytime() 等历史 API 在旧存档读取时仍回退到默认值
 	var world_meta: Dictionary = {
 		"world_id": world_id,
-		"world_name": String(config.get("world_name", "新世界")),
+		"world_name": String(config.get("world_name", I18nManager.t("ui.world_create.default_name"))),
 		"seed": seed_value,
 		"world_size": size_array,
 		"difficulty": int(config.get("difficulty", 1)),

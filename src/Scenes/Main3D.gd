@@ -2615,11 +2615,11 @@ func _process(delta: float) -> void:
 			"day": time_system.get_day(),
 			"time": time_system.get_game_time_string(),
 		})
-		_weather_label.text = "%s · %s · %d°C" % [
-			time_system.get_season_name(),
-			time_system.get_weather_name(),
-			int(time_system.get_current_temperature()),
-		]
+		_weather_label.text = I18nManager.t("game.hud.weather", {
+			"season": time_system.get_season_display_name(),
+			"weather": time_system.get_weather_display_name(),
+			"temp": int(time_system.get_current_temperature()),
+		})
 		# §2.5 环境温度效果：严寒蓝调/酷热橙调（屏幕色调 + 玩家缓慢掉血）
 		if player != null:
 			var temp: float = time_system.get_current_temperature()

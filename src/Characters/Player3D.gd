@@ -352,9 +352,12 @@ func _refresh_armor_set() -> void:
 		_sprint_timer = 0.0
 		_guard_timer = 0.0
 		if _active_set_buff.is_empty():
-			notify_toast.emit("套装效果失效")
+			notify_toast.emit(I18nManager.t("game.set.expired"))
 		else:
-			notify_toast.emit("套装效果：%s - %s" % [str(_active_set_buff.get("set_name", "套装")), str(_active_set_buff.get("description", ""))])
+			notify_toast.emit(I18nManager.t("game.set.active", {
+				"name": str(_active_set_buff.get("set_name", I18nManager.t("game.set.fallback"))),
+				"desc": str(_active_set_buff.get("description", "")),
+			}))
 	_apply_set_buff_visuals()
 
 
@@ -396,7 +399,7 @@ func _activate_sprint_boost() -> void:
 	## 皮甲套装：双击方向触发疾跑（持续时间/冷却/加成均来自 buffs JSON）
 	_sprint_timer = float(_active_set_buff.get("duration", 2.0))
 	_sprint_cooldown = float(_active_set_buff.get("cooldown", 5.0))
-	notify_toast.emit("套装效果：%s" % str(_active_set_buff.get("name", "疾跑")))
+	notify_toast.emit(I18nManager.t("game.set.active_short", {"name": str(_active_set_buff.get("name", I18nManager.t("game.set.sprint_fallback")))}))
 
 
 func has_armor_set_effect(effect_name: String) -> bool:
@@ -412,7 +415,7 @@ func get_active_buffs() -> Array:
 	## 返回 [{id, name, short, desc, remaining, duration, color}]；remaining/duration < 0 表示常驻
 	var result: Array = []
 	if not _active_set_buff.is_empty():
-		var set_name: String = str(_active_set_buff.get("name", "套装"))
+		var set_name: String = str(_active_set_buff.get("name", I18nManager.t("game.set.fallback")))
 		result.append({
 			"id": str(_active_set_buff.get("id", "buff.armor_set")),
 			"name": set_name,
@@ -425,9 +428,9 @@ func get_active_buffs() -> Array:
 	if _warm_tea_timer > 0.0:
 		result.append({
 			"id": "buff.warm_tea",
-			"name": "暖茶保暖",
-			"short": "暖",
-			"desc": "保暖 +%d，寒冷掉血减半" % int(_warm_tea_bonus),
+			"name": I18nManager.t("game.buff.warm_tea.name"),
+			"short": I18nManager.t("game.buff.warm_tea.short"),
+			"desc": I18nManager.t("game.buff.warm_tea.desc", {"value": int(_warm_tea_bonus)}),
 			"remaining": _warm_tea_timer,
 			"duration": _warm_tea_duration,
 			"color": Color(0.95, 0.62, 0.25),
@@ -435,9 +438,9 @@ func get_active_buffs() -> Array:
 	if _sprint_timer > 0.0 and has_armor_set_effect("sprint_boost"):
 		result.append({
 			"id": "buff.sprint",
-			"name": "猎手疾跑",
-			"short": "疾",
-			"desc": "移速 +%d%%" % int(roundf(float(_active_set_buff.get("move_bonus", 0.15)) * 100.0)),
+			"name": I18nManager.t("game.buff.sprint.name"),
+			"short": I18nManager.t("game.buff.sprint.short"),
+			"desc": I18nManager.t("game.buff.sprint.desc", {"value": int(roundf(float(_active_set_buff.get("move_bonus", 0.15)) * 100.0))}),
 			"remaining": _sprint_timer,
 			"duration": float(_active_set_buff.get("duration", 2.0)),
 			"color": Color(0.55, 0.85, 0.35),
@@ -445,9 +448,9 @@ func get_active_buffs() -> Array:
 	if _guard_timer > 0.0 and has_armor_set_effect("guard"):
 		result.append({
 			"id": "buff.guard",
-			"name": "铁壁",
-			"short": "铁",
-			"desc": "下次受击伤害 -%d%%" % int(roundf(float(_active_set_buff.get("damage_reduction", 0.2)) * 100.0)),
+			"name": I18nManager.t("game.buff.guard.name"),
+			"short": I18nManager.t("game.buff.guard.short"),
+			"desc": I18nManager.t("game.buff.guard.desc", {"value": int(roundf(float(_active_set_buff.get("damage_reduction", 0.2)) * 100.0))}),
 			"remaining": _guard_timer,
 			"duration": float(_active_set_buff.get("duration", 1.0)),
 			"color": Color(0.75, 0.75, 0.80),
@@ -455,9 +458,9 @@ func get_active_buffs() -> Array:
 	if _shield_timer > 0.0:
 		result.append({
 			"id": "buff.shield",
-			"name": "护盾",
-			"short": "盾",
-			"desc": "受到伤害减半",
+			"name": I18nManager.t("game.buff.shield.name"),
+			"short": I18nManager.t("game.buff.shield.short"),
+			"desc": I18nManager.t("game.buff.shield.desc"),
 			"remaining": _shield_timer,
 			"duration": SHIELD_DURATION,
 			"color": Color(0.62, 0.52, 0.90),
@@ -465,9 +468,9 @@ func get_active_buffs() -> Array:
 	if _speed_buff_timer > 0.0:
 		result.append({
 			"id": "buff.speed",
-			"name": "迅捷",
-			"short": "速",
-			"desc": "移速 ×1.5",
+			"name": I18nManager.t("game.buff.speed.name"),
+			"short": I18nManager.t("game.buff.speed.short"),
+			"desc": I18nManager.t("game.buff.speed.desc"),
 			"remaining": _speed_buff_timer,
 			"duration": SPEED_BUFF_DURATION,
 			"color": Color(0.40, 0.85, 0.90),
@@ -535,17 +538,17 @@ func _describe_debuff_effects(effects: Dictionary, tick: float) -> String:
 	var parts: Array[String] = []
 	var hp_regen: float = float(effects.get("hp_regen", 0.0))
 	if not is_zero_approx(hp_regen):
-		parts.append("每 %.0f 秒生命 %d" % [maxf(tick, 0.1), int(hp_regen)])
+		parts.append(I18nManager.t("game.buff.effect.hp_regen", {"seconds": "%.0f" % maxf(tick, 0.1), "hp": int(hp_regen)}))
 	var speed_mod: float = float(effects.get("speed_mod", 0.0))
 	if not is_zero_approx(speed_mod):
-		parts.append("移速 %d%%" % int(roundf(speed_mod * 100.0)))
+		parts.append(I18nManager.t("game.buff.effect.speed", {"value": int(roundf(speed_mod * 100.0))}))
 	var damage_mod: float = float(effects.get("damage_mod", 0.0))
 	if not is_zero_approx(damage_mod):
-		parts.append("伤害 %d%%" % int(roundf(damage_mod * 100.0)))
+		parts.append(I18nManager.t("game.buff.effect.damage", {"value": int(roundf(damage_mod * 100.0))}))
 	var defense_mod: float = float(effects.get("defense_mod", 0.0))
 	if not is_zero_approx(defense_mod):
-		parts.append("防御 %d%%" % int(roundf(defense_mod * 100.0)))
-	return "，".join(parts)
+		parts.append(I18nManager.t("game.buff.effect.defense", {"value": int(roundf(defense_mod * 100.0))}))
+	return I18nManager.t("game.list_separator").join(parts)
 
 
 func _update_debuffs(delta: float) -> void:
@@ -622,7 +625,7 @@ func move_to(world_pos: Vector3) -> void:
 	## 设置移动目标（鼠标点击地面驱动）；y 取地面查询由 Main3D 命中点提供
 	if _fishing_state != FISHING_IDLE:
 		_fishing_state = FISHING_IDLE
-		notify_toast.emit("收竿（移动打断钓鱼）")
+		notify_toast.emit(I18nManager.t("game.fishing.reel_move"))
 	_move_target = Vector3(world_pos.x, world_pos.y, world_pos.z)
 	_has_move_target = true
 
@@ -796,7 +799,7 @@ func take_damage(amount: float, source: Node = null) -> void:
 		return
 	if _fishing_state != FISHING_IDLE:
 		_fishing_state = FISHING_IDLE
-		notify_toast.emit("受击，钓鱼中断")
+		notify_toast.emit(I18nManager.t("game.fishing.hit_interrupt"))
 	var final_amount: float = amount * (0.5 if _shield_timer > 0.0 else 1.0)
 	# 铁甲套装「铁壁」：受击后 1s 内的下一次伤害 -20%（触发本次不享受，连续受击刷新窗口）
 	if _guard_timer > 0.0 and has_armor_set_effect("guard"):
@@ -927,10 +930,10 @@ func _attack_context(target: Node3D) -> Dictionary:
 					can_harvest = true
 					break
 			if not can_harvest:
-				return {"ok": false, "reason": "空手无法采集，请装备工具（B 背包查看）", "cooldown": ATTACK_COOLDOWN}
+				return {"ok": false, "reason": I18nManager.t("game.attack.no_tool"), "cooldown": ATTACK_COOLDOWN}
 			return {"ok": true, "attack_types": [{"attack_type": "harvest"}], "damage": 2.0, "cooldown": ATTACK_COOLDOWN, "method": "melee"}
 		if target is BuildingProp or target is CampfireProp:
-			return {"ok": false, "reason": "需要镐类工具拆除建筑", "cooldown": ATTACK_COOLDOWN}
+			return {"ok": false, "reason": I18nManager.t("game.build.need_pickaxe"), "cooldown": ATTACK_COOLDOWN}
 		return {"ok": true, "attack_types": [{"attack_type": "attack"}], "damage": FIST_DAMAGE, "cooldown": ATTACK_COOLDOWN, "method": "melee"}
 	var entries: Array = tool.get("attack_types", [])
 	# 目标是生物 → 用 attack 条目；目标是物件 → 物件侧按 attack_types 匹配（此处只取方法与冷却）
@@ -948,25 +951,25 @@ func _attack_context(target: Node3D) -> Dictionary:
 	if target is BuildingProp or target is CampfireProp:
 		# 建筑拆除：仅镐类工具（mine 条目），远程武器不可拆
 		if method == "arrow":
-			return {"ok": false, "reason": "远程武器无法拆除建筑，请切换镐类工具", "cooldown": cooldown}
+			return {"ok": false, "reason": I18nManager.t("game.build.ranged_no_demolish"), "cooldown": cooldown}
 		var can_mine: bool = false
 		for e in entries:
 			if e is Dictionary and str((e as Dictionary).get("attack_type", "")) == "mine":
 				can_mine = true
 				break
 		if not can_mine:
-			return {"ok": false, "reason": "需要镐类工具拆除建筑", "cooldown": cooldown}
+			return {"ok": false, "reason": I18nManager.t("game.build.need_pickaxe"), "cooldown": cooldown}
 		return {"ok": true, "attack_types": entries, "damage": damage + get_accessory_bonus("mining_power"), "cooldown": cooldown, "method": method, "tool_level": int(tool.get("level", 0))}
 	if target is WorldProp:
 		# 远程武器不能采集物件（对齐 2D：采集需近战工具）
 		if method == "arrow":
-			return {"ok": false, "reason": "远程武器无法采集，请切换近战工具", "cooldown": cooldown}
+			return {"ok": false, "reason": I18nManager.t("game.attack.ranged_no_gather"), "cooldown": cooldown}
 		return {"ok": true, "attack_types": entries, "damage": damage + get_accessory_bonus("mining_power"), "cooldown": cooldown, "method": method, "tool_level": int(tool.get("level", 0))}
 	# 生物目标
 	if method == "arrow":
 		# 弓：消耗箭矢，远程弹射（鹰眼吊坠提升弓箭伤害）
 		if get_item_count("item.arrow") < 1:
-			return {"ok": false, "reason": "需要箭矢（item.arrow）", "cooldown": cooldown}
+			return {"ok": false, "reason": I18nManager.t("game.attack.need_arrow"), "cooldown": cooldown}
 		consume_item("item.arrow", 1)
 		return {"ok": true, "ranged": true, "damage": damage * (1.0 + get_accessory_bonus("arrow_damage")), "cooldown": cooldown, "method": method, "tool": tool}
 	return {"ok": true, "attack_types": entries, "damage": damage, "cooldown": cooldown, "method": method}
@@ -1004,7 +1007,7 @@ func try_fishing_click(world_pos: Vector3) -> bool:
 	# 等待/咬钩阶段的点击 = 收竿/起竿（不要求仍在水面）
 	if _fishing_state == FISHING_WAIT:
 		_fishing_state = FISHING_IDLE
-		notify_toast.emit("收竿")
+		notify_toast.emit(I18nManager.t("game.fishing.reel"))
 		return true
 	if _fishing_state == FISHING_HOOKED:
 		_catch_fish(fishing)
@@ -1015,7 +1018,7 @@ func try_fishing_click(world_pos: Vector3) -> bool:
 	_fishing_state = FISHING_WAIT
 	_fishing_timer = randf_range(float(fishing.get("bite_min", 8.0)), float(fishing.get("bite_max", 16.0)))
 	_fishing_hook_window = float(fishing.get("hook_window", 0.8))
-	notify_toast.emit("甩竿，等待鱼儿咬钩…")
+	notify_toast.emit(I18nManager.t("game.fishing.cast"))
 	return true
 
 
@@ -1025,12 +1028,12 @@ func _update_fishing(delta: float) -> void:
 		if _fishing_timer <= 0.0:
 			_fishing_state = FISHING_HOOKED
 			_fishing_timer = _fishing_hook_window
-			notify_toast.emit("！咬钩了（%.1f 秒内点击起竿）" % _fishing_hook_window)
+			notify_toast.emit(I18nManager.t("game.fishing.hooked", {"seconds": "%.1f" % _fishing_hook_window}))
 	elif _fishing_state == FISHING_HOOKED:
 		_fishing_timer -= delta
 		if _fishing_timer <= 0.0:
 			_fishing_state = FISHING_IDLE
-			notify_toast.emit("鱼跑了…")
+			notify_toast.emit(I18nManager.t("game.fishing.escaped"))
 
 
 func _catch_fish(fishing: Dictionary) -> void:
@@ -1055,7 +1058,7 @@ func _catch_fish(fishing: Dictionary) -> void:
 		add_item(picked, 1)
 		var item_v = DataRegistry.get_item(picked)
 		var item_name: String = str((item_v as Dictionary).get("name", picked)) if item_v is Dictionary else picked
-		notify_toast.emit("钓到了 %s！" % item_name)
+		notify_toast.emit(I18nManager.t("game.fishing.caught", {"name": item_name}))
 		_consume_durability()
 	_fishing_state = FISHING_IDLE
 
@@ -1067,7 +1070,7 @@ func _update_warmth_buff(delta: float) -> void:
 	_warm_tea_timer = maxf(0.0, _warm_tea_timer - delta)
 	if _warm_tea_timer <= 0.0:
 		_warm_tea_bonus = 0.0
-		notify_toast.emit("暖茶效果结束")
+		notify_toast.emit(I18nManager.t("game.buff.warm_tea_end"))
 
 
 func _consume_durability() -> void:
@@ -1338,7 +1341,7 @@ func _damage_armor_durability() -> void:
 	var armor_item: Dictionary = equipment[slot_pick]
 	armor_item["durability"] = maxi(0, int(armor_item["durability"]) - 1)
 	if int(armor_item["durability"]) <= 0:
-		notify_toast.emit("%s 已损坏（护甲失效，可在制作面板修复）" % str(armor_item.get("name", "防具")))
+		notify_toast.emit(I18nManager.t("game.armor.broken", {"name": str(armor_item.get("name", I18nManager.t("game.armor.fallback")))}))
 		_recalc_equipment()
 	equipment_changed.emit()
 
@@ -1434,7 +1437,9 @@ func repair_item(option: Dictionary) -> bool:
 		return false
 	var repair_amount: int = maxi(1, int(option.get("repair_amount", int(ceili(float(max_dur) * 0.25)))))
 	item["durability"] = mini(max_dur, int(item.get("durability", 0)) + repair_amount)
-	notify_toast.emit("修复 %s（耐久 %d/%d）" % [str(item.get("name", "?")), int(item["durability"]), max_dur])
+	notify_toast.emit(I18nManager.t("game.item.repaired", {
+		"name": str(item.get("name", "?")), "current": int(item["durability"]), "max": max_dur,
+	}))
 	if str(option.get("location", "")) == "equipment":
 		_recalc_equipment()
 		equipment_changed.emit()
@@ -1531,16 +1536,18 @@ func consume_food(item: Dictionary) -> void:
 	hp = minf(max_hp, hp + hp_gain)
 	hp_changed.emit(hp, max_hp)
 	status_changed.emit()
-	var food_name: String = str(item.get("name", "食物"))
-	var verb: String = "使用" if str(item.get("type", "")) == "consumable" else "食用"
+	var food_name: String = str(item.get("name", I18nManager.t("game.food")))
+	var verb: String = I18nManager.t("game.food.use_verb") if str(item.get("type", "")) == "consumable" else I18nManager.t("game.food.eat_verb")
 	var parts: Array[String] = []
 	if not is_zero_approx(hunger_gain):
-		parts.append("饱食+%d" % int(hunger_gain))
+		parts.append(I18nManager.t("game.effect.hunger", {"value": int(hunger_gain)}))
 	if not is_zero_approx(thirst_gain):
-		parts.append("饥渴+%d" % int(thirst_gain))
+		parts.append(I18nManager.t("game.effect.thirst", {"value": int(thirst_gain)}))
 	if not is_zero_approx(hp_gain):
-		parts.append("生命+%d" % int(hp_gain))
-	notify_toast.emit("%s了 %s（%s）" % [verb, food_name, " ".join(parts)])
+		parts.append(I18nManager.t("game.effect.hp", {"value": int(hp_gain)}))
+	notify_toast.emit(I18nManager.t("game.food.consumed", {
+		"verb": verb, "name": food_name, "effects": " ".join(parts),
+	}))
 
 
 func can_jump() -> bool:
