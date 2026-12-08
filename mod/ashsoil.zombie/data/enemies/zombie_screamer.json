@@ -1,5 +1,6 @@
 {
   "id": "enemy.zombie.screamer",
+  "model": "models/units/zombie_screamer.glb",
   "name": "尖叫者",
   "race": "race.zombie",
   "hp": 60,

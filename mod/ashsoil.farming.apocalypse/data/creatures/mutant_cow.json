@@ -1,5 +1,6 @@
 {
   "id": "creature.mutant_cow",
+  "model": "models/units/mutant_cow.glb",
   "name": "变异牛",
   "race": "race.herbivore",
   "hp": 80,

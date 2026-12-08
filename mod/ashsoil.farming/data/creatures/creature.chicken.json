@@ -1,5 +1,6 @@
 {
   "id": "creature.chicken",
+  "model": "models/units/chicken.glb",
   "name": "鸡",
   "race": "herbivore",
   "hp": 20,

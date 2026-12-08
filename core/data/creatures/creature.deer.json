@@ -1,5 +1,6 @@
 {
   "id": "creature.deer",
+  "model": "models/units/deer.glb",
   "name": "鹿",
   "race": "race.deer",
   "faction": "faction.wildlife",

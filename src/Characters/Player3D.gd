@@ -49,6 +49,10 @@ var _cam_anchor_ready: bool = false
 var _move_target: Vector3 = Vector3.ZERO
 var _has_move_target: bool = false
 var _model: CharacterModel = null
+var _held_right: Node3D = null		## 右手装备模型挂点
+var _held_left: Node3D = null		## 左手装备模型挂点
+var _held_right_id: String = ""
+var _held_left_id: String = ""
 var _attack_target: Node3D = null
 var _attack_timer: float = 0.0
 var _flash_timer: float = 0.0
@@ -806,6 +810,12 @@ func take_damage(amount: float, source: Node = null) -> void:
 		final_amount *= 1.0 - clampf(float(_active_set_buff.get("damage_reduction", 0.2)), 0.0, 0.9)
 	final_amount = maxf(1.0, final_amount - player_armor)
 	hp = maxf(0.0, hp - final_amount)
+	EventBus.emit("damage_number", {
+		"amount": final_amount,
+		"position": global_position + Vector3(0, 1.8, 0),
+		"kind": "player",
+		"from_player": false,
+	})
 	# 配饰「荆棘指环」：近战受击反弹伤害（按受击前原始伤害 × 反伤比例）
 	var thorn_ratio: float = get_accessory_bonus("thorns")
 	if thorn_ratio > 0.0 and source is NPC3D and is_instance_valid(source):
@@ -1488,6 +1498,75 @@ func _apply_equipment_visuals() -> void:
 			appearance_delta["shoe_color"] = Color(c[0], c[1], c[2])
 	if not appearance_delta.is_empty():
 		_model.set_appearance_all(appearance_delta)
+	_refresh_held_models()
+
+
+func _refresh_held_models() -> void:
+	## 手持装备模型：右手工具/武器、左手盾牌，挂在 CharacterModel 手部枢轴上
+	_refresh_held_slot("right_hand", true)
+	_refresh_held_slot("left_hand", false)
+
+
+func _refresh_held_slot(slot: String, is_right: bool) -> void:
+	if _model == null:
+		return
+	var item_v = equipment.get(slot, {})
+	var item: Dictionary = item_v if item_v is Dictionary else {}
+	var new_id: String = str(item.get("id", ""))
+	var old_id: String = _held_right_id if is_right else _held_left_id
+	var old_node: Node3D = _held_right if is_right else _held_left
+	if new_id == old_id and (old_node == null or is_instance_valid(old_node)):
+		return
+	if old_node != null and is_instance_valid(old_node):
+		old_node.queue_free()
+	if is_right:
+		_held_right = null
+		_held_right_id = new_id
+	else:
+		_held_left = null
+		_held_left_id = new_id
+	if new_id.is_empty():
+		return
+	var anchor: Node3D = _model.hand_right if is_right else _model.hand_left
+	if anchor == null:
+		return
+	var model: Node3D = PathResolver.load_model_for_data(item)
+	if model == null:
+		return
+	var pivot: Node3D = Node3D.new()
+	pivot.name = "HeldItem"
+	pivot.rotation_degrees = _held_rotation_for(item, is_right)
+	anchor.add_child(pivot)
+	model.position = Vector3(0, -_held_grip_height(item), 0)
+	pivot.add_child(model)
+	if is_right:
+		_held_right = pivot
+	else:
+		_held_left = pivot
+
+
+func _held_rotation_for(item: Dictionary, is_right: bool) -> Vector3:
+	## 持握朝向：工具沿手臂前伸；弓/盾保持竖直
+	var item_type: String = str(item.get("type", ""))
+	if not is_right:
+		return Vector3(0, 0, 0)
+	if item_type == "bow":
+		return Vector3(0, 0, 0)
+	if item_type == "fishing_rod" or item_type == "rod":
+		return Vector3(-70, 0, 0)
+	return Vector3(-90, 0, 0)
+
+
+func _held_grip_height(item: Dictionary) -> float:
+	## 模型原点在底部，握点高度按类型取近似值
+	var item_type: String = str(item.get("type", ""))
+	if item_type == "bow":
+		return 0.35
+	if item_type == "shield":
+		return 0.22
+	if item_type == "fishing_rod" or item_type == "rod":
+		return 0.18
+	return 0.22
 
 
 func get_equipment_snapshot() -> Dictionary:

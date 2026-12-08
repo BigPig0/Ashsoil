@@ -106,6 +106,7 @@ var _cam_title_label: Label = null
 var _cam_save_btn: Button = null
 var _brush_radius_label: Label = null
 var _brush_strength_label: Label = null
+var _fx_root: Node3D = null				## 战斗表现容器（伤害飘字等）
 
 const HINT_NORMAL: String = "ui.hud.hint.normal"
 const HINT_BUILD: String = "ui.hud.hint.build"
@@ -116,6 +117,7 @@ func _ready() -> void:
 	_build_time_system()
 	_build_environment()
 	_build_hud()
+	_build_fx_root()
 	_load_camera_config()
 	# 事件公告（内容体系 §12.2）
 	EventBus.subscribe("event_started", _on_event_started)
@@ -123,6 +125,7 @@ func _ready() -> void:
 	EventBus.subscribe("event_wave", _on_event_wave)
 	EventBus.subscribe("boss_stage_changed", _on_boss_stage_changed)
 	EventBus.subscribe("boss_defeated", _on_boss_defeated)
+	EventBus.subscribe("damage_number", _on_damage_number)
 	# 语言切换：刷新 HUD / 面板静态文案（世界内容名不受影响）
 	I18nManager.language_changed.connect(_on_language_changed)
 	# ModManager 数据为延迟加载（call_deferred）：等待 mods_loaded 后再建世界与玩家
@@ -147,6 +150,7 @@ func _exit_tree() -> void:
 	EventBus.unsubscribe("event_wave", _on_event_wave)
 	EventBus.unsubscribe("boss_stage_changed", _on_boss_stage_changed)
 	EventBus.unsubscribe("boss_defeated", _on_boss_defeated)
+	EventBus.unsubscribe("damage_number", _on_damage_number)
 	I18nManager.language_changed.disconnect(_on_language_changed)
 	if not DataRegistry.is_ready():
 		EventBus.unsubscribe("mods_loaded", _on_mods_loaded)
@@ -201,6 +205,90 @@ func _on_boss_defeated(data) -> void:
 	_world_flags["boss_defeated:" + npc_id] = true
 	_show_toast(I18nManager.t("game.boss.defeated", {"name": str((data as Dictionary).get("npc_name", npc_id))}))
 	_save_world_live()
+
+
+func _on_damage_number(data) -> void:
+	## 受击反馈：世界坐标伤害飘字 + 命中音效 + 玩家出手时的轻震屏
+	## 事件由 NPC3D/Player3D/WorldProp/BuildingProp/CampfireProp 的 take_damage 或 hit_by_tool 发出
+	if not (data is Dictionary):
+		return
+	var payload: Dictionary = data
+	var amount: float = float(payload.get("amount", 0.0))
+	if amount <= 0.0:
+		return
+	var pos: Vector3 = payload.get("position", Vector3.ZERO)
+	var kind: String = str(payload.get("kind", "flesh"))
+	var from_player: bool = bool(payload.get("from_player", false))
+	_spawn_damage_number(amount, pos, kind)
+	# 音效：玩家造成或发生在玩家附近时播放，避免远处混战噪音
+	var play_audio: bool = from_player
+	if not play_audio and player != null and is_instance_valid(player):
+		play_audio = pos.distance_squared_to(player.global_position) < 18.0 * 18.0
+	if play_audio:
+		AudioManager.play_sfx(_damage_sfx(kind))
+	if from_player and kind != "player" and player != null and is_instance_valid(player):
+		player.add_camera_shake(0.06)
+
+
+func _spawn_damage_number(amount: float, world_pos: Vector3, kind: String) -> void:
+	## 生成上浮渐隐的 Label3D 伤害数字（无深度遮挡，始终可读）
+	if _fx_root == null or not is_instance_valid(_fx_root):
+		_build_fx_root()
+	var label: Label3D = Label3D.new()
+	label.text = str(maxi(1, int(round(amount))))
+	label.font_size = 72
+	label.pixel_size = 0.007
+	label.outline_size = 18
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.modulate = _damage_color(kind)
+	label.outline_modulate = Color(0, 0, 0, 0.85)
+	label.position = world_pos + Vector3(
+		randf_range(-0.3, 0.3), randf_range(0.0, 0.25), randf_range(-0.3, 0.3))
+	_fx_root.add_child(label)
+	var start_y: float = label.position.y
+	label.scale = Vector3.ONE * 0.65
+	var tween: Tween = create_tween()
+	tween.tween_property(label, "scale", Vector3.ONE, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(label, "position:y", start_y + 1.1, 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(label, "modulate:a", 0.0, 0.25).set_delay(0.45)
+	tween.parallel().tween_property(label, "outline_modulate:a", 0.0, 0.25).set_delay(0.45)
+	tween.tween_callback(label.queue_free)
+
+
+func _damage_color(kind: String) -> Color:
+	## 伤害类型配色：敌人橙红 / 玩家受伤红 / 木褐 / 石蓝白 / 植物绿
+	match kind:
+		"player":
+			return Color(1.0, 0.28, 0.22)
+		"flesh":
+			return Color(1.0, 0.62, 0.28)
+		"wood":
+			return Color(0.95, 0.78, 0.42)
+		"stone":
+			return Color(0.72, 0.85, 1.0)
+		"plant":
+			return Color(0.58, 1.0, 0.58)
+		"building":
+			return Color(0.85, 0.85, 0.85)
+	return Color.WHITE
+
+
+func _damage_sfx(kind: String) -> String:
+	## 命中音效映射（玩家受伤复用血肉音；拆除建筑复用石质音）
+	match kind:
+		"player":
+			return "hit_flesh"
+		"building":
+			return "hit_stone"
+	return "hit_" + kind
+
+
+func _build_fx_root() -> void:
+	## 战斗表现容器（与地形/角色同属 3D 世界）
+	_fx_root = Node3D.new()
+	_fx_root.name = "CombatFX"
+	add_child(_fx_root)
 
 
 func _on_mods_loaded(_data = null) -> void:

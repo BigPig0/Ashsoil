@@ -1,5 +1,6 @@
 {
   "id": "enemy.zombie.giant",
+  "model": "models/units/zombie_giant.glb",
   "name": "巨型丧尸",
   "race": "race.boss",
   "hp": 800,

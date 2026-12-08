@@ -1,5 +1,6 @@
 {
   "id": "enemy.zombie.alpha",
+  "model": "models/units/zombie_alpha.glb",
   "name": "精英丧尸",
   "race": "race.zombie",
   "hp": 300,

@@ -109,6 +109,13 @@ func hit_by_tool(attack_types: Array, damage: float, source: Node, tool_level: i
 				var gated: bool = mine_tier > tool_level
 				var effective_damage: float = damage * (0.5 if gated else 1.0)
 				hp = maxf(0.0, hp - effective_damage)
+				if effective_damage > 0.0:
+					EventBus.emit("damage_number", {
+						"amount": effective_damage,
+						"position": global_position + Vector3(0, 1.2, 0),
+						"kind": _damage_kind(),
+						"from_player": source is Player3D,
+					})
 				_flash_timer = FLASH_TIME
 				if gated and not _tier_warned:
 					_tier_warned = true
@@ -139,12 +146,29 @@ func take_damage(amount: float, source: Node = null) -> void:
 	if destroyed:
 		return
 	hp = maxf(0.0, hp - amount)
+	if amount > 0.0:
+		EventBus.emit("damage_number", {
+			"amount": amount,
+			"position": global_position + Vector3(0, 1.2, 0),
+			"kind": _damage_kind(),
+			"from_player": source is Player3D,
+		})
 	_flash_timer = FLASH_TIME
 	if _label != null and kind != Kind.CROP:
 		_label.text = "%s %d" % [I18nManager.data_display_name(object_data), int(ceili(hp))]
 	if hp <= 0.0:
 		destroyed = true
 		prop_destroyed.emit(self)
+
+
+func _damage_kind() -> String:
+	## 采集命中音效/飘字分类：树木→木、岩石→石、草/作物→植物
+	match kind:
+		Kind.ROCK:
+			return "stone"
+		Kind.HERB, Kind.CROP:
+			return "plant"
+	return "wood"
 
 
 # ---------- 视觉 ----------

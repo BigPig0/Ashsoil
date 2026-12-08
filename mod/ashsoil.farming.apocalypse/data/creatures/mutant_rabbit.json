@@ -1,5 +1,6 @@
 {
   "id": "creature.mutant_rabbit",
+  "model": "models/units/mutant_rabbit.glb",
   "name": "变异兔",
   "race": "race.herbivore",
   "hp": 30,

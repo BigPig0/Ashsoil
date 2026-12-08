@@ -9,6 +9,7 @@ var _age: float = 0.0
 
 var _label: Label3D = null
 var _mesh: MeshInstance3D = null
+var _model: Node3D = null
 
 
 func setup(item: Dictionary) -> void:
@@ -20,6 +21,7 @@ func _ready() -> void:
 	# 优先加载数据指定的 3D 模型（本体内置或 MOD 资产）；缺失回退占位方块
 	var model: Node3D = PathResolver.load_model_for_data(item_data)
 	if model != null:
+		_model = model
 		add_child(model)
 	else:
 		var mat: StandardMaterial3D = StandardMaterial3D.new()
@@ -55,6 +57,9 @@ func _process(delta: float) -> void:
 			queue_free()
 			return
 	# 上下浮动 + 自旋（拾取目标显眼）
-	if _mesh != null:
+	if _model != null:
+		_model.rotation.y += delta * 1.2
+		_model.position.y = sin(Time.get_ticks_msec() / 1000.0 * 2.0) * 0.04
+	elif _mesh != null:
 		_mesh.rotation.y += delta * 1.5
 		_mesh.position.y = 0.25 + sin(Time.get_ticks_msec() / 1000.0 * 2.0) * 0.05

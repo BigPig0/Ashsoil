@@ -1,5 +1,6 @@
 {
   "id": "creature.rock_crab",
+  "model": "models/units/rock_crab.glb",
   "name": "岩甲蟹",
   "race": "race.abyss_guardian",
   "faction": "faction.boss",

@@ -1,5 +1,6 @@
 {
   "id": "creature.mutant_lizard",
+  "model": "models/units/mutant_lizard.glb",
   "name": "变异蜥蜴",
   "race": "race.doom_eye",
   "faction": "faction.boss",

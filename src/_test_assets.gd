@@ -53,11 +53,32 @@ func _run_checks() -> void:
 	_check("missing texture returns null", PathResolver.load_asset_texture("core", "textures/not_exist.png") == null)
 	_check("unknown mod asset returns empty", PathResolver.resolve_asset("no.such.mod", "x.png") == "")
 	var campfire_data = DataRegistry.get_data("buildings", "building.campfire")
-	_check("missing model path empty", PathResolver.model_path_for_data(campfire_data) == "")
-	_check("missing model load returns null", PathResolver.load_model_for_data(campfire_data) == null)
+	# 真实模型：数据已声明 model 且资产已生成
+	var axe_data = DataRegistry.get_data("tools", "tool.axe.stone")
+	var axe_model: Node3D = PathResolver.load_model_for_data(axe_data)
+	_check("stone axe model loads", axe_model != null)
+	if axe_model != null:
+		axe_model.free()
+	# 单位模型：丧尸 JSON 已回填 model，且模型含实际网格
+	var zombie_data = DataRegistry.get_data("enemies", "enemy.zombie.normal")
+	var zombie_model: Node3D = null
+	if zombie_data is Dictionary:
+		zombie_model = PathResolver.load_model_for_data(zombie_data)
+	_check("zombie unit model loads",
+		zombie_model != null and zombie_model.find_children("*", "MeshInstance3D", true, false).size() > 0)
+	if zombie_model != null:
+		zombie_model.free()
+	# 缺失模型：不存在的相对路径应回退
+	var missing_model_data: Dictionary = {
+		"id": "test.missing_model", "category": "items", "model": "models/items/__missing__.glb",
+	}
+	_check("missing model path empty", PathResolver.model_path_for_data(missing_model_data) == "")
+	_check("missing model load returns null", PathResolver.load_model_for_data(missing_model_data) == null)
 	_check("missing icon load returns null", PathResolver.load_icon_for_data(campfire_data) == null)
 	# 音频加载链：内置 res://assets/audio 优先
 	_check("builtin audio loads", PathResolver.load_audio_asset("sfx/ui/test") != null)
+	for sfx_name in ["hit_flesh", "hit_wood", "hit_stone", "hit_plant"]:
+		_check("hit sfx %s" % sfx_name, PathResolver.load_audio_asset("sfx/" + sfx_name) != null)
 	# 模型展示变换字段（model_scale/offset/rotation）
 	var probe: Node3D = Node3D.new()
 	PathResolver._apply_model_transform(probe, {

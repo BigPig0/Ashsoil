@@ -194,9 +194,17 @@ func _build_visuals() -> void:
 	# 优先加载数据指定的 3D 模型（本体内置或 MOD 资产）；缺失回退程序化 Low-Poly
 	var model: Node3D = PathResolver.load_model_for_data(enemy_data)
 	if model != null:
-		model.name = "ModelRoot"
-		_visual = model
-		add_child(model)
+		# 外部模型包一层动画壳，按命名枢轴复用行走/攻击/闪红/渐隐
+		var rig: ExternalModelRig = ExternalModelRig.new()
+		rig.name = "ModelRig"
+		rig.setup(model)
+		_visual = rig
+		add_child(rig)
+		if not is_animal:
+			rig.set_arms_forward(true)
+		if npc_id.contains("alpha") or npc_id.contains("giant"):
+			rig.scale = Vector3.ONE * 1.6
+			is_boss_unit = true
 		_hp_label = Label3D.new()
 		_hp_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		_hp_label.font_size = 18 if is_animal else 22
@@ -482,6 +490,13 @@ func take_damage(amount: float, source: Node = null) -> void:
 	# 护甲减伤（§6.4：最终伤害 ≥1）
 	var final_amount: float = maxf(1.0, amount - armor)
 	hp = maxf(0.0, hp - final_amount)
+	if final_amount > 0.0:
+		EventBus.emit("damage_number", {
+			"amount": final_amount,
+			"position": global_position + Vector3(0, 1.4, 0),
+			"kind": "flesh",
+			"from_player": source is Player3D,
+		})
 	if _visual != null and _visual.has_method("play_flash"):
 		_visual.play_flash()
 	_refresh_label()

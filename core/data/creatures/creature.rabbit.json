@@ -1,5 +1,6 @@
 {
   "id": "creature.rabbit",
+  "model": "models/units/rabbit.glb",
   "name": "野兔",
   "race": "race.rabbit",
   "faction": "faction.wildlife",

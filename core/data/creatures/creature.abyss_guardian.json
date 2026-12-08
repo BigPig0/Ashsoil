@@ -1,5 +1,6 @@
 {
   "id": "creature.abyss_guardian",
+  "model": "models/units/abyss_guardian.glb",
   "name": "深渊守卫",
   "race": "race.abyss_guardian",
   "faction": "faction.boss",

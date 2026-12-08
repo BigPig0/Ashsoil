@@ -25,6 +25,8 @@ var arm_left: Node3D = null
 var leg_left: Node3D = null
 var leg_right: Node3D = null
 var hair_node: MeshInstance3D = null
+var hand_right: Node3D = null	## 右手持物挂点（装备模型接入）
+var hand_left: Node3D = null	## 左手持物挂点（盾牌等）
 
 var _skin_mat: StandardMaterial3D = null
 var _upper_mat: StandardMaterial3D = null
@@ -82,6 +84,15 @@ func _build_body() -> void:
 
 	arm_right = _build_limb(Vector3(0.3, 1.32, 0), Vector3(0.13, 0.5, 0.13))
 	arm_left = _build_limb(Vector3(-0.3, 1.32, 0), Vector3(0.13, 0.5, 0.13))
+	# 手持物挂点：位于手臂末端，随手臂摆动/攻击
+	hand_right = Node3D.new()
+	hand_right.name = "HandRight"
+	hand_right.position = Vector3(0, -0.5, 0)
+	arm_right.add_child(hand_right)
+	hand_left = Node3D.new()
+	hand_left.name = "HandLeft"
+	hand_left.position = Vector3(0, -0.5, 0)
+	arm_left.add_child(hand_left)
 	leg_left = _build_limb(Vector3(0.12, 0.6, 0), Vector3(0.15, 0.62, 0.16), _lower_mat)
 	leg_right = _build_limb(Vector3(-0.12, 0.6, 0), Vector3(0.15, 0.62, 0.16), _lower_mat)
 
@@ -196,15 +207,20 @@ func animate(delta: float, moving_speed: float, attacking: bool) -> void:
 	if leg_right != null:
 		leg_right.rotation.x = -swing
 	var arm_swing: float = -swing * 0.7
+	var attack_pose: float = 0.0
+	if _attack_timer > 0.0:
+		attack_pose = sin(_attack_timer / 0.35 * PI) * 1.4		# 挥臂前劈
 	if _arms_forward:
-		arm_swing = -1.2		# 丧尸前伸姿态
-	if arm_left != null:
-		arm_left.rotation.x = arm_swing + (sin(_anim_time * 6.0) * 0.1)
-	if arm_right != null:
-		var attack_pose: float = 0.0
-		if _attack_timer > 0.0:
-			attack_pose = sin(_attack_timer / 0.35 * PI) * -1.6		# 挥臂前劈
-		arm_right.rotation.x = -arm_swing + attack_pose
+		# 模型正面为 -Z，绕 X 正向旋转使手臂前伸
+		if arm_left != null:
+			arm_left.rotation.x = 1.2 + sin(_anim_time * 6.0) * 0.1
+		if arm_right != null:
+			arm_right.rotation.x = 1.2 + attack_pose
+	else:
+		if arm_left != null:
+			arm_left.rotation.x = arm_swing + (sin(_anim_time * 6.0) * 0.1)
+		if arm_right != null:
+			arm_right.rotation.x = -arm_swing + attack_pose
 	if _flash_timer > 0.0:
 		for m in [_skin_mat, _upper_mat, _lower_mat]:
 			m.emission_enabled = true

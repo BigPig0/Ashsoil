@@ -1,5 +1,6 @@
 {
   "id": "creature.toxic_slime",
+  "model": "models/units/toxic_slime.glb",
   "name": "毒液史莱姆",
   "race": "race.herbivore",
   "hp": 35,

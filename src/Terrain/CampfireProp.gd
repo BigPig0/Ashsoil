@@ -51,6 +51,13 @@ func hit_by_tool(attack_types: Array, damage: float, _source: Node) -> String:
 	if not can_mine:
 		return I18nManager.t("game.build.need_pickaxe")
 	hp = maxf(0.0, hp - damage)
+	if damage > 0.0:
+		EventBus.emit("damage_number", {
+			"amount": damage,
+			"position": global_position + Vector3(0, 1.0, 0),
+			"kind": "building",
+			"from_player": _source is Player3D,
+		})
 	if hp <= 0.0:
 		destroyed.emit(self)
 	return ""

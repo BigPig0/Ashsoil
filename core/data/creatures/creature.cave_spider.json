@@ -1,5 +1,6 @@
 {
   "id": "creature.cave_spider",
+  "model": "models/units/cave_spider.glb",
   "name": "穴居蛛",
   "race": "race.cave_spider",
   "faction": "faction.wildlife",

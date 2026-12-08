@@ -31,6 +31,11 @@ func _ready() -> void:
 	_resolve_mods_root()
 	print("[PathResolver] game_root=%s core_root=%s mods_root=%s" % [_game_root, _core_root, _mods_root])
 
+
+func _exit_tree() -> void:
+	## 释放模型缓存，避免退出时资源仍被 Autoload 持有
+	_scene_cache.clear()
+
 # ============================================================
 # 初始化
 # ============================================================

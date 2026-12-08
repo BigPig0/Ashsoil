@@ -1,5 +1,6 @@
 {
   "id": "enemy.zombie.runner",
+  "model": "models/units/zombie_runner.glb",
   "name": "奔跑者",
   "race": "race.zombie",
   "hp": 30,

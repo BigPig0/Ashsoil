@@ -1,5 +1,6 @@
 {
   "id": "creature.wolf_mutant",
+  "model": "models/units/wolf_mutant.glb",
   "name": "变异狼",
   "race": "race.wolf_mutant",
   "faction": "faction.wildlife",

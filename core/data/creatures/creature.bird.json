@@ -1,5 +1,6 @@
 {
   "id": "creature.bird",
+  "model": "models/units/bird.glb",
   "name": "野鸟",
   "race": "race.bird",
   "faction": "faction.wildlife",

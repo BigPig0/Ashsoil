@@ -1,5 +1,6 @@
 {
   "id": "creature.beetle",
+  "model": "models/units/beetle.glb",
   "name": "甲壳虫",
   "race": "race.herbivore",
   "hp": 40,

@@ -1,5 +1,6 @@
 {
   "id": "creature.sheep",
+  "model": "models/units/sheep.glb",
   "name": "羊",
   "race": "herbivore",
   "hp": 40,

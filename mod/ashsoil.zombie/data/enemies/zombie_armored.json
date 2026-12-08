@@ -1,5 +1,6 @@
 {
   "id": "enemy.zombie.armored",
+  "model": "models/units/zombie_armored.glb",
   "name": "装甲丧尸",
   "race": "race.zombie",
   "hp": 200,

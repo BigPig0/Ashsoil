@@ -45,7 +45,7 @@ d:\Code\Ashsoil\
 ```
 
 > MOD 目录规范（与 `core` 同构）：`manifest.json`（元数据 + `entry_point`）+ `data/<category>/*.json` + `scripts/`（继承 `BaseMod` 的入口与系统脚本）+ `assets/{textures,sounds,models,scenes}` + `i18n/`。旧布局（类别目录直接在 MOD 根下）仍兼容；4 个内置 MOD 已迁移到 `data/` 新布局。
-> 资源路径一律经 `PathResolver.resolve_asset(ns, relative)` 解析（相对 `assets/`，不写死 `res://`）；实体外观字段 `model` 写 3D 资产相对路径（如 `models/items/wood.glb`），运行时统一走 `PathResolver.load_model_for_data(data)`：按数据所属命名空间（含覆盖链追溯）解析，缺失时回退程序化 Low-Poly 网格；可选展示变换 `model_scale` / `model_offset` / `model_rotation`（角度制）在同一入口应用，模型按绝对路径缓存 `PackedScene`。UI 图标优先读数据 `icon` 字段（`PathResolver.load_icon_for_data`，相对 `assets/`），缺失回退 `ItemIconView` 程序化绘制。音频经 `PathResolver.load_audio_asset` 加载：`res://assets/audio` 优先，其次 core/MOD 外部 `assets/audio`（`.ogg` → `.wav`）。
+> 资源路径一律经 `PathResolver.resolve_asset(ns, relative)` 解析（相对 `assets/`，不写死 `res://`）；实体外观字段 `model` 写 3D 资产相对路径（如 `models/items/wood.glb`），运行时统一走 `PathResolver.load_model_for_data(data)`：按数据所属命名空间（含覆盖链追溯）解析，缺失时回退程序化 Low-Poly 网格；可选展示变换 `model_scale` / `model_offset` / `model_rotation`（角度制）在同一入口应用，模型按绝对路径缓存 `PackedScene`。当前 JSON 声明的 `model` 均已生成 Low-Poly GLB（`core/assets/models/` 与各 MOD `assets/models/`）；单位模型由 `ExternalModelRig` 按命名枢轴（`arm_right` / `leg_0..7` / `wing_left`）播放程序化行走/攻击/闪红，玩家仍使用可染色 `CharacterModel`（手部挂点 `hand_right` / `hand_left` 承载装备模型）。UI 图标优先读数据 `icon` 字段（`PathResolver.load_icon_for_data`，相对 `assets/`），缺失回退 `ItemIconView` 程序化绘制。音频经 `PathResolver.load_audio_asset` 加载：`res://assets/audio` 优先，其次 core/MOD 外部 `assets/audio`（`.ogg` → `.wav`）。
 > 资源分层：3D 模型/贴图优先放 MOD 的 `assets/`，`core/assets/` 仅保留保证可启动的最小资源；MOD 内容文案放 `<mod>/i18n/<lang>.json`，本体 `src/I18n/` 只保留通用 UI/系统文案。
 
 > 注：`resource/`（Stardew 等外部像素美术）与 `core/assets/`（2D 贴图）已随 2D 移除，仅存在于 `legacy-2d` 分支。

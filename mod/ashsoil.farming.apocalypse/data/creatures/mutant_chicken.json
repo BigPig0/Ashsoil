@@ -1,5 +1,6 @@
 {
   "id": "creature.mutant_chicken",
+  "model": "models/units/mutant_chicken.glb",
   "name": "变异鸡",
   "race": "race.herbivore",
   "hp": 25,

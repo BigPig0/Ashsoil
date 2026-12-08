@@ -57,6 +57,25 @@ func _run_checks() -> void:
 	_check("minimap exists", _main.get_node_or_null("HUD/MiniMap") != null, "")
 	_check("left buttons exist", _main.get_node_or_null("HUD/LeftButtons") != null and _main.get_node_or_null("HUD/LeftButtons").get_child_count() == 3, "")
 	_check("right buttons exist", _main.get_node_or_null("HUD/RightButtons") != null and _main.get_node_or_null("HUD/RightButtons").get_child_count() == 3, "")
+	# 战斗反馈：damage_number 事件生成世界伤害飘字
+	var fx: Node3D = _main.get_node_or_null("CombatFX")
+	var fx_before: int = fx.get_child_count() if fx != null else -1
+	EventBus.emit("damage_number", {
+		"amount": 17,
+		"position": player.global_position + Vector3(0, 2.0, 0),
+		"kind": "flesh",
+		"from_player": false,
+	})
+	_check("damage number spawned", fx != null and fx.get_child_count() == fx_before + 1,
+		"children=%d" % (fx.get_child_count() if fx != null else -1))
+	# 手持装备模型：右手工具挂到 CharacterModel 手部枢轴
+	var axe_data = DataRegistry.get_data("tools", "tool.axe.stone")
+	player.equipment["right_hand"] = axe_data
+	player._apply_equipment_visuals()
+	_check("held tool model attached", player._held_right != null)
+	player.equipment.erase("right_hand")
+	player._apply_equipment_visuals()
+	_check("held tool model cleared", player._held_right == null)
 	# 开局天赋已随机授予（≥2）
 	_check("starter talents granted", player.talents.size() >= 2, "count=%d" % player.talents.size())
 

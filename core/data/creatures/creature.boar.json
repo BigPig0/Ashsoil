@@ -1,5 +1,6 @@
 {
   "id": "creature.boar",
+  "model": "models/units/boar.glb",
   "name": "野猪",
   "race": "race.boar",
   "faction": "faction.wildlife",

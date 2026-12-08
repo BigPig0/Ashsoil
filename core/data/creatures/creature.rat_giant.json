@@ -1,5 +1,6 @@
 {
   "id": "creature.rat_giant",
+  "model": "models/units/rat_giant.glb",
   "name": "巨鼠",
   "race": "race.rat_giant",
   "faction": "faction.wildlife",

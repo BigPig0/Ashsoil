@@ -1,5 +1,6 @@
 {
   "id": "creature.rabbit",
+  "model": "models/units/rabbit.glb",
   "name": "兔",
   "race": "herbivore",
   "hp": 15,

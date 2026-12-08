@@ -1,5 +1,6 @@
 {
   "id": "creature.abyss_worm",
+  "model": "models/units/abyss_worm.glb",
   "name": "深渊蠕虫",
   "race": "race.abyss_worm",
   "faction": "faction.wildlife",

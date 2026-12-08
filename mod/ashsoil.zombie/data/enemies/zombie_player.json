@@ -1,5 +1,6 @@
 {
   "id": "enemy.zombie.player",
+  "model": "models/units/zombie_player.glb",
   "name": "玩家丧尸",
   "race": "race.zombie",
   "hp": 150,

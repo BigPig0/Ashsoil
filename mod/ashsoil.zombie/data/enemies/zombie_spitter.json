@@ -1,5 +1,6 @@
 {
   "id": "enemy.zombie.spitter",
+  "model": "models/units/zombie_spitter.glb",
   "name": "毒液丧尸",
   "race": "race.zombie",
   "hp": 40,

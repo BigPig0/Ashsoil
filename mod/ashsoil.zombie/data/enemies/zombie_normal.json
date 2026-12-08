@@ -1,5 +1,6 @@
 {
   "id": "enemy.zombie.normal",
+  "model": "models/units/zombie_normal.glb",
   "name": "普通丧尸",
   "race": "race.zombie",
   "hp": 50,

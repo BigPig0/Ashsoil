@@ -1,5 +1,6 @@
 {
   "id": "creature.pig",
+  "model": "models/units/pig.glb",
   "name": "猪",
   "race": "herbivore",
   "hp": 45,

@@ -1,5 +1,6 @@
 {
   "id": "creature.bat",
+  "model": "models/units/bat.glb",
   "name": "洞穴蝙蝠",
   "race": "race.bat",
   "faction": "faction.wildlife",
