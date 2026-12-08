@@ -8,7 +8,17 @@ class_name CharacterCreationUI3D
 signal confirmed(appearance: Dictionary, char_name: String, attributes: Dictionary, skills: Array)
 signal cancelled
 
+const HAIRSTYLE_NAME_KEYS: Array[String] = [
+	"ui.char_create.hair.none", "ui.char_create.hair.short", "ui.char_create.hair.medium",
+	"ui.char_create.hair.long", "ui.char_create.hair.fluffy",
+]
 const HAIRSTYLE_NAMES: Array[String] = ["光头", "短发", "中发", "长发", "蓬松"]
+## 属性显示名（创建页三项：力量/敏捷/速度）
+const ATTR_NAME_KEYS: Dictionary = {
+	"strength": "ui.char_create.attr.strength",
+	"agility": "ui.char_create.attr.agility",
+	"speed": "ui.char_create.attr.speed"
+}
 const DEFAULT_COLORS: Dictionary = {
 	"skin_color": Color(0.95, 0.75, 0.65), "hair_color": Color(0.15, 0.1, 0.05),
 	"upper_color": Color(0.3, 0.4, 0.6), "lower_color": Color(0.2, 0.2, 0.3),
@@ -26,6 +36,19 @@ var _offers: Array = []
 var _offer_buttons: Dictionary = {}
 var _selected_innate: Dictionary = {}
 
+## i18n：静态文字控件引用（语言切换时刷新）
+var _title_label: Label = null
+var _subtitle_label: Label = null
+var _name_row: HBoxContainer = null
+var _hairstyle_row: HBoxContainer = null
+var _dye_label: Label = null
+var _attr_title_label: Label = null
+var _attr_rand_btn: Button = null
+var _attr_name_labels: Dictionary = {}
+var _innate_title_label: Label = null
+var _cancel_btn: Button = null
+var _confirm_btn: Button = null
+
 
 func _ready() -> void:
 	layer = 3
@@ -41,12 +64,54 @@ func _ready() -> void:
 	header.position = Vector2(40, 22)
 	header.add_theme_constant_override("separation", 2)
 	root.add_child(header)
-	header.add_child(UITheme3D.title_label("创建角色", UITheme3D.FONT_H1))
-	header.add_child(UITheme3D.label("塑造你的旅人 · 属性与先天将伴你整个轮回", UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM))
+	_title_label = UITheme3D.title_label(I18nManager.t("ui.char_create.title"), UITheme3D.FONT_H1)
+	header.add_child(_title_label)
+	_subtitle_label = UITheme3D.label(I18nManager.t("ui.char_create.subtitle"), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
+	header.add_child(_subtitle_label)
 	_build_preview(root)
 	_build_controls(root)
 	_build_bottom(root)
 	visible = false
+	I18nManager.language_changed.connect(_on_language_changed)
+
+
+func _on_language_changed(_lang: String) -> void:
+	## 语言切换：刷新静态控件文案（保留姓名/发型/染色/属性/先天选择）
+	if _title_label != null:
+		_title_label.text = I18nManager.t("ui.char_create.title")
+	if _subtitle_label != null:
+		_subtitle_label.text = I18nManager.t("ui.char_create.subtitle")
+	if _name_input != null:
+		_name_input.placeholder_text = I18nManager.t("ui.char_create.name_placeholder")
+	if _name_row != null:
+		(_name_row.get_child(0) as Label).text = I18nManager.t("ui.char_create.name")
+	if _hairstyle_row != null:
+		(_hairstyle_row.get_child(0) as Label).text = I18nManager.t("ui.char_create.hairstyle")
+	if _style_option != null:
+		for i in HAIRSTYLE_NAME_KEYS.size():
+			if i < _style_option.item_count:
+				_style_option.set_item_text(i, I18nManager.t(HAIRSTYLE_NAME_KEYS[i]))
+	if _dye_label != null:
+		_dye_label.text = I18nManager.t("ui.char_create.dye")
+	var color_keys: Dictionary = {
+		"skin_color": "ui.char_create.color.skin", "hair_color": "ui.char_create.color.hair",
+		"upper_color": "ui.char_create.color.upper", "lower_color": "ui.char_create.color.lower",
+		"shoe_color": "ui.char_create.color.shoes",
+	}
+	for key in _color_buttons:
+		(_color_buttons[key] as ColorPickerButton).tooltip_text = I18nManager.t(String(color_keys.get(key, "")))
+	if _attr_title_label != null:
+		_attr_title_label.text = I18nManager.t("ui.char_create.attr_title")
+	if _attr_rand_btn != null:
+		_attr_rand_btn.text = I18nManager.t("ui.char_create.random_attributes")
+	for key in _attr_name_labels:
+		(_attr_name_labels[key] as Label).text = I18nManager.t(String(ATTR_NAME_KEYS.get(key, key)))
+	if _innate_title_label != null:
+		_innate_title_label.text = I18nManager.t("ui.char_create.innate_title")
+	if _cancel_btn != null:
+		_cancel_btn.text = I18nManager.t("ui.char_create.back")
+	if _confirm_btn != null:
+		_confirm_btn.text = I18nManager.t("ui.char_create.confirm")
 
 
 # ---------- 3D 预览 ----------
@@ -117,10 +182,11 @@ func _build_controls(root: Control) -> void:
 
 	# 姓名
 	_name_input = LineEdit.new()
-	_name_input.placeholder_text = "输入角色名"
+	_name_input.placeholder_text = I18nManager.t("ui.char_create.name_placeholder")
 	_name_input.max_length = 12
 	UITheme3D.apply_line_edit(_name_input, Vector2(240, 34))
-	var name_row: HBoxContainer = UITheme3D.form_row("姓名", _name_input)
+	var name_row: HBoxContainer = UITheme3D.form_row(I18nManager.t("ui.char_create.name"), _name_input)
+	_name_row = name_row
 	var name_rand: Button = UITheme3D.ghost_button("🎲", Vector2(44, 34))
 	name_rand.focus_mode = Control.FOCUS_NONE
 	name_rand.pressed.connect(_randomize_name)
@@ -128,29 +194,33 @@ func _build_controls(root: Control) -> void:
 	form.add_child(name_row)
 	# 发型
 	_style_option = OptionButton.new()
-	for style_name in HAIRSTYLE_NAMES:
-		_style_option.add_item(style_name)
+	for style_key in HAIRSTYLE_NAME_KEYS:
+		_style_option.add_item(I18nManager.t(style_key))
 	_style_option.selected = 1
 	_style_option.item_selected.connect(func(idx: int) -> void:
 		_preview_model.set_appearance_all({"hairstyle": idx}))
 	UITheme3D.apply_option_button(_style_option, Vector2(160, 34))
-	form.add_child(UITheme3D.form_row("发型", _style_option))
+	var hairstyle_row: HBoxContainer = UITheme3D.form_row(I18nManager.t("ui.char_create.hairstyle"), _style_option)
+	_hairstyle_row = hairstyle_row
+	form.add_child(hairstyle_row)
 	# 五色染色
-	var color_names: Dictionary = {
-		"skin_color": "皮肤", "hair_color": "发色", "upper_color": "上衣",
-		"lower_color": "下装", "shoe_color": "鞋",
+	var color_name_keys: Dictionary = {
+		"skin_color": "ui.char_create.color.skin", "hair_color": "ui.char_create.color.hair",
+		"upper_color": "ui.char_create.color.upper", "lower_color": "ui.char_create.color.lower",
+		"shoe_color": "ui.char_create.color.shoes",
 	}
 	var color_row: HBoxContainer = HBoxContainer.new()
 	color_row.add_theme_constant_override("separation", 14)
-	color_row.add_child(_make_form_label("染色", 96.0))
-	for key in color_names.keys():
+	_dye_label = _make_form_label(I18nManager.t("ui.char_create.dye"), 96.0)
+	color_row.add_child(_dye_label)
+	for key in color_name_keys.keys():
 		var picker: ColorPickerButton = ColorPickerButton.new()
 		picker.custom_minimum_size = Vector2(52, 34)
 		picker.size = Vector2(52, 34)
 		picker.color = DEFAULT_COLORS[key]
 		picker.color_changed.connect(func(c: Color) -> void:
 			_preview_model.set_appearance_all({key: c}))
-		picker.tooltip_text = str(color_names[key])
+		picker.tooltip_text = I18nManager.t(String(color_name_keys[key]))
 		color_row.add_child(picker)
 		_color_buttons[key] = picker
 	form.add_child(color_row)
@@ -158,23 +228,28 @@ func _build_controls(root: Control) -> void:
 	# 属性（点数池，B2 语义移植）
 	var attr_header: HBoxContainer = HBoxContainer.new()
 	attr_header.add_theme_constant_override("separation", 12)
-	var attr_title: Label = UITheme3D.label("属性（点数池随机分配）", UITheme3D.FONT_H2, UITheme3D.ACCENT)
+	var attr_title: Label = UITheme3D.label(I18nManager.t("ui.char_create.attr_title"), UITheme3D.FONT_H2, UITheme3D.ACCENT)
+	_attr_title_label = attr_title
 	attr_header.add_child(attr_title)
 	var attr_spacer: Control = Control.new()
 	attr_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	attr_header.add_child(attr_spacer)
-	var attr_rand: Button = UITheme3D.ghost_button("🎲 随机属性", Vector2(130, 32))
+	var attr_rand: Button = UITheme3D.ghost_button(I18nManager.t("ui.char_create.random_attributes"), Vector2(130, 32))
+	_attr_rand_btn = attr_rand
 	attr_rand.focus_mode = Control.FOCUS_NONE
 	attr_rand.pressed.connect(_randomize_attributes)
 	attr_header.add_child(attr_rand)
 	form.add_child(attr_header)
-	for pair in [["strength", "力量"], ["agility", "敏捷"], ["speed", "速度"]]:
-		var attr_row: HBoxContainer = UITheme3D.form_row(pair[1], UITheme3D.label("8", UITheme3D.FONT_BODY, UITheme3D.TEXT), 96.0)
+	for pair in [["strength", "ui.char_create.attr.strength"], ["agility", "ui.char_create.attr.agility"], ["speed", "ui.char_create.attr.speed"]]:
+		var attr_row: HBoxContainer = UITheme3D.form_row(I18nManager.t(String(pair[1])), UITheme3D.label("8", UITheme3D.FONT_BODY, UITheme3D.TEXT), 96.0)
 		_attr_labels[pair[0]] = attr_row.get_child(1) as Label
+		_attr_name_labels[pair[0]] = attr_row.get_child(0) as Label
 		form.add_child(attr_row)
 	form.add_child(_make_form_divider())
 	# 先天候选（单选 1，数据驱动 cores/innate）
-	form.add_child(UITheme3D.label("先天（可选 1 项开局拥有）", UITheme3D.FONT_H2, UITheme3D.ACCENT))
+	var innate_title: Label = UITheme3D.label(I18nManager.t("ui.char_create.innate_title"), UITheme3D.FONT_H2, UITheme3D.ACCENT)
+	_innate_title_label = innate_title
+	form.add_child(innate_title)
 	var innate_grid: GridContainer = GridContainer.new()
 	innate_grid.columns = 3
 	innate_grid.add_theme_constant_override("h_separation", 10)
@@ -220,11 +295,13 @@ func _build_bottom(root: Control) -> void:
 	bar.position.y = -36
 	bar.add_theme_constant_override("separation", 20)
 	root.add_child(bar)
-	var cancel: Button = UITheme3D.ghost_button("返 回", Vector2(140, 48))
+	var cancel: Button = UITheme3D.ghost_button(I18nManager.t("ui.char_create.back"), Vector2(140, 48))
+	_cancel_btn = cancel
 	cancel.focus_mode = Control.FOCUS_NONE
 	cancel.pressed.connect(func() -> void: cancelled.emit())
 	bar.add_child(cancel)
-	var confirm: Button = UITheme3D.primary_button("确认创建", Vector2(220, 48))
+	var confirm: Button = UITheme3D.primary_button(I18nManager.t("ui.char_create.confirm"), Vector2(220, 48))
+	_confirm_btn = confirm
 	confirm.focus_mode = Control.FOCUS_NONE
 	confirm.pressed.connect(_on_confirm)
 	bar.add_child(confirm)

@@ -34,10 +34,10 @@ var _skill_name_label: Label
 var _skill_desc_label: Label
 
 # 属性显示名（与 CharacterCreationUI 一致）
-const ATTR_NAMES: Dictionary = {
-	"strength": "力量",
-	"agility": "敏捷",
-	"speed": "速度"
+const ATTR_NAME_KEYS: Dictionary = {
+	"strength": "ui.char_create.attr.strength",
+	"agility": "ui.char_create.attr.agility",
+	"speed": "ui.char_create.attr.speed"
 }
 
 # ============================================================
@@ -46,6 +46,23 @@ const ATTR_NAMES: Dictionary = {
 func _ready() -> void:
 	_build_ui()
 	_refresh_character_list()
+	I18nManager.language_changed.connect(_on_language_changed)
+
+
+func _on_language_changed(_lang: String) -> void:
+	## 语言切换：重建界面并恢复选中角色
+	var was_visible: bool = visible
+	var prev_selected: int = _selected_index
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()
+	_attr_labels.clear()
+	_build_ui()
+	_refresh_character_list()
+	if prev_selected >= 0 and prev_selected < _char_list.item_count:
+		_char_list.select(prev_selected)
+		_on_character_selected(prev_selected)
+	visible = was_visible
 
 func _build_ui() -> void:
 	# 背景（程序化渐变 + 余烬，与主菜单同语言）
@@ -59,10 +76,10 @@ func _build_ui() -> void:
 	title_box.position.y = 26
 	title_box.add_theme_constant_override("separation", 2)
 	add_child(title_box)
-	var title: Label = UITheme3D.title_label("选择角色", UITheme3D.FONT_H1)
+	var title: Label = UITheme3D.title_label(I18nManager.t("ui.char_select.title"), UITheme3D.FONT_H1)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_box.add_child(title)
-	var subtitle: Label = UITheme3D.label("每个角色都会记住他走过的世界", UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
+	var subtitle: Label = UITheme3D.label(I18nManager.t("ui.char_select.subtitle"), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_box.add_child(subtitle)
 
@@ -132,7 +149,7 @@ func _build_ui() -> void:
 	preview_world.add_child(env)
 	# 鼠标拖动转向（通用交互：按住左键水平拖）
 	preview_svp_container.gui_input.connect(_on_preview_drag)
-	var drag_hint: Label = UITheme3D.label("按住鼠标拖动转向", UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
+	var drag_hint: Label = UITheme3D.label(I18nManager.t("ui.char_select.drag_hint"), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
 	drag_hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	drag_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	drag_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -150,27 +167,29 @@ func _build_ui() -> void:
 	info_panel.add_theme_constant_override("separation", 12)
 	info_frame.add_child(info_panel)
 
-	info_panel.add_child(UITheme3D.label("角色信息", UITheme3D.FONT_H2, UITheme3D.ACCENT))
-	_name_label = _make_label("名称: -", UITheme3D.FONT_BODY)
+	info_panel.add_child(UITheme3D.label(I18nManager.t("ui.char_select.info"), UITheme3D.FONT_H2, UITheme3D.ACCENT))
+	_name_label = _make_label(I18nManager.t("ui.char_select.name", {"value": "-"}), UITheme3D.FONT_BODY)
 	info_panel.add_child(_name_label)
-	_created_label = _make_label("创建时间: -", UITheme3D.FONT_SMALL)
+	_created_label = _make_label(I18nManager.t("ui.char_select.created", {"value": "-"}), UITheme3D.FONT_SMALL)
 	info_panel.add_child(_created_label)
-	_last_world_label = _make_label("上次游玩世界: -", UITheme3D.FONT_SMALL)
+	_last_world_label = _make_label(I18nManager.t("ui.char_select.last_world", {"value": "-"}), UITheme3D.FONT_SMALL)
 	info_panel.add_child(_last_world_label)
-	_play_time_label = _make_label("游玩时长: -", UITheme3D.FONT_SMALL)
+	_play_time_label = _make_label(I18nManager.t("ui.char_select.play_time", {"value": "-"}), UITheme3D.FONT_SMALL)
 	info_panel.add_child(_play_time_label)
 
 	# 角色属性（与创建角色页一致：力量/敏捷/速度）
 	info_panel.add_child(_make_separator())
-	info_panel.add_child(UITheme3D.label("角色属性", UITheme3D.FONT_BODY, UITheme3D.ACCENT))
-	for attr_key in ATTR_NAMES:
-		var attr_label: Label = _make_label("%s: -" % ATTR_NAMES[attr_key], UITheme3D.FONT_BODY)
+	info_panel.add_child(UITheme3D.label(I18nManager.t("ui.char_select.attributes"), UITheme3D.FONT_BODY, UITheme3D.ACCENT))
+	for attr_key in ATTR_NAME_KEYS:
+		var attr_label: Label = _make_label(I18nManager.t("ui.char_select.attr_value", {
+			"label": I18nManager.t(String(ATTR_NAME_KEYS[attr_key])), "value": "-",
+		}), UITheme3D.FONT_BODY)
 		_attr_labels[attr_key] = attr_label
 		info_panel.add_child(attr_label)
 
 	# 先天（与创建角色页一致：具体天赋/技能/物品/工具，显示名称 + 类型）
 	info_panel.add_child(_make_separator())
-	info_panel.add_child(UITheme3D.label("先天", UITheme3D.FONT_BODY, UITheme3D.ACCENT))
+	info_panel.add_child(UITheme3D.label(I18nManager.t("ui.char_select.innate"), UITheme3D.FONT_BODY, UITheme3D.ACCENT))
 	_skill_name_label = _make_label("-", UITheme3D.FONT_BODY)
 	info_panel.add_child(_skill_name_label)
 	_skill_desc_label = _make_label("", UITheme3D.FONT_SMALL)
@@ -189,11 +208,12 @@ func _build_ui() -> void:
 	bottom_bar.add_theme_constant_override("separation", 24)
 	add_child(bottom_bar)
 
-	_add_button(bottom_bar, "返 回", _on_back_pressed, UITheme3D.ghost_button("返 回", Vector2(130, 44)))
-	_add_button(bottom_bar, "新建角色", _on_create_new_pressed, UITheme3D.ghost_button("新建角色", Vector2(150, 44)))
-	_add_button(bottom_bar, "删除角色", _on_delete_pressed, UITheme3D.danger_button("删除角色", Vector2(150, 44)))
-	_add_button(bottom_bar, "选中并继续", _on_continue_pressed, UITheme3D.primary_button("选中并继续", Vector2(200, 44)))
-	_char_list.grab_focus.call_deferred()
+	_add_button(bottom_bar, I18nManager.t("ui.common.back"), _on_back_pressed, UITheme3D.ghost_button(I18nManager.t("ui.common.back"), Vector2(130, 44)))
+	_add_button(bottom_bar, I18nManager.t("ui.char_select.create"), _on_create_new_pressed, UITheme3D.ghost_button(I18nManager.t("ui.char_select.create"), Vector2(150, 44)))
+	_add_button(bottom_bar, I18nManager.t("ui.char_select.delete"), _on_delete_pressed, UITheme3D.danger_button(I18nManager.t("ui.char_select.delete"), Vector2(150, 44)))
+	_add_button(bottom_bar, I18nManager.t("ui.char_select.continue"), _on_continue_pressed, UITheme3D.primary_button(I18nManager.t("ui.char_select.continue"), Vector2(200, 44)))
+	if visible:
+		_char_list.grab_focus.call_deferred()
 
 func _add_button(parent: Control, text: String, callback: Callable, styled: Button) -> Button:
 	styled.text = text
@@ -218,15 +238,15 @@ func _refresh_character_list() -> void:
 	_char_list.clear()
 	_characters = SaveSystem.list_characters()
 	if _characters.is_empty():
-		_char_list.add_item("（暂无角色，请新建）")
+		_char_list.add_item(I18nManager.t("ui.char_select.empty"))
 		_char_list.set_item_disabled(0, true)
 		return
 	for char_data in _characters:
-		var name_val: Variant = char_data.get("name", "未命名")
-		var name: String = String(name_val) if name_val != null else "未命名"
+		var name_val: Variant = char_data.get("name", I18nManager.t("ui.char_select.unnamed"))
+		var name: String = String(name_val) if name_val != null else I18nManager.t("ui.char_select.unnamed")
 		var created: int = int(char_data.get("created_at", 0) if char_data.get("created_at") != null else 0)
-		var created_str: String = Time.get_datetime_string_from_unix_time(created, true) if created > 0 else "未知"
-		_char_list.add_item("%s\n  创建于 %s" % [name, created_str])
+		var created_str: String = Time.get_datetime_string_from_unix_time(created, true) if created > 0 else I18nManager.t("ui.char_select.unknown")
+		_char_list.add_item(I18nManager.t("ui.char_select.item", {"name": name, "date": created_str}))
 	_selected_index = -1
 
 func _on_character_selected(index: int) -> void:
@@ -242,20 +262,24 @@ func _on_character_selected(index: int) -> void:
 		_preview_model.import_2d_appearance(appearance_val as Dictionary)
 	# 更新信息
 	var name_val: Variant = char_data.get("name", "-")
-	_name_label.text = "名称: %s" % (String(name_val) if name_val != null else "-")
+	_name_label.text = I18nManager.t("ui.char_select.name", {"value": String(name_val) if name_val != null else "-"})
 	var created_val: Variant = char_data.get("created_at", 0)
 	var created: int = int(created_val) if created_val != null else 0
-	_created_label.text = "创建时间: %s" % (Time.get_datetime_string_from_unix_time(created, true) if created > 0 else "-")
+	_created_label.text = I18nManager.t("ui.char_select.created", {
+		"value": Time.get_datetime_string_from_unix_time(created, true) if created > 0 else "-",
+	})
 	var last_world_val: Variant = char_data.get("last_played_world", "")
 	var last_world: String = ""
 	if last_world_val != null:
 		last_world = String(last_world_val)
 		if last_world == "null":
 			last_world = ""
-	_last_world_label.text = "上次游玩世界: %s" % (last_world if not last_world.is_empty() else "-")
+	_last_world_label.text = I18nManager.t("ui.char_select.last_world", {"value": last_world if not last_world.is_empty() else "-"})
 	var play_time_val: Variant = char_data.get("play_time", 0)
 	var play_time: float = float(play_time_val) if play_time_val != null else 0.0
-	_play_time_label.text = "游玩时长: %.1f 小时" % (play_time / 3600.0)
+	_play_time_label.text = I18nManager.t("ui.char_select.play_time", {
+		"value": I18nManager.t("ui.char_select.play_hours", {"value": "%.1f" % (play_time / 3600.0)}),
+	})
 
 	# 角色属性（与创建角色页一致）
 	var attributes: Dictionary = char_data.get("attributes", {}) if char_data.get("attributes", null) is Dictionary else {}
@@ -263,7 +287,9 @@ func _on_character_selected(index: int) -> void:
 		var attr_label: Label = _attr_labels[attr_key]
 		if attr_label:
 			var value: int = int(attributes.get(attr_key, 10))
-			attr_label.text = "%s: %d" % [String(ATTR_NAMES.get(attr_key, attr_key)), value]
+			attr_label.text = I18nManager.t("ui.char_select.attr_value", {
+				"label": I18nManager.t(String(ATTR_NAME_KEYS.get(attr_key, attr_key))), "value": value,
+			})
 
 	# 先天（与创建角色页一致：具体天赋/技能/物品/工具，显示名称 + 类型）
 	var skills: Array = char_data.get("skills", []) if char_data.get("skills", null) is Array else []
@@ -292,7 +318,7 @@ func _on_character_selected(index: int) -> void:
 					inbound_cat = "item"
 				elif DataRegistry.get_data("tools", skill_id) is Dictionary:
 					inbound_cat = "tool"
-			var type_label: String = String(Congenital.TYPE_LABELS.get(inbound_cat, "物品"))
+			var type_label: String = String(Congenital.TYPE_LABELS.get(inbound_cat, I18nManager.t("ui.char_select.type_fallback")))
 			if (skill_name.is_empty() or skill_desc.is_empty()) and not skill_id.is_empty():
 				var skill_data: Dictionary = {}
 				match inbound_cat:
@@ -306,16 +332,16 @@ func _on_character_selected(index: int) -> void:
 						skill_data = DataRegistry.get_data("items", skill_id)
 				if not skill_data.is_empty():
 					if skill_name.is_empty():
-						skill_name = String(skill_data.get("name", "未知"))
+						skill_name = String(skill_data.get("name", I18nManager.t("ui.char_select.unknown_name")))
 					if skill_desc.is_empty():
 						skill_desc = String(skill_data.get("description", ""))
 			var qty: int = int(skill.get("quantity", 1))
-			name_parts.append("[%s] %s" % [type_label, skill_name if not skill_name.is_empty() else skill_id])
+			name_parts.append(I18nManager.t("ui.char_select.innate_line", {"type": type_label, "name": skill_name if not skill_name.is_empty() else skill_id}))
 			if qty > 1:
-				name_parts[name_parts.size() - 1] += " × %d" % qty
+				name_parts[name_parts.size() - 1] += I18nManager.t("ui.char_select.qty_suffix", {"count": qty})
 			if not skill_desc.is_empty():
 				desc_parts.append(skill_desc)
-		_skill_name_label.text = "、".join(name_parts) if not name_parts.is_empty() else "-"
+		_skill_name_label.text = I18nManager.t("game.list_separator").join(name_parts) if not name_parts.is_empty() else "-"
 		_skill_desc_label.text = "\n".join(desc_parts)
 
 # ============================================================
@@ -337,13 +363,13 @@ func _on_delete_pressed() -> void:
 		return
 	var char_data: Dictionary = _characters[_selected_index]
 	var char_id: String = String(char_data.get("char_id", ""))
-	var char_name: String = String(char_data.get("name", "未命名"))
+	var char_name: String = String(char_data.get("name", I18nManager.t("ui.char_select.unnamed")))
 	if char_id == "":
 		return
 	# 简单确认（用 AcceptDialog）
 	var dialog: ConfirmationDialog = ConfirmationDialog.new()
-	dialog.title = "确认删除"
-	dialog.dialog_text = "确定要删除角色 \"%s\" 吗？\n该操作不可撤销。" % char_name
+	dialog.title = I18nManager.t("ui.char_select.delete_title")
+	dialog.dialog_text = I18nManager.t("ui.char_select.delete_confirm", {"name": char_name})
 	dialog.confirmed.connect(func(): _do_delete_character(char_id))
 	add_child(dialog)
 	dialog.popup_centered()
@@ -354,14 +380,16 @@ func _do_delete_character(char_id: String) -> void:
 	if ok:
 		_refresh_character_list()
 		# 清空预览与信息
-		_name_label.text = "名称: -"
-		_created_label.text = "创建时间: -"
-		_last_world_label.text = "上次游玩世界: -"
-		_play_time_label.text = "游玩时长: -"
+		_name_label.text = I18nManager.t("ui.char_select.name", {"value": "-"})
+		_created_label.text = I18nManager.t("ui.char_select.created", {"value": "-"})
+		_last_world_label.text = I18nManager.t("ui.char_select.last_world", {"value": "-"})
+		_play_time_label.text = I18nManager.t("ui.char_select.play_time", {"value": "-"})
 		for attr_key in _attr_labels:
 			var attr_label: Label = _attr_labels[attr_key]
 			if attr_label:
-				attr_label.text = "%s: -" % String(ATTR_NAMES.get(attr_key, attr_key))
+				attr_label.text = I18nManager.t("ui.char_select.attr_value", {
+					"label": I18nManager.t(String(ATTR_NAME_KEYS.get(attr_key, attr_key))), "value": "-",
+				})
 		_skill_name_label.text = "-"
 		_skill_desc_label.text = ""
 		if _preview_model != null:
