@@ -1,6 +1,7 @@
 extends Node
 ## 多语言管理系统
 ## 支持核心和MOD注册翻译文件，键值查找+参数替换+回退链
+## 语言持久化到 user://settings.json 的 language 段（与音量/键位/无障碍共用文件，合并写入）
 
 # ============================================================
 # Signals
@@ -12,6 +13,18 @@ signal language_changed(language: String)
 # ============================================================
 const FALLBACK_LANGUAGE := "en_US"
 const I18N_DIR := "res://I18n/"
+const SETTINGS_PATH := "user://settings.json"
+const LANGUAGE_SECTION := "language"
+## 语言代码 → 显示名称（界面语言选择用；未收录的语言回退显示代码本身）
+const LANGUAGE_NAMES := {
+	"zh_CN": "简体中文",
+	"en_US": "English",
+	"zh_TW": "繁體中文",
+	"ja": "日本語",
+	"ko": "한국어"
+}
+## 语言列表排序优先级（未列出的排在后面按字母序）
+const LANGUAGE_ORDER := ["zh_CN", "en_US", "zh_TW", "ja", "ko"]
 
 # ============================================================
 # State
@@ -25,6 +38,7 @@ var _supported_languages: Array[String] = []
 # ============================================================
 func _ready() -> void:
 	_load_core_translations()
+	_load_saved_language()
 
 # ============================================================
 # Core Translation Loading
@@ -54,6 +68,26 @@ func _load_core_translations() -> void:
 	# 确保回退语言存在
 	if not _translations.has(FALLBACK_LANGUAGE):
 		_translations[FALLBACK_LANGUAGE] = {}
+	if not _supported_languages.has(FALLBACK_LANGUAGE):
+		_supported_languages.append(FALLBACK_LANGUAGE)
+	if not _supported_languages.has("zh_CN"):
+		_supported_languages.append("zh_CN")
+
+	_sort_supported_languages()
+
+func _sort_supported_languages() -> void:
+	## 按 LANGUAGE_ORDER 排序，保证语言下拉框顺序稳定
+	var ordered: Array[String] = []
+	for lang in LANGUAGE_ORDER:
+		if lang in _supported_languages:
+			ordered.append(lang)
+	var rest: Array[String] = []
+	for lang in _supported_languages:
+		if not ordered.has(lang):
+			rest.append(lang)
+	rest.sort()
+	ordered.append_array(rest)
+	_supported_languages = ordered
 
 # ============================================================
 # MOD Translation Registration
@@ -69,30 +103,97 @@ func register_mod_translations(mod_id: String, translations: Dictionary) -> void
 			_translations[lang][full_key] = translations[lang][key]
 		if lang not in _supported_languages:
 			_supported_languages.append(lang)
+			_sort_supported_languages()
 
 # ============================================================
 # Public API
 # ============================================================
 func translate(key: String, params: Dictionary = {}) -> String:
 	## 获取翻译文本，支持参数替换
-	## 例如: tr("ui.damage", {"value": 50}) -> "造成 50 点伤害"
+	## 例如: translate("ui.damage", {"value": 50}) -> "造成 50 点伤害"
 	var text := _get_translation(key)
 	if params.is_empty():
 		return text
 	return text.format(params)
 
-func set_language(lang: String) -> void:
-	if lang in _supported_languages:
-		current_language = lang
-		language_changed.emit(lang)
-	else:
+func t(key: String, params: Dictionary = {}) -> String:
+	## translate 的简写别名（注意：不能命名为 tr()，会与 Object.tr 原生方法冲突）
+	return translate(key, params)
+
+func set_language(lang: String, save: bool = true) -> void:
+	## 切换语言；save=true 时写入 user://settings.json
+	if lang == current_language:
+		return
+	if not _supported_languages.has(lang):
 		push_warning("I18nManager: 不支持的语言 %s" % lang)
+		return
+	current_language = lang
+	if save:
+		_save_language()
+	language_changed.emit(lang)
+	EventBus.emit("language_changed", {"language": lang})
 
 func get_supported_languages() -> Array[String]:
 	return _supported_languages.duplicate()
 
+func get_language_display_name(lang: String) -> String:
+	return String(LANGUAGE_NAMES.get(lang, lang))
+
+func get_language_options() -> Array[Dictionary]:
+	## 语言下拉框数据：[{ "code": "zh_CN", "name": "简体中文" }, ...]
+	var options: Array[Dictionary] = []
+	for lang in _supported_languages:
+		options.append({"code": lang, "name": get_language_display_name(lang)})
+	return options
+
+func get_language_index(lang: String = "") -> int:
+	## 返回语言在支持列表中的下标（默认当前语言），未找到返回 0
+	var target: String = lang if not lang.is_empty() else current_language
+	var idx: int = _supported_languages.find(target)
+	return idx if idx >= 0 else 0
+
 func has_key(key: String) -> bool:
 	return _translations.has(current_language) and _translations[current_language].has(key)
+
+# ============================================================
+# Persistence
+# ============================================================
+func _load_saved_language() -> void:
+	## 从 user://settings.json 读取上次选择的语言并应用
+	var settings: Dictionary = _read_settings()
+	var saved: String = str(settings.get(LANGUAGE_SECTION, ""))
+	if saved.is_empty() or not _supported_languages.has(saved):
+		return
+	if saved == current_language:
+		return
+	current_language = saved
+	language_changed.emit(saved)
+	EventBus.emit("language_changed", {"language": saved})
+
+func _save_language() -> void:
+	## 合并写入：保留 volumes / controls / accessibility / video 等其它段
+	var settings: Dictionary = _read_settings()
+	settings[LANGUAGE_SECTION] = current_language
+	_write_settings(settings)
+
+func _read_settings() -> Dictionary:
+	if not FileAccess.file_exists(SETTINGS_PATH):
+		return {}
+	var file: FileAccess = FileAccess.open(SETTINGS_PATH, FileAccess.READ)
+	if file == null:
+		return {}
+	var text: String = file.get_as_text()
+	file.close()
+	var parsed: Variant = JSON.parse_string(text)
+	return parsed if parsed is Dictionary else {}
+
+func _write_settings(settings: Dictionary) -> void:
+	var file: FileAccess = FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+	if file == null:
+		push_warning("I18nManager: 无法写入 %s" % SETTINGS_PATH)
+		return
+	file.store_string(JSON.stringify(settings, "\t"))
+	file.close()
 
 # ============================================================
 # Internal

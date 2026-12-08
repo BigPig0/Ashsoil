@@ -34,6 +34,8 @@ func _ready() -> void:
 	_build_home_panel()
 	_create_sub_uis()
 	_show_home()
+	# 语言切换后刷新主菜单按钮文案（子面板在重建/刷新时取用当前语言）
+	I18nManager.language_changed.connect(_on_language_changed)
 	# 等待 MOD 加载完成
 	if not ModManager.get_mod_count() > 0:
 		ModManager.all_mods_loaded.connect(_on_mods_loaded)
@@ -43,6 +45,15 @@ func _ready() -> void:
 func _on_mods_loaded() -> void:
 	print("[MainMenu] 所有 MOD 加载完成，主菜单就绪")
 
+func _on_language_changed(_lang: String) -> void:
+	## 重建主页按钮，保留可见状态；已打开的其它子面板下次显示时会重新构建文案
+	var was_visible: bool = _home_panel != null and _home_panel.visible
+	if is_instance_valid(_home_panel):
+		remove_child(_home_panel)
+		_home_panel.queue_free()
+	_build_home_panel()
+	_home_panel.visible = was_visible
+
 # ============================================================
 # Home Panel (主菜单按钮页)
 # ============================================================
@@ -51,6 +62,7 @@ func _build_home_panel() -> void:
 	_home_panel.name = "Home"
 	_home_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_home_panel)
+	move_child(_home_panel, 0)
 
 	# 全屏背景：渐变 + 余烬粒子 + 暗角（程序化，无贴图）
 	_home_panel.add_child(UITheme3D.menu_background(true))
@@ -86,11 +98,11 @@ func _build_home_panel() -> void:
 	button_container.add_theme_constant_override("separation", 12)
 	_home_panel.add_child(button_container)
 
-	var first_btn: Button = _add_menu_button(button_container, "开始游戏", _on_singleplayer_pressed, true)
-	_add_menu_button(button_container, "加载存档", _on_load_save_pressed, false)
-	_add_menu_button(button_container, "设置", _on_settings_pressed, false)
-	_add_menu_button(button_container, "MOD 管理", _on_mods_pressed, false)
-	var quit_btn: Button = _add_menu_button(button_container, "退出游戏", _on_quit_pressed, false)
+	var first_btn: Button = _add_menu_button(button_container, I18nManager.t("ui.main_menu.play"), _on_singleplayer_pressed, true)
+	_add_menu_button(button_container, I18nManager.t("ui.main_menu.load"), _on_load_save_pressed, false)
+	_add_menu_button(button_container, I18nManager.t("ui.main_menu.settings"), _on_settings_pressed, false)
+	_add_menu_button(button_container, I18nManager.t("ui.main_menu.mods"), _on_mods_pressed, false)
+	var quit_btn: Button = _add_menu_button(button_container, I18nManager.t("ui.main_menu.quit"), _on_quit_pressed, false)
 	quit_btn.add_theme_color_override("font_color", Color(0.85, 0.62, 0.56))
 
 	# 版本与操作提示（角落角标，显式偏移避免裁切）
@@ -102,7 +114,7 @@ func _build_home_panel() -> void:
 	version.offset_top = -34.0
 	version.offset_bottom = -12.0
 	_home_panel.add_child(version)
-	var hint: Label = UITheme3D.label("鼠标点击 / 键盘 ↑↓ + Enter 选择", UITheme3D.FONT_SMALL, Color(0.52, 0.52, 0.55))
+	var hint: Label = UITheme3D.label(I18nManager.t("ui.main_menu.hint"), UITheme3D.FONT_SMALL, Color(0.52, 0.52, 0.55))
 	hint.anchor_left = 1.0
 	hint.anchor_right = 1.0
 	hint.offset_left = -360.0
@@ -112,8 +124,11 @@ func _build_home_panel() -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_home_panel.add_child(hint)
 
-	# 打开即聚焦首个按钮（键盘/手柄可立即操作）
-	first_btn.grab_focus.call_deferred()
+	# 打开即聚焦首个按钮（键盘/手柄可立即操作）；重建时若主页隐藏则不抢焦点
+	var focus_first: Callable = func() -> void:
+		if is_instance_valid(first_btn) and first_btn.is_visible_in_tree():
+			first_btn.grab_focus()
+	focus_first.call_deferred()
 
 
 func _add_menu_button(parent: Control, text: String, callback: Callable, is_primary: bool = false) -> Button:

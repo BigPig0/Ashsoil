@@ -12,12 +12,13 @@ const SETTINGS_PATH := "user://settings.json"
 const SECTION := "controls"
 
 ## 可重绑定动作分组（UI 展示顺序与名称）
+## name 为中文回退名，name_key 为翻译键（界面优先取翻译）
 const ACTION_GROUPS: Array = [
-	{"name": "移动", "actions": ["move_up", "move_down", "move_left", "move_right", "jump"]},
-	{"name": "战斗与交互", "actions": ["attack", "interact", "interact_key", "drop", "delete"]},
-	{"name": "界面", "actions": ["inventory", "craft", "map", "pause", "toggle_edit", "toggle_view", "reset_view", "toggle_talents", "toggle_character"]},
-	{"name": "系统", "actions": ["quicksave", "quickload", "time_speed_toggle"]},
-	{"name": "快捷栏", "actions": [
+	{"name": "移动", "name_key": "controls.group.movement", "actions": ["move_up", "move_down", "move_left", "move_right", "jump"]},
+	{"name": "战斗与交互", "name_key": "controls.group.combat", "actions": ["attack", "interact", "interact_key", "drop", "delete"]},
+	{"name": "界面", "name_key": "controls.group.interface", "actions": ["inventory", "craft", "map", "pause", "toggle_edit", "toggle_view", "reset_view", "toggle_talents", "toggle_character"]},
+	{"name": "系统", "name_key": "controls.group.system", "actions": ["quicksave", "quickload", "time_speed_toggle"]},
+	{"name": "快捷栏", "name_key": "controls.group.hotbar", "actions": [
 		"hotbar_0", "hotbar_1", "hotbar_2", "hotbar_3", "hotbar_4",
 		"hotbar_5", "hotbar_6", "hotbar_7", "hotbar_8", "hotbar_9",
 		"hotbar_prev", "hotbar_next",
@@ -94,8 +95,25 @@ func get_binding_text(action: String) -> String:
 	## 当前绑定显示文本（取首个事件；未绑定返回"未绑定"）
 	var events: Array = InputMap.action_get_events(action)
 	if events.is_empty():
-		return "未绑定"
+		return I18nManager.t("ui.controls.unbound")
 	return _spec_text(_event_to_spec(events[0]))
+
+func get_action_label(action: String) -> String:
+	## 动作显示名（翻译键优先，缺失时回退中文表/动作 ID）
+	var key: String = "controls.action.%s" % action
+	var text: String = I18nManager.t(key)
+	if text != key:
+		return text
+	return String(ACTION_LABELS.get(action, action))
+
+func get_group_label(group: Dictionary) -> String:
+	## 分组显示名（翻译键优先，缺失时回退中文名）
+	var key: String = String(group.get("name_key", ""))
+	if not key.is_empty():
+		var text: String = I18nManager.t(key)
+		if text != key:
+			return text
+	return String(group.get("name", ""))
 
 func has_override(action: String) -> bool:
 	## 该动作是否存在玩家自定义覆盖
@@ -227,21 +245,21 @@ func _specs_equal(a: Dictionary, b: Dictionary) -> bool:
 
 func _spec_text(spec: Dictionary) -> String:
 	if spec.is_empty():
-		return "未绑定"
+		return I18nManager.t("ui.controls.unbound")
 	match String(spec.get("type", "")):
 		"key":
 			var code: int = int(spec.get("code", 0))
 			var text: String = OS.get_keycode_string(code)
-			return text if not text.is_empty() else "按键%d" % code
+			return text if not text.is_empty() else I18nManager.t("ui.controls.key_n", {"code": code})
 		"mouse":
 			match int(spec.get("button", 0)):
-				MOUSE_BUTTON_LEFT: return "鼠标左键"
-				MOUSE_BUTTON_RIGHT: return "鼠标右键"
-				MOUSE_BUTTON_MIDDLE: return "鼠标中键"
-				MOUSE_BUTTON_WHEEL_UP: return "滚轮上"
-				MOUSE_BUTTON_WHEEL_DOWN: return "滚轮下"
-				_: return "鼠标键%d" % int(spec.get("button", 0))
-	return "未绑定"
+				MOUSE_BUTTON_LEFT: return I18nManager.t("ui.controls.mouse_left")
+				MOUSE_BUTTON_RIGHT: return I18nManager.t("ui.controls.mouse_right")
+				MOUSE_BUTTON_MIDDLE: return I18nManager.t("ui.controls.mouse_middle")
+				MOUSE_BUTTON_WHEEL_UP: return I18nManager.t("ui.controls.wheel_up")
+				MOUSE_BUTTON_WHEEL_DOWN: return I18nManager.t("ui.controls.wheel_down")
+				_: return I18nManager.t("ui.controls.mouse_n", {"button": int(spec.get("button", 0))})
+	return I18nManager.t("ui.controls.unbound")
 
 
 # ============================================================
