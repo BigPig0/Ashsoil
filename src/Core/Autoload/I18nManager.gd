@@ -155,6 +155,50 @@ func get_language_index(lang: String = "") -> int:
 func has_key(key: String) -> bool:
 	return _translations.has(current_language) and _translations[current_language].has(key)
 
+
+# ============================================================
+# 数据文案（内容名/描述的本地化，§2.15.7）
+# ============================================================
+func data_display_name(data: Dictionary, fallback_key: String = "") -> String:
+	## 数据展示名：优先 name_key 翻译 → MOD 自动内容键 → 数据内联 name → 回退 UI 键
+	return data_text(data, "name", fallback_key)
+
+func data_text(data: Dictionary, field: String, fallback_key: String = "") -> String:
+	## 通用数据文案读取（name / description 等）
+	## 查找顺序：<field>_key 显式翻译 → 自动内容键 mod.<ns>.content.<id>.<field> → 内联字段 → 回退 UI 键
+	if data == null or data.is_empty():
+		return t(fallback_key) if not fallback_key.is_empty() else ""
+	var explicit_key: String = String(data.get(field + "_key", ""))
+	if not explicit_key.is_empty() and has_key(explicit_key):
+		return _get_translation(explicit_key)
+	var auto_key: String = content_key_for(data, field)
+	if not auto_key.is_empty() and has_key(auto_key):
+		return _get_translation(auto_key)
+	var raw: String = String(data.get(field, ""))
+	if not raw.is_empty():
+		return raw
+	return t(fallback_key) if not fallback_key.is_empty() else ""
+
+func content_key_for(data: Dictionary, field: String = "name") -> String:
+	## 自动内容键：mod.<命名空间>.content.<逻辑ID>.<字段>
+	## 命名空间取字段的实际提供者（含覆盖链）；本体内容暂不自动翻译，返回空串
+	var data_id: String = String(data.get("id", ""))
+	if data_id.is_empty():
+		return ""
+	var ns: String = ""
+	var parts: PackedStringArray = data_id.split(":", true, 1)
+	if parts.size() == 2:
+		ns = parts[0]
+		data_id = parts[1]
+	if ns.is_empty():
+		ns = DataRegistry.get_owner_ns(String(data.get("category", "")), data_id, field)
+	if ns.is_empty():
+		# 数据里的 category 可能是物品子类型（如 material），不是注册表类别；按全类别兜底查找
+		ns = DataRegistry.get_owner_ns("", data_id, field)
+	if ns.is_empty() or ns == "core":
+		return ""
+	return "mod.%s.content.%s.%s" % [ns, data_id, field]
+
 # ============================================================
 # Persistence
 # ============================================================

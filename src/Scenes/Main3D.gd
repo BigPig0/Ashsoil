@@ -154,8 +154,8 @@ func _exit_tree() -> void:
 
 func _on_event_started(data) -> void:
 	if data is Dictionary:
-		_show_toast(str((data as Dictionary).get("announce", I18nManager.t("game.event.started"))))
-		_event_banner.text = str((data as Dictionary).get("name", I18nManager.t("game.event.name")))
+		_show_toast(I18nManager.data_text(data as Dictionary, "announce", "game.event.started"))
+		_event_banner.text = I18nManager.data_display_name(data as Dictionary, "game.event.name")
 		_event_banner.visible = true
 
 
@@ -174,7 +174,7 @@ func _on_event_wave(data) -> void:
 
 func _on_event_ended(data) -> void:
 	if data is Dictionary:
-		_show_toast(I18nManager.t("game.event.ended", {"name": str((data as Dictionary).get("name", I18nManager.t("game.event.name")))}))
+		_show_toast(I18nManager.t("game.event.ended", {"name": I18nManager.data_display_name(data as Dictionary, "game.event.name")}))
 		_event_banner.visible = false
 
 
@@ -810,7 +810,7 @@ func _buff_tooltip_text(buff: Dictionary) -> String:
 		if duration > 0.0:
 			time_text += I18nManager.t("game.buff.duration", {"seconds": int(duration)})
 	var desc: String = str(buff.get("desc", ""))
-	var title: String = str(buff.get("name", ""))
+	var title: String = I18nManager.data_display_name(buff)
 	var stacks: int = int(buff.get("stacks", 1))
 	if stacks > 1:
 		title += " ×%d" % stacks
@@ -840,7 +840,7 @@ func _refresh_skill_hud() -> void:
 			if qty != null:
 				var count: int = int(item.get("quantity", 1))
 				qty.text = "×%d" % count if count > 1 else ""
-			btn.tooltip_text = "%s ×%d" % [str(item.get("name", "?")), int(item.get("quantity", 1))]
+			btn.tooltip_text = "%s ×%d" % [I18nManager.data_display_name(item, "?"), int(item.get("quantity", 1))]
 		else:
 			if icon != null:
 				icon.clear()
@@ -1205,7 +1205,7 @@ func _apply_drops_to_player(drops: Array) -> void:
 		var drop_id: String = str(drop.get("id", ""))
 		player.add_item(drop_id, gain)
 		var item_data = DataRegistry.get_item(drop_id)
-		var item_name: String = str((item_data as Dictionary).get("name", drop_id)) if item_data is Dictionary else drop_id
+		var item_name: String = I18nManager.data_display_name(item_data, drop_id) if item_data is Dictionary else drop_id
 		_show_toast(I18nManager.t("game.item.gained", {"item": item_name, "count": gain}))
 
 
@@ -1266,7 +1266,7 @@ func _try_summon_boss(item_id: String, world_pos: Vector3) -> bool:
 		npc._boss_arena_center = spawn_pos
 		npc._arena_initialized = true
 		npc.is_first_kill = not _world_flags.has("boss_defeated:" + boss_id)
-		_show_toast(I18nManager.t("game.summon.boss_arrived", {"name": str((boss_v as Dictionary).get("name", boss_id))}))
+		_show_toast(I18nManager.t("game.summon.boss_arrived", {"name": I18nManager.data_display_name(boss_v as Dictionary, boss_id)}))
 		AudioManager.play_sfx("levelup")
 	return true
 
@@ -1299,7 +1299,7 @@ func _try_start_campfire_cook(fire: CampfireProp) -> bool:
 		_cooking_campfire = fire
 		_cooking_timer = float((recipe as Dictionary).get("craft_time", 4.0))
 		_show_toast(I18nManager.t("game.cooking.started", {
-			"name": str((recipe as Dictionary).get("name", I18nManager.t("game.food"))),
+			"name": I18nManager.data_display_name(recipe as Dictionary, "game.food"),
 			"seconds": "%.0f" % _cooking_timer,
 		}))
 		return true
@@ -1320,7 +1320,7 @@ func _update_campfire_cooking(delta: float) -> void:
 	var result: Dictionary = _cooking_recipe.get("result", {})
 	player.add_item(str(result.get("id", "")), int(result.get("count", 1)))
 	_show_toast(I18nManager.t("game.cooking.finished", {
-		"name": str(_cooking_recipe.get("name", I18nManager.t("game.food"))),
+		"name": I18nManager.data_display_name(_cooking_recipe, "game.food"),
 		"count": int(result.get("count", 1)),
 	}))
 	AudioManager.play_sfx("levelup")
@@ -1371,7 +1371,7 @@ func try_place_building(building: Dictionary, pos: Vector3) -> bool:
 		prop.destroyed.connect(_on_building_destroyed)
 		add_child(prop)
 		prop.global_position = pos
-	_show_toast(I18nManager.t("game.building.built", {"name": str(building.get("name", ""))}))
+	_show_toast(I18nManager.t("game.building.built", {"name": I18nManager.data_display_name(building)}))
 	_world_live_save_debounce = 3.0
 	return true
 
@@ -1380,7 +1380,7 @@ func _format_costs(costs: Array) -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for cost in costs:
 		var item: Dictionary = DataRegistry.get_item(str(cost.get("id", "")))
-		parts.append("%s×%d" % [str(item.get("name", cost.get("id"))), int(cost.get("count", 1))])
+		parts.append("%s×%d" % [I18nManager.data_display_name(item, String(cost.get("id", ""))), int(cost.get("count", 1))])
 	return " ".join(parts)
 
 
@@ -1402,7 +1402,7 @@ func _on_building_destroyed(prop: Node3D) -> void:
 	if prop is BuildingProp:
 		var data: Dictionary = (prop as BuildingProp).building_data
 		salvage = data.get("salvage", [])
-		display_name = str(data.get("name", I18nManager.t("game.building.name")))
+		display_name = I18nManager.data_display_name(data, "game.building.name")
 		if str(data.get("id", "")) == "building.spawn_point" and player != null \
 				and player.respawn_point.distance_to(prop.global_position) <= 2.0:
 			player.respawn_point = Vector3.ZERO
@@ -1410,7 +1410,7 @@ func _on_building_destroyed(prop: Node3D) -> void:
 	elif prop is CampfireProp:
 		var fire: CampfireProp = prop
 		salvage = fire.building_data.get("salvage", [])
-		display_name = str(fire.building_data.get("name", I18nManager.t("game.building.campfire")))
+		display_name = I18nManager.data_display_name(fire.building_data, "game.building.campfire")
 	_apply_drops_to_player(salvage)
 	_show_toast(I18nManager.t("game.building.removed", {"name": display_name}))
 	_world_live_save_debounce = 3.0
@@ -1433,7 +1433,7 @@ func try_plant_seed(plot: WorldProp, seed_item: String) -> bool:
 			if not GameManager.is_creative() and not player.consume_item(seed_item, 1):
 				return false
 			plot.plant_crop(plant)
-			_show_toast(I18nManager.t("game.farm.planted", {"name": str(plant.get("name", ""))}))
+			_show_toast(I18nManager.t("game.farm.planted", {"name": I18nManager.data_display_name(plant)}))
 			_world_live_save_debounce = 3.0
 			return true
 	_show_toast(I18nManager.t("game.farm.no_crop_data"))
@@ -1442,7 +1442,7 @@ func try_plant_seed(plot: WorldProp, seed_item: String) -> bool:
 
 func _harvest_crop(prop: WorldProp) -> void:
 	## 收获成熟作物：掉落入包，耕地恢复空置
-	var crop_name: String = str(prop.plant_data.get("name", I18nManager.t("game.crop")))
+	var crop_name: String = I18nManager.data_display_name(prop.plant_data, "game.crop")
 	_apply_drops_to_player(prop.harvest_crop())
 	prop.kind = WorldProp.Kind.PLOT
 	prop.setup_object({"id": "farm.plot", "name": "耕地"}, WorldProp.Kind.PLOT)
@@ -1759,7 +1759,7 @@ func _refresh_inventory_hud() -> void:
 		var item = DataRegistry.get_item(item_id)
 		var item_name: String = item_id
 		if item is Dictionary:
-			item_name = str(item.get("name", item_id))
+			item_name = I18nManager.data_display_name(item, item_id)
 		parts.append("%s×%d" % [item_name, counts[item_id]])
 	_inv_label.text = "\n".join(parts)
 
@@ -1800,7 +1800,7 @@ func _refresh_build_panel() -> void:
 			continue
 		var btn: Button = Button.new()
 		btn.focus_mode = Control.FOCUS_NONE
-		btn.text = "%s  [%s]" % [str(building.get("name", "?")), _format_costs(building.get("material_cost", []))]
+		btn.text = "%s  [%s]" % [I18nManager.data_display_name(building, "?"), _format_costs(building.get("material_cost", []))]
 		btn.toggle_mode = true
 		btn.button_pressed = (_build_selection == str(building.get("id", "")))
 		btn.pressed.connect(_on_build_entry_pressed.bind(str(building.get("id", ""))))
@@ -1822,7 +1822,7 @@ func _refresh_build_panel() -> void:
 			var item = DataRegistry.get_item(item_id)
 			var seed_name: String = item_id
 			if item is Dictionary:
-				seed_name = str(item.get("name", item_id))
+				seed_name = I18nManager.data_display_name(item, item_id)
 			seed_btn.text = I18nManager.t("ui.building.seed_button", {"name": seed_name, "count": int(slot.get("quantity", 0))})
 			seed_btn.toggle_mode = true
 			seed_btn.button_pressed = (_build_selection == item_id)
@@ -2507,7 +2507,7 @@ func _unhandled_input(event: InputEvent) -> void:	## 正常模式左键路由（
 				player.set_attack_target(building)
 				_show_move_marker(building.global_position, Color(0.85, 0.55, 0.3))
 			else:
-				_show_toast(str(building.building_data.get("name", I18nManager.t("game.building.name"))))
+				_show_toast(I18nManager.data_display_name(building.building_data, "game.building.name"))
 		elif collider is CampfireProp:
 			# 篝火拆除（§2.10）：选中镐类工具 → 走近自动挥击
 			if _has_mine_tool_selected():
@@ -2540,7 +2540,7 @@ func _handle_prop_click(prop: WorldProp) -> void:
 				_harvest_crop(prop)
 			else:
 				_show_toast(I18nManager.t("game.farm.growing", {
-					"name": str(prop.plant_data.get("name", I18nManager.t("game.crop"))),
+					"name": I18nManager.data_display_name(prop.plant_data, "game.crop"),
 					"percent": int(prop.growth_progress / prop.growth_time * 100.0),
 				}))
 		_:
@@ -2578,7 +2578,7 @@ func _show_move_marker(pos: Vector3, color: Color = Color(0.3, 0.85, 0.4)) -> vo
 func _pickup_item(pickup: ItemPickup) -> void:
 	player.add_item(str(pickup.item_data.get("id", "")), int(pickup.item_data.get("quantity", 1)))
 	_show_toast(I18nManager.t("game.item.picked", {
-		"item": str(pickup.item_data.get("name", "?")),
+		"item": I18nManager.data_display_name(pickup.item_data, "?"),
 		"count": int(pickup.item_data.get("quantity", 1)),
 	}))
 	if _pending_pickup == pickup:

@@ -220,6 +220,52 @@ func get_data_by_ns(ns: String, id: String, category: String = "") -> Dictionary
 			return _registry[cat][full_id].data
 	return {}
 
+func get_owner_ns(category: String, id: String, field: String = "") -> String:
+	## 返回数据所属命名空间（资源路径按数据所属 ns 解析，§2.15.7）
+	## field 为空：返回条目注册 ns
+	## field 非空：从覆盖链末尾向前找最后提供该字段的 ns（MOD 覆盖 model 时按 MOD 资产解析）
+	var entry: Entry = _find_entry(category, id)
+	if entry == null:
+		return ""
+	if field == "":
+		return entry.ns
+	for i in range(entry.override_chain.size() - 1, -1, -1):
+		var item: Dictionary = entry.override_chain[i]
+		var payload = item.get("data", {})
+		if payload is Dictionary and (payload as Dictionary).has(field):
+			return String(item.get("ns", entry.ns))
+	return entry.ns
+
+func _find_entry(category: String, id: String) -> Entry:
+	## 按短 ID / 全限定 ID 查找条目（优先级与 get_data_by_id 一致：core 优先，否则字母序）
+	var logical_id: String = id
+	var explicit_ns: String = ""
+	if id.contains(":"):
+		var parts: PackedStringArray = id.split(":", true, 1)
+		if parts.size() == 2:
+			explicit_ns = parts[0]
+			logical_id = parts[1]
+	var categories: Array = [category] if category != "" else _registry.keys()
+	for cat in categories:
+		if not _registry.has(cat):
+			continue
+		if explicit_ns != "":
+			var target_full: String = "%s:%s" % [explicit_ns, logical_id]
+			if _registry[cat].has(target_full):
+				return _registry[cat][target_full]
+			continue
+		var core_full: String = "%s:%s" % [DEFAULT_NS, logical_id]
+		if _registry[cat].has(core_full):
+			return _registry[cat][core_full]
+		var matched: Array = []
+		for full_id in _registry[cat]:
+			if _registry[cat][full_id].id == logical_id:
+				matched.append(full_id)
+		if not matched.is_empty():
+			matched.sort()
+			return _registry[cat][matched[0]]
+	return null
+
 func get_data_in_context(caller_ns: String, id: String, category: String = "") -> Dictionary:
 	## §2.14.3.5 短引用解析（按引用方依赖链）：
 	##   自身命名空间 → 直接依赖（声明顺序）→ 传递依赖（拓扑顺序）→ core

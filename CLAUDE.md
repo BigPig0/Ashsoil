@@ -44,8 +44,9 @@ d:\Code\Ashsoil\
 └── doc/                         # 策划案与实现进度文档
 ```
 
-> MOD 目录规范（与 `core` 同构）：`manifest.json`（元数据 + `entry_point`）+ `data/<category>/*.json` + `scripts/`（继承 `BaseMod` 的入口与系统脚本）+ `assets/{textures,sounds,models,scenes}` + `i18n/`。旧布局（类别目录直接在 MOD 根下）仍兼容。
-> 资源路径一律经 `PathResolver.resolve_asset(ns, relative)` 解析（相对 `assets/`，不写死 `res://`）；实体外观字段 `model` 写 3D 资产相对路径（如 `models/items/wood.glb`），UI 图标由代码程序化绘制，JSON 中不保存 2D 图片路径。
+> MOD 目录规范（与 `core` 同构）：`manifest.json`（元数据 + `entry_point`）+ `data/<category>/*.json` + `scripts/`（继承 `BaseMod` 的入口与系统脚本）+ `assets/{textures,sounds,models,scenes}` + `i18n/`。旧布局（类别目录直接在 MOD 根下）仍兼容；4 个内置 MOD 已迁移到 `data/` 新布局。
+> 资源路径一律经 `PathResolver.resolve_asset(ns, relative)` 解析（相对 `assets/`，不写死 `res://`）；实体外观字段 `model` 写 3D 资产相对路径（如 `models/items/wood.glb`），运行时统一走 `PathResolver.load_model_for_data(data)`：按数据所属命名空间（含覆盖链追溯）解析，缺失时回退程序化 Low-Poly 网格；可选展示变换 `model_scale` / `model_offset` / `model_rotation`（角度制）在同一入口应用，模型按绝对路径缓存 `PackedScene`。UI 图标优先读数据 `icon` 字段（`PathResolver.load_icon_for_data`，相对 `assets/`），缺失回退 `ItemIconView` 程序化绘制。音频经 `PathResolver.load_audio_asset` 加载：`res://assets/audio` 优先，其次 core/MOD 外部 `assets/audio`（`.ogg` → `.wav`）。
+> 资源分层：3D 模型/贴图优先放 MOD 的 `assets/`，`core/assets/` 仅保留保证可启动的最小资源；MOD 内容文案放 `<mod>/i18n/<lang>.json`，本体 `src/I18n/` 只保留通用 UI/系统文案。
 
 > 注：`resource/`（Stardew 等外部像素美术）与 `core/assets/`（2D 贴图）已随 2D 移除，仅存在于 `legacy-2d` 分支。
 
@@ -138,7 +139,8 @@ DataRegistry.override("items", "core:item.wood", override_data, "ashsoil.zombie"
 
 - **玩家可见文案必须走 key**：按钮/标签/Tooltip/Toast/提示/事件横幅统一用 `I18nManager.t("key", params)`，禁止硬编码中文；新增 key 必须同时写入 `src/I18n/zh_CN.json` 与 `src/I18n/en_US.json`（值保持现有中文原文）
 - **禁止定义 `tr()`**：会与 `Object.tr` 原生方法冲突，简写别名为 `t()`
-- **日志/断言不强制 i18n**：`print` / `push_error` / `push_warning` 可保留中文；内容数据名（`item.name` / `building.name` / `buff.name` / `npc.name` 等 JSON 字段）暂保持单语，后续 `name_key` 专项处理
+- **日志/断言不强制 i18n**：`print` / `push_error` / `push_warning` 可保留中文；**内容数据文案统一走 `I18nManager.data_display_name(data)` / `data_text(data, field)`**——优先 `<field>_key` 显式键，其次自动键 `mod.<ns>.content.<逻辑ID>.<field>`（ns 取字段实际提供者，含覆盖链），缺失回退 JSON 内联 `name` / `description`；本体（core）内容暂保留内联单语
+- **语言资源分层**：本体 `src/I18n/` 只保留通用 UI/系统文案（保证零 MOD 可启动）；MOD 内容文案随 `<mod>/i18n/<lang>.json` 提供，`register_mod_translations` 自动加 `mod.<mod_id>.` 前缀（4 个内置 MOD 已生成 `zh_CN.json`，键如 `content.item.bone.name`）
 - **设置合并写入**：语言持久化在 `user://settings.json` 的 `language` 段，写入前必须读取合并，不得覆盖 `volumes` / `controls` / `accessibility` / `video` 段
 - **语言切换刷新**：面板订阅 `I18nManager.language_changed` 重建文案（保留表单值/选中项/快捷栏注册）；游戏内 HUD 静态文字即时刷新
 - **验证**：新增玩家可见文案后运行 `_test_i18n`（含代码字面量键静态扫描，确保两份 JSON 都有该键）

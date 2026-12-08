@@ -81,7 +81,7 @@ func refresh() -> void:
 		var info: Label = Label.new()
 		info.custom_minimum_size = Vector2(250, 0)
 		info.text = I18nManager.t("ui.craft.recipe_line", {
-			"name": str((recipe as Dictionary).get("name", "?")),
+			"name": I18nManager.data_display_name(recipe as Dictionary, "?"),
 			"materials": _format_materials((recipe as Dictionary).get("materials", [])),
 		})
 		info.add_theme_font_size_override("font_size", 14)
@@ -110,7 +110,7 @@ func refresh() -> void:
 			var info2: Label = Label.new()
 			info2.custom_minimum_size = Vector2(250, 0)
 			info2.text = I18nManager.t("ui.craft.repair_line", {
-				"name": str((option as Dictionary).get("name", "?")),
+				"name": I18nManager.data_display_name(option as Dictionary, "?"),
 				"current": int((option as Dictionary).get("durability", 0)),
 				"max": int((option as Dictionary).get("max_durability", 0)),
 				"amount": int((option as Dictionary).get("repair_amount", 0)),
@@ -145,14 +145,14 @@ func _station_names(available: Array) -> String:
 	for recipe_type_id in available:
 		var rt = DataRegistry.get_data("recipe_types", str(recipe_type_id))
 		if rt is Dictionary:
-			names.append(str((rt as Dictionary).get("name", recipe_type_id)))
+			names.append(I18nManager.data_display_name(rt as Dictionary, str(recipe_type_id)))
 	return I18nManager.t("game.list_separator").join(names) if names.size() > 0 else I18nManager.t("ui.craft.portable_station")
 
 
 func _material_name(item_id: String) -> String:
 	var item = DataRegistry.get_item(item_id)
 	if item is Dictionary:
-		return str((item as Dictionary).get("name", item_id))
+		return I18nManager.data_display_name(item as Dictionary, item_id)
 	return item_id
 
 
@@ -162,7 +162,7 @@ func _format_materials(materials: Array) -> String:
 		var item = DataRegistry.get_item(str(m.get("id", "")))
 		var item_name: String = str(m.get("id", ""))
 		if item is Dictionary:
-			item_name = str(item.get("name", m.get("id")))
+			item_name = I18nManager.data_display_name(item, str(m.get("id", "")))
 		parts.append("%s×%d" % [item_name, int(m.get("count", 1))])
 	return " ".join(parts)
 
@@ -183,16 +183,16 @@ func _on_craft_pressed(recipe: Dictionary) -> void:
 func _on_repair_pressed(option: Dictionary) -> void:
 	if not player.repair_item(option):
 		return
-	_show_toast_line(I18nManager.t("ui.craft.repaired", {"name": str(option.get("name", "?"))}))
+	_show_toast_line(I18nManager.t("ui.craft.repaired", {"name": I18nManager.data_display_name(option, "?")}))
 	refresh()
 
 
 func _show_crafted_toast(recipe: Dictionary) -> void:
 	var result: Dictionary = recipe.get("result", {})
 	var item = DataRegistry.get_item(str(result.get("id", "")))
-	var item_name: String = str(recipe.get("name", "?"))
+	var item_name: String = I18nManager.data_display_name(recipe, "?")
 	if item is Dictionary:
-		item_name = str(item.get("name", item_name))
+		item_name = I18nManager.data_display_name(item, item_name)
 	_show_toast_line(I18nManager.t("ui.craft.crafted", {"name": item_name, "count": int(result.get("count", 1))}))
 
 

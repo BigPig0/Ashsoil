@@ -65,35 +65,40 @@ func _apply_weather_light() -> void:
 
 
 func _build_visuals() -> void:
-	# 木柴：三根交叉 Low-Poly 盒体
-	var log_mat: StandardMaterial3D = StandardMaterial3D.new()
-	log_mat.albedo_color = Color(0.42, 0.3, 0.18)
-	log_mat.roughness = 1.0
-	for i in 3:
-		var log_inst: MeshInstance3D = MeshInstance3D.new()
-		var box: BoxMesh = BoxMesh.new()
-		box.size = Vector3(0.55, 0.14, 0.14)
-		log_inst.mesh = box
-		log_inst.rotation = Vector3(0.0, deg_to_rad(60.0 * i), deg_to_rad(18.0))
-		log_inst.position = Vector3(0, 0.08, 0)
-		log_inst.material_override = log_mat
-		add_child(log_inst)
-	# 火焰：自发光锥体
-	_flame = MeshInstance3D.new()
-	var cone: CylinderMesh = CylinderMesh.new()
-	cone.top_radius = 0.02
-	cone.bottom_radius = 0.16
-	cone.height = 0.5
-	_flame.mesh = cone
-	_flame.position = Vector3(0, 0.32, 0)
-	var flame_mat: StandardMaterial3D = StandardMaterial3D.new()
-	flame_mat.albedo_color = Color(1.0, 0.62, 0.15)
-	flame_mat.emission_enabled = true
-	flame_mat.emission = Color(1.0, 0.55, 0.1)
-	flame_mat.emission_energy_multiplier = 2.5
-	_flame.material_override = flame_mat
-	add_child(_flame)
-	# 光源：暖色 OmniLight3D，半径取自建筑数据
+	# 优先加载数据指定的 3D 模型（本体内置或 MOD 资产）；缺失回退程序化木柴+火焰
+	var model: Node3D = PathResolver.load_model_for_data(building_data)
+	if model != null:
+		add_child(model)
+	else:
+		# 木柴：三根交叉 Low-Poly 盒体
+		var log_mat: StandardMaterial3D = StandardMaterial3D.new()
+		log_mat.albedo_color = Color(0.42, 0.3, 0.18)
+		log_mat.roughness = 1.0
+		for i in 3:
+			var log_inst: MeshInstance3D = MeshInstance3D.new()
+			var box: BoxMesh = BoxMesh.new()
+			box.size = Vector3(0.55, 0.14, 0.14)
+			log_inst.mesh = box
+			log_inst.rotation = Vector3(0.0, deg_to_rad(60.0 * i), deg_to_rad(18.0))
+			log_inst.position = Vector3(0, 0.08, 0)
+			log_inst.material_override = log_mat
+			add_child(log_inst)
+		# 火焰：自发光锥体
+		_flame = MeshInstance3D.new()
+		var cone: CylinderMesh = CylinderMesh.new()
+		cone.top_radius = 0.02
+		cone.bottom_radius = 0.16
+		cone.height = 0.5
+		_flame.mesh = cone
+		_flame.position = Vector3(0, 0.32, 0)
+		var flame_mat: StandardMaterial3D = StandardMaterial3D.new()
+		flame_mat.albedo_color = Color(1.0, 0.62, 0.15)
+		flame_mat.emission_enabled = true
+		flame_mat.emission = Color(1.0, 0.55, 0.1)
+		flame_mat.emission_energy_multiplier = 2.5
+		_flame.material_override = flame_mat
+		add_child(_flame)
+	# 光源：暖色 OmniLight3D，半径取自建筑数据（模型是否自带灯光不影响夜晚可见性）
 	_light = OmniLight3D.new()
 	_light.omni_range = light_radius
 	_light.light_color = Color(1.0, 0.72, 0.4)

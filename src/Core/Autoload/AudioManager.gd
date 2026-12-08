@@ -216,13 +216,9 @@ func set_combat_mode(active: bool) -> void:
 # 资源加载
 # ============================================================
 func _load_audio(relative_path: String) -> AudioStream:
-	## 加载音频资源：优先 .ogg（正式资源），回退 .wav（程序化占位音效）
-	## 资源不存在返回 null（静默失败）
-	for ext in [".ogg", ".wav"]:
-		var path: String = "res://assets/audio/%s%s" % [relative_path, ext]
-		if ResourceLoader.exists(path):
-			return load(path) as AudioStream
-	return null
+	## 加载音频资源：项目内置 res://assets/audio 优先，其次 core/MOD 外部 assets/audio
+	## （.ogg 优先，回退 .wav 占位音效）；资源不存在返回 null（静默失败）
+	return PathResolver.load_audio_asset(relative_path)
 
 # ============================================================
 # 事件回调（自动切换 BGM）

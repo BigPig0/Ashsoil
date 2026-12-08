@@ -53,21 +53,29 @@ func _ready() -> void:
 	_material = StandardMaterial3D.new()
 	_material.roughness = 1.0
 	add_to_group("world_props")
-	match kind:
-		Kind.TREE:
-			_build_tree()
-		Kind.ROCK:
-			_build_rock()
-		Kind.STUMP:
-			_build_stump()
-		Kind.PLOT:
-			_build_plot()
-		Kind.CROP:
-			_build_crop()
-		Kind.HERB:
-			_build_herb()
-		Kind.CHEST:
-			_build_chest()
+	# 优先加载数据指定的 3D 模型（本体内置或 MOD 资产）；耕地/作物为动态生长视觉，保持程序化
+	var model: Node3D = null
+	if kind != Kind.PLOT and kind != Kind.CROP:
+		model = PathResolver.load_model_for_data(object_data)
+	if model != null:
+		_visual = model
+		add_child(model)
+	else:
+		match kind:
+			Kind.TREE:
+				_build_tree()
+			Kind.ROCK:
+				_build_rock()
+			Kind.STUMP:
+				_build_stump()
+			Kind.PLOT:
+				_build_plot()
+			Kind.CROP:
+				_build_crop()
+			Kind.HERB:
+				_build_herb()
+			Kind.CHEST:
+				_build_chest()
 	_time_system = get_tree().get_first_node_in_group("time_system") as TimeSystem
 
 
@@ -107,7 +115,7 @@ func hit_by_tool(attack_types: Array, damage: float, source: Node, tool_level: i
 					if source is Player3D:
 						(source as Player3D).notify_toast.emit(I18nManager.t("game.tool.tier_low"))
 				if _label != null:
-					_label.text = "%s %d" % [str(object_data.get("name", "")), int(ceili(hp))]
+					_label.text = "%s %d" % [I18nManager.data_display_name(object_data), int(ceili(hp))]
 				if hp <= 0.0:
 					if gated:
 						_last_drops = [{"id": "item.stone", "count": 1, "chance": 1.0}]
@@ -123,7 +131,7 @@ func hit_by_tool(attack_types: Array, damage: float, source: Node, tool_level: i
 	var need_name: String = required
 	var at_data = DataRegistry.get_data("attack_types", "attack_type." + required)
 	if at_data is Dictionary and not at_data.is_empty():
-		need_name = str(at_data.get("name", required))
+		need_name = I18nManager.data_display_name(at_data, required)
 	return I18nManager.t("game.tool.need_action", {"action": need_name})
 
 
@@ -133,7 +141,7 @@ func take_damage(amount: float, source: Node = null) -> void:
 	hp = maxf(0.0, hp - amount)
 	_flash_timer = FLASH_TIME
 	if _label != null and kind != Kind.CROP:
-		_label.text = "%s %d" % [str(object_data.get("name", "")), int(ceili(hp))]
+		_label.text = "%s %d" % [I18nManager.data_display_name(object_data), int(ceili(hp))]
 	if hp <= 0.0:
 		destroyed = true
 		prop_destroyed.emit(self)
@@ -367,25 +375,25 @@ func _refresh_label() -> void:
 		return
 	match kind:
 		Kind.TREE, Kind.ROCK:
-			_label.text = "%s %d" % [str(object_data.get("name", "?")), int(ceili(hp))]
+			_label.text = "%s %d" % [I18nManager.data_display_name(object_data, "?"), int(ceili(hp))]
 		Kind.STUMP:
-			_label.text = str(object_data.get("name", I18nManager.t("game.content.stump")))
+			_label.text = I18nManager.data_display_name(object_data, "game.content.stump")
 		Kind.PLOT:
 			_label.text = I18nManager.t("game.farm.plot_empty")
 		Kind.CROP:
 			if not is_planted:
 				_label.text = I18nManager.t("game.farm.plot_empty")
 			elif is_mature:
-				_label.text = I18nManager.t("game.farm.harvestable", {"name": str(plant_data.get("name", I18nManager.t("game.crop")))})
+				_label.text = I18nManager.t("game.farm.harvestable", {"name": I18nManager.data_display_name(plant_data, "game.crop")})
 			else:
 				_label.text = I18nManager.t("game.farm.growth_label", {
-					"name": str(plant_data.get("name", I18nManager.t("game.crop"))),
+					"name": I18nManager.data_display_name(plant_data, "game.crop"),
 					"percent": int(growth_progress / growth_time * 100.0),
 				})
 		Kind.HERB:
-			_label.text = str(object_data.get("name", I18nManager.t("game.content.herb")))
+			_label.text = I18nManager.data_display_name(object_data, "game.content.herb")
 		Kind.CHEST:
-			_label.text = str(object_data.get("name", I18nManager.t("game.content.chest")))
+			_label.text = I18nManager.data_display_name(object_data, "game.content.chest")
 
 
 func _refresh_crop_visual() -> void:

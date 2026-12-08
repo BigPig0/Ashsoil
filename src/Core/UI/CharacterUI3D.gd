@@ -114,7 +114,7 @@ func refresh() -> void:
 	for t in player.talents:
 		var data_v = DataRegistry.get_talent(str((t as Dictionary).get("id", "")))
 		if data_v is Dictionary:
-			learned.append(str((data_v as Dictionary).get("name", "?")))
+			learned.append(I18nManager.data_display_name(data_v as Dictionary, "?"))
 	var learned_text: String = I18nManager.t("game.list_separator").join(learned) if learned.size() > 0 else I18nManager.t("ui.character.none")
 	equip_lines.append(I18nManager.t("ui.character.talents", {"list": learned_text}))
 	for slot in ["head", "body_top", "body_bottom", "shoes", "left_hand", "right_hand", "accessory_1", "accessory_2", "accessory_3", "accessory_4", "accessory_5"]:
@@ -128,7 +128,7 @@ func refresh() -> void:
 			if effect_text != "":
 				durability_text += I18nManager.t("ui.character.effect", {"value": effect_text})
 			equip_lines.append(I18nManager.t("ui.character.equip_line", {
-				"slot": slot_name, "name": str(item.get("name", "?")), "extra": durability_text,
+				"slot": slot_name, "name": I18nManager.data_display_name(item, "?"), "extra": durability_text,
 			}))
 		else:
 			equip_lines.append(I18nManager.t("ui.character.empty_slot", {"slot": slot_name}))
@@ -154,7 +154,7 @@ func refresh() -> void:
 			_equip_list.add_child(row)
 			var info: Label = Label.new()
 			info.text = I18nManager.t("ui.character.item_line", {
-				"name": str(item.get("name", "?")), "count": int(item.get("quantity", 1)),
+				"name": I18nManager.data_display_name(item, "?"), "count": int(item.get("quantity", 1)),
 				"slot": I18nManager.t(String(slot_names.get(slot, slot))),
 			})
 			info.add_theme_font_size_override("font_size", 13)
@@ -173,7 +173,7 @@ func refresh() -> void:
 			var info2: Label = Label.new()
 			info2.text = I18nManager.t("ui.character.equip_line", {
 				"slot": I18nManager.t(String(slot_names.get(slot, slot))),
-				"name": str(item.get("name", "?")), "extra": "",
+				"name": I18nManager.data_display_name(item, "?"), "extra": "",
 			})
 			info2.add_theme_font_size_override("font_size", 13)
 			row2.add_child(info2)

@@ -89,7 +89,7 @@ func setup(data: Dictionary, world: TerrainWorld, p_player: Player3D) -> void:
 	player_ref = p_player
 	enemy_data = data
 	npc_id = str(data.get("id", ""))
-	npc_name = str(data.get("name", I18nManager.t("game.npc.unknown")))
+	npc_name = I18nManager.data_display_name(data, "game.npc.unknown")
 	max_hp = float(data.get("hp", 50))
 	hp = max_hp
 	move_speed = float(data.get("speed", 1.5))
@@ -191,6 +191,20 @@ func _build_collision() -> void:
 
 
 func _build_visuals() -> void:
+	# 优先加载数据指定的 3D 模型（本体内置或 MOD 资产）；缺失回退程序化 Low-Poly
+	var model: Node3D = PathResolver.load_model_for_data(enemy_data)
+	if model != null:
+		model.name = "ModelRoot"
+		_visual = model
+		add_child(model)
+		_hp_label = Label3D.new()
+		_hp_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_hp_label.font_size = 18 if is_animal else 22
+		_hp_label.outline_size = 5
+		_hp_label.position = Vector3(0, (float(_body_size[1]) + 1.35) if is_animal else 2.35, 0)
+		add_child(_hp_label)
+		_refresh_label()
+		return
 	## 野生动物：四足/鸟类低模（AnimalModel，数据驱动体型与配色）
 	if is_animal:
 		var animal: AnimalModel = AnimalModel.new()
@@ -275,7 +289,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_enforce_world_bounds()
 	# 程序化动画（§2.19 V4.0）+ 异能冷却
-	if _visual != null:
+	if _visual != null and _visual.has_method("animate"):
 		_visual.animate(delta, Vector2(velocity.x, velocity.z).length(), _attack_timer > ATTACK_COOLDOWN - 0.35)
 	for ability_id in _ability_timers.keys():
 		_ability_timers[ability_id] = maxf(float(_ability_timers[ability_id]) - delta, 0.0)
@@ -447,7 +461,7 @@ func _fire_spit(dir: Vector3) -> void:
 	spit.global_position = global_position + Vector3(0, 1.3, 0) + dir * 0.5
 	get_parent().add_child(spit)
 	spit.set_combat_system(combat_system)
-	if _visual != null:
+	if _visual != null and _visual.has_method("play_attack"):
 		_visual.play_attack()
 
 
@@ -468,7 +482,7 @@ func take_damage(amount: float, source: Node = null) -> void:
 	# 护甲减伤（§6.4：最终伤害 ≥1）
 	var final_amount: float = maxf(1.0, amount - armor)
 	hp = maxf(0.0, hp - final_amount)
-	if _visual != null:
+	if _visual != null and _visual.has_method("play_flash"):
 		_visual.play_flash()
 	_refresh_label()
 	# 受击反应：被动/胆小动物逃跑；中立/敌对反击
@@ -750,7 +764,7 @@ func _handle_death(delta: float) -> void:
 	## 死亡表现：倒地下沉 + 渐隐
 	_dead_timer -= delta
 	var t: float = clampf(_dead_timer / DEAD_FADE_TIME, 0.0, 1.0)
-	if _visual != null:
+	if _visual != null and _visual.has_method("set_fade"):
 		_visual.set_fade(t)
 	if _hp_label != null:
 		_hp_label.visible = false

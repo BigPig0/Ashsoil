@@ -29,17 +29,22 @@ func _ready() -> void:
 	var size: Array = building_data.get("size", [1, 1])
 	var width: float = maxf(float(size[0]) * 0.8, 0.6)
 	var depth: float = maxf(float(size[1]) * 0.8, 0.6)
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.albedo_color = Color(0.62, 0.5, 0.36)
-	mat.roughness = 1.0
-	_material = mat
-	var body: MeshInstance3D = MeshInstance3D.new()
-	var box: BoxMesh = BoxMesh.new()
-	box.size = Vector3(width, 1.4, depth)
-	body.mesh = box
-	body.position = Vector3(0, 0.7, 0)
-	body.material_override = mat
-	add_child(body)
+	# 优先加载数据指定的 3D 模型（本体内置或 MOD 资产）；缺失回退 Low-Poly 占位盒体
+	var model: Node3D = PathResolver.load_model_for_data(building_data)
+	if model != null:
+		add_child(model)
+	else:
+		var mat: StandardMaterial3D = StandardMaterial3D.new()
+		mat.albedo_color = Color(0.62, 0.5, 0.36)
+		mat.roughness = 1.0
+		_material = mat
+		var body: MeshInstance3D = MeshInstance3D.new()
+		var box: BoxMesh = BoxMesh.new()
+		box.size = Vector3(width, 1.4, depth)
+		body.mesh = box
+		body.position = Vector3(0, 0.7, 0)
+		body.material_override = mat
+		add_child(body)
 	var col: CollisionShape3D = CollisionShape3D.new()
 	var shape: BoxShape3D = BoxShape3D.new()
 	shape.size = Vector3(width, 1.4, depth)
@@ -50,7 +55,7 @@ func _ready() -> void:
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.font_size = 22
 	_label.outline_size = 5
-	_label.text = str(building_data.get("name", I18nManager.t("game.building.name")))
+	_label.text = I18nManager.data_display_name(building_data, "game.building.name")
 	_label.position = Vector3(0, 1.9, 0)
 	add_child(_label)
 	if bool(building_data.get("blocks_movement", false)):
@@ -74,7 +79,7 @@ func hit_by_tool(attack_types: Array, damage: float, _source: Node) -> String:
 	_flash_timer = FLASH_TIME
 	if _label != null:
 		_label.text = I18nManager.t("game.building.label", {
-		"name": str(building_data.get("name", I18nManager.t("game.building.name"))),
+		"name": I18nManager.data_display_name(building_data, "game.building.name"),
 		"hp": int(ceili(hp)),
 	})
 	if hp <= 0.0:

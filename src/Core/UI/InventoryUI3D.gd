@@ -467,7 +467,7 @@ func refresh() -> void:
 		_info_label.text = I18nManager.t("ui.inventory.hint")
 	else:
 		_info_label.text = I18nManager.t("ui.inventory.held", {
-			"name": str(_held_item.get("name", "?")),
+			"name": I18nManager.data_display_name(_held_item, "?"),
 			"count": int(_held_item.get("quantity", 1)),
 		})
 
@@ -478,7 +478,7 @@ func _refresh_cell(btn: Button, item, match_tab: bool) -> void:
 	if icon_view == null:
 		return
 	if item is Dictionary and int(item.get("quantity", 0)) > 0:
-		btn.tooltip_text = "%s ×%d" % [str(item.get("name", "?")), int(item.get("quantity", 1))]
+		btn.tooltip_text = "%s ×%d" % [I18nManager.data_display_name(item, "?"), int(item.get("quantity", 1))]
 		icon_view.set_item(item)
 		icon_view.visible = true
 		if qty_label != null:

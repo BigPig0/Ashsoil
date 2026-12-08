@@ -399,7 +399,7 @@ func _activate_sprint_boost() -> void:
 	## 皮甲套装：双击方向触发疾跑（持续时间/冷却/加成均来自 buffs JSON）
 	_sprint_timer = float(_active_set_buff.get("duration", 2.0))
 	_sprint_cooldown = float(_active_set_buff.get("cooldown", 5.0))
-	notify_toast.emit(I18nManager.t("game.set.active_short", {"name": str(_active_set_buff.get("name", I18nManager.t("game.set.sprint_fallback")))}))
+	notify_toast.emit(I18nManager.t("game.set.active_short", {"name": I18nManager.data_display_name(_active_set_buff, "game.set.sprint_fallback")}))
 
 
 func has_armor_set_effect(effect_name: String) -> bool:
@@ -415,7 +415,7 @@ func get_active_buffs() -> Array:
 	## 返回 [{id, name, short, desc, remaining, duration, color}]；remaining/duration < 0 表示常驻
 	var result: Array = []
 	if not _active_set_buff.is_empty():
-		var set_name: String = str(_active_set_buff.get("name", I18nManager.t("game.set.fallback")))
+		var set_name: String = I18nManager.data_display_name(_active_set_buff, "game.set.fallback")
 		result.append({
 			"id": str(_active_set_buff.get("id", "buff.armor_set")),
 			"name": set_name,
@@ -500,8 +500,8 @@ func apply_debuff(buff_id: String, duration: float = -1.0) -> bool:
 	var effects: Dictionary = {}
 	if data.get("effects", null) is Dictionary:
 		effects = (data.get("effects") as Dictionary).duplicate(true)
-	var name_text: String = str(data.get("name", buff_id))
-	var desc: String = str(data.get("description", ""))
+	var name_text: String = I18nManager.data_display_name(data, buff_id)
+	var desc: String = I18nManager.data_text(data, "description")
 	if desc == "":
 		desc = _describe_debuff_effects(effects, float(data.get("tick_interval", 1.0)))
 	_debuffs[buff_id] = {
@@ -1057,7 +1057,7 @@ func _catch_fish(fishing: Dictionary) -> void:
 	if not picked.is_empty():
 		add_item(picked, 1)
 		var item_v = DataRegistry.get_item(picked)
-		var item_name: String = str((item_v as Dictionary).get("name", picked)) if item_v is Dictionary else picked
+		var item_name: String = I18nManager.data_display_name(item_v, picked) if item_v is Dictionary else picked
 		notify_toast.emit(I18nManager.t("game.fishing.caught", {"name": item_name}))
 		_consume_durability()
 	_fishing_state = FISHING_IDLE
@@ -1095,7 +1095,7 @@ func _consume_durability() -> void:
 	slot["durability"] = int(slot["durability"]) - 1
 	inventory_changed.emit()
 	if int(slot["durability"]) <= 0:
-		var tool_name: String = str(tool_data.get("name", item_id))
+		var tool_name: String = I18nManager.data_display_name(tool_data, item_id)
 		if use_hand:
 			equipment["right_hand"] = null
 			equipment.erase("right_hand")
@@ -1341,7 +1341,7 @@ func _damage_armor_durability() -> void:
 	var armor_item: Dictionary = equipment[slot_pick]
 	armor_item["durability"] = maxi(0, int(armor_item["durability"]) - 1)
 	if int(armor_item["durability"]) <= 0:
-		notify_toast.emit(I18nManager.t("game.armor.broken", {"name": str(armor_item.get("name", I18nManager.t("game.armor.fallback")))}))
+		notify_toast.emit(I18nManager.t("game.armor.broken", {"name": I18nManager.data_display_name(armor_item, "game.armor.fallback")}))
 		_recalc_equipment()
 	equipment_changed.emit()
 
@@ -1399,7 +1399,7 @@ func _build_repair_option(item: Dictionary, location: String, equip_slot: String
 	if material == "":
 		return {}
 	return {
-		"name": str(item.get("name", item_id)),
+		"name": I18nManager.data_display_name(item, item_id),
 		"item_id": item_id,
 		"location": location,
 		"equip_slot": equip_slot,
@@ -1438,7 +1438,7 @@ func repair_item(option: Dictionary) -> bool:
 	var repair_amount: int = maxi(1, int(option.get("repair_amount", int(ceili(float(max_dur) * 0.25)))))
 	item["durability"] = mini(max_dur, int(item.get("durability", 0)) + repair_amount)
 	notify_toast.emit(I18nManager.t("game.item.repaired", {
-		"name": str(item.get("name", "?")), "current": int(item["durability"]), "max": max_dur,
+		"name": I18nManager.data_display_name(item, "?"), "current": int(item["durability"]), "max": max_dur,
 	}))
 	if str(option.get("location", "")) == "equipment":
 		_recalc_equipment()
@@ -1536,7 +1536,7 @@ func consume_food(item: Dictionary) -> void:
 	hp = minf(max_hp, hp + hp_gain)
 	hp_changed.emit(hp, max_hp)
 	status_changed.emit()
-	var food_name: String = str(item.get("name", I18nManager.t("game.food")))
+	var food_name: String = I18nManager.data_display_name(item, "game.food")
 	var verb: String = I18nManager.t("game.food.use_verb") if str(item.get("type", "")) == "consumable" else I18nManager.t("game.food.eat_verb")
 	var parts: Array[String] = []
 	if not is_zero_approx(hunger_gain):

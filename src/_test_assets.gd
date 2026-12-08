@@ -52,6 +52,31 @@ func _run_checks() -> void:
 	# ② 资源缺失
 	_check("missing texture returns null", PathResolver.load_asset_texture("core", "textures/not_exist.png") == null)
 	_check("unknown mod asset returns empty", PathResolver.resolve_asset("no.such.mod", "x.png") == "")
+	var campfire_data = DataRegistry.get_data("buildings", "building.campfire")
+	_check("missing model path empty", PathResolver.model_path_for_data(campfire_data) == "")
+	_check("missing model load returns null", PathResolver.load_model_for_data(campfire_data) == null)
+	_check("missing icon load returns null", PathResolver.load_icon_for_data(campfire_data) == null)
+	# 音频加载链：内置 res://assets/audio 优先
+	_check("builtin audio loads", PathResolver.load_audio_asset("sfx/ui/test") != null)
+	# 模型展示变换字段（model_scale/offset/rotation）
+	var probe: Node3D = Node3D.new()
+	PathResolver._apply_model_transform(probe, {
+		"model_scale": [2.0, 0.5, 1.5], "model_offset": [1.0, 2.0, 3.0], "model_rotation": [0.0, 90.0, 0.0],
+	})
+	_check("model transform applied",
+		probe.scale.is_equal_approx(Vector3(2.0, 0.5, 1.5))
+		and probe.position.is_equal_approx(Vector3(1.0, 2.0, 3.0))
+		and is_equal_approx(probe.rotation_degrees.y, 90.0))
+	probe.free()
+	# 仓库内 MOD 已是新布局（data/<category>/）
+	var zombie_data_dir: String = PathResolver.get_mods_root() + "ashsoil.zombie/data/enemies/"
+	_check("repo mod uses data/ layout", DirAccess.dir_exists_absolute(zombie_data_dir), zombie_data_dir)
+	# 仓库内 MOD 自带内容 i18n（自动内容键；用 MOD 独有物品验证）
+	var flesh_data = DataRegistry.get_data("items", "item.rotten_flesh")
+	var flesh_key: String = I18nManager.content_key_for(flesh_data)
+	_check("mod content key derived", flesh_key == "mod.ashsoil.zombie.content.item.rotten_flesh.name", flesh_key)
+	_check("mod content name translated", I18nManager.data_display_name(flesh_data) == "腐肉",
+		I18nManager.data_display_name(flesh_data))
 
 	# ③ MOD 数据目录规范：data/<category>/ 生效；单独一个 MOD 验证旧 <category>/ 兼容
 	_temp_root = "user://cache/mods/" + TEST_MOD_ID + "/"
@@ -60,12 +85,41 @@ func _run_checks() -> void:
 	}))
 	_write_file(_temp_root + "data/items/new_layout_item.json", JSON.stringify({
 		"id": "item.test_new_layout", "name": "新布局物品", "type": "material",
+		"icon": "icons/test_icon.png",
+	}))
+	_write_png(_temp_root + "assets/icons/test_icon.png")
+	_copy_file("res://assets/audio/sfx/ui/test.wav", _temp_root + "assets/audio/sfx/mod_only.wav")
+	# MOD i18n：内容文案随 MOD 自带（i18n/<lang>.json，键自动加 mod.<id>. 前缀）
+	_write_file(_temp_root + "i18n/zh_CN.json", JSON.stringify({
+		"item.test_new_layout.name": "新布局物品",
+		"content.item.test_new_layout.name": "新布局物品-译",
+	}))
+	_write_file(_temp_root + "i18n/en_US.json", JSON.stringify({
+		"item.test_new_layout.name": "New Layout Item",
+		"content.item.test_new_layout.name": "New Layout Item (translated)",
+	}))
+	# MOD 覆盖 core 的 model 字段：资源应按覆盖方 MOD 命名空间解析
+	_write_file(_temp_root + "data/buildings/override_campfire.json", JSON.stringify({
+		"id": "override.test_campfire_model",
+		"override": "core:building.campfire",
+		"override_fields": ["model"],
+		"data": {"model": "models/buildings/test_override.glb"},
 	}))
 	ModManager._scan_mod_directory(_temp_root, true)
 	ModManager._load_single_mod(TEST_MOD_ID)
 	var new_item = DataRegistry.get_data_by_ns(TEST_MOD_ID, "item.test_new_layout", "items")
 	_check("data/<category>/ registered", new_item is Dictionary and not (new_item as Dictionary).is_empty(),
 		str(new_item.get("name", "")) if new_item is Dictionary else "null")
+	var i18n_key: String = "mod.%s.item.test_new_layout.name" % TEST_MOD_ID
+	var i18n_text: String = I18nManager.t(i18n_key)
+	_check("mod i18n registered", i18n_text == "新布局物品" or i18n_text == "New Layout Item", i18n_text)
+	if new_item is Dictionary and not (new_item as Dictionary).is_empty():
+		var auto_name: String = I18nManager.data_display_name(new_item)
+		_check("auto content name translated", auto_name == "新布局物品-译" or auto_name == "New Layout Item (translated)", auto_name)
+		_check("mod icon loads", PathResolver.load_icon_for_data(new_item) != null)
+	_check("mod audio loads", PathResolver.load_audio_asset("sfx/mod_only") != null)
+	var owner_ns: String = DataRegistry.get_owner_ns("buildings", "building.campfire", "model")
+	_check("model owner ns follows override", owner_ns == TEST_MOD_ID, owner_ns)
 
 	var legacy_root: String = "user://cache/mods/" + LEGACY_MOD_ID + "/"
 	_write_file(legacy_root + "manifest.json", JSON.stringify({
@@ -90,11 +144,42 @@ func _write_file(path: String, text: String) -> void:
 		file.close()
 
 
+func _write_png(path: String) -> void:
+	## 写一张 4×4 测试贴图（验证 icon 字段解析与外部贴图加载）
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var image := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0.8, 0.6, 0.3))
+	image.save_png(path)
+
+
+func _copy_file(from_path: String, to_path: String) -> void:
+	## 复制资源到测试 MOD（验证外部音频加载链）
+	DirAccess.make_dir_recursive_absolute(to_path.get_base_dir())
+	var data: PackedByteArray = FileAccess.get_file_as_bytes(from_path)
+	if data.is_empty():
+		return
+	var file := FileAccess.open(to_path, FileAccess.WRITE)
+	if file != null:
+		file.store_buffer(data)
+		file.close()
+
+
 func _cleanup() -> void:
 	_remove_file(_temp_root + "manifest.json")
 	_remove_file(_temp_root + "data/items/new_layout_item.json")
 	DirAccess.remove_absolute(_temp_root + "data/items")
+	_remove_file(_temp_root + "data/buildings/override_campfire.json")
+	DirAccess.remove_absolute(_temp_root + "data/buildings")
 	DirAccess.remove_absolute(_temp_root + "data")
+	_remove_file(_temp_root + "i18n/zh_CN.json")
+	_remove_file(_temp_root + "i18n/en_US.json")
+	DirAccess.remove_absolute(_temp_root + "i18n")
+	_remove_file(_temp_root + "assets/icons/test_icon.png")
+	DirAccess.remove_absolute(_temp_root + "assets/icons")
+	_remove_file(_temp_root + "assets/audio/sfx/mod_only.wav")
+	DirAccess.remove_absolute(_temp_root + "assets/audio/sfx")
+	DirAccess.remove_absolute(_temp_root + "assets/audio")
+	DirAccess.remove_absolute(_temp_root + "assets")
 	DirAccess.remove_absolute(_temp_root)
 	var legacy_root: String = "user://cache/mods/" + LEGACY_MOD_ID + "/"
 	_remove_file(legacy_root + "manifest.json")

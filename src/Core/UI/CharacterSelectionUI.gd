@@ -305,8 +305,8 @@ func _on_character_selected(index: int) -> void:
 				continue
 			var skill: Dictionary = entry
 			var skill_id: String = String(skill.get("id", ""))
-			var skill_name: String = String(skill.get("name", ""))
-			var skill_desc: String = String(skill.get("description", ""))
+			var skill_name: String = I18nManager.data_display_name(skill)
+			var skill_desc: String = I18nManager.data_text(skill, "description")
 			var inbound_cat: String = String(skill.get("category", ""))
 			# 旧存档无 category：按 skills→talents→items→tools 判定
 			if inbound_cat == "" and not skill_id.is_empty():
@@ -336,9 +336,9 @@ func _on_character_selected(index: int) -> void:
 						skill_data = DataRegistry.get_data("items", skill_id)
 				if not skill_data.is_empty():
 					if skill_name.is_empty():
-						skill_name = String(skill_data.get("name", I18nManager.t("ui.char_select.unknown_name")))
+						skill_name = I18nManager.data_display_name(skill_data, "ui.char_select.unknown_name")
 					if skill_desc.is_empty():
-						skill_desc = String(skill_data.get("description", ""))
+						skill_desc = I18nManager.data_text(skill_data, "description")
 			var qty: int = int(skill.get("quantity", 1))
 			name_parts.append(I18nManager.t("ui.char_select.innate_line", {"type": type_label, "name": skill_name if not skill_name.is_empty() else skill_id}))
 			if qty > 1:

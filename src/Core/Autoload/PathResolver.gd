@@ -22,6 +22,8 @@ var _game_root: String = ""
 var _core_root: String = ""
 var _mods_root: String = ""
 var _is_editor_mode: bool = false
+## 模型场景缓存：{ 绝对路径: PackedScene }，避免同一模型反复读盘解析
+var _scene_cache: Dictionary = {}
 
 func _ready() -> void:
 	_detect_game_root()
@@ -159,16 +161,37 @@ func resolve_asset(ns: String, relative_path: String) -> String:
 	## 资源路径解析（§2.15.7）：ns 为 "core" 或 MOD id
 	## relative_path 相对该命名空间的 assets/ 目录（如 "textures/items/wood.png"）
 	## 兼容旧写法：自动剥离 "assets/" 前缀；找不到返回空串
-	var rel: String = relative_path.strip_edges()
-	rel = rel.trim_prefix("res://")
-	rel = rel.trim_prefix("/")
-	if rel.begins_with("assets/"):
-		rel = rel.substr("assets/".length())
+	var rel: String = _normalize_asset_rel(relative_path)
 	if ns == "" or ns == "core":
 		if _core_root == "":
 			return ""
 		return _core_root + "assets/" + rel
 	return resolve_mod(ns, "assets/" + rel)
+
+func resolve_asset_any(relative_path: String) -> String:
+	## 跨命名空间查找资源：core 优先，其次各 MOD（返回第一个真实存在的文件，未找到返回空串）
+	## 用于 model 字段未声明所属命名空间时的兜底解析
+	var rel: String = _normalize_asset_rel(relative_path)
+	if rel == "":
+		return ""
+	if _core_root != "":
+		var core_path: String = _core_root + "assets/" + rel
+		if FileAccess.file_exists(core_path):
+			return core_path
+	for mod_path in list_mod_dirs():
+		var mod_asset: String = mod_path + "assets/" + rel
+		if FileAccess.file_exists(mod_asset):
+			return mod_asset
+	return ""
+
+func _normalize_asset_rel(relative_path: String) -> String:
+	## 归一化资源相对路径：去空白 / res:// 前缀 / 前导斜杠 / assets/ 前缀
+	var rel: String = relative_path.strip_edges()
+	rel = rel.trim_prefix("res://")
+	rel = rel.trim_prefix("/")
+	if rel.begins_with("assets/"):
+		rel = rel.substr("assets/".length())
+	return rel
 
 func load_asset_texture(ns: String, relative_path: String) -> Texture2D:
 	## 按命名空间加载资源贴图；缺失返回 null（调用方回退程序化图标）
@@ -176,6 +199,107 @@ func load_asset_texture(ns: String, relative_path: String) -> Texture2D:
 	if path == "":
 		return null
 	return load_external_texture(path)
+
+func icon_path_for_data(data: Dictionary) -> String:
+	## 按数据解析 icon 字段的绝对路径（物品/技能图标等 2D 贴图）
+	## 解析顺序：数据所属命名空间（含覆盖链）→ core → 各 MOD；均不存在返回空串
+	var rel: String = String(data.get("icon", ""))
+	if _normalize_asset_rel(rel) == "":
+		return ""
+	var category: String = String(data.get("category", ""))
+	var data_id: String = String(data.get("id", ""))
+	if category != "" and data_id != "":
+		var owner_ns: String = DataRegistry.get_owner_ns(category, data_id, "icon")
+		if owner_ns == "":
+			# 数据里的 category 可能是物品子类型，不是注册表类别；按全类别兜底查找
+			owner_ns = DataRegistry.get_owner_ns("", data_id, "icon")
+		if owner_ns != "":
+			var owned: String = resolve_asset(owner_ns, rel)
+			if owned != "" and FileAccess.file_exists(owned):
+				return owned
+	return resolve_asset_any(rel)
+
+func load_icon_for_data(data: Dictionary) -> Texture2D:
+	## 按数据加载图标贴图；无 icon 字段或文件缺失返回 null（调用方回退程序化图标）
+	var path: String = icon_path_for_data(data)
+	if path == "":
+		return null
+	return load_external_texture(path)
+
+func load_asset_scene(absolute_path: String) -> Node3D:
+	## 从外部绝对路径加载 3D 模型（GLB/GLTF），运行时解析，无需资源导入
+	## 失败或格式不支持返回 null（调用方回退程序化 Low-Poly 网格）
+	## 同一路径解析一次后缓存 PackedScene，后续实例化复用
+	if absolute_path == "" or not FileAccess.file_exists(absolute_path):
+		return null
+	var ext: String = absolute_path.get_extension().to_lower()
+	if ext != "glb" and ext != "gltf":
+		return null
+	if _scene_cache.has(absolute_path):
+		var cached = _scene_cache[absolute_path]
+		if cached is PackedScene:
+			return (cached as PackedScene).instantiate() as Node3D
+		return null
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	var err: int = doc.append_from_file(absolute_path, state)
+	if err != OK:
+		push_warning("[PathResolver] 无法加载模型: %s (err=%d)" % [absolute_path, err])
+		return null
+	var scene: Node3D = doc.generate_scene(state)
+	if scene == null:
+		push_warning("[PathResolver] 模型生成场景失败: %s" % absolute_path)
+		return null
+	# 缓存模板（pack 失败不缓存，每次重新解析）
+	var packed := PackedScene.new()
+	if packed.pack(scene) == OK:
+		_scene_cache[absolute_path] = packed
+	return scene
+
+func model_path_for_data(data: Dictionary) -> String:
+	## 按数据解析 model 字段的绝对路径（§2.15.7）
+	## 解析顺序：数据所属命名空间（含覆盖链）→ core → 各 MOD；均不存在返回空串
+	var rel: String = String(data.get("model", ""))
+	if _normalize_asset_rel(rel) == "":
+		return ""
+	var category: String = String(data.get("category", ""))
+	var data_id: String = String(data.get("id", ""))
+	if category != "" and data_id != "":
+		var owner_ns: String = DataRegistry.get_owner_ns(category, data_id, "model")
+		if owner_ns == "":
+			# 数据里的 category 可能是物品子类型，不是注册表类别；按全类别兜底查找
+			owner_ns = DataRegistry.get_owner_ns("", data_id, "model")
+		if owner_ns != "":
+			var owned: String = resolve_asset(owner_ns, rel)
+			if owned != "" and FileAccess.file_exists(owned):
+				return owned
+	return resolve_asset_any(rel)
+
+func load_model_for_data(data: Dictionary) -> Node3D:
+	## 按数据加载 3D 模型；无 model 字段或文件缺失返回 null（调用方回退程序化视觉）
+	## 同时应用可选展示变换字段：model_scale / model_offset / model_rotation（角度制）
+	var model: Node3D = load_asset_scene(model_path_for_data(data))
+	if model == null:
+		return null
+	_apply_model_transform(model, data)
+	return model
+
+func _apply_model_transform(model: Node3D, data: Dictionary) -> void:
+	## 应用数据中的模型展示变换（均为可选字段，缺省保持原样）
+	var scale_v: Variant = data.get("model_scale", null)
+	if scale_v is float or scale_v is int:
+		model.scale = Vector3.ONE * float(scale_v)
+	elif scale_v is Array and (scale_v as Array).size() >= 3:
+		var s: Array = scale_v
+		model.scale = Vector3(float(s[0]), float(s[1]), float(s[2]))
+	var offset_v: Variant = data.get("model_offset", null)
+	if offset_v is Array and (offset_v as Array).size() >= 3:
+		var o: Array = offset_v
+		model.position = Vector3(float(o[0]), float(o[1]), float(o[2]))
+	var rot_v: Variant = data.get("model_rotation", null)
+	if rot_v is Array and (rot_v as Array).size() >= 3:
+		var r: Array = rot_v
+		model.rotation_degrees = Vector3(float(r[0]), float(r[1]), float(r[2]))
 
 func list_mod_dirs() -> Array[String]:
 	## 列出所有 MOD 目录路径（外部目录 + cache 目录）
@@ -221,6 +345,32 @@ func load_external_texture(absolute_path: String) -> Texture2D:
 		push_warning("[PathResolver] 无法加载图片: %s (err=%d)" % [absolute_path, err])
 		return null
 	return ImageTexture.create_from_image(image)
+
+func load_external_audio(absolute_path: String) -> AudioStream:
+	## 从外部绝对路径加载音频（OGG/WAV），无需资源导入
+	if not FileAccess.file_exists(absolute_path):
+		return null
+	var ext: String = absolute_path.get_extension().to_lower()
+	if ext == "ogg":
+		return AudioStreamOggVorbis.load_from_file(absolute_path)
+	if ext == "wav":
+		return AudioStreamWAV.load_from_file(absolute_path)
+	return null
+
+func load_audio_asset(relative_path: String) -> AudioStream:
+	## 加载音频资源（相对 assets/audio/，不含扩展名）
+	## 顺序：项目内置 res://assets/audio → core/MOD 外部 assets/audio（.ogg 优先，回退 .wav）
+	for ext in [".ogg", ".wav"]:
+		var res_path: String = "res://assets/audio/%s%s" % [relative_path, ext]
+		if ResourceLoader.exists(res_path):
+			return load(res_path) as AudioStream
+	for ext in [".ogg", ".wav"]:
+		var abs_path: String = resolve_asset_any("audio/%s%s" % [relative_path, ext])
+		if abs_path != "":
+			var stream: AudioStream = load_external_audio(abs_path)
+			if stream != null:
+				return stream
+	return null
 
 func load_external_json(absolute_path: String) -> Variant:
 	## 从外部绝对路径加载 JSON，返回解析后的数据（Dictionary/Array/null）

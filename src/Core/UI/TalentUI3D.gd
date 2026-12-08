@@ -87,5 +87,5 @@ func refresh() -> void:
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		icon.set_item(data)
 		cell.add_child(icon)
-		cell.tooltip_text = "%s\n%s" % [str(data.get("name", "?")), str(data.get("description", ""))]
+		cell.tooltip_text = "%s\n%s" % [I18nManager.data_display_name(data, "?"), I18nManager.data_text(data, "description")]
 		_grid.add_child(cell)

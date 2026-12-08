@@ -10,6 +10,7 @@ class_name ItemIconView
 var item_id: String = ""
 var item_type: String = ""
 var item_category: String = ""
+var _icon_texture: Texture2D = null
 
 
 func _ready() -> void:
@@ -25,6 +26,8 @@ func set_item(item: Dictionary) -> void:
 	item_id = str(item.get("id", ""))
 	item_type = str(item.get("type", ""))
 	item_category = str(item.get("category", ""))
+	# 优先使用数据声明的图标贴图（core/MOD assets）；缺失回退程序化绘制
+	_icon_texture = PathResolver.load_icon_for_data(item)
 	queue_redraw()
 
 
@@ -32,6 +35,7 @@ func clear() -> void:
 	item_id = ""
 	item_type = ""
 	item_category = ""
+	_icon_texture = null
 	queue_redraw()
 
 
@@ -41,11 +45,24 @@ func _draw() -> void:
 	var rect: Rect2 = Rect2(Vector2.ZERO, size)
 	if rect.size.x < 4.0 or rect.size.y < 4.0:
 		return
+	if _icon_texture != null:
+		_draw_texture_icon(rect)
+		return
 	var glyph: String = glyph_for(item_id, item_type, item_category)
 	var base: Color = palette_for(item_id, item_type, glyph)
 	# 底部低频阴影（低多边形软投影，让图标从格子里浮起来）
 	draw_circle(rect.position + Vector2(rect.size.x * 0.5, rect.size.y * 0.84), rect.size.x * 0.24, Color(0, 0, 0, 0.22))
 	_draw_glyph(glyph, rect.grow(-rect.size.x * 0.10), base)
+
+
+func _draw_texture_icon(rect: Rect2) -> void:
+	## 等比居中绘制外部图标贴图（保留原始宽高比）
+	var tex_size: Vector2 = _icon_texture.get_size()
+	if tex_size.x <= 0.0 or tex_size.y <= 0.0:
+		return
+	var draw_size: Vector2 = tex_size * minf(rect.size.x / tex_size.x, rect.size.y / tex_size.y) * 0.9
+	var pos: Vector2 = rect.position + (rect.size - draw_size) * 0.5
+	draw_texture_rect(_icon_texture, Rect2(pos, draw_size), false, Color.WHITE)
 
 
 # ---------- 图标映射 ----------

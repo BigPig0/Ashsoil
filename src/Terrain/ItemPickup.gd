@@ -17,16 +17,21 @@ func setup(item: Dictionary) -> void:
 
 func _ready() -> void:
 	add_to_group("item_pickups")
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.albedo_color = Color(0.85, 0.75, 0.4)
-	mat.roughness = 0.8
-	_mesh = MeshInstance3D.new()
-	var box: BoxMesh = BoxMesh.new()
-	box.size = Vector3(0.32, 0.32, 0.32)
-	_mesh.mesh = box
-	_mesh.position = Vector3(0, 0.25, 0)
-	_mesh.material_override = mat
-	add_child(_mesh)
+	# 优先加载数据指定的 3D 模型（本体内置或 MOD 资产）；缺失回退占位方块
+	var model: Node3D = PathResolver.load_model_for_data(item_data)
+	if model != null:
+		add_child(model)
+	else:
+		var mat: StandardMaterial3D = StandardMaterial3D.new()
+		mat.albedo_color = Color(0.85, 0.75, 0.4)
+		mat.roughness = 0.8
+		_mesh = MeshInstance3D.new()
+		var box: BoxMesh = BoxMesh.new()
+		box.size = Vector3(0.32, 0.32, 0.32)
+		_mesh.mesh = box
+		_mesh.position = Vector3(0, 0.25, 0)
+		_mesh.material_override = mat
+		add_child(_mesh)
 	var col: CollisionShape3D = CollisionShape3D.new()
 	var shape: BoxShape3D = BoxShape3D.new()
 	shape.size = Vector3(0.5, 0.6, 0.5)
@@ -38,7 +43,7 @@ func _ready() -> void:
 	_label.font_size = 18
 	_label.outline_size = 5
 	_label.position = Vector3(0, 0.75, 0)
-	_label.text = "%s ×%d" % [str(item_data.get("name", "?")), int(item_data.get("quantity", 1))]
+	_label.text = "%s ×%d" % [I18nManager.data_display_name(item_data, "?"), int(item_data.get("quantity", 1))]
 	add_child(_label)
 
 

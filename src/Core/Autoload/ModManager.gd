@@ -428,7 +428,8 @@ func _load_mod_i18n(mod: ModInfo) -> void:
 			var lang: String = file_name.trim_suffix(".json")
 			var data: Dictionary = _load_json(i18n_dir + file_name)
 			if not data.is_empty():
-				I18nManager.register_mod_translations(mod.id, data)
+				# register_mod_translations 期望 { 语言: {键: 值} }，需按文件名包裹语言层
+				I18nManager.register_mod_translations(mod.id, { lang: data })
 		file_name = dir.get_next()
 	dir.list_dir_end()
 
