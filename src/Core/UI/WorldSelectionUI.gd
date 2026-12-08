@@ -38,6 +38,21 @@ var _thumbnail_placeholder: Label
 func _ready() -> void:
 	_build_ui()
 	_refresh_world_list()
+	I18nManager.language_changed.connect(_on_language_changed)
+
+
+func _on_language_changed(_lang: String) -> void:
+	## 语言切换：重建界面文案并恢复选中项
+	var prev_selected: int = _selected_index
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()
+	_build_ui()
+	_refresh_world_list()
+	if prev_selected >= 0 and prev_selected < _world_list.item_count:
+		_world_list.select(prev_selected)
+		_on_world_selected(prev_selected)
+
 
 func _build_ui() -> void:
 	# 背景（程序化渐变 + 余烬，与主菜单同语言）
@@ -51,10 +66,10 @@ func _build_ui() -> void:
 	title_box.position.y = 26
 	title_box.add_theme_constant_override("separation", 2)
 	add_child(title_box)
-	var title: Label = UITheme3D.title_label("选择世界", UITheme3D.FONT_H1)
+	var title: Label = UITheme3D.title_label(I18nManager.t("ui.world_select.title"), UITheme3D.FONT_H1)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_box.add_child(title)
-	var subtitle: Label = UITheme3D.label("同一片大地 · 换一个角色也不会改变它的模样", UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
+	var subtitle: Label = UITheme3D.label(I18nManager.t("ui.world_select.subtitle"), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_box.add_child(subtitle)
 
@@ -91,7 +106,7 @@ func _build_ui() -> void:
 	_info_panel.add_theme_constant_override("separation", 12)
 	info_frame.add_child(_info_panel)
 
-	_info_panel.add_child(UITheme3D.label("世界预览", UITheme3D.FONT_BODY, UITheme3D.ACCENT))
+	_info_panel.add_child(UITheme3D.label(I18nManager.t("ui.world_select.preview"), UITheme3D.FONT_BODY, UITheme3D.ACCENT))
 
 	# 缩略图（基于 seed 生成的地形概览，非真实地图）
 	_thumbnail_rect = TextureRect.new()
@@ -101,25 +116,25 @@ func _build_ui() -> void:
 	_thumbnail_rect.visible = false
 	_info_panel.add_child(_thumbnail_rect)
 	# 占位文字
-	_thumbnail_placeholder = _make_label("（选择世界后显示预览）", 14)
+	_thumbnail_placeholder = _make_label(I18nManager.t("ui.world_select.preview_placeholder"), 14)
 	_thumbnail_placeholder.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_thumbnail_placeholder.custom_minimum_size = Vector2(400, 280)
 	_info_panel.add_child(_thumbnail_placeholder)
 
-	_info_panel.add_child(UITheme3D.label("世界信息", UITheme3D.FONT_BODY, UITheme3D.ACCENT))
-	_name_label = _make_label("名称: -", UITheme3D.FONT_BODY)
+	_info_panel.add_child(UITheme3D.label(I18nManager.t("ui.world_select.info"), UITheme3D.FONT_BODY, UITheme3D.ACCENT))
+	_name_label = _make_label(I18nManager.t("ui.world_select.name", {"value": "-"}), UITheme3D.FONT_BODY)
 	_info_panel.add_child(_name_label)
-	_seed_label = _make_label("种子: -", UITheme3D.FONT_SMALL)
+	_seed_label = _make_label(I18nManager.t("ui.world_select.seed", {"value": "-"}), UITheme3D.FONT_SMALL)
 	_info_panel.add_child(_seed_label)
-	_size_label = _make_label("地图大小: -", UITheme3D.FONT_SMALL)
+	_size_label = _make_label(I18nManager.t("ui.world_select.size", {"value": "-"}), UITheme3D.FONT_SMALL)
 	_info_panel.add_child(_size_label)
-	_difficulty_label = _make_label("难度: -", UITheme3D.FONT_SMALL)
+	_difficulty_label = _make_label(I18nManager.t("ui.world_select.difficulty", {"value": "-"}), UITheme3D.FONT_SMALL)
 	_info_panel.add_child(_difficulty_label)
-	_game_day_label = _make_label("游戏日: -", UITheme3D.FONT_SMALL)
+	_game_day_label = _make_label(I18nManager.t("ui.world_select.game_day", {"value": "-"}), UITheme3D.FONT_SMALL)
 	_info_panel.add_child(_game_day_label)
-	_day_night_label = _make_label("昼夜时长: -", UITheme3D.FONT_SMALL)
+	_day_night_label = _make_label(I18nManager.t("ui.world_select.day_night", {"value": "-"}), UITheme3D.FONT_SMALL)
 	_info_panel.add_child(_day_night_label)
-	_mods_label = _make_label("启用 MOD: -", UITheme3D.FONT_SMALL)
+	_mods_label = _make_label(I18nManager.t("ui.world_select.mods", {"count": "-"}), UITheme3D.FONT_SMALL)
 	_info_panel.add_child(_mods_label)
 
 	# 底部按钮（锚点居中：返回 | 新建 | 删除 | 进入游戏[主按钮]）
@@ -133,11 +148,12 @@ func _build_ui() -> void:
 	bottom_bar.add_theme_constant_override("separation", 24)
 	add_child(bottom_bar)
 
-	_add_button(bottom_bar, "返回角色选择", _on_back_pressed, UITheme3D.ghost_button("返回角色选择", Vector2(170, 44)))
-	_add_button(bottom_bar, "新建世界", _on_create_new_pressed, UITheme3D.ghost_button("新建世界", Vector2(150, 44)))
-	_add_button(bottom_bar, "删除世界", _on_delete_pressed, UITheme3D.danger_button("删除世界", Vector2(150, 44)))
-	_add_button(bottom_bar, "选中并进入游戏", _on_continue_pressed, UITheme3D.primary_button("进入游戏", Vector2(200, 44)))
-	_world_list.grab_focus.call_deferred()
+	_add_button(bottom_bar, I18nManager.t("ui.world_select.back"), _on_back_pressed, UITheme3D.ghost_button(I18nManager.t("ui.world_select.back"), Vector2(170, 44)))
+	_add_button(bottom_bar, I18nManager.t("ui.world_select.create"), _on_create_new_pressed, UITheme3D.ghost_button(I18nManager.t("ui.world_select.create"), Vector2(150, 44)))
+	_add_button(bottom_bar, I18nManager.t("ui.world_select.delete"), _on_delete_pressed, UITheme3D.danger_button(I18nManager.t("ui.world_select.delete"), Vector2(150, 44)))
+	_add_button(bottom_bar, I18nManager.t("ui.world_select.enter"), _on_continue_pressed, UITheme3D.primary_button(I18nManager.t("ui.world_select.enter"), Vector2(200, 44)))
+	if visible:
+		_world_list.grab_focus.call_deferred()
 
 func _add_button(parent: Control, text: String, callback: Callable, styled: Button) -> Button:
 	styled.text = text
@@ -156,14 +172,14 @@ func _refresh_world_list() -> void:
 	_world_list.clear()
 	_worlds = SaveSystem.list_worlds()
 	if _worlds.is_empty():
-		_world_list.add_item("（暂无世界，请新建）")
+		_world_list.add_item(I18nManager.t("ui.world_select.empty"))
 		_world_list.set_item_disabled(0, true)
 		return
 	for world_meta in _worlds:
-		var name: String = world_meta.get("world_name", "未命名")
+		var name: String = str(world_meta.get("world_name", I18nManager.t("ui.world_select.unnamed")))
 		var created: int = int(world_meta.get("created_at", 0))
-		var created_str: String = Time.get_datetime_string_from_unix_time(created, true) if created > 0 else "未知"
-		_world_list.add_item("%s\n  创建于 %s" % [name, created_str])
+		var created_str: String = Time.get_datetime_string_from_unix_time(created, true) if created > 0 else I18nManager.t("ui.world_select.unknown_date")
+		_world_list.add_item(I18nManager.t("ui.world_select.item", {"name": name, "date": created_str}))
 	_selected_index = -1
 
 func _on_world_selected(index: int) -> void:
@@ -171,8 +187,8 @@ func _on_world_selected(index: int) -> void:
 		return
 	_selected_index = index
 	var world_meta: Dictionary = _worlds[index]
-	_name_label.text = "名称: %s" % String(world_meta.get("world_name", "-"))
-	_seed_label.text = "种子: %s" % str(world_meta.get("seed", "-"))
+	_name_label.text = I18nManager.t("ui.world_select.name", {"value": String(world_meta.get("world_name", "-"))})
+	_seed_label.text = I18nManager.t("ui.world_select.seed", {"value": str(world_meta.get("seed", "-"))})
 	# world_size 可能是 Vector2 或 [x, y] 数组
 	var size_val: Variant = world_meta.get("world_size", "-")
 	var size_str: String = "-"
@@ -180,10 +196,13 @@ func _on_world_selected(index: int) -> void:
 		size_str = "%d × %d" % [int((size_val as Vector2).x), int((size_val as Vector2).y)]
 	elif size_val is Array and (size_val as Array).size() >= 2:
 		size_str = "%d × %d" % [int((size_val as Array)[0]), int((size_val as Array)[1])]
-	_size_label.text = "地图大小: %s" % size_str
+	_size_label.text = I18nManager.t("ui.world_select.size", {"value": size_str})
 	var diff: int = int(world_meta.get("difficulty", 1))
-	_difficulty_label.text = "难度: %s" % (["简单", "普通", "困难", "噩梦"][diff] if diff >= 0 and diff < 4 else "普通")
-	_game_day_label.text = "游戏日: %d" % int(world_meta.get("game_day", 1))
+	var diff_key: String = "ui.world_create.difficulty.normal"
+	if diff >= 0 and diff < WorldCreationUI3D.DIFFICULTY_NAME_KEYS.size():
+		diff_key = WorldCreationUI3D.DIFFICULTY_NAME_KEYS[diff]
+	_difficulty_label.text = I18nManager.t("ui.world_select.difficulty", {"value": I18nManager.t(diff_key)})
+	_game_day_label.text = I18nManager.t("ui.world_select.game_day", {"value": int(world_meta.get("game_day", 1))})
 	# 昼夜配置（旧存档可能没有此字段，使用默认值）
 	var cycle_sec: float = float(world_meta.get("cycle_duration_seconds", 0.0))
 	if cycle_sec <= 0.0:
@@ -195,17 +214,19 @@ func _on_world_selected(index: int) -> void:
 	var trans_sec: float = float(world_meta.get("transition_duration", 3600.0))
 	var trans_str: String
 	if trans_sec >= 3600.0 and fmod(trans_sec, 3600.0) < 0.01:
-		trans_str = "%.0f 小时" % (trans_sec / 3600.0)
+		trans_str = I18nManager.t("game.time.hours", {"value": "%.0f" % (trans_sec / 3600.0)})
 	elif trans_sec >= 60.0 and fmod(trans_sec, 60.0) < 0.01:
-		trans_str = "%.0f 分钟" % (trans_sec / 60.0)
+		trans_str = I18nManager.t("game.time.minutes", {"value": "%.0f" % (trans_sec / 60.0)})
 	else:
-		trans_str = "%.0f 秒" % trans_sec
-	_day_night_label.text = "一天 %d 秒  ·  日出 %s  ·  日落 %s  ·  过渡 %s" % [int(cycle_sec), sunrise, sunset, trans_str]
+		trans_str = I18nManager.t("game.time.seconds", {"value": "%.0f" % trans_sec})
+	_day_night_label.text = I18nManager.t("ui.world_select.day_night_value", {
+		"cycle": int(cycle_sec), "sunrise": sunrise, "sunset": sunset, "transition": trans_str,
+	})
 	# 显示 MOD 数量
 	var world_id_val: Variant = world_meta.get("world_id", "")
 	var world_id: String = String(world_id_val) if world_id_val != null else ""
 	var mods: Array = SaveSystem.load_world_mods(world_id)
-	_mods_label.text = "启用 MOD: %d 个" % mods.size()
+	_mods_label.text = I18nManager.t("ui.world_select.mods", {"count": mods.size()})
 	# 更新缩略图
 	_update_thumbnail(world_meta)
 
@@ -266,12 +287,12 @@ func _on_delete_pressed() -> void:
 		return
 	var world_meta: Dictionary = _worlds[_selected_index]
 	var world_id: String = String(world_meta.get("world_id", ""))
-	var world_name: String = String(world_meta.get("world_name", "未命名"))
+	var world_name: String = String(world_meta.get("world_name", I18nManager.t("ui.world_select.unnamed")))
 	if world_id == "":
 		return
 	var dialog: ConfirmationDialog = ConfirmationDialog.new()
-	dialog.title = "确认删除"
-	dialog.dialog_text = "确定要删除世界 \"%s\" 吗？\n该世界的所有进度将被永久删除，且不可撤销。" % world_name
+	dialog.title = I18nManager.t("ui.world_select.delete_title")
+	dialog.dialog_text = I18nManager.t("ui.world_select.delete_confirm", {"name": world_name})
 	dialog.confirmed.connect(func(): _do_delete_world(world_id))
 	add_child(dialog)
 	dialog.popup_centered()
@@ -281,13 +302,13 @@ func _do_delete_world(world_id: String) -> void:
 	if ok:
 		_refresh_world_list()
 		# 清空预览（用本 UI 实际存在的字段）
-		_name_label.text = "名称: -"
-		_seed_label.text = "种子: -"
-		_size_label.text = "地图大小: -"
-		_difficulty_label.text = "难度: -"
-		_game_day_label.text = "游戏日: -"
-		_day_night_label.text = "昼夜时长: -"
-		_mods_label.text = "启用 MOD: -"
+		_name_label.text = I18nManager.t("ui.world_select.name", {"value": "-"})
+		_seed_label.text = I18nManager.t("ui.world_select.seed", {"value": "-"})
+		_size_label.text = I18nManager.t("ui.world_select.size", {"value": "-"})
+		_difficulty_label.text = I18nManager.t("ui.world_select.difficulty", {"value": "-"})
+		_game_day_label.text = I18nManager.t("ui.world_select.game_day", {"value": "-"})
+		_day_night_label.text = I18nManager.t("ui.world_select.day_night", {"value": "-"})
+		_mods_label.text = I18nManager.t("ui.world_select.mods", {"count": "-"})
 		_thumbnail_rect.texture = null
 		_thumbnail_rect.visible = false
 		_thumbnail_placeholder.visible = true

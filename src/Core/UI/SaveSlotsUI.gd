@@ -51,6 +51,27 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_build_ui()
+	I18nManager.language_changed.connect(_on_language_changed)
+
+
+func _on_language_changed(_lang: String) -> void:
+	## 语言切换：重建界面并恢复当前模式/选中项
+	var was_visible: bool = visible
+	var prev_selected: int = _selected_index
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()
+	_build_ui()
+	_title_label.text = I18nManager.t(
+		"ui.save_slots.title_save" if _mode == Mode.SAVE else "ui.save_slots.title_load")
+	if _mode == Mode.SAVE:
+		_refresh_save_slots()
+	else:
+		_refresh_load_slots()
+	if prev_selected >= 0 and prev_selected < _slot_list.item_count:
+		_slot_list.select(prev_selected)
+		_on_slot_selected(prev_selected)
+	visible = was_visible
 
 func _build_ui() -> void:
 	_bg = ColorRect.new()
@@ -65,7 +86,7 @@ func _build_ui() -> void:
 	add_child(_panel)
 
 	_title_label = Label.new()
-	_title_label.text = "存档槽位"
+	_title_label.text = I18nManager.t("ui.save_slots.title")
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title_label.add_theme_font_size_override("font_size", 24)
 	_title_label.position = Vector2(0, 20)
@@ -91,20 +112,20 @@ func _build_ui() -> void:
 	_info_panel.add_theme_constant_override("separation", 8)
 	layout.add_child(_info_panel)
 
-	_info_panel.add_child(_make_label("槽位信息", 18))
-	_slot_name_label = _make_label("槽位: -", 14)
+	_info_panel.add_child(_make_label(I18nManager.t("ui.save_slots.info"), 18))
+	_slot_name_label = _make_label(I18nManager.t("ui.save_slots.slot", {"value": "-"}), 14)
 	_info_panel.add_child(_slot_name_label)
-	_world_name_label = _make_label("世界: -", 14)
+	_world_name_label = _make_label(I18nManager.t("ui.save_slots.world", {"value": "-"}), 14)
 	_info_panel.add_child(_world_name_label)
-	_save_time_label = _make_label("保存时间: -", 14)
+	_save_time_label = _make_label(I18nManager.t("ui.save_slots.save_time", {"value": "-"}), 14)
 	_info_panel.add_child(_save_time_label)
-	_game_day_label = _make_label("游戏日: -", 14)
+	_game_day_label = _make_label(I18nManager.t("ui.save_slots.game_day", {"value": "-"}), 14)
 	_info_panel.add_child(_game_day_label)
-	_play_time_label = _make_label("游玩时长: -", 14)
+	_play_time_label = _make_label(I18nManager.t("ui.save_slots.play_time", {"value": "-"}), 14)
 	_info_panel.add_child(_play_time_label)
-	_player_hp_label = _make_label("生命值: -", 14)
+	_player_hp_label = _make_label(I18nManager.t("ui.save_slots.hp", {"value": "-"}), 14)
 	_info_panel.add_child(_player_hp_label)
-	_player_pos_label = _make_label("位置: -", 14)
+	_player_pos_label = _make_label(I18nManager.t("ui.save_slots.position", {"value": "-"}), 14)
 	_info_panel.add_child(_player_pos_label)
 
 	# 底部按钮
@@ -115,21 +136,21 @@ func _build_ui() -> void:
 	bottom_bar.add_theme_constant_override("separation", 16)
 	_panel.add_child(bottom_bar)
 
-	_back_btn = _make_button("返回")
+	_back_btn = _make_button(I18nManager.t("ui.common.back"))
 	_back_btn.pressed.connect(_on_back_pressed)
 	bottom_bar.add_child(_back_btn)
 
-	_delete_btn = _make_button("删除")
+	_delete_btn = _make_button(I18nManager.t("ui.save_slots.delete"))
 	_delete_btn.pressed.connect(_on_delete_pressed)
 	_delete_btn.disabled = true
 	bottom_bar.add_child(_delete_btn)
 
-	_save_btn = _make_button("保存到此槽位")
+	_save_btn = _make_button(I18nManager.t("ui.save_slots.save_here"))
 	_save_btn.pressed.connect(_on_save_pressed)
 	_save_btn.visible = false
 	bottom_bar.add_child(_save_btn)
 
-	_load_btn = _make_button("加载此槽位")
+	_load_btn = _make_button(I18nManager.t("ui.save_slots.load_here"))
 	_load_btn.pressed.connect(_on_load_pressed)
 	_load_btn.visible = false
 	bottom_bar.add_child(_load_btn)
@@ -164,7 +185,7 @@ func _make_button(text: String) -> Button:
 func show_for_save(world_id: String) -> void:
 	_mode = Mode.SAVE
 	_world_id = world_id
-	_title_label.text = "保存到槽位"
+	_title_label.text = I18nManager.t("ui.save_slots.title_save")
 	_save_btn.visible = true
 	_load_btn.visible = false
 	_delete_btn.visible = true
@@ -176,7 +197,7 @@ func show_for_save(world_id: String) -> void:
 func show_for_load() -> void:
 	_mode = Mode.LOAD
 	_world_id = ""
-	_title_label.text = "加载存档"
+	_title_label.text = I18nManager.t("ui.save_slots.title_load")
 	_save_btn.visible = false
 	_load_btn.visible = true
 	_delete_btn.visible = true
@@ -221,7 +242,7 @@ func _refresh_load_slots() -> void:
 	_slots.clear()
 	var all_slots: Array[Dictionary] = SaveSystem.list_all_save_slots()
 	if all_slots.is_empty():
-		_slot_list.add_item("（暂无存档）")
+		_slot_list.add_item(I18nManager.t("ui.save_slots.empty_list"))
 		_slot_list.set_item_disabled(0, true)
 		return
 	for slot_meta in all_slots:
@@ -244,17 +265,19 @@ func _refresh_load_slots() -> void:
 
 func _format_slot_label(entry: Dictionary) -> String:
 	var slot: int = int(entry.get("slot", 0))
-	var prefix: String = "槽位 %d" % slot
+	var prefix: String = I18nManager.t("ui.save_slots.slot_prefix", {"slot": slot})
 	if entry.get("is_auto", false):
-		prefix += " (自动)"
+		prefix += I18nManager.t("ui.save_slots.auto_suffix")
 	if not entry.get("occupied", false):
-		return "%s  [空]" % prefix
+		return I18nManager.t("ui.save_slots.empty_label", {"prefix": prefix})
 	var save_time: int = int(entry.get("save_time", 0))
-	var time_str: String = Time.get_datetime_string_from_unix_time(save_time, true) if save_time > 0 else "未知"
+	var time_str: String = Time.get_datetime_string_from_unix_time(save_time, true) if save_time > 0 else I18nManager.t("ui.save_slots.unknown")
 	var game_day: int = int(entry.get("game_day", 1))
 	var world_meta: Dictionary = entry.get("world_meta", {})
 	var world_name: String = String(world_meta.get("world_name", "?"))
-	return "%s  ·  %s  ·  第%d天  ·  %s" % [prefix, world_name, game_day, time_str]
+	return I18nManager.t("ui.save_slots.item", {
+		"prefix": prefix, "world": world_name, "day": game_day, "time": time_str,
+	})
 
 # ============================================================
 # Selection
@@ -268,16 +291,18 @@ func _on_slot_selected(index: int) -> void:
 	var is_auto: bool = bool(entry.get("is_auto", false))
 	var occupied: bool = bool(entry.get("occupied", false))
 
-	_slot_name_label.text = "槽位: %d%s" % [slot, " (自动存档)" if is_auto else ""]
+	_slot_name_label.text = I18nManager.t("ui.save_slots.slot", {
+		"value": "%d%s" % [slot, I18nManager.t("ui.save_slots.auto_save_suffix") if is_auto else ""],
+	})
 	var world_meta: Dictionary = entry.get("world_meta", {})
-	_world_name_label.text = "世界: %s" % String(world_meta.get("world_name", "-"))
+	_world_name_label.text = I18nManager.t("ui.save_slots.world", {"value": String(world_meta.get("world_name", "-"))})
 
 	if not occupied:
-		_save_time_label.text = "保存时间: [空槽位]"
-		_game_day_label.text = "游戏日: -"
-		_play_time_label.text = "游玩时长: -"
-		_player_hp_label.text = "生命值: -"
-		_player_pos_label.text = "位置: -"
+		_save_time_label.text = I18nManager.t("ui.save_slots.save_time", {"value": I18nManager.t("ui.save_slots.empty_slot")})
+		_game_day_label.text = I18nManager.t("ui.save_slots.game_day", {"value": "-"})
+		_play_time_label.text = I18nManager.t("ui.save_slots.play_time", {"value": "-"})
+		_player_hp_label.text = I18nManager.t("ui.save_slots.hp", {"value": "-"})
+		_player_pos_label.text = I18nManager.t("ui.save_slots.position", {"value": "-"})
 		_delete_btn.disabled = true
 		_load_btn.disabled = true
 		_save_btn.disabled = false
@@ -285,16 +310,22 @@ func _on_slot_selected(index: int) -> void:
 		return
 
 	var save_time: int = int(entry.get("save_time", 0))
-	_save_time_label.text = "保存时间: %s" % (Time.get_datetime_string_from_unix_time(save_time, true) if save_time > 0 else "未知")
-	_game_day_label.text = "游戏日: %d" % int(entry.get("game_day", 1))
+	_save_time_label.text = I18nManager.t("ui.save_slots.save_time", {
+		"value": Time.get_datetime_string_from_unix_time(save_time, true) if save_time > 0 else I18nManager.t("ui.save_slots.unknown"),
+	})
+	_game_day_label.text = I18nManager.t("ui.save_slots.game_day", {"value": int(entry.get("game_day", 1))})
 	var play_time: float = float(entry.get("play_time", 0.0))
-	_play_time_label.text = "游玩时长: %.1f 小时" % (play_time / 3600.0)
-	_player_hp_label.text = "生命值: %d" % int(entry.get("player_health", 0))
+	_play_time_label.text = I18nManager.t("ui.save_slots.play_time", {
+		"value": I18nManager.t("ui.save_slots.play_hours", {"value": "%.1f" % (play_time / 3600.0)}),
+	})
+	_player_hp_label.text = I18nManager.t("ui.save_slots.hp", {"value": int(entry.get("player_health", 0))})
 	var pos_arr: Array = entry.get("player_position", [])
 	if pos_arr is Array and pos_arr.size() >= 2:
-		_player_pos_label.text = "位置: (%d, %d)" % [int(pos_arr[0]), int(pos_arr[1])]
+		_player_pos_label.text = I18nManager.t("ui.save_slots.position", {
+			"value": I18nManager.t("ui.save_slots.position_value", {"x": int(pos_arr[0]), "y": int(pos_arr[1])}),
+		})
 	else:
-		_player_pos_label.text = "位置: -"
+		_player_pos_label.text = I18nManager.t("ui.save_slots.position", {"value": "-"})
 
 	_delete_btn.disabled = false
 	_load_btn.disabled = false
@@ -303,13 +334,13 @@ func _on_slot_selected(index: int) -> void:
 	_status_label.text = ""
 
 func _clear_info_panel() -> void:
-	_slot_name_label.text = "槽位: -"
-	_world_name_label.text = "世界: -"
-	_save_time_label.text = "保存时间: -"
-	_game_day_label.text = "游戏日: -"
-	_play_time_label.text = "游玩时长: -"
-	_player_hp_label.text = "生命值: -"
-	_player_pos_label.text = "位置: -"
+	_slot_name_label.text = I18nManager.t("ui.save_slots.slot", {"value": "-"})
+	_world_name_label.text = I18nManager.t("ui.save_slots.world", {"value": "-"})
+	_save_time_label.text = I18nManager.t("ui.save_slots.save_time", {"value": "-"})
+	_game_day_label.text = I18nManager.t("ui.save_slots.game_day", {"value": "-"})
+	_play_time_label.text = I18nManager.t("ui.save_slots.play_time", {"value": "-"})
+	_player_hp_label.text = I18nManager.t("ui.save_slots.hp", {"value": "-"})
+	_player_pos_label.text = I18nManager.t("ui.save_slots.position", {"value": "-"})
 	_delete_btn.disabled = true
 	_load_btn.disabled = true
 	_save_btn.disabled = true
@@ -328,8 +359,8 @@ func _on_save_pressed() -> void:
 		return
 	# 已占用 → 确认覆盖
 	var dialog: ConfirmationDialog = ConfirmationDialog.new()
-	dialog.title = "确认覆盖"
-	dialog.dialog_text = "槽位 %d 已有存档，是否覆盖？\n原存档将被永久删除。" % slot
+	dialog.title = I18nManager.t("ui.save_slots.overwrite_title")
+	dialog.dialog_text = I18nManager.t("ui.save_slots.overwrite_confirm", {"slot": slot})
 	dialog.confirmed.connect(func(): _do_save(slot))
 	add_child(dialog)
 	dialog.popup_centered()
@@ -338,14 +369,14 @@ func _do_save(slot: int) -> void:
 	var ok: bool = GameManager.save_game(slot)
 	if ok:
 		_status_label.add_theme_color_override("font_color", Color(0.5, 1.0, 0.5, 0.9))
-		_status_label.text = "已保存到槽位 %d" % slot
+		_status_label.text = I18nManager.t("ui.save_slots.saved", {"slot": slot})
 		save_completed.emit(slot, true)
 		# 刷新列表
 		if _mode == Mode.SAVE:
 			_refresh_save_slots()
 	else:
 		_status_label.add_theme_color_override("font_color", Color(1.0, 0.5, 0.5, 0.9))
-		_status_label.text = "保存失败"
+		_status_label.text = I18nManager.t("ui.save_slots.save_failed")
 		save_completed.emit(slot, false)
 
 func _on_load_pressed() -> void:
@@ -360,13 +391,13 @@ func _on_load_pressed() -> void:
 	var consistency: Dictionary = SaveSystem.check_mods_consistency(world_id, ModManager.get_loaded_mods())
 	if not consistency.consistent:
 		var dialog: ConfirmationDialog = ConfirmationDialog.new()
-		dialog.title = "MOD 不一致"
-		var msg: String = "存档的 MOD 列表与当前不一致：\n"
+		dialog.title = I18nManager.t("ui.save_slots.mod_mismatch_title")
+		var msg: String = I18nManager.t("ui.save_slots.mod_header")
 		if not consistency.missing.is_empty():
-			msg += "缺失 MOD: %s\n" % str(consistency.missing)
+			msg += I18nManager.t("ui.save_slots.mod_missing", {"list": str(consistency.missing)})
 		if not consistency.extra.is_empty():
-			msg += "多余 MOD: %s\n" % str(consistency.extra)
-		msg += "\n继续加载可能导致存档损坏。是否继续？"
+			msg += I18nManager.t("ui.save_slots.mod_extra", {"list": str(consistency.extra)})
+		msg += I18nManager.t("ui.save_slots.mod_footer")
 		dialog.dialog_text = msg
 		dialog.confirmed.connect(func(): _do_load(world_id, slot))
 		add_child(dialog)
@@ -386,8 +417,8 @@ func _on_delete_pressed() -> void:
 	if world_id.is_empty():
 		return
 	var dialog: ConfirmationDialog = ConfirmationDialog.new()
-	dialog.title = "确认删除"
-	dialog.dialog_text = "确定要删除槽位 %d 的存档吗？\n该操作不可撤销。" % slot
+	dialog.title = I18nManager.t("ui.save_slots.delete_title")
+	dialog.dialog_text = I18nManager.t("ui.save_slots.delete_confirm", {"slot": slot})
 	dialog.confirmed.connect(func(): _do_delete(world_id, slot))
 	add_child(dialog)
 	dialog.popup_centered()
@@ -396,14 +427,14 @@ func _do_delete(world_id: String, slot: int) -> void:
 	var ok: bool = SaveSystem.delete_save_slot(world_id, slot)
 	if ok:
 		_status_label.add_theme_color_override("font_color", Color(0.5, 1.0, 0.5, 0.9))
-		_status_label.text = "已删除槽位 %d" % slot
+		_status_label.text = I18nManager.t("ui.save_slots.deleted", {"slot": slot})
 		if _mode == Mode.SAVE:
 			_refresh_save_slots()
 		else:
 			_refresh_load_slots()
 	else:
 		_status_label.add_theme_color_override("font_color", Color(1.0, 0.5, 0.5, 0.9))
-		_status_label.text = "删除失败"
+		_status_label.text = I18nManager.t("ui.save_slots.delete_failed")
 
 func _on_back_pressed() -> void:
 	visible = false

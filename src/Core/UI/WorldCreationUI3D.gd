@@ -12,14 +12,27 @@ const SIZE_OPTIONS: Array[Vector2] = [
 	Vector2(1024, 1024),  # 中
 	Vector2(2048, 2048)   # 大
 ]
-const SIZE_NAMES: Array[String] = ["小 (512×512)", "中 (1024×1024)", "大 (2048×2048)"]
-const DIFFICULTY_NAMES: Array[String] = ["简单", "普通（推荐）", "困难", "噩梦"]
-const DEATH_RULE_NAMES: Array[String] = ["全部掉落", "保留快捷栏", "全部保留"]
+## 选项显示文案的翻译键（顺序与 SIZE_OPTIONS 一致）
+const SIZE_NAME_KEYS: Array[String] = [
+	"ui.world_create.size.small", "ui.world_create.size.medium", "ui.world_create.size.large"
+]
+const DIFFICULTY_NAME_KEYS: Array[String] = [
+	"ui.world_create.difficulty.easy", "ui.world_create.difficulty.normal",
+	"ui.world_create.difficulty.hard", "ui.world_create.difficulty.nightmare"
+]
+const DEATH_RULE_NAME_KEYS: Array[String] = [
+	"ui.world_create.death_rule.all", "ui.world_create.death_rule.hotbar", "ui.world_create.death_rule.none"
+]
 const DEATH_RULE_VALUES: Array[String] = ["all", "hotbar", "none"]
 ## §2.5 温度模式（值传给 TimeSystem.init_from_world_config）
-const TEMPERATURE_MODE_NAMES: Array[String] = ["正常", "高温", "烈火地狱", "寒冷", "冰河时代"]
+const TEMPERATURE_MODE_NAME_KEYS: Array[String] = [
+	"ui.world_create.temperature.normal", "ui.world_create.temperature.hot",
+	"ui.world_create.temperature.inferno", "ui.world_create.temperature.cold",
+	"ui.world_create.temperature.ice_age"
+]
 const TEMPERATURE_MODE_VALUES: Array[String] = ["normal", "hot", "inferno", "cold", "ice_age"]
 
+var _root: Control = null
 var _name_input: LineEdit = null
 var _size_option: OptionButton = null
 var _seed_input: LineEdit = null
@@ -56,19 +69,69 @@ func _rebuild_preview() -> void:
 
 func _ready() -> void:
 	layer = 3
-	var root: Control = Control.new()
-	root.name = "Root"
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(root)
-	root.add_child(UITheme3D.menu_background(true))
+	_build_ui()
+	I18nManager.language_changed.connect(_on_language_changed)
+
+
+func _on_language_changed(_lang: String) -> void:
+	## 语言切换：保留表单当前值重建界面文案
+	var was_visible: bool = visible
+	var snapshot: Dictionary = _snapshot_form()
+	if _root != null:
+		remove_child(_root)
+		_root.queue_free()
+	_build_ui()
+	_apply_snapshot(snapshot)
+	visible = was_visible
+
+
+func _snapshot_form() -> Dictionary:
+	if _name_input == null:
+		return {}
+	return {
+		"name": _name_input.text,
+		"size": _size_option.selected,
+		"seed": _seed_input.text,
+		"difficulty": _difficulty_option.selected,
+		"temperature": _temperature_option.selected,
+		"death_rule": _death_rule_option.selected,
+		"creative": _creative_check.button_pressed,
+		"cycle": _cycle_input.value,
+		"sunrise": _sunrise_option.selected,
+		"sunset": _sunset_option.selected,
+	}
+
+
+func _apply_snapshot(snapshot: Dictionary) -> void:
+	if snapshot.is_empty():
+		return
+	_name_input.text = str(snapshot.get("name", ""))
+	_size_option.select(int(snapshot.get("size", 1)))
+	_seed_input.text = str(snapshot.get("seed", ""))
+	_difficulty_option.select(int(snapshot.get("difficulty", 1)))
+	_temperature_option.select(int(snapshot.get("temperature", 0)))
+	_death_rule_option.select(int(snapshot.get("death_rule", 0)))
+	_creative_check.button_pressed = bool(snapshot.get("creative", false))
+	_cycle_input.value = float(snapshot.get("cycle", 900.0))
+	_sunrise_option.select(int(snapshot.get("sunrise", 2)))
+	_sunset_option.select(int(snapshot.get("sunset", 2)))
+	_rebuild_preview()
+
+
+func _build_ui() -> void:
+	_root = Control.new()
+	_root.name = "Root"
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_root)
+	_root.add_child(UITheme3D.menu_background(true))
 	# 顶部标题块
 	var header: VBoxContainer = VBoxContainer.new()
 	header.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	header.position = Vector2(40, 22)
 	header.add_theme_constant_override("separation", 2)
-	root.add_child(header)
-	header.add_child(UITheme3D.title_label("创建世界", UITheme3D.FONT_H1))
-	header.add_child(UITheme3D.label("种子决定大地的形状 · 规则决定生存的重量", UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM))
+	_root.add_child(header)
+	header.add_child(UITheme3D.title_label(I18nManager.t("ui.world_create.title"), UITheme3D.FONT_H1))
+	header.add_child(UITheme3D.label(I18nManager.t("ui.world_create.subtitle"), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM))
 
 	# 左：表单画框（分区行）
 	var form_frame: PanelContainer = PanelContainer.new()
@@ -76,24 +139,24 @@ func _ready() -> void:
 	form_frame.add_theme_stylebox_override("panel", UITheme3D.panel_style())
 	form_frame.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	form_frame.position = Vector2(385, 100)
-	root.add_child(form_frame)
+	_root.add_child(form_frame)
 	var form: VBoxContainer = VBoxContainer.new()
 	form.custom_minimum_size = Vector2(540, 0)
 	form.add_theme_constant_override("separation", 12)
 	form_frame.add_child(form)
 
 	_name_input = LineEdit.new()
-	_name_input.placeholder_text = "输入世界名"
+	_name_input.placeholder_text = I18nManager.t("ui.world_create.name_placeholder")
 	_name_input.max_length = 16
 	UITheme3D.apply_line_edit(_name_input, Vector2(300, 34))
-	form.add_child(UITheme3D.form_row("世界名", _name_input))
+	form.add_child(UITheme3D.form_row(I18nManager.t("ui.world_create.name"), _name_input))
 
 	_size_option = OptionButton.new()
-	for size_name in SIZE_NAMES:
-		_size_option.add_item(size_name)
+	for size_key in SIZE_NAME_KEYS:
+		_size_option.add_item(I18nManager.t(size_key))
 	_size_option.select(1)
 	UITheme3D.apply_option_button(_size_option, Vector2(240, 34))
-	form.add_child(UITheme3D.form_row("世界大小", _size_option))
+	form.add_child(UITheme3D.form_row(I18nManager.t("ui.world_create.size"), _size_option))
 
 	var seed_row: HBoxContainer = HBoxContainer.new()
 	seed_row.add_theme_constant_override("separation", 10)
@@ -103,7 +166,7 @@ func _ready() -> void:
 		_seed_debounce_timer.start())
 	UITheme3D.apply_line_edit(_seed_input, Vector2(180, 34))
 	seed_row.add_child(_seed_input)
-	var seed_rand: Button = UITheme3D.ghost_button("🎲 随机", Vector2(96, 34))
+	var seed_rand: Button = UITheme3D.ghost_button(I18nManager.t("ui.world_create.random_seed"), Vector2(96, 34))
 	seed_rand.focus_mode = Control.FOCUS_NONE
 	seed_rand.pressed.connect(func() -> void:
 		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -111,34 +174,34 @@ func _ready() -> void:
 		_seed_input.text = str(rng.randi() % 999999)
 		_rebuild_preview())
 	seed_row.add_child(seed_rand)
-	form.add_child(UITheme3D.form_row("种子", seed_row))
+	form.add_child(UITheme3D.form_row(I18nManager.t("ui.world_create.seed"), seed_row))
 
 	_difficulty_option = OptionButton.new()
-	for diff_name in DIFFICULTY_NAMES:
-		_difficulty_option.add_item(diff_name)
+	for diff_key in DIFFICULTY_NAME_KEYS:
+		_difficulty_option.add_item(I18nManager.t(diff_key))
 	_difficulty_option.select(1)
 	UITheme3D.apply_option_button(_difficulty_option, Vector2(200, 34))
-	_difficulty_option.tooltip_text = "难度影响敌方 HP / 伤害 / 生成数量"
-	form.add_child(UITheme3D.form_row("难度", _difficulty_option))
+	_difficulty_option.tooltip_text = I18nManager.t("ui.world_create.difficulty_tooltip")
+	form.add_child(UITheme3D.form_row(I18nManager.t("ui.world_create.difficulty"), _difficulty_option))
 
 	_temperature_option = OptionButton.new()
-	for mode_name in TEMPERATURE_MODE_NAMES:
-		_temperature_option.add_item(mode_name)
+	for mode_key in TEMPERATURE_MODE_NAME_KEYS:
+		_temperature_option.add_item(I18nManager.t(mode_key))
 	_temperature_option.select(0)
 	UITheme3D.apply_option_button(_temperature_option, Vector2(200, 34))
-	_temperature_option.tooltip_text = "温度模式影响昼夜时长 / 气温 / 植物生长 / 水面结冰 / 降雪概率"
-	form.add_child(UITheme3D.form_row("温度模式", _temperature_option))
+	_temperature_option.tooltip_text = I18nManager.t("ui.world_create.temperature_tooltip")
+	form.add_child(UITheme3D.form_row(I18nManager.t("ui.world_create.temperature"), _temperature_option))
 
 	_death_rule_option = OptionButton.new()
-	for death_name in DEATH_RULE_NAMES:
-		_death_rule_option.add_item(death_name)
+	for death_key in DEATH_RULE_NAME_KEYS:
+		_death_rule_option.add_item(I18nManager.t(death_key))
 	_death_rule_option.select(0)
 	UITheme3D.apply_option_button(_death_rule_option, Vector2(200, 34))
-	form.add_child(UITheme3D.form_row("死亡掉落", _death_rule_option))
+	form.add_child(UITheme3D.form_row(I18nManager.t("ui.world_create.death_rule"), _death_rule_option))
 
 	_creative_check = CheckBox.new()
-	_creative_check.text = "创造模式（无限资源 / 无伤害 / 飞行 / 瞬移）"
-	_creative_check.tooltip_text = "创造模式禁用成就与统计；右键地面瞬移，空格上升 / Shift 下降"
+	_creative_check.text = I18nManager.t("ui.world_create.creative")
+	_creative_check.tooltip_text = I18nManager.t("ui.world_create.creative_tooltip")
 	form.add_child(_creative_check)
 
 	_cycle_input = SpinBox.new()
@@ -147,7 +210,7 @@ func _ready() -> void:
 	_cycle_input.step = 60.0
 	_cycle_input.value = 900.0
 	UITheme3D.apply_spin_box(_cycle_input, Vector2(200, 34))
-	form.add_child(UITheme3D.form_row("昼夜周期（秒）", _cycle_input))
+	form.add_child(UITheme3D.form_row(I18nManager.t("ui.world_create.cycle"), _cycle_input))
 
 	var sun_row: HBoxContainer = HBoxContainer.new()
 	sun_row.add_theme_constant_override("separation", 10)
@@ -157,7 +220,7 @@ func _ready() -> void:
 	_sunrise_option.select(2)
 	UITheme3D.apply_option_button(_sunrise_option, Vector2(110, 34))
 	sun_row.add_child(_sunrise_option)
-	var sunset_label: Label = UITheme3D.label("日落", UITheme3D.FONT_BODY, UITheme3D.TEXT_DIM)
+	var sunset_label: Label = UITheme3D.label(I18nManager.t("ui.world_create.sunset"), UITheme3D.FONT_BODY, UITheme3D.TEXT_DIM)
 	sunset_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	sun_row.add_child(sunset_label)
 	_sunset_option = OptionButton.new()
@@ -166,7 +229,7 @@ func _ready() -> void:
 	_sunset_option.select(2)
 	UITheme3D.apply_option_button(_sunset_option, Vector2(110, 34))
 	sun_row.add_child(_sunset_option)
-	form.add_child(UITheme3D.form_row("日出 / 日落", sun_row))
+	form.add_child(UITheme3D.form_row(I18nManager.t("ui.world_create.sun_times"), sun_row))
 
 	# 右：地形预览画框（与进游戏同一生成器，种子实时重建）
 	var preview_frame: PanelContainer = PanelContainer.new()
@@ -174,7 +237,7 @@ func _ready() -> void:
 	preview_frame.add_theme_stylebox_override("panel", UITheme3D.panel_style())
 	preview_frame.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	preview_frame.position = Vector2(945, 100)
-	root.add_child(preview_frame)
+	_root.add_child(preview_frame)
 	var preview_container: SubViewportContainer = SubViewportContainer.new()
 	preview_container.custom_minimum_size = Vector2(560, 430)
 	preview_container.size = Vector2(560, 430)
@@ -207,10 +270,10 @@ func _ready() -> void:
 	cam.position = Vector3(32, 40, 32)
 	cam.look_at_from_position(Vector3(32, 40, 32), Vector3(32, 0, 32), Vector3(0, 0, -1))
 	preview_world.add_child(cam)
-	var preview_hint: Label = UITheme3D.label("地形预览（随种子实时生成，与进游戏一致）", UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
+	var preview_hint: Label = UITheme3D.label(I18nManager.t("ui.world_create.preview_hint"), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
 	preview_hint.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	preview_hint.position = Vector2(957, 566)
-	root.add_child(preview_hint)
+	_root.add_child(preview_hint)
 	_seed_debounce_timer = Timer.new()
 	_seed_debounce_timer.wait_time = 0.6
 	_seed_debounce_timer.one_shot = true
@@ -226,12 +289,12 @@ func _ready() -> void:
 	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	bar.position.y = -36
 	bar.add_theme_constant_override("separation", 20)
-	root.add_child(bar)
-	var cancel: Button = UITheme3D.ghost_button("返 回", Vector2(140, 48))
+	_root.add_child(bar)
+	var cancel: Button = UITheme3D.ghost_button(I18nManager.t("ui.common.back"), Vector2(140, 48))
 	cancel.focus_mode = Control.FOCUS_NONE
 	cancel.pressed.connect(func() -> void: cancelled.emit())
 	bar.add_child(cancel)
-	var confirm: Button = UITheme3D.primary_button("创建世界", Vector2(220, 48))
+	var confirm: Button = UITheme3D.primary_button(I18nManager.t("ui.world_create.create"), Vector2(220, 48))
 	confirm.focus_mode = Control.FOCUS_NONE
 	confirm.pressed.connect(_on_confirm)
 	bar.add_child(confirm)
@@ -248,7 +311,7 @@ func open() -> void:
 func _on_confirm() -> void:
 	var world_name: String = _name_input.text.strip_edges()
 	if world_name.is_empty():
-		world_name = "新世界"
+		world_name = I18nManager.t("ui.world_create.default_name")
 	var config: Dictionary = {
 		"world_name": world_name,
 		"world_size": SIZE_OPTIONS[_size_option.selected],
