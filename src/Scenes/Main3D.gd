@@ -96,9 +96,20 @@ var _cooking_campfire: CampfireProp = null		## 烹饪所依赖的篝火
 var _cooking_timer: float = 0.0					## 烹饪剩余秒数
 var _world_flags: Dictionary = {}				## 世界级标记（Boss 首杀等，随世界态持久化）
 
-const HINT_NORMAL: String = "WASD 移动 / 空格跳跃 / 左键交互 / B 背包 / C 制造 / J 天赋 / G 角色 / N 建造 / Tab 调试 / Esc 暂停存读"
-const HINT_BUILD: String = "建造模式：左键放置所选条目（Esc 取消）"
-const HINT_EDIT: String = "编辑模式：左键在地面施加笔刷（按住连续）· Tab/Esc 退出"
+## i18n：静态文字控件引用（语言切换时刷新）
+var _energy_title_label: Label = null
+var _status_labels: Dictionary = {}			## status key → Label
+var _hud_buttons: Dictionary = {}			## 按钮名 → Button
+var _build_panel_title: Label = null
+var _edit_panel_title: Label = null
+var _cam_title_label: Label = null
+var _cam_save_btn: Button = null
+var _brush_radius_label: Label = null
+var _brush_strength_label: Label = null
+
+const HINT_NORMAL: String = "ui.hud.hint.normal"
+const HINT_BUILD: String = "ui.hud.hint.build"
+const HINT_EDIT: String = "ui.hud.hint.edit"
 
 
 func _ready() -> void:
@@ -112,6 +123,8 @@ func _ready() -> void:
 	EventBus.subscribe("event_wave", _on_event_wave)
 	EventBus.subscribe("boss_stage_changed", _on_boss_stage_changed)
 	EventBus.subscribe("boss_defeated", _on_boss_defeated)
+	# 语言切换：刷新 HUD / 面板静态文案（世界内容名不受影响）
+	I18nManager.language_changed.connect(_on_language_changed)
 	# ModManager 数据为延迟加载（call_deferred）：等待 mods_loaded 后再建世界与玩家
 	if DataRegistry.is_ready():
 		_build_world_and_player()
@@ -134,14 +147,15 @@ func _exit_tree() -> void:
 	EventBus.unsubscribe("event_wave", _on_event_wave)
 	EventBus.unsubscribe("boss_stage_changed", _on_boss_stage_changed)
 	EventBus.unsubscribe("boss_defeated", _on_boss_defeated)
+	I18nManager.language_changed.disconnect(_on_language_changed)
 	if not DataRegistry.is_ready():
 		EventBus.unsubscribe("mods_loaded", _on_mods_loaded)
 
 
 func _on_event_started(data) -> void:
 	if data is Dictionary:
-		_show_toast(str((data as Dictionary).get("announce", "事件开始")))
-		_event_banner.text = str((data as Dictionary).get("name", "事件"))
+		_show_toast(str((data as Dictionary).get("announce", I18nManager.t("game.event.started"))))
+		_event_banner.text = str((data as Dictionary).get("name", I18nManager.t("game.event.name")))
 		_event_banner.visible = true
 
 
@@ -150,16 +164,17 @@ func _on_event_wave(data) -> void:
 		var wave: int = int((data as Dictionary).get("wave", 0))
 		var waves: int = int((data as Dictionary).get("waves", 1))
 		if wave < waves:
-			_show_toast("第 %d/%d 波来袭！" % [wave, waves])
-			_event_banner.text = "%s · 第 %d/%d 波" % [
-				str((data as Dictionary).get("event_id", "")),
-				wave, waves,
-			]
+			_show_toast(I18nManager.t("game.event.wave_incoming", {"wave": wave, "waves": waves}))
+			_event_banner.text = I18nManager.t("game.event.banner_wave", {
+				"name": str((data as Dictionary).get("event_id", "")),
+				"wave": wave,
+				"waves": waves,
+			})
 
 
 func _on_event_ended(data) -> void:
 	if data is Dictionary:
-		_show_toast("%s结束了，威胁解除" % str((data as Dictionary).get("name", "事件")))
+		_show_toast(I18nManager.t("game.event.ended", {"name": str((data as Dictionary).get("name", I18nManager.t("game.event.name")))}))
 		_event_banner.visible = false
 
 
@@ -168,7 +183,7 @@ func _on_boss_stage_changed(data) -> void:
 		return
 	var npc_id: String = str((data as Dictionary).get("npc_id", "Boss"))
 	var phase: int = int((data as Dictionary).get("phase", 2))
-	_show_toast("%s 进入第 %d 阶段！" % [npc_id, phase])
+	_show_toast(I18nManager.t("game.boss.stage", {"name": npc_id, "phase": phase}))
 	# §12.5 阶段切换反馈：镜头震动 + 红色闪光 + 音效
 	if player != null:
 		player.add_camera_shake(0.6)
@@ -184,13 +199,83 @@ func _on_boss_defeated(data) -> void:
 	if npc_id.is_empty():
 		return
 	_world_flags["boss_defeated:" + npc_id] = true
-	_show_toast("%s 已被击败！" % str((data as Dictionary).get("npc_name", npc_id)))
+	_show_toast(I18nManager.t("game.boss.defeated", {"name": str((data as Dictionary).get("npc_name", npc_id))}))
 	_save_world_live()
 
 
 func _on_mods_loaded(_data = null) -> void:
 	EventBus.unsubscribe("mods_loaded", _on_mods_loaded)
 	_build_world_and_player()
+
+
+func _on_language_changed(_lang: String) -> void:
+	## 语言切换：刷新本场景静态 HUD/面板文案（世界内容名不翻译）
+	_refresh_i18n_texts()
+
+
+func _refresh_i18n_texts() -> void:
+	if _energy_title_label != null:
+		_energy_title_label.text = I18nManager.t("ui.hud.energy")
+	for status_key in _status_labels:
+		var status_label: Label = _status_labels[status_key]
+		if is_instance_valid(status_label):
+			status_label.text = I18nManager.t("ui.hud." + String(status_key))
+	var hud_button_keys: Dictionary = {
+		"talent": "ui.hud.talent_short",
+		"skill": "ui.hud.skills",
+		"bag": "ui.hud.inventory_short",
+		"build": "ui.hud.build_short",
+		"craft": "ui.hud.craft_short",
+		"research": "ui.hud.research",
+	}
+	for button_name in hud_button_keys:
+		var btn: Button = _hud_buttons.get(button_name, null)
+		if is_instance_valid(btn):
+			btn.text = I18nManager.t(String(hud_button_keys[button_name]))
+	var skill_btn: Button = _hud_buttons.get("skill", null)
+	if is_instance_valid(skill_btn):
+		skill_btn.tooltip_text = I18nManager.t("ui.hud.skills_tooltip")
+	var research_btn: Button = _hud_buttons.get("research", null)
+	if is_instance_valid(research_btn):
+		research_btn.tooltip_text = I18nManager.t("ui.hud.research_tooltip")
+	if _build_panel_title != null:
+		_build_panel_title.text = I18nManager.t("ui.building.panel_title")
+	if _edit_panel_title != null:
+		_edit_panel_title.text = I18nManager.t("ui.debug.title")
+	if _cam_title_label != null:
+		_cam_title_label.text = I18nManager.t("ui.debug.camera")
+	if _cam_save_btn != null:
+		_cam_save_btn.text = I18nManager.t("ui.debug.save_camera")
+	var tool_keys: Array = [
+		["raise", "ui.debug.tool.raise"], ["lower", "ui.debug.tool.lower"],
+		["smooth", "ui.debug.tool.smooth"], ["paint", "ui.debug.tool.paint"],
+		["grass", "ui.debug.paint.grass"], ["dirt", "ui.debug.paint.dirt"],
+		["sand", "ui.debug.paint.sand"], ["stone", "ui.debug.paint.stone"],
+	]
+	for entry in tool_keys:
+		var tool_btn: Button = _tool_buttons.get(String(entry[0]), null)
+		if is_instance_valid(tool_btn):
+			tool_btn.text = I18nManager.t(String(entry[1]))
+	if _brush_radius_label != null:
+		_brush_radius_label.text = I18nManager.t("ui.debug.radius", {"radius": int(brush_radius)})
+	if _brush_strength_label != null:
+		_brush_strength_label.text = I18nManager.t("ui.debug.strength", {"strength": "%.1f" % brush_strength})
+	if player != null:
+		_sync_cam_labels()
+	_refresh_hint_text()
+	_refresh_attr_panel()
+
+
+func _refresh_hint_text() -> void:
+	if _hint_label == null:
+		return
+	if edit_mode:
+		_hint_label.text = I18nManager.t(HINT_EDIT)
+	elif build_mode:
+		var key: String = HINT_BUILD if _build_selection != "" else "ui.hud.hint.build_select"
+		_hint_label.text = I18nManager.t(key)
+	else:
+		_hint_label.text = I18nManager.t(HINT_NORMAL)
 
 
 func _build_time_system() -> void:
@@ -292,7 +377,7 @@ func _build_world_and_player() -> void:
 	weather_fx.world_environment = world_environment
 	add_child(weather_fx)
 	if GameManager.is_creative():
-		_show_toast("创造模式：右键地面瞬移 / 空格上升 / Shift 下降 / 制作与建造不耗材料")
+		_show_toast(I18nManager.t("game.creative.hint"))
 	# 进入游玩状态（game_time 才会推进，昼夜循环生效）
 	GameManager.change_state(GameManager.GameState.PLAYING)
 	# 战斗与生成系统（Phase 3）
@@ -310,7 +395,7 @@ func _build_world_and_player() -> void:
 	add_child(spawn_system)
 	spawn_system.nav_region = nav_region
 	spawn_system.blood_moon_toast.connect(func() -> void:
-		_show_toast("血月之夜！丧尸狂潮来袭（生成上限 ×2）")
+		_show_toast(I18nManager.t("game.event.blood_moon"))
 		AudioManager.play_sfx("blood_moon"))
 	player.died.connect(_on_player_died)
 	player.hp_changed.connect(_on_player_hp_changed)
@@ -335,9 +420,9 @@ func _build_world_and_player() -> void:
 	add_child(talent_ui)
 	character_ui = CharacterUI3D.new()
 	character_ui.name = "CharacterUI"
-	var char_name: String = "旅人"
+	var char_name: String = I18nManager.t("game.character.default_name")
 	if GameManager.current_character is Dictionary and not GameManager.current_character.is_empty():
-		char_name = str(GameManager.current_character.get("name", "旅人"))
+		char_name = str(GameManager.current_character.get("name", I18nManager.t("game.character.default_name")))
 		# 创建属性（B2 随机）应用
 		var char_attrs = GameManager.current_character.get("attributes", {})
 		if char_attrs is Dictionary:
@@ -392,7 +477,7 @@ func _build_world_and_player() -> void:
 	_apply_starter_loadout()
 	player.notify_toast.connect(_show_toast)
 	player.tool_broken.connect(func(tool_name: String) -> void:
-		_show_toast("%s 已损坏！" % tool_name))
+		_show_toast(I18nManager.t("game.tool.broken", {"name": tool_name})))
 	# 开局随机天赋（§2.18.12：创建时随机生成 2 个；读档恢复的不重复授予）
 	if not GameManager.load_3d_quicksave:
 		player.grant_starter_talents()
@@ -437,7 +522,10 @@ func _build_world_and_player() -> void:
 	# 世界名/难度显示（创建流程消费）
 	var world_name: String = str(world_meta.get("world_name", ""))
 	if world_name != "" and _clock_label != null:
-		_clock_label.tooltip_text = "%s · 难度 %s" % [world_name, DifficultyManager.get_difficulty_name()]
+		_clock_label.tooltip_text = I18nManager.t("game.hud.clock_tooltip", {
+			"world": world_name,
+			"difficulty": DifficultyManager.get_difficulty_name(),
+		})
 	_refresh_inventory_hud()
 	_build_skill_hud(_hud_canvas)
 	# 泰拉瑞亚式持久层：先载世界态（地形改动/游戏时间/探索/实体），无实体快照时首次散布采集物
@@ -486,11 +574,11 @@ func _save_camera_config() -> void:
 	DirAccess.make_dir_recursive_absolute(CONFIG_PATH.get_base_dir())
 	var file: FileAccess = FileAccess.open(CONFIG_PATH, FileAccess.WRITE)
 	if file == null:
-		_show_toast("配置写入失败")
+		_show_toast(I18nManager.t("game.config.write_failed"))
 		return
 	file.store_string(JSON.stringify(cfg, "\t"))
 	file.close()
-	_show_toast("相机配置已保存（下次启动生效）")
+	_show_toast(I18nManager.t("game.config.camera_saved"))
 
 
 func _load_camera_config() -> void:
@@ -524,11 +612,13 @@ func _sync_camera_ui() -> void:
 
 func _sync_cam_labels() -> void:
 	if _dist_label != null:
-		_dist_label.text = "距离 %.1f" % player.cam_distance
+		_dist_label.text = I18nManager.t("ui.debug.distance", {"distance": "%.1f" % player.cam_distance})
 	if _pitch_deg_label != null:
-		_pitch_deg_label.text = "俯角 %d°" % int(-rad_to_deg(player.cam_base_pitch))
+		_pitch_deg_label.text = I18nManager.t("ui.debug.pitch", {"deg": int(-rad_to_deg(player.cam_base_pitch))})
 	if _cam_height_label != null:
-		_cam_height_label.text = "相机高度：%.1f m（= 距离 × sin 俯角 + 1.5）" % (player.cam_distance * absf(sin(player.cam_base_pitch)) + 1.5)
+		_cam_height_label.text = I18nManager.t("ui.debug.camera_height", {
+			"height": "%.1f" % (player.cam_distance * absf(sin(player.cam_base_pitch)) + 1.5),
+		})
 
 
 func _get_nearby_station_types() -> Array:
@@ -634,11 +724,14 @@ func _refresh_attr_panel() -> void:
 	if _attr_panel_label == null or player == null:
 		return
 	var bonus: Dictionary = player.get_talent_stat_bonus()
-	_attr_panel_label.text = "力量 %d(+%d)  防御 %d(+%d)  移速 +%d  护甲 %d" % [
-		int(player.attributes.get("strength", 10)), int(bonus.get("strength", 0)),
-		int(player.attributes.get("defense", 10)), int(bonus.get("defense", 0)),
-		int(bonus.get("agility", 0)), int(bonus.get("armor", 0)),
-	]
+	_attr_panel_label.text = I18nManager.t("game.hud.attributes", {
+		"strength": int(player.attributes.get("strength", 10)),
+		"strength_bonus": int(bonus.get("strength", 0)),
+		"defense": int(player.attributes.get("defense", 10)),
+		"defense_bonus": int(bonus.get("defense", 0)),
+		"speed": int(bonus.get("agility", 0)),
+		"armor": int(bonus.get("armor", 0)),
+	})
 
 
 func _refresh_status_bars() -> void:
@@ -711,17 +804,17 @@ func _buff_corner_text(buff: Dictionary) -> String:
 func _buff_tooltip_text(buff: Dictionary) -> String:
 	var remaining: float = float(buff.get("remaining", -1.0))
 	var duration: float = float(buff.get("duration", -1.0))
-	var time_text: String = "常驻"
+	var time_text: String = I18nManager.t("game.buff.permanent")
 	if remaining >= 0.0:
-		time_text = "剩余 %d 秒" % int(ceilf(remaining))
+		time_text = I18nManager.t("game.buff.remaining", {"seconds": int(ceilf(remaining))})
 		if duration > 0.0:
-			time_text += " / 共 %d 秒" % int(duration)
+			time_text += I18nManager.t("game.buff.duration", {"seconds": int(duration)})
 	var desc: String = str(buff.get("desc", ""))
 	var title: String = str(buff.get("name", ""))
 	var stacks: int = int(buff.get("stacks", 1))
 	if stacks > 1:
 		title += " ×%d" % stacks
-	var text: String = "%s（%s）" % [title, time_text]
+	var text: String = I18nManager.t("game.buff.title", {"name": title, "time": time_text})
 	if desc != "":
 		text += "\n" + desc
 	return text
@@ -784,7 +877,7 @@ func _save_game(slot: int = SaveSystem.AUTO_SLOT) -> void:
 		"seed": WORLD_SEED,
 		"game_time": GameManager.game_time,
 		"day": time_system.get_day(),
-		"world_name": str(GameManager.current_world_meta.get("world_name", "未知世界")) if GameManager.current_world_meta is Dictionary else "未知世界",
+		"world_name": str(GameManager.current_world_meta.get("world_name", I18nManager.t("ui.pause.slot.unknown_world"))) if GameManager.current_world_meta is Dictionary else I18nManager.t("ui.pause.slot.unknown_world"),
 		"player": {
 			"position": [player.global_position.x, player.global_position.y, player.global_position.z],
 			"hp": player.hp,
@@ -799,16 +892,16 @@ func _save_game(slot: int = SaveSystem.AUTO_SLOT) -> void:
 		"terrain": terrain_world.get_save_snapshot(),
 	}
 	if SaveSystem.save_world_state_slot(_world_id(), slot, state):
-		_show_toast("已保存到槽位 %d" % slot)
+		_show_toast(I18nManager.t("game.save.saved_slot", {"slot": slot}))
 	else:
-		_show_toast("保存失败")
+		_show_toast(I18nManager.t("game.save.failed"))
 
 
 func _load_game(slot: int = SaveSystem.AUTO_SLOT) -> void:
 	## 读档：恢复地形编辑/时间/玩家/天赋
 	var state: Dictionary = SaveSystem.load_world_state_slot(_world_id(), slot)
 	if state.is_empty():
-		_show_toast("没有存档（F5 保存）")
+		_show_toast(I18nManager.t("game.save.empty"))
 		return
 	terrain_world.restore_from_snapshot(state.get("terrain", {}))
 	GameManager.game_time = float(state.get("game_time", 0.0))
@@ -835,7 +928,7 @@ func _load_game(slot: int = SaveSystem.AUTO_SLOT) -> void:
 		player.respawn_point = Vector3(float(respawn_arr[0]), float(respawn_arr[1]), float(respawn_arr[2]))
 	player.hp = minf(player.hp, player.max_hp)
 	player.hp_changed.emit(player.hp, player.max_hp)
-	_show_toast("已读取存档")
+	_show_toast(I18nManager.t("game.save.loaded"))
 
 
 func _on_player_hp_changed(hp: float, max_hp: float) -> void:
@@ -884,9 +977,9 @@ func _on_player_died() -> void:
 	spawn.y = terrain_world.get_height(spawn.x, spawn.z) + 0.2
 	player.revive_at(spawn)
 	if dropped.is_empty():
-		_show_toast("你被击倒了，已在复活点复活")
+		_show_toast(I18nManager.t("game.death.respawned"))
 	else:
-		_show_toast("你被击倒了！%d 组物品掉落在死亡地点，回去拾取" % dropped.size())
+		_show_toast(I18nManager.t("game.death.dropped", {"count": dropped.size()}))
 	AudioManager.play_sfx("player_death")
 
 
@@ -1113,7 +1206,7 @@ func _apply_drops_to_player(drops: Array) -> void:
 		player.add_item(drop_id, gain)
 		var item_data = DataRegistry.get_item(drop_id)
 		var item_name: String = str((item_data as Dictionary).get("name", drop_id)) if item_data is Dictionary else drop_id
-		_show_toast("获得 %s ×%d" % [item_name, gain])
+		_show_toast(I18nManager.t("game.item.gained", {"item": item_name, "count": gain}))
 
 
 func _update_herb_respawns() -> void:
@@ -1144,22 +1237,22 @@ func _try_summon_boss(item_id: String, world_pos: Vector3) -> bool:
 	if boss_id.is_empty():
 		return false
 	if player.global_position.distance_to(world_pos) > 15.0:
-		_show_toast("召唤距离太远")
+		_show_toast(I18nManager.t("game.summon.too_far"))
 		return true
 	var min_height: float = float((item_v as Dictionary).get("summon_min_height", -100.0))
 	if terrain_world.get_height(world_pos.x, world_pos.z) < min_height:
-		_show_toast("需要海拔 %.0f 米以上才能使用" % min_height)
+		_show_toast(I18nManager.t("game.summon.altitude", {"height": "%.0f" % min_height}))
 		return true
 	if bool((item_v as Dictionary).get("summon_night_only", false)) \
 			and (time_system == null or time_system.is_daytime()):
-		_show_toast("只能在夜晚使用")
+		_show_toast(I18nManager.t("game.summon.night_only"))
 		return true
 	var boss_v = DataRegistry.get_data("creatures", boss_id)
 	if not (boss_v is Dictionary):
 		return false
 	for npc in get_tree().get_nodes_in_group("npc3d"):
 		if npc is NPC3D and (npc as NPC3D).npc_id == boss_id:
-			_show_toast("该 Boss 已经降临")
+			_show_toast(I18nManager.t("game.summon.boss_exists"))
 			return true
 	if not GameManager.is_creative():
 		if player.get_item_count(item_id) < 1:
@@ -1173,7 +1266,7 @@ func _try_summon_boss(item_id: String, world_pos: Vector3) -> bool:
 		npc._boss_arena_center = spawn_pos
 		npc._arena_initialized = true
 		npc.is_first_kill = not _world_flags.has("boss_defeated:" + boss_id)
-		_show_toast("Boss 降临：%s" % str((boss_v as Dictionary).get("name", boss_id)))
+		_show_toast(I18nManager.t("game.summon.boss_arrived", {"name": str((boss_v as Dictionary).get("name", boss_id))}))
 		AudioManager.play_sfx("levelup")
 	return true
 
@@ -1205,7 +1298,10 @@ func _try_start_campfire_cook(fire: CampfireProp) -> bool:
 		_cooking_recipe = recipe
 		_cooking_campfire = fire
 		_cooking_timer = float((recipe as Dictionary).get("craft_time", 4.0))
-		_show_toast("开始烹饪 %s（%.0f 秒，离开篝火会打断）" % [str((recipe as Dictionary).get("name", "食物")), _cooking_timer])
+		_show_toast(I18nManager.t("game.cooking.started", {
+			"name": str((recipe as Dictionary).get("name", I18nManager.t("game.food"))),
+			"seconds": "%.0f" % _cooking_timer,
+		}))
 		return true
 	return false
 
@@ -1223,7 +1319,10 @@ func _update_campfire_cooking(delta: float) -> void:
 		return
 	var result: Dictionary = _cooking_recipe.get("result", {})
 	player.add_item(str(result.get("id", "")), int(result.get("count", 1)))
-	_show_toast("烹饪完成：%s ×%d" % [str(_cooking_recipe.get("name", "食物")), int(result.get("count", 1))])
+	_show_toast(I18nManager.t("game.cooking.finished", {
+		"name": str(_cooking_recipe.get("name", I18nManager.t("game.food"))),
+		"count": int(result.get("count", 1)),
+	}))
 	AudioManager.play_sfx("levelup")
 	_cooking_recipe = {}
 	_cooking_campfire = null
@@ -1236,7 +1335,7 @@ func _refund_cooking() -> void:
 		return
 	for material in _cooking_recipe.get("materials", []):
 		player.add_item(str(material.get("id", "")), int(material.get("count", 1)))
-	_show_toast("离开篝火，烹饪中断，材料已返还")
+	_show_toast(I18nManager.t("game.cooking.interrupted"))
 	_cooking_recipe = {}
 	_cooking_campfire = null
 	_cooking_timer = 0.0
@@ -1249,7 +1348,7 @@ func try_place_building(building: Dictionary, pos: Vector3) -> bool:
 	var costs: Array = building.get("material_cost", [])
 	if not GameManager.is_creative():
 		if not player.has_materials(costs):
-			_show_toast("材料不足：需要 %s" % _format_costs(costs))
+			_show_toast(I18nManager.t("game.building.materials_missing", {"costs": _format_costs(costs)}))
 			return false
 	var max_placed: int = int(building.get("max_placed", 99))
 	var placed_count: int = 0
@@ -1257,7 +1356,7 @@ func try_place_building(building: Dictionary, pos: Vector3) -> bool:
 		if node is BuildingProp and str((node as BuildingProp).building_data.get("id", "")) == str(building.get("id", "")):
 			placed_count += 1
 	if placed_count >= max_placed:
-		_show_toast("已达放置上限（%d）" % max_placed)
+		_show_toast(I18nManager.t("game.building.limit", {"max": max_placed}))
 		return false
 	if not GameManager.is_creative():
 		player.consume_materials(costs)
@@ -1272,7 +1371,7 @@ func try_place_building(building: Dictionary, pos: Vector3) -> bool:
 		prop.destroyed.connect(_on_building_destroyed)
 		add_child(prop)
 		prop.global_position = pos
-	_show_toast("已建造 %s" % str(building.get("name", "")))
+	_show_toast(I18nManager.t("game.building.built", {"name": str(building.get("name", ""))}))
 	_world_live_save_debounce = 3.0
 	return true
 
@@ -1299,21 +1398,21 @@ func _has_mine_tool_selected() -> bool:
 func _on_building_destroyed(prop: Node3D) -> void:
 	## 建筑拆除（§2.10）：按 salvage 回收材料；复活点被拆则重置复活位置
 	var salvage: Array = []
-	var display_name: String = "建筑"
+	var display_name: String = I18nManager.t("game.building.name")
 	if prop is BuildingProp:
 		var data: Dictionary = (prop as BuildingProp).building_data
 		salvage = data.get("salvage", [])
-		display_name = str(data.get("name", "建筑"))
+		display_name = str(data.get("name", I18nManager.t("game.building.name")))
 		if str(data.get("id", "")) == "building.spawn_point" and player != null \
 				and player.respawn_point.distance_to(prop.global_position) <= 2.0:
 			player.respawn_point = Vector3.ZERO
-			_show_toast("复活点已被拆除，复活位置恢复为默认出生点")
+			_show_toast(I18nManager.t("game.respawn.removed"))
 	elif prop is CampfireProp:
 		var fire: CampfireProp = prop
 		salvage = fire.building_data.get("salvage", [])
-		display_name = str(fire.building_data.get("name", "篝火"))
+		display_name = str(fire.building_data.get("name", I18nManager.t("game.building.campfire")))
 	_apply_drops_to_player(salvage)
-	_show_toast("已拆除 %s" % display_name)
+	_show_toast(I18nManager.t("game.building.removed", {"name": display_name}))
 	_world_live_save_debounce = 3.0
 	prop.queue_free()
 
@@ -1334,16 +1433,16 @@ func try_plant_seed(plot: WorldProp, seed_item: String) -> bool:
 			if not GameManager.is_creative() and not player.consume_item(seed_item, 1):
 				return false
 			plot.plant_crop(plant)
-			_show_toast("已播种 %s" % str(plant.get("name", "")))
+			_show_toast(I18nManager.t("game.farm.planted", {"name": str(plant.get("name", ""))}))
 			_world_live_save_debounce = 3.0
 			return true
-	_show_toast("未找到该种子的作物数据")
+	_show_toast(I18nManager.t("game.farm.no_crop_data"))
 	return false
 
 
 func _harvest_crop(prop: WorldProp) -> void:
 	## 收获成熟作物：掉落入包，耕地恢复空置
-	var crop_name: String = str(prop.plant_data.get("name", "作物"))
+	var crop_name: String = str(prop.plant_data.get("name", I18nManager.t("game.crop")))
 	_apply_drops_to_player(prop.harvest_crop())
 	prop.kind = WorldProp.Kind.PLOT
 	prop.setup_object({"id": "farm.plot", "name": "耕地"}, WorldProp.Kind.PLOT)
@@ -1357,7 +1456,7 @@ func _harvest_crop(prop: WorldProp) -> void:
 		if child is CollisionShape3D or child is Label3D:
 			continue
 		child.queue_free()
-	_show_toast("收获了 %s" % crop_name)
+	_show_toast(I18nManager.t("game.farm.harvested", {"name": crop_name}))
 	_world_live_save_debounce = 3.0
 
 
@@ -1454,7 +1553,8 @@ func _build_hud() -> void:
 	pf.add_child(_hp_bar)
 	var energy_row: HBoxContainer = HBoxContainer.new()
 	energy_row.add_theme_constant_override("separation", 8)
-	var energy_label: Label = UITheme3D.label("异能", UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
+	var energy_label: Label = UITheme3D.label(I18nManager.t("ui.hud.energy"), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
+	_energy_title_label = energy_label
 	energy_label.custom_minimum_size = Vector2(30, 0)
 	energy_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	energy_row.add_child(energy_label)
@@ -1474,14 +1574,16 @@ func _build_hud() -> void:
 	pf.add_child(hud_divider)
 	# 状态条（§2.11 移植：饱食/饥渴/体力）
 	_status_bars = {}
-	var status_defs: Array = [["hunger", "饱食", Color(0.9, 0.6, 0.2)], ["thirst", "饥渴", Color(0.3, 0.6, 0.9)], ["stamina", "体力", Color(0.4, 0.85, 0.4)]]
+	_status_labels = {}
+	var status_defs: Array = [["hunger", "ui.hud.hunger", Color(0.9, 0.6, 0.2)], ["thirst", "ui.hud.thirst", Color(0.3, 0.6, 0.9)], ["stamina", "ui.hud.stamina", Color(0.4, 0.85, 0.4)]]
 	for def in status_defs:
 		var row: HBoxContainer = HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
-		var slabel: Label = UITheme3D.label(str(def[1]), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
+		var slabel: Label = UITheme3D.label(I18nManager.t(str(def[1])), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
 		slabel.custom_minimum_size = Vector2(30, 0)
 		slabel.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(slabel)
+		_status_labels[def[0]] = slabel
 		var sbar: ProgressBar = UITheme3D.hud_bar(236.0, 8.0, def[2])
 		_status_bars[def[0]] = sbar
 		row.add_child(sbar)
@@ -1569,22 +1671,25 @@ func _build_hud() -> void:
 	left_buttons.position = Vector2(16, -352)
 	left_buttons.add_theme_constant_override("separation", 8)
 	canvas.add_child(left_buttons)
-	var talent_btn: Button = UITheme3D.ghost_button("天赋 (J)", Vector2(132, 40))
+	var talent_btn: Button = UITheme3D.ghost_button(I18nManager.t("ui.hud.talent_short"), Vector2(132, 40))
 	talent_btn.focus_mode = Control.FOCUS_NONE
 	talent_btn.pressed.connect(func() -> void:
 		_toggle_panel(talent_ui))
 	left_buttons.add_child(talent_btn)
-	var skill_btn: Button = UITheme3D.ghost_button("技能", Vector2(132, 40))
+	_hud_buttons["talent"] = talent_btn
+	var skill_btn: Button = UITheme3D.ghost_button(I18nManager.t("ui.hud.skills"), Vector2(132, 40))
 	skill_btn.focus_mode = Control.FOCUS_NONE
-	skill_btn.tooltip_text = "主动技能与物品一样可直接存入背包/快捷栏"
+	skill_btn.tooltip_text = I18nManager.t("ui.hud.skills_tooltip")
 	skill_btn.pressed.connect(func() -> void:
 		_toggle_panel(inventory_ui))
 	left_buttons.add_child(skill_btn)
-	var bag_btn: Button = UITheme3D.ghost_button("背包 (B)", Vector2(132, 40))
+	_hud_buttons["skill"] = skill_btn
+	var bag_btn: Button = UITheme3D.ghost_button(I18nManager.t("ui.hud.inventory_short"), Vector2(132, 40))
 	bag_btn.focus_mode = Control.FOCUS_NONE
 	bag_btn.pressed.connect(func() -> void:
 		_toggle_panel(inventory_ui))
 	left_buttons.add_child(bag_btn)
+	_hud_buttons["bag"] = bag_btn
 
 	# 右下按钮列：建造 / 制造 / 科研（未开放）（锚点右下）
 	var right_buttons: VBoxContainer = VBoxContainer.new()
@@ -1595,13 +1700,14 @@ func _build_hud() -> void:
 	right_buttons.position = Vector2(-148, -352)
 	right_buttons.add_theme_constant_override("separation", 8)
 	canvas.add_child(right_buttons)
-	var build_btn: Button = UITheme3D.ghost_button("建造 (N)", Vector2(132, 40))
+	var build_btn: Button = UITheme3D.ghost_button(I18nManager.t("ui.hud.build_short"), Vector2(132, 40))
 	build_btn.focus_mode = Control.FOCUS_NONE
 	build_btn.pressed.connect(func() -> void:
 		_close_all_panels()
 		_set_build_mode(not build_mode))
 	right_buttons.add_child(build_btn)
-	var craft_btn: Button = UITheme3D.ghost_button("制造 (C)", Vector2(132, 40))
+	_hud_buttons["build"] = build_btn
+	var craft_btn: Button = UITheme3D.ghost_button(I18nManager.t("ui.hud.craft_short"), Vector2(132, 40))
 	craft_btn.focus_mode = Control.FOCUS_NONE
 	craft_btn.pressed.connect(func() -> void:
 		_close_all_panels()
@@ -1609,11 +1715,13 @@ func _build_hud() -> void:
 		player.input_enabled = false
 		_refresh_build_panel())
 	right_buttons.add_child(craft_btn)
-	var research_btn: Button = UITheme3D.ghost_button("科研", Vector2(132, 40))
+	_hud_buttons["craft"] = craft_btn
+	var research_btn: Button = UITheme3D.ghost_button(I18nManager.t("ui.hud.research"), Vector2(132, 40))
 	research_btn.focus_mode = Control.FOCUS_NONE
 	research_btn.disabled = true
-	research_btn.tooltip_text = "科研系统未开放（后续版本）"
+	research_btn.tooltip_text = I18nManager.t("ui.hud.research_tooltip")
 	right_buttons.add_child(research_btn)
+	_hud_buttons["research"] = research_btn
 
 	# 左下角：操作提示（最底层信息行）
 	_hint_label = Label.new()
@@ -1625,7 +1733,7 @@ func _build_hud() -> void:
 	_hint_label.add_theme_color_override("font_color", Color(0.58, 0.58, 0.55))
 	_hint_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
 	_hint_label.add_theme_constant_override("outline_size", 3)
-	_hint_label.text = HINT_NORMAL
+	_refresh_hint_text()
 	canvas.add_child(_hint_label)
 
 	_hud_canvas = canvas
@@ -1667,7 +1775,8 @@ func _build_build_panel(canvas: CanvasLayer) -> void:
 	vbox.add_theme_constant_override("separation", 8)
 	_build_panel.add_child(vbox)
 	var title: Label = Label.new()
-	title.text = "建造与种植（N/Esc 关闭）"
+	title.text = I18nManager.t("ui.building.panel_title")
+	_build_panel_title = title
 	title.add_theme_font_size_override("font_size", 20)
 	vbox.add_child(title)
 	var scroll: ScrollContainer = ScrollContainer.new()
@@ -1699,7 +1808,7 @@ func _refresh_build_panel() -> void:
 	# 耕地
 	var plot_btn: Button = Button.new()
 	plot_btn.focus_mode = Control.FOCUS_NONE
-	plot_btn.text = "耕地（免费，播种用）"
+	plot_btn.text = I18nManager.t("ui.building.plot_free")
 	plot_btn.toggle_mode = true
 	plot_btn.button_pressed = (_build_selection == "farm_plot")
 	plot_btn.pressed.connect(_on_build_entry_pressed.bind("farm_plot"))
@@ -1714,7 +1823,7 @@ func _refresh_build_panel() -> void:
 			var seed_name: String = item_id
 			if item is Dictionary:
 				seed_name = str(item.get("name", item_id))
-			seed_btn.text = "播种 %s ×%d（点耕地）" % [seed_name, int(slot.get("quantity", 0))]
+			seed_btn.text = I18nManager.t("ui.building.seed_button", {"name": seed_name, "count": int(slot.get("quantity", 0))})
 			seed_btn.toggle_mode = true
 			seed_btn.button_pressed = (_build_selection == item_id)
 			seed_btn.pressed.connect(_on_build_entry_pressed.bind(item_id))
@@ -1726,7 +1835,7 @@ func _on_build_entry_pressed(entry: String) -> void:
 	if _build_selection == "":
 		_set_build_mode(false)
 	else:
-		_hint_label.text = HINT_BUILD
+		_refresh_hint_text()
 	_refresh_build_panel()
 
 
@@ -1735,12 +1844,10 @@ func _set_build_mode(enabled: bool) -> void:
 	_build_panel.visible = enabled
 	if enabled:
 		_refresh_build_panel()
-		_hint_label.text = HINT_BUILD
-		if _build_selection == "":
-			_hint_label.text = HINT_BUILD + "（先选一个条目）"
+		_refresh_hint_text()
 	else:
 		_build_selection = ""
-		_hint_label.text = HINT_NORMAL
+		_refresh_hint_text()
 
 
 func _build_edit_panel(canvas: CanvasLayer) -> void:
@@ -1756,13 +1863,15 @@ func _build_edit_panel(canvas: CanvasLayer) -> void:
 	_edit_panel.add_child(vbox)
 
 	var title: Label = Label.new()
-	title.text = "调试面板（Tab/Esc 关闭）"
+	title.text = I18nManager.t("ui.debug.title")
+	_edit_panel_title = title
 	title.add_theme_font_size_override("font_size", 20)
 	vbox.add_child(title)
 
 	# ---- 相机调试区 ----
 	var cam_title: Label = Label.new()
-	cam_title.text = "相机"
+	cam_title.text = I18nManager.t("ui.debug.camera")
+	_cam_title_label = cam_title
 	cam_title.add_theme_font_size_override("font_size", 16)
 	vbox.add_child(cam_title)
 	var dist_row: HBoxContainer = HBoxContainer.new()
@@ -1800,14 +1909,15 @@ func _build_edit_panel(canvas: CanvasLayer) -> void:
 		player._update_camera_rig()
 		_sync_cam_labels())
 	pitch_row.add_child(pitch_slider)
-	_pitch_deg_label.text = "俯角 45°"
+	_pitch_deg_label.text = I18nManager.t("ui.debug.pitch", {"deg": 45})
 	var cam_height_label: Label = Label.new()
 	cam_height_label.name = "CamHeight"
 	cam_height_label.add_theme_font_size_override("font_size", 14)
-	cam_height_label.text = "相机高度：9.4 m"
+	cam_height_label.text = I18nManager.t("ui.debug.camera_height", {"height": "9.4"})
 	vbox.add_child(cam_height_label)
 	var cam_save_btn: Button = Button.new()
-	cam_save_btn.text = "保存相机配置到 game_config.json"
+	cam_save_btn.text = I18nManager.t("ui.debug.save_camera")
+	_cam_save_btn = cam_save_btn
 	cam_save_btn.focus_mode = Control.FOCUS_NONE
 	cam_save_btn.pressed.connect(_save_camera_config)
 	vbox.add_child(cam_save_btn)
@@ -1818,9 +1928,9 @@ func _build_edit_panel(canvas: CanvasLayer) -> void:
 	var tools_row: HBoxContainer = HBoxContainer.new()
 	tools_row.add_theme_constant_override("separation", 6)
 	vbox.add_child(tools_row)
-	for tool_def in [["raise", "抬升"], ["lower", "下压"], ["smooth", "平滑"], ["paint", "涂刷"]]:
+	for tool_def in [["raise", "ui.debug.tool.raise"], ["lower", "ui.debug.tool.lower"], ["smooth", "ui.debug.tool.smooth"], ["paint", "ui.debug.tool.paint"]]:
 		var btn: Button = Button.new()
-		btn.text = tool_def[1]
+		btn.text = I18nManager.t(tool_def[1])
 		btn.toggle_mode = true
 		btn.focus_mode = Control.FOCUS_NONE		# 防 Tab 焦点切换吃掉按键
 		btn.pressed.connect(_on_tool_pressed.bind(tool_def[0]))
@@ -1831,9 +1941,9 @@ func _build_edit_panel(canvas: CanvasLayer) -> void:
 	var paint_row: HBoxContainer = HBoxContainer.new()
 	paint_row.add_theme_constant_override("separation", 6)
 	vbox.add_child(paint_row)
-	for paint_def in [["grass", "草地"], ["dirt", "泥地"], ["sand", "沙地"], ["stone", "石头"]]:
+	for paint_def in [["grass", "ui.debug.paint.grass"], ["dirt", "ui.debug.paint.dirt"], ["sand", "ui.debug.paint.sand"], ["stone", "ui.debug.paint.stone"]]:
 		var btn: Button = Button.new()
-		btn.text = paint_def[1]
+		btn.text = I18nManager.t(paint_def[1])
 		btn.toggle_mode = true
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.pressed.connect(_on_paint_pressed.bind(paint_def[0]))
@@ -1844,7 +1954,8 @@ func _build_edit_panel(canvas: CanvasLayer) -> void:
 	var radius_row: HBoxContainer = HBoxContainer.new()
 	vbox.add_child(radius_row)
 	var radius_label: Label = Label.new()
-	radius_label.text = "半径 %d" % int(brush_radius)
+	radius_label.text = I18nManager.t("ui.debug.radius", {"radius": int(brush_radius)})
+	_brush_radius_label = radius_label
 	radius_row.add_child(radius_label)
 	var radius_slider: HSlider = HSlider.new()
 	radius_slider.min_value = 2.0
@@ -1855,14 +1966,15 @@ func _build_edit_panel(canvas: CanvasLayer) -> void:
 	radius_slider.focus_mode = Control.FOCUS_NONE
 	radius_slider.value_changed.connect(func(v: float) -> void:
 		brush_radius = v
-		radius_label.text = "半径 %d" % int(v))
+		radius_label.text = I18nManager.t("ui.debug.radius", {"radius": int(v)}))
 	radius_row.add_child(radius_slider)
 
 	# 笔刷强度
 	var strength_row: HBoxContainer = HBoxContainer.new()
 	vbox.add_child(strength_row)
 	var strength_label: Label = Label.new()
-	strength_label.text = "强度 %.1f" % brush_strength
+	strength_label.text = I18nManager.t("ui.debug.strength", {"strength": "%.1f" % brush_strength})
+	_brush_strength_label = strength_label
 	strength_row.add_child(strength_label)
 	var strength_slider: HSlider = HSlider.new()
 	strength_slider.min_value = 0.1
@@ -1873,7 +1985,7 @@ func _build_edit_panel(canvas: CanvasLayer) -> void:
 	strength_slider.focus_mode = Control.FOCUS_NONE
 	strength_slider.value_changed.connect(func(v: float) -> void:
 		brush_strength = v
-		strength_label.text = "强度 %.1f" % v)
+		strength_label.text = I18nManager.t("ui.debug.strength", {"strength": "%.1f" % v}))
 	strength_row.add_child(strength_slider)
 
 	# 初始按钮状态
@@ -1970,7 +2082,7 @@ func _input(event: InputEvent) -> void:
 		# T：昼夜演示变速 1x ↔ 60x（Phase 2 验证用）
 		var scale_now: float = GameManager.game_time_scale
 		GameManager.game_time_scale = 60.0 if scale_now < 2.0 else 1.0
-		_hint_label.text = "时间流速 ×%d" % int(GameManager.game_time_scale)
+		_hint_label.text = I18nManager.t("game.hud.time_scale", {"scale": int(GameManager.game_time_scale)})
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("quicksave"):
 		_save_game()
@@ -2289,7 +2401,7 @@ func _try_creative_teleport(event: InputEvent) -> bool:
 	if hit.is_empty():
 		return false
 	player.teleport_to(hit["position"])
-	_show_toast("创造模式：已瞬移")
+	_show_toast(I18nManager.t("game.creative.teleported"))
 	get_viewport().set_input_as_handled()
 	return true
 
@@ -2322,7 +2434,7 @@ func _unhandled_input(event: InputEvent) -> void:	## 正常模式左键路由（
 			var held_data = DataRegistry.get_data("tools", held_id)
 			if held_data is Dictionary and (held_data as Dictionary).has("fishing"):
 				if time_system != null and time_system.is_water_frozen():
-					_show_toast("水面结冰，无法钓鱼")
+					_show_toast(I18nManager.t("game.fishing.frozen"))
 					get_viewport().set_input_as_handled()
 					return
 				if player.try_fishing_click(hit["position"]):
@@ -2354,7 +2466,7 @@ func _unhandled_input(event: InputEvent) -> void:	## 正常模式左键路由（
 				target_pos = (collider as NPC3D).global_position
 			var cast_ok: bool = player.cast_skill_at(selected_item, target_pos, target_node)
 			if not cast_ok:
-				_show_toast("能量不足或技能冷却中")
+				_show_toast(I18nManager.t("game.skill.energy_or_cooldown"))
 			get_viewport().set_input_as_handled()
 			return
 		# 建造模式：点地面放置
@@ -2385,7 +2497,7 @@ func _unhandled_input(event: InputEvent) -> void:	## 正常模式左键路由（
 			if str(building.building_data.get("id", "")) == "building.spawn_point" \
 					and building.global_position.distance_to(player.global_position) <= 3.5:
 				player.respawn_point = building.global_position + Vector3(0, 0.2, 0)
-				_show_toast("复活点已设置（死亡后将在此复活）")
+				_show_toast(I18nManager.t("game.respawn.set"))
 				AudioManager.play_sfx("levelup")
 			elif str(building.building_data.get("id", "")) == "building.stove" \
 					and building.global_position.distance_to(player.global_position) <= 3.5:
@@ -2395,14 +2507,14 @@ func _unhandled_input(event: InputEvent) -> void:	## 正常模式左键路由（
 				player.set_attack_target(building)
 				_show_move_marker(building.global_position, Color(0.85, 0.55, 0.3))
 			else:
-				_show_toast(str(building.building_data.get("name", "建筑")))
+				_show_toast(str(building.building_data.get("name", I18nManager.t("game.building.name"))))
 		elif collider is CampfireProp:
 			# 篝火拆除（§2.10）：选中镐类工具 → 走近自动挥击
 			if _has_mine_tool_selected():
 				player.set_attack_target(collider)
 				_show_move_marker((collider as CampfireProp).global_position, Color(0.85, 0.55, 0.3))
 			else:
-				_show_toast("篝火")
+				_show_toast(I18nManager.t("game.building.campfire"))
 		elif collider is WorldProp:
 			_handle_prop_click(collider as WorldProp)
 		else:
@@ -2422,12 +2534,15 @@ func _handle_prop_click(prop: WorldProp) -> void:
 				if try_plant_seed(prop, _build_selection):
 					_refresh_build_panel()
 			else:
-				_show_toast("先用 B 面板选种子再点耕地播种")
+				_show_toast(I18nManager.t("game.farm.select_seed_first"))
 		WorldProp.Kind.CROP:
 			if prop.is_mature:
 				_harvest_crop(prop)
 			else:
-				_show_toast("%s 生长中 %d%%" % [str(prop.plant_data.get("name", "作物")), int(prop.growth_progress / prop.growth_time * 100.0)])
+				_show_toast(I18nManager.t("game.farm.growing", {
+					"name": str(prop.plant_data.get("name", I18nManager.t("game.crop"))),
+					"percent": int(prop.growth_progress / prop.growth_time * 100.0),
+				}))
 		_:
 			pass
 
@@ -2435,7 +2550,7 @@ func _handle_prop_click(prop: WorldProp) -> void:
 func _place_from_selection(pos: Vector3) -> void:
 	if _build_selection == "farm_plot":
 		create_farm_plot(pos)
-		_show_toast("已开垦耕地（点它播种）")
+		_show_toast(I18nManager.t("game.farm.plowed"))
 		return
 	var building: Dictionary = DataRegistry.get_data("buildings", _build_selection)
 	if not building.is_empty():
@@ -2448,9 +2563,9 @@ func _set_edit_mode(enabled: bool) -> void:
 	player.input_enabled = not enabled
 	if enabled:
 		player.cancel_move()
-		_hint_label.text = HINT_EDIT
+		_refresh_hint_text()
 	else:
-		_hint_label.text = HINT_NORMAL
+		_refresh_hint_text()
 
 
 func _show_move_marker(pos: Vector3, color: Color = Color(0.3, 0.85, 0.4)) -> void:
@@ -2462,7 +2577,10 @@ func _show_move_marker(pos: Vector3, color: Color = Color(0.3, 0.85, 0.4)) -> vo
 
 func _pickup_item(pickup: ItemPickup) -> void:
 	player.add_item(str(pickup.item_data.get("id", "")), int(pickup.item_data.get("quantity", 1)))
-	_show_toast("拾取 %s ×%d" % [str(pickup.item_data.get("name", "?")), int(pickup.item_data.get("quantity", 1))])
+	_show_toast(I18nManager.t("game.item.picked", {
+		"item": str(pickup.item_data.get("name", "?")),
+		"count": int(pickup.item_data.get("quantity", 1)),
+	}))
 	if _pending_pickup == pickup:
 		_pending_pickup = null
 	pickup.queue_free()
@@ -2489,11 +2607,14 @@ func _process(delta: float) -> void:
 				if slot != null:
 					used += 1
 			if float(used) / float(slots.size()) >= float(dda_cfg.get("inventory_full_ratio", 0.9)):
-				_show_toast("背包快满了，返回基地整理")
+				_show_toast(I18nManager.t("game.inventory.almost_full"))
 				_dda_inventory_warn_cd = float(dda_cfg.get("inventory_warn_cooldown", 60.0))
 	# 游戏时钟
 	if time_system != null:
-		_clock_label.text = "第 %d 天  %s" % [time_system.get_day(), time_system.get_game_time_string()]
+		_clock_label.text = I18nManager.t("game.hud.clock", {
+			"day": time_system.get_day(),
+			"time": time_system.get_game_time_string(),
+		})
 		_weather_label.text = "%s · %s · %d°C" % [
 			time_system.get_season_name(),
 			time_system.get_weather_name(),
@@ -2548,7 +2669,7 @@ func _process(delta: float) -> void:
 			_autosave_timer = 60.0
 			_save_world_live()
 			_save_current_character_world_state()
-			_show_toast("自动保存完成")
+			_show_toast(I18nManager.t("game.save.autosaved"))
 		# 世界边界（创建世界大小）：角色不可走出界外
 		if terrain_world.has_bounds():
 			var clamped: Vector3 = terrain_world.clamp_to_bounds(player.global_position, 0.6)
