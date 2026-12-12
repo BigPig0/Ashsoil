@@ -45,11 +45,13 @@ var _hp_text: Label = null
 var _toast_label: Label = null
 var _toast_timer: float = 0.0
 var _clock_label: Label = null
-var _inv_label: Label = null
 var _hud_canvas: CanvasLayer = null
 var _weather_label: Label = null
 var _event_banner: Label = null		## 事件横幅（兽潮波次提示，§12.2）
 var _attr_panel_label: Label = null
+var _talent_text: Label = null			## 头像上方天赋文字（无背景）
+var portrait_view: PortraitView = null	## 左下圆形头像
+var _portrait_buttons: Array = []		## 环绕头像的功能按钮
 var _cam_height_label: Label = null
 var _pitch_deg_label: Label = null
 var _dist_slider: HSlider = null
@@ -75,7 +77,13 @@ var _energy_bar: ProgressBar = null
 ## 建造/种植（Phase 5）
 var build_mode: bool = false
 var _build_panel: PanelContainer = null
-var _build_buttons_box: VBoxContainer = null
+var _build_buttons_box: GridContainer = null
+var _build_grid_scroll: ScrollContainer = null
+var _build_tab_row: HBoxContainer = null
+var _build_tab_buttons: Dictionary = {}
+var _build_tab: String = "all"
+var _build_sell_btn: Button = null
+var _build_sell_mode: bool = false
 var _build_selection: String = ""		## "" / 建筑数据 id / "farm_plot" / 种子物品 id
 
 ## 建造放置虚影（C&C3 / 魔兽争霸 3 式：选中建筑 → 虚影跟随 → 按住左键旋转 → 松开确认 → 右键取消）
@@ -104,6 +112,7 @@ var inventory_ui: InventoryUI3D = null
 var crafting_ui: CraftingUI3D = null
 var talent_ui: TalentUI3D = null
 var character_ui: CharacterUI3D = null
+var equipment_ui: EquipmentUI3D = null
 var pause_menu: PauseMenu3D = null
 
 ## 导航（Phase 5 后期）
@@ -335,25 +344,25 @@ func _refresh_i18n_texts() -> void:
 		if is_instance_valid(status_label):
 			status_label.text = I18nManager.t("ui.hud." + String(status_key))
 	var hud_button_keys: Dictionary = {
-		"talent": "ui.hud.talent_short",
-		"skill": "ui.hud.skills",
 		"bag": "ui.hud.inventory_short",
 		"build": "ui.hud.build_short",
 		"craft": "ui.hud.craft_short",
 		"research": "ui.hud.research",
+		"equipment": "ui.hud.equipment_short",
 	}
 	for button_name in hud_button_keys:
 		var btn: Button = _hud_buttons.get(button_name, null)
 		if is_instance_valid(btn):
 			btn.text = I18nManager.t(String(hud_button_keys[button_name]))
-	var skill_btn: Button = _hud_buttons.get("skill", null)
-	if is_instance_valid(skill_btn):
-		skill_btn.tooltip_text = I18nManager.t("ui.hud.skills_tooltip")
 	var research_btn: Button = _hud_buttons.get("research", null)
 	if is_instance_valid(research_btn):
 		research_btn.tooltip_text = I18nManager.t("ui.hud.research_tooltip")
+	if _talent_text != null:
+		_talent_text.tooltip_text = I18nManager.t("ui.hud.talent_text_tooltip")
 	if _build_panel_title != null:
 		_build_panel_title.text = I18nManager.t("ui.building.panel_title")
+	if _build_panel != null and _build_panel.visible:
+		_refresh_build_panel()
 	if _edit_panel_title != null:
 		_edit_panel_title.text = I18nManager.t("ui.debug.title")
 	if _cam_title_label != null:
@@ -378,6 +387,7 @@ func _refresh_i18n_texts() -> void:
 		_sync_cam_labels()
 	_refresh_hint_text()
 	_refresh_attr_panel()
+	_refresh_talent_text()
 
 
 func _refresh_hint_text() -> void:
@@ -391,6 +401,9 @@ func _refresh_hint_text() -> void:
 			place_key = "ui.hud.hint.build_batch"
 		_hint_label.text = I18nManager.t(place_key)
 	elif build_mode:
+		if _build_sell_mode:
+			_hint_label.text = I18nManager.t("ui.hud.hint.build_sell")
+			return
 		var key: String = HINT_BUILD if _build_selection != "" else "ui.hud.hint.build_select"
 		_hint_label.text = I18nManager.t(key)
 	else:
@@ -523,7 +536,6 @@ func _build_world_and_player() -> void:
 		AudioManager.play_sfx("blood_moon"))
 	player.died.connect(_on_player_died)
 	player.hp_changed.connect(_on_player_hp_changed)
-	player.inventory_changed.connect(_refresh_inventory_hud)
 	player.inventory_changed.connect(func() -> void: _refresh_skill_hud())
 	_on_player_hp_changed(player.hp, player.max_hp)
 	# 背包 / 制作 UI
@@ -537,6 +549,8 @@ func _build_world_and_player() -> void:
 	add_child(crafting_ui)
 	# 面板关闭时恢复操作
 	inventory_ui.closed.connect(_on_panel_closed)
+	inventory_ui.closed.connect(_on_inventory_closed)
+	inventory_ui.notify.connect(_show_toast)
 	crafting_ui.closed.connect(_on_panel_closed)
 	talent_ui = TalentUI3D.new()
 	talent_ui.name = "TalentUI"
@@ -555,6 +569,13 @@ func _build_world_and_player() -> void:
 					player.attributes[attr_key] = int((char_attrs as Dictionary)[attr_key])
 	character_ui.setup(player, char_name)
 	add_child(character_ui)
+	# 装备面板（与背包同时打开；槽位注册给背包拖放）
+	equipment_ui = EquipmentUI3D.new()
+	equipment_ui.name = "EquipmentUI"
+	equipment_ui.setup(player)
+	add_child(equipment_ui)
+	equipment_ui.closed.connect(_on_panel_closed)
+	inventory_ui.register_equipment_slots(equipment_ui.get_slot_controls())
 	# 大地图（M 键）
 	large_map = LargeMapUI3D.new()
 	large_map.name = "LargeMap"
@@ -572,7 +593,13 @@ func _build_world_and_player() -> void:
 	character_ui.closed.connect(_on_panel_closed)
 	player.talents_changed.connect(func() -> void:
 		_refresh_attr_panel()
+		_refresh_talent_text()
 		character_ui.refresh())
+	player.equipment_changed.connect(func() -> void:
+		if equipment_ui != null:
+			equipment_ui.refresh()
+		if portrait_view != null:
+			portrait_view.refresh_visuals())
 	player.status_changed.connect(_refresh_status_bars)
 	_refresh_status_bars()
 	# NavMesh 导航（Phase 5 后期）
@@ -647,13 +674,15 @@ func _build_world_and_player() -> void:
 			"world": world_name,
 			"difficulty": DifficultyManager.get_difficulty_name(),
 		})
-	_refresh_inventory_hud()
+	_setup_hud_portrait()
 	_build_skill_hud(_hud_canvas)
 	# 泰拉瑞亚式持久层：先载世界态（地形改动/游戏时间/探索/实体），无实体快照时首次散布采集物
 	var has_live_entities: bool = _load_world_live()
 	if not has_live_entities:
 		_scatter_gather_props(spawn)
 	_load_current_character_world_state()
+	if portrait_view != null:
+		portrait_view.refresh_visuals()
 	# 恢复人物背包/快捷栏后刷新快捷栏图标与手持（否则沿用开局技能占位，需切换选择才恢复）
 	player.hotbar_changed.emit(player.inv.hotbar_index)
 	# 战争迷雾：揭示出生点/读档位置周围（首次进入至少出生区域可见）
@@ -777,7 +806,15 @@ func _build_skill_hud(canvas: CanvasLayer) -> void:
 	var bar: PanelContainer = PanelContainer.new()
 	bar.name = "HotbarBar"
 	bar.add_theme_stylebox_override("panel", UITheme3D.hotbar_bar_style())
-	bar.position = Vector2((1920.0 - bar_w) * 0.5, 992.0)
+	# 锚定底部居中：背包面板下沿（-88）与快捷栏上沿严格相接
+	bar.anchor_left = 0.5
+	bar.anchor_right = 0.5
+	bar.anchor_top = 1.0
+	bar.anchor_bottom = 1.0
+	bar.offset_left = -bar_w * 0.5
+	bar.offset_right = bar_w * 0.5
+	bar.offset_top = -88.0
+	bar.offset_bottom = -12.0
 	canvas.add_child(bar)
 	var hotbar_box: HBoxContainer = HBoxContainer.new()
 	hotbar_box.name = "SkillHotbar"
@@ -850,18 +887,58 @@ func _select_hotbar(index: int) -> void:
 
 
 func _refresh_attr_panel() -> void:
-	## 左上角色属性摘要（§2.11 移植 2D HUD _attr_label）
+	## 头像下方属性（§2.11；两行紧凑显示）
 	if _attr_panel_label == null or player == null:
 		return
 	var bonus: Dictionary = player.get_talent_stat_bonus()
-	_attr_panel_label.text = I18nManager.t("game.hud.attributes", {
+	var line1: String = I18nManager.t("game.hud.attributes_line1", {
 		"strength": int(player.attributes.get("strength", 10)),
 		"strength_bonus": int(bonus.get("strength", 0)),
 		"defense": int(player.attributes.get("defense", 10)),
 		"defense_bonus": int(bonus.get("defense", 0)),
-		"speed": int(bonus.get("agility", 0)),
-		"armor": int(bonus.get("armor", 0)),
 	})
+	var line2: String = I18nManager.t("game.hud.attributes_line2", {
+		"agility": int(player.attributes.get("agility", 10)),
+		"speed": int(player.attributes.get("speed", 10)) + int(bonus.get("speed", 0)),
+		"armor": int(player.player_armor),
+	})
+	_attr_panel_label.text = line1 + "\n" + line2
+
+
+func _refresh_talent_text() -> void:
+	## 头像上方天赋文字（无背景）：数量 + 名称（过多截断）
+	if _talent_text == null or player == null:
+		return
+	var names: PackedStringArray = PackedStringArray()
+	for t in player.talents:
+		if t is Dictionary:
+			var talent_data = DataRegistry.get_talent(str((t as Dictionary).get("id", "")))
+			var label: Dictionary = talent_data if talent_data is Dictionary else (t as Dictionary)
+			names.append(I18nManager.data_display_name(label, "?"))
+	var suffix: String = ""
+	if names.size() > 3:
+		suffix = I18nManager.t("ui.hud.talent_more", {"count": names.size() - 3})
+		while names.size() > 3:
+			names.remove_at(names.size() - 1)
+	_talent_text.text = I18nManager.t("ui.hud.talent_text", {
+		"count": player.talents.size(),
+		"names": "、".join(names) + suffix,
+	})
+
+
+func _setup_hud_portrait() -> void:
+	## 玩家创建完成后：在左下占位放入实时圆形头像
+	if portrait_view != null or _hud_canvas == null or player == null:
+		return
+	var holder: Control = _hud_canvas.get_node_or_null("PortraitRoot/PortraitHolder") as Control
+	if holder == null:
+		return
+	portrait_view = PortraitView.new()
+	portrait_view.name = "Portrait"
+	holder.add_child(portrait_view)
+	portrait_view.setup(player)
+	_refresh_attr_panel()
+	_refresh_talent_text()
 
 
 func _refresh_status_bars() -> void:
@@ -1685,23 +1762,22 @@ func _build_hud() -> void:
 	_tint_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(_tint_rect)
 
-	# 左上：玩家状态框（HP + 异能 + 状态条 + 属性/物品摘要）
-	var player_frame: PanelContainer = PanelContainer.new()
-	player_frame.name = "PlayerFrame"
-	player_frame.add_theme_stylebox_override("panel", UITheme3D.hud_panel_style(0.58))
-	player_frame.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	player_frame.position = Vector2(16, 16)
-	canvas.add_child(player_frame)
-	var pf: VBoxContainer = VBoxContainer.new()
-	pf.add_theme_constant_override("separation", 5)
-	player_frame.add_child(pf)
+	# 左上：仅角色状态（HP/异能/饱食/饥渴/体力条，无面板背景、无日志/物品摘要）
+	var status_block: VBoxContainer = VBoxContainer.new()
+	status_block.name = "PlayerStatus"
+	status_block.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	status_block.position = Vector2(16, 14)
+	status_block.add_theme_constant_override("separation", 4)
+	canvas.add_child(status_block)
 	_hp_text = Label.new()
 	_hp_text.add_theme_font_size_override("font_size", 18)
 	_hp_text.add_theme_color_override("font_color", Color(1, 1, 1))
-	pf.add_child(_hp_text)
-	_hp_bar = UITheme3D.hud_bar(272.0, 14.0, UITheme3D.HP_COLOR)
+	_hp_text.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
+	_hp_text.add_theme_constant_override("outline_size", 4)
+	status_block.add_child(_hp_text)
+	_hp_bar = UITheme3D.hud_bar(252.0, 13.0, UITheme3D.HP_COLOR)
 	_hp_bar.name = "PlayerHP"
-	pf.add_child(_hp_bar)
+	status_block.add_child(_hp_bar)
 	var energy_row: HBoxContainer = HBoxContainer.new()
 	energy_row.add_theme_constant_override("separation", 8)
 	var energy_label: Label = UITheme3D.label(I18nManager.t("ui.hud.energy"), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
@@ -1709,20 +1785,15 @@ func _build_hud() -> void:
 	energy_label.custom_minimum_size = Vector2(30, 0)
 	energy_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	energy_row.add_child(energy_label)
-	_energy_bar = UITheme3D.hud_bar(236.0, 9.0, UITheme3D.ENERGY_COLOR)
+	_energy_bar = UITheme3D.hud_bar(212.0, 9.0, UITheme3D.ENERGY_COLOR)
 	energy_row.add_child(_energy_bar)
-	pf.add_child(energy_row)
+	status_block.add_child(energy_row)
 	# Buff/Debuff 图标行（策划 §8.1 左上；无增益时隐藏，由 _refresh_buff_icons 维护）
 	_buff_row = HBoxContainer.new()
 	_buff_row.name = "BuffRow"
 	_buff_row.add_theme_constant_override("separation", 4)
 	_buff_row.visible = false
-	pf.add_child(_buff_row)
-	var hud_divider: ColorRect = ColorRect.new()
-	hud_divider.color = Color(0.32, 0.28, 0.22, 0.7)
-	hud_divider.custom_minimum_size = Vector2(0, 1)
-	hud_divider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pf.add_child(hud_divider)
+	status_block.add_child(_buff_row)
 	# 状态条（§2.11 移植：饱食/饥渴/体力）
 	_status_bars = {}
 	_status_labels = {}
@@ -1735,22 +1806,10 @@ func _build_hud() -> void:
 		slabel.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(slabel)
 		_status_labels[def[0]] = slabel
-		var sbar: ProgressBar = UITheme3D.hud_bar(236.0, 8.0, def[2])
+		var sbar: ProgressBar = UITheme3D.hud_bar(212.0, 8.0, def[2])
 		_status_bars[def[0]] = sbar
 		row.add_child(sbar)
-		pf.add_child(row)
-	pf.add_child(hud_divider.duplicate())
-	_attr_panel_label = Label.new()
-	_attr_panel_label.name = "Attrs"
-	_attr_panel_label.add_theme_font_size_override("font_size", 13)
-	_attr_panel_label.add_theme_color_override("font_color", UITheme3D.TEXT_DIM)
-	pf.add_child(_attr_panel_label)
-	_inv_label = Label.new()
-	_inv_label.name = "Inventory"
-	_inv_label.add_theme_font_size_override("font_size", 13)
-	_inv_label.add_theme_color_override("font_color", Color(0.62, 0.62, 0.58))
-	_inv_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	pf.add_child(_inv_label)
+		status_block.add_child(row)
 
 	# 顶部居中：时钟 + 天气芯片
 	var top_chip: PanelContainer = PanelContainer.new()
@@ -1814,65 +1873,93 @@ func _build_hud() -> void:
 	_toast_label.add_theme_constant_override("outline_size", 5)
 	canvas.add_child(_toast_label)
 
-	# 左下按钮列：天赋 / 技能 / 背包(B)（锚点左下，位于提示条上方）
-	var left_buttons: VBoxContainer = VBoxContainer.new()
-	left_buttons.name = "LeftButtons"
-	left_buttons.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	left_buttons.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	left_buttons.position = Vector2(16, -352)
-	left_buttons.add_theme_constant_override("separation", 8)
-	canvas.add_child(left_buttons)
-	var talent_btn: Button = UITheme3D.ghost_button(I18nManager.t("ui.hud.talent_short"), Vector2(132, 40))
-	talent_btn.focus_mode = Control.FOCUS_NONE
-	talent_btn.pressed.connect(func() -> void:
-		_toggle_panel(talent_ui))
-	left_buttons.add_child(talent_btn)
-	_hud_buttons["talent"] = talent_btn
-	var skill_btn: Button = UITheme3D.ghost_button(I18nManager.t("ui.hud.skills"), Vector2(132, 40))
-	skill_btn.focus_mode = Control.FOCUS_NONE
-	skill_btn.tooltip_text = I18nManager.t("ui.hud.skills_tooltip")
-	skill_btn.pressed.connect(func() -> void:
-		_toggle_panel(inventory_ui))
-	left_buttons.add_child(skill_btn)
-	_hud_buttons["skill"] = skill_btn
-	var bag_btn: Button = UITheme3D.ghost_button(I18nManager.t("ui.hud.inventory_short"), Vector2(132, 40))
-	bag_btn.focus_mode = Control.FOCUS_NONE
-	bag_btn.pressed.connect(func() -> void:
-		_toggle_panel(inventory_ui))
-	left_buttons.add_child(bag_btn)
-	_hud_buttons["bag"] = bag_btn
+	# 左下：圆形头像 + 头像上方天赋文字 + 头像下方属性 + 环绕头像的功能按钮
+	var portrait_root: Control = Control.new()
+	portrait_root.name = "PortraitRoot"
+	portrait_root.anchor_top = 1.0
+	portrait_root.anchor_bottom = 1.0
+	portrait_root.offset_left = 0.0
+	portrait_root.offset_right = 300.0
+	portrait_root.offset_top = -420.0
+	portrait_root.offset_bottom = 0.0
+	portrait_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.add_child(portrait_root)
 
-	# 右下按钮列：建造 / 制造 / 科研（未开放）（锚点右下）
-	var right_buttons: VBoxContainer = VBoxContainer.new()
-	right_buttons.name = "RightButtons"
-	right_buttons.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	right_buttons.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	right_buttons.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	right_buttons.position = Vector2(-148, -352)
-	right_buttons.add_theme_constant_override("separation", 8)
-	canvas.add_child(right_buttons)
-	var build_btn: Button = UITheme3D.ghost_button(I18nManager.t("ui.hud.build_short"), Vector2(132, 40))
-	build_btn.focus_mode = Control.FOCUS_NONE
-	build_btn.pressed.connect(func() -> void:
-		_close_all_panels()
-		_set_build_mode(not build_mode))
-	right_buttons.add_child(build_btn)
-	_hud_buttons["build"] = build_btn
-	var craft_btn: Button = UITheme3D.ghost_button(I18nManager.t("ui.hud.craft_short"), Vector2(132, 40))
-	craft_btn.focus_mode = Control.FOCUS_NONE
-	craft_btn.pressed.connect(func() -> void:
-		_close_all_panels()
-		crafting_ui.open()
-		player.input_enabled = false
-		_refresh_build_panel())
-	right_buttons.add_child(craft_btn)
-	_hud_buttons["craft"] = craft_btn
-	var research_btn: Button = UITheme3D.ghost_button(I18nManager.t("ui.hud.research"), Vector2(132, 40))
-	research_btn.focus_mode = Control.FOCUS_NONE
-	research_btn.disabled = true
-	research_btn.tooltip_text = I18nManager.t("ui.hud.research_tooltip")
-	right_buttons.add_child(research_btn)
-	_hud_buttons["research"] = research_btn
+	_talent_text = UITheme3D.label("", 13, UITheme3D.ACCENT)
+	_talent_text.name = "TalentText"
+	_talent_text.position = Vector2(16, 4)
+	_talent_text.size = Vector2(268, 22)
+	_talent_text.clip_text = true
+	_talent_text.mouse_filter = Control.MOUSE_FILTER_STOP
+	_talent_text.tooltip_text = I18nManager.t("ui.hud.talent_text_tooltip")
+	_talent_text.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_toggle_panel(talent_ui))
+	portrait_root.add_child(_talent_text)
+
+	var portrait_holder: Control = Control.new()
+	portrait_holder.name = "PortraitHolder"
+	portrait_holder.position = Vector2(16, 96)
+	portrait_holder.size = Vector2(116, 116)
+	portrait_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	portrait_root.add_child(portrait_holder)
+
+	var button_layer: Control = Control.new()
+	button_layer.name = "PortraitButtons"
+	button_layer.size = Vector2(300, 260)
+	button_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	portrait_root.add_child(button_layer)
+	var portrait_center: Vector2 = Vector2(16 + 58, 96 + 58)
+	var ring_defs: Array = [
+		{"key": "bag", "label": "包", "shortcut": "B", "tip_key": "ui.hud.inventory_short"},
+		{"key": "build", "label": "建", "shortcut": "N", "tip_key": "ui.hud.build_short"},
+		{"key": "craft", "label": "制", "shortcut": "C", "tip_key": "ui.hud.craft_short"},
+		{"key": "research", "label": "科", "shortcut": "K", "tip_key": "ui.hud.research"},
+		{"key": "equipment", "label": "装", "shortcut": "P", "tip_key": "ui.hud.equipment_short"},
+	]
+	var ring_angles: Array = [-90.0, -65.0, -40.0, -15.0, 10.0]
+	for i in ring_defs.size():
+		var def: Dictionary = ring_defs[i]
+		var btn: Button = UITheme3D.ghost_button(str(def["label"]), Vector2(42, 42))
+		btn.name = "PortraitBtn_" + str(def["key"])
+		btn.add_theme_font_size_override("font_size", 14)
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.tooltip_text = "%s (%s)" % [I18nManager.t(str(def["tip_key"])), str(def["shortcut"])]
+		var angle: float = deg_to_rad(float(ring_angles[i]))
+		var radius: float = 96.0
+		var center: Vector2 = portrait_center + Vector2(cos(angle), sin(angle)) * radius
+		btn.position = center - Vector2(21, 21)
+		match str(def["key"]):
+			"bag":
+				btn.pressed.connect(func() -> void: _toggle_panel(inventory_ui))
+			"build":
+				btn.pressed.connect(func() -> void:
+					_close_all_panels()
+					_set_build_mode(not build_mode))
+			"craft":
+				btn.pressed.connect(_toggle_crafting_pair)
+			"research":
+				btn.pressed.connect(func() -> void:
+					_show_toast(I18nManager.t("ui.hud.research_tooltip")))
+			"equipment":
+				btn.pressed.connect(_toggle_equipment_pair)
+		button_layer.add_child(btn)
+		var key_label: Label = UITheme3D.label(str(def["shortcut"]), 9, UITheme3D.TEXT_DIM)
+		key_label.position = Vector2(29, 1)
+		key_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		btn.add_child(key_label)
+		_portrait_buttons.append(btn)
+		_hud_buttons[str(def["key"])] = btn
+
+	_attr_panel_label = Label.new()
+	_attr_panel_label.name = "Attrs"
+	_attr_panel_label.position = Vector2(16, 236)
+	_attr_panel_label.size = Vector2(268, 46)
+	_attr_panel_label.add_theme_font_size_override("font_size", 12)
+	_attr_panel_label.add_theme_color_override("font_color", UITheme3D.TEXT_DIM)
+	_attr_panel_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+	_attr_panel_label.add_theme_constant_override("outline_size", 3)
+	portrait_root.add_child(_attr_panel_label)
 
 	# 左下角：操作提示（最底层信息行）
 	_hint_label = Label.new()
@@ -1892,51 +1979,62 @@ func _build_hud() -> void:
 	_build_build_panel(canvas)
 
 
-func _refresh_inventory_hud() -> void:
-	## 物品栏摘要：全部非零条目（名字取自 items 数据）
-	if _inv_label == null:
-		return
-	var counts: Dictionary = {}
-	for slot in player.inv.inventory:
-		if slot is Dictionary and int(slot.get("quantity", 0)) > 0:
-			var id: String = str(slot.get("id", ""))
-			counts[id] = int(counts.get(id, 0)) + int(slot.get("quantity", 0))
-	for slot in player.inv.hotbar:
-		if slot is Dictionary and int(slot.get("quantity", 0)) > 0:
-			var id: String = str(slot.get("id", ""))
-			counts[id] = int(counts.get(id, 0)) + int(slot.get("quantity", 0))
-	var parts: PackedStringArray = PackedStringArray()
-	for item_id in counts.keys():
-		var item = DataRegistry.get_item(item_id)
-		var item_name: String = item_id
-		if item is Dictionary:
-			item_name = I18nManager.data_display_name(item, item_id)
-		parts.append("%s×%d" % [item_name, counts[item_id]])
-	_inv_label.text = "\n".join(parts)
-
-
 func _build_build_panel(canvas: CanvasLayer) -> void:
-	## 建造面板（策划 ⚡.3 / §2.10）：右侧浮层；点击建筑条目后收起面板并进入虚影放置
+	## 建造面板（上半屏 20 列网格 + 分类页签 + 出售模式，与制作面板对齐）
 	_build_panel = PanelContainer.new()
 	_build_panel.name = "BuildPanel"
 	_build_panel.add_theme_stylebox_override("panel", UITheme3D.panel_style())
-	_build_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_build_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_build_panel.position = Vector2(-400, 120)
+	_build_panel.anchor_left = 0.5
+	_build_panel.anchor_right = 0.5
+	_build_panel.offset_left = -620.0
+	_build_panel.offset_right = 620.0
+	_build_panel.offset_top = 16.0
+	_build_panel.offset_bottom = 486.0
 	_build_panel.visible = false
 	canvas.add_child(_build_panel)
 	var vbox: VBoxContainer = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 8)
 	_build_panel.add_child(vbox)
+
+	var title_row: HBoxContainer = HBoxContainer.new()
+	title_row.add_theme_constant_override("separation", 12)
+	vbox.add_child(title_row)
 	var title: Label = UITheme3D.label(I18nManager.t("ui.building.panel_title"), UITheme3D.FONT_H2, UITheme3D.ACCENT)
 	_build_panel_title = title
-	vbox.add_child(title)
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(360, 520)
-	vbox.add_child(scroll)
-	_build_buttons_box = VBoxContainer.new()
-	_build_buttons_box.add_theme_constant_override("separation", 6)
-	scroll.add_child(_build_buttons_box)
+	title_row.add_child(title)
+	var spacer: Control = Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_row.add_child(spacer)
+	_build_sell_btn = UITheme3D.danger_button(I18nManager.t("ui.build.sell"), Vector2(120, 32))
+	_build_sell_btn.toggle_mode = true
+	_build_sell_btn.focus_mode = Control.FOCUS_NONE
+	_build_sell_btn.tooltip_text = I18nManager.t("ui.build.sell_tooltip")
+	_build_sell_btn.toggled.connect(_on_sell_toggled)
+	title_row.add_child(_build_sell_btn)
+	var close_btn: Button = UITheme3D.ghost_button("X", Vector2(36, 30))
+	close_btn.focus_mode = Control.FOCUS_NONE
+	close_btn.pressed.connect(func() -> void: _set_build_mode(false))
+	title_row.add_child(close_btn)
+
+	_build_tab_row = HBoxContainer.new()
+	_build_tab_row.add_theme_constant_override("separation", 4)
+	vbox.add_child(_build_tab_row)
+
+	var build_scroll_holder: Control = Control.new()
+	build_scroll_holder.name = "BuildScrollHolder"
+	build_scroll_holder.custom_minimum_size = Vector2(56.0 * 20 + 4.0 * 19, 344)
+	vbox.add_child(build_scroll_holder)
+	_build_grid_scroll = ScrollContainer.new()
+	_build_grid_scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_build_grid_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_build_grid_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	build_scroll_holder.add_child(_build_grid_scroll)
+	_build_buttons_box = GridContainer.new()
+	_build_buttons_box.name = "BuildGrid"
+	_build_buttons_box.columns = 20
+	_build_buttons_box.add_theme_constant_override("h_separation", 4)
+	_build_buttons_box.add_theme_constant_override("v_separation", 4)
+	_build_grid_scroll.add_child(_build_buttons_box)
 
 
 func _count_placed_buildings(building_id: String) -> int:
@@ -1956,68 +2054,149 @@ func _entry_affordable(costs: Array) -> bool:
 	return player != null and player.has_materials(costs)
 
 
+func _build_category_group(building: Dictionary) -> String:
+	var cat: String = str(building.get("category", ""))
+	match cat:
+		"wall", "door", "trap":
+			return "defense"
+		"storage":
+			return "storage"
+		"crafting":
+			return "crafting"
+		"utility":
+			return "utility"
+		_:
+			return "other"
+
+
+func _build_tab_defs() -> Array:
+	return [
+		["all", "ui.build.tab.all"],
+		["utility", "ui.build.tab.utility"],
+		["defense", "ui.build.tab.defense"],
+		["storage", "ui.build.tab.storage"],
+		["crafting", "ui.build.tab.crafting"],
+		["other", "ui.build.tab.other"],
+		["farm", "ui.build.tab.farm"],
+	]
+
+
 func _refresh_build_panel() -> void:
-	## 面板条目：建造（buildings 数据）+ 耕地 + 背包内种子（RTS 式：不可用条目置灰）
+	## 20 列建筑网格 + 分类页签 + 出售模式（建筑/耕地/种子）
 	if _build_buttons_box == null:
 		return
+	if _build_sell_btn != null:
+		_build_sell_btn.button_pressed = _build_sell_mode
+		_build_sell_btn.text = I18nManager.t("ui.build.sell_active" if _build_sell_mode else "ui.build.sell")
+	if _build_tab_row != null:
+		for child in _build_tab_row.get_children():
+			child.queue_free()
+		_build_tab_buttons.clear()
+		for tab in _build_tab_defs():
+			var btn: Button = UITheme3D.ghost_button(I18nManager.t(str(tab[1])), Vector2(84, 30))
+			btn.focus_mode = Control.FOCUS_NONE
+			btn.toggle_mode = true
+			btn.button_pressed = str(tab[0]) == _build_tab
+			btn.pressed.connect(_on_build_tab_pressed.bind(str(tab[0])))
+			_build_tab_row.add_child(btn)
+			_build_tab_buttons[str(tab[0])] = btn
 	for child in _build_buttons_box.get_children():
 		child.queue_free()
-	# 建造条目
 	var buildings: Array = DataRegistry.get_all("buildings")
+	if _build_tab == "farm":
+		_build_buttons_box.add_child(_make_build_cell({
+			"id": "farm.plot", "name": I18nManager.t("ui.building.plot_free"),
+			"size": [1, 1], "material_cost": [],
+		}, "farm_plot"))
+		for slot in player.inv.inventory:
+			if slot is Dictionary and int(slot.get("quantity", 0)) > 0 and str(slot.get("id", "")).ends_with("_seed"):
+				var item_id: String = str(slot.get("id", ""))
+				var item = DataRegistry.get_item(item_id)
+				if item is Dictionary:
+					_build_buttons_box.add_child(_make_build_cell(item, item_id))
+		return
 	for building in buildings:
 		if not (building is Dictionary) or building.is_empty():
 			continue
-		var building_id: String = str(building.get("id", ""))
-		var costs: Array = building.get("material_cost", [])
-		if costs.is_empty():
-			costs = building.get("craft_cost", [])
-		var btn: Button = UITheme3D.ghost_button("", Vector2(330, 44))
-		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.focus_mode = Control.FOCUS_NONE
-		btn.text = "%s   %s" % [I18nManager.data_display_name(building, "?"), _format_costs(costs)]
-		var icon: Texture2D = PathResolver.load_icon_for_data(building)
-		if icon != null:
-			btn.icon = icon
-			btn.expand_icon = true
-			btn.add_theme_constant_override("icon_max_width", 28)
-			btn.add_theme_constant_override("h_separation", 8)
-		var max_placed: int = int(building.get("max_placed", 99))
-		var at_limit: bool = max_placed > 0 and _count_placed_buildings(building_id) >= max_placed
-		btn.disabled = at_limit or not _entry_affordable(costs)
-		if at_limit:
-			btn.tooltip_text = I18nManager.t("game.building.limit", {"max": max_placed})
-		elif btn.disabled:
-			btn.tooltip_text = I18nManager.t("game.building.materials_missing", {"costs": _format_costs(costs)})
-		else:
-			btn.tooltip_text = I18nManager.data_text(building, "description")
-		btn.pressed.connect(_on_build_entry_pressed.bind(building_id))
-		_build_buttons_box.add_child(btn)
-	# 耕地
-	var plot_btn: Button = UITheme3D.ghost_button(I18nManager.t("ui.building.plot_free"), Vector2(330, 40))
-	plot_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	plot_btn.focus_mode = Control.FOCUS_NONE
-	plot_btn.pressed.connect(_on_build_entry_pressed.bind("farm_plot"))
-	_build_buttons_box.add_child(plot_btn)
-	# 背包中的种子
-	for slot in player.inv.inventory:
-		if slot is Dictionary and int(slot.get("quantity", 0)) > 0 and str(slot.get("id", "")).ends_with("_seed"):
-			var item_id: String = str(slot.get("id", ""))
-			var seed_btn: Button = UITheme3D.ghost_button("", Vector2(330, 40))
-			seed_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			seed_btn.focus_mode = Control.FOCUS_NONE
-			var item = DataRegistry.get_item(item_id)
-			var seed_name: String = item_id
-			if item is Dictionary:
-				seed_name = I18nManager.data_display_name(item, item_id)
-				var seed_icon: Texture2D = PathResolver.load_icon_for_data(item)
-				if seed_icon != null:
-					seed_btn.icon = seed_icon
-					seed_btn.expand_icon = true
-					seed_btn.add_theme_constant_override("icon_max_width", 24)
-					seed_btn.add_theme_constant_override("h_separation", 8)
-			seed_btn.text = I18nManager.t("ui.building.seed_button", {"name": seed_name, "count": int(slot.get("quantity", 0))})
-			seed_btn.pressed.connect(_on_build_entry_pressed.bind(item_id))
-			_build_buttons_box.add_child(seed_btn)
+		if _build_tab != "all" and _build_category_group(building) != _build_tab:
+			continue
+		_build_buttons_box.add_child(_make_build_cell(building, str(building.get("id", ""))))
+
+
+func _on_build_tab_pressed(tab: String) -> void:
+	_build_tab = tab
+	_refresh_build_panel()
+
+
+func _make_build_cell(data: Dictionary, entry_id: String) -> Button:
+	var costs: Array = _building_costs(data)
+	var display_name: String = I18nManager.data_display_name(data, entry_id)
+	var btn: Button = Button.new()
+	btn.custom_minimum_size = Vector2(56, 56)
+	btn.size = Vector2(56, 56)
+	btn.focus_mode = Control.FOCUS_NONE
+	UITheme3D.apply_slot(btn, false)
+	var icon: ItemIconView = ItemIconView.new()
+	icon.name = "Icon"
+	icon.position = Vector2(6, 4)
+	icon.size = Vector2(44, 40)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.set_item(data if not data.is_empty() else {"id": entry_id})
+	btn.add_child(icon)
+	var label: Label = UITheme3D.label(display_name.substr(0, 4), 9, UITheme3D.TEXT_DIM)
+	label.position = Vector2(1, 41)
+	label.size = Vector2(54, 14)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.clip_text = true
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn.add_child(label)
+	var disabled: bool = false
+	if entry_id.ends_with("_seed"):
+		disabled = false
+		btn.tooltip_text = I18nManager.t("ui.building.seed_button", {"name": display_name, "count": 1})
+	elif entry_id != "farm.plot":
+		var max_placed: int = int(data.get("max_placed", 99))
+		var at_limit: bool = max_placed > 0 and _count_placed_buildings(entry_id) >= max_placed
+		disabled = at_limit or not _entry_affordable(costs)
+		btn.tooltip_text = "%s\n%s" % [
+			display_name,
+			_format_costs(costs) if not costs.is_empty() else I18nManager.t("ui.building.plot_free"),
+		]
+	btn.disabled = disabled
+	btn.modulate = Color(1, 1, 1, 1) if not disabled else Color(0.5, 0.5, 0.55, 0.75)
+	btn.pressed.connect(_on_build_entry_pressed.bind(entry_id))
+	return btn
+
+
+func _on_sell_toggled(enabled: bool) -> void:
+	_build_sell_mode = enabled
+	if _build_sell_btn != null:
+		_build_sell_btn.text = I18nManager.t("ui.build.sell_active" if enabled else "ui.build.sell")
+	_refresh_hint_text()
+	_show_toast(I18nManager.t("ui.build.sell_on" if enabled else "ui.build.sell_off"))
+
+
+func _sell_building(node: Node3D) -> void:
+	## 出售（命令与征服式）：返还全部建造材料，不做 salvage 概率
+	var data: Dictionary = {}
+	if node is BuildingProp:
+		data = (node as BuildingProp).building_data
+	elif node is CampfireProp:
+		data = (node as CampfireProp).building_data
+	if data.is_empty():
+		return
+	var costs: Array = _building_costs(data)
+	for cost in costs:
+		player.add_item(str(cost.get("id", "")), int(cost.get("count", 1)))
+	var display_name: String = I18nManager.data_display_name(data, "game.building.name")
+	if map_grid != null:
+		map_grid.free_cells(building_cells_for(node.global_position, data, node.rotation.y))
+	if str(data.get("id", "")) == "building.spawn_point" and player != null \
+			and player.respawn_point.distance_to(node.global_position) <= 2.0:
+		player.respawn_point = Vector3.ZERO
+	node.queue_free()
+	_world_live_save_debounce = 3.0
+	_show_toast(I18nManager.t("game.building.sold", {"name": display_name}))
 
 
 func _on_build_entry_pressed(entry: String) -> void:
@@ -2043,6 +2222,9 @@ func _set_build_mode(enabled: bool) -> void:
 		_refresh_hint_text()
 	else:
 		_build_selection = ""
+		_build_sell_mode = false
+		if _build_sell_btn != null:
+			_build_sell_btn.button_pressed = false
 		_refresh_hint_text()
 
 
@@ -2069,6 +2251,9 @@ func _start_placement(entry: String) -> void:
 	_placement_data = data
 	_placement_batch = bool(data.get("batch_build", false))
 	_build_selection = entry
+	_build_sell_mode = false
+	if _build_sell_btn != null:
+		_build_sell_btn.button_pressed = false
 	_placement_active = true
 	_placement_dragging = false
 	_placement_yaw = 0.0
@@ -2607,7 +2792,8 @@ func _input(event: InputEvent) -> void:
 			_set_edit_mode(false)
 		elif build_mode:
 			_set_build_mode(false)
-		elif inventory_ui.is_open() or crafting_ui.is_open() or talent_ui.is_open() or character_ui.is_open():
+		elif inventory_ui.is_open() or crafting_ui.is_open() or equipment_ui.is_open() \
+				or talent_ui.is_open() or character_ui.is_open():
 			_close_all_panels()
 			player.input_enabled = true
 		else:
@@ -2620,6 +2806,7 @@ func _input(event: InputEvent) -> void:
 		return
 	## 放置虚影中打开其他面板/编辑模式：先退出放置（恢复角色操作）
 	var opens_ui: bool = event.is_action_pressed("inventory") or event.is_action_pressed("craft") \
+			or event.is_action_pressed("toggle_equipment") or event.is_action_pressed("toggle_research") \
 			or event.is_action_pressed("toggle_talents") or event.is_action_pressed("toggle_character") \
 			or event.is_action_pressed("map") or event.is_action_pressed("toggle_edit")
 	if _placement_active and opens_ui:
@@ -2630,26 +2817,19 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("inventory"):
 		# B：背包开关（策划 §2.9.1）
-		_close_all_panels()
-		if inventory_ui.is_open():
-			inventory_ui.close()
-			_set_build_mode(false)
-		else:
-			inventory_ui.open()
-			player.input_enabled = false
+		_toggle_inventory()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("craft"):
-		# C：制作面板（随处可开，按附近制作站过滤配方——内容体系 §9.2）
-		var was_craft_open: bool = crafting_ui.is_open()
-		_close_all_panels()
-		if was_craft_open:
-			player.input_enabled = not (inventory_ui.is_open() or edit_mode or build_mode)
-		else:
-			inventory_ui.close()
-			_set_build_mode(false)
-			crafting_ui.open()
-			player.input_enabled = false
-			_refresh_build_panel()
+		# C：制作面板（与背包同时打开，随处可开，按附近制作站过滤配方）
+		_toggle_crafting_pair()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("toggle_equipment"):
+		# P：装备面板（与背包同时打开）
+		_toggle_equipment_pair()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("toggle_research"):
+		# K：科技/科研（占位，未开放）
+		_show_toast(I18nManager.t("ui.hud.research_tooltip"))
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_talents"):
 		# J：天赋面板（重复按关闭）
@@ -2675,11 +2855,64 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func _toggle_inventory() -> void:
+	if inventory_ui == null:
+		return
+	if inventory_ui.is_open():
+		_close_all_panels()
+		player.input_enabled = not (edit_mode or build_mode)
+		return
+	_close_all_panels()
+	_set_build_mode(false)
+	inventory_ui.open()
+	player.input_enabled = false
+
+
+func _toggle_crafting_pair() -> void:
+	## 制作面板 + 背包同时打开；再次按 C / 关闭时一起收起
+	if crafting_ui == null or inventory_ui == null:
+		return
+	if crafting_ui.is_open():
+		_close_all_panels()
+		player.input_enabled = not (edit_mode or build_mode)
+		return
+	_close_all_panels()
+	_set_build_mode(false)
+	crafting_ui.open()
+	inventory_ui.open()
+	player.input_enabled = false
+
+
+func _toggle_equipment_pair() -> void:
+	## 装备面板 + 背包同时打开；再次按 P / 关闭时一起收起
+	if equipment_ui == null or inventory_ui == null:
+		return
+	if equipment_ui.is_open():
+		_close_all_panels()
+		player.input_enabled = not (edit_mode or build_mode)
+		return
+	_close_all_panels()
+	_set_build_mode(false)
+	equipment_ui.open()
+	inventory_ui.open()
+	player.input_enabled = false
+
+
+func _on_inventory_closed() -> void:
+	## 关闭背包时连带关闭制作/装备面板（它们是成对打开的）
+	if crafting_ui != null and crafting_ui.is_open():
+		crafting_ui.close()
+	if equipment_ui != null and equipment_ui.is_open():
+		equipment_ui.close()
+
+
 func _on_panel_closed() -> void:
 	## 面板关闭：若无其他面板打开则恢复操作（大地图/暂停菜单也属于打开态）
 	if inventory_ui != null and inventory_ui.is_open():
 		return
 	if crafting_ui != null and crafting_ui.is_open():
+		return
+	if equipment_ui != null and equipment_ui.is_open():
 		return
 	if talent_ui != null and talent_ui.is_open():
 		return
@@ -2724,6 +2957,8 @@ func _close_all_panels() -> void:
 		inventory_ui.close()
 	if crafting_ui != null and crafting_ui.is_open():
 		crafting_ui.close()
+	if equipment_ui != null and equipment_ui.is_open():
+		equipment_ui.close()
 	if talent_ui != null and talent_ui.is_open():
 		talent_ui.close()
 	if character_ui != null and character_ui.is_open():
@@ -3057,7 +3292,7 @@ func _unhandled_input(event: InputEvent) -> void:	## 正常模式左键路由（
 	## 建造模式按点击位置放置；钓竿/召唤/食物保留原交互；非武器手持可点建筑/作物交互
 	if edit_mode or player == null or terrain_world == null:
 		return
-	if inventory_ui != null and (inventory_ui.is_open() or crafting_ui.is_open()):
+	if inventory_ui != null and (inventory_ui.is_open() or crafting_ui.is_open() or equipment_ui.is_open()):
 		return
 	# 建造虚影放置：左键按下锁定 → 按住移动鼠标调朝向 → 松开确认；右键取消
 	if _placement_active:
@@ -3097,6 +3332,14 @@ func _unhandled_input(event: InputEvent) -> void:	## 正常模式左键路由（
 		if hit.is_empty():
 			return
 		var collider: Object = hit.get("collider")
+		# 建造-出售模式（命令与征服式）：点击建筑返还全部材料
+		if build_mode and _build_sell_mode:
+			if collider is BuildingProp or collider is CampfireProp:
+				_sell_building(collider as Node3D)
+			else:
+				_show_toast(I18nManager.t("game.building.sell_click"))
+			get_viewport().set_input_as_handled()
+			return
 		# 选中钓竿 + 点击水面 → 甩竿/收竿/起竿（内容体系 §4.3）；结冰水面禁止
 		var held: Dictionary = player.get_hotbar_selected_item()
 		var held_id: String = str(held.get("id", ""))

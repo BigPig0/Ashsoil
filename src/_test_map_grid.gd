@@ -170,5 +170,27 @@ func _run_checks() -> void:
 	_check("batch consumed wood", player.get_item_count("item.wood") == 0, "wood=%d" % player.get_item_count("item.wood"))
 	_check("build mode ends after batch", not _main.build_mode and not _main._placement_active, "")
 
+	# ⑥ 出售模式：返还全部建造材料（命令与征服式）
+	var sell_start: Vector2i = _find_flat_start(wall, 1)
+	if sell_start.x > -999:
+		player.add_item("item.wood", int(wall.get("material_cost", [])[0].get("count", 5)))
+		var wood_before_build: int = player.get_item_count("item.wood")
+		var sell_pos: Vector3 = grid.cell_to_world(sell_start)
+		var placed_ok: bool = _main.try_place_building(wall, sell_pos, 0.0)
+		var sell_node: BuildingProp = null
+		for node in get_tree().get_nodes_in_group("buildings3d"):
+			if node is BuildingProp and (node as BuildingProp).global_position.distance_to(sell_pos) < 0.2 \
+					and str((node as BuildingProp).building_data.get("id", "")) == "building.wall":
+				sell_node = node
+				break
+		var wood_after_build: int = player.get_item_count("item.wood")
+		_main._on_sell_toggled(true)
+		_main._sell_building(sell_node)
+		await get_tree().process_frame
+		_check("sell refunds full cost", placed_ok and player.get_item_count("item.wood") == wood_before_build,
+			"before=%d after_build=%d after_sell=%d" % [wood_before_build, wood_after_build, player.get_item_count("item.wood")])
+		_check("sell removes building", not is_instance_valid(sell_node) or sell_node.is_queued_for_deletion(), "")
+		_check("sell frees grid", grid.get_occupant(sell_start) == "", grid.get_occupant(sell_start))
+
 	print("RESULT: %s (%d fails)" % ["ALL PASS" if _fails == 0 else "HAS FAILS", _fails])
 	get_tree().quit(0 if _fails == 0 else 1)

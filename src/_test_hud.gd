@@ -14,6 +14,27 @@ func _check(name: String, ok: bool, detail: String = "") -> void:
 
 
 func _ready() -> void:
+	SaveSystem.use_test_storage("hud_test")
+	SaveSystem.save_character({
+		"char_id": "char_hud_test",
+		"name": "HUD测试",
+		"created_at": 1,
+		"appearance": {},
+		"attributes": {},
+		"skills": [],
+	})
+	SaveSystem.save_world_meta("world_hud_test", {
+		"world_name": "HUD世界",
+		"seed": 1,
+		"created_at": 1,
+		"last_played_at": 1,
+		"game_day": 1,
+		"difficulty": 1,
+		"world_size": [96, 96],
+	})
+	GameManager.current_character = SaveSystem.load_character("char_hud_test")
+	GameManager.current_world_meta = SaveSystem.load_world_meta("world_hud_test")
+	GameManager.current_world_meta["world_id"] = "world_hud_test"
 	EventBus.subscribe("mods_loaded", _on_mods_loaded)
 
 
@@ -52,11 +73,18 @@ func _run_checks() -> void:
 	# ① 天气/季节/温度 HUD 文本（TimeSystem 数据驱动）
 	var weather_text: String = _main._weather_label.text
 	_check("weather hud populated", weather_text.contains("·") and weather_text.contains("°C"), weather_text)
-	# 布局对齐 2D：HP 文本在左上、小地图、按钮列
+	# 布局：左上透明状态条 / 左下头像环 / 小地图
 	_check("hp text 2d format", _main._hp_text.text.contains("HP"), _main._hp_text.text)
 	_check("minimap exists", _main.get_node_or_null("HUD/MiniMap") != null, "")
-	_check("left buttons exist", _main.get_node_or_null("HUD/LeftButtons") != null and _main.get_node_or_null("HUD/LeftButtons").get_child_count() == 3, "")
-	_check("right buttons exist", _main.get_node_or_null("HUD/RightButtons") != null and _main.get_node_or_null("HUD/RightButtons").get_child_count() == 3, "")
+	_check("player status has no panel bg", _main.get_node_or_null("HUD/PlayerStatus") != null, "")
+	var ring_buttons: Control = _main.get_node_or_null("HUD/PortraitRoot/PortraitButtons") as Control
+	_check("portrait ring buttons", ring_buttons != null and ring_buttons.get_child_count() == 5,
+		"count=%d" % (ring_buttons.get_child_count() if ring_buttons != null else -1))
+	var talent_text: Label = _main.get_node_or_null("HUD/PortraitRoot/TalentText") as Label
+	_check("talent text above portrait", talent_text != null and not talent_text.text.is_empty(), talent_text.text if talent_text != null else "")
+	_check("portrait view created", _main.portrait_view != null, "")
+	_check("equipment slots registered", _main.inventory_ui._equipment_slots.size() >= 6,
+		"slots=%d" % _main.inventory_ui._equipment_slots.size())
 	# 战斗反馈：damage_number 事件生成世界伤害飘字
 	var fx: Node3D = _main.get_node_or_null("CombatFX")
 	var fx_before: int = fx.get_child_count() if fx != null else -1
@@ -261,6 +289,15 @@ func _run_checks() -> void:
 	inv_ui._on_cell_gui_input(_make_left_down(), hb_idx, true)
 	inv_ui._on_cell_gui_input(_make_left_up(), slot_b, false)
 	_check("hotbar to grid drop works", player.inv.hotbar[hb_idx] == null and int(player.inv.inventory[slot_b].get("quantity", 0)) == 3, "")
+	# 无 quantity 字段的技能物品：打开背包刷新后图标不应被清空（bug 回归）
+	player.inv.hotbar[hb_idx] = {"id": "ability.fire.fireball", "name": "火球术", "category": "skill"}
+	_main._refresh_skill_hud()
+	inv_ui.refresh()
+	var skill_icon: ItemIconView = (inv_ui._hotbar_cells[hb_idx] as Button).get_node("Icon") as ItemIconView
+	_check("skill icon kept after inventory refresh",
+		skill_icon.visible and skill_icon.item_id == "ability.fire.fireball", skill_icon.item_id)
+	player.inv.hotbar[hb_idx] = null
+	_main._refresh_skill_hud()
 	# 右键单选：右键拾 1 → 手持 1，格余 2
 	inv_ui._on_cell_gui_input(_make_right_down(), slot_b, false)
 	_check("right click picks one", int(inv_ui._held_item.get("quantity", 0)) == 1 and int(player.inv.inventory[slot_b].get("quantity", 0)) == 2, "")
@@ -273,6 +310,45 @@ func _run_checks() -> void:
 	_check("tab filter greys non-weapon", (inv_ui._cells[slot_b].modulate.a < 0.9), str(inv_ui._cells[slot_b].modulate))
 	inv_ui._current_tab = "all"
 	inv_ui.refresh()
+	# 背包贴快捷栏、高度不越过屏幕下半部分、20 列制作/建造网格、装备成对打开
+	var inv_panel_rect: Rect2 = inv_ui._panel.get_global_rect()
+	var vp_h: float = _main.get_viewport().get_visible_rect().size.y
+	_check("inventory connects hotbar", absf(inv_panel_rect.end.y - (vp_h - 88.0)) < 2.0,
+		"panel_bottom=%.1f expected=%.1f" % [inv_panel_rect.end.y, vp_h - 88.0])
+	_check("inventory stays in lower half", inv_panel_rect.position.y >= vp_h * 0.5, "top=%.1f vp=%.1f" % [inv_panel_rect.position.y, vp_h])
+	_check("hotbar connects inventory", absf(hb_rect.position.y - (inv_panel_rect.end.y + 6.0)) < 2.0,
+		"hotbar_cell_top=%.1f panel_bottom=%.1f" % [hb_rect.position.y, inv_panel_rect.end.y])
+	_main._toggle_crafting_pair()
+	await get_tree().process_frame
+	_check("craft grid 20 columns", _main.crafting_ui._grid.columns == 20, "cols=%d" % _main.crafting_ui._grid.columns)
+	_check("craft opens inventory", _main.inventory_ui.is_open(), "")
+	_main._close_all_panels()
+	_main._set_build_mode(true)
+	_check("build grid 20 columns", _main._build_buttons_box.columns == 20, "cols=%d" % _main._build_buttons_box.columns)
+	_check("build sell button exists", _main._build_sell_btn != null, "")
+	_main._set_build_mode(false)
+	_main._toggle_equipment_pair()
+	await get_tree().process_frame
+	_check("equipment opens with inventory", _main.equipment_ui.is_open() and _main.inventory_ui.is_open(), "")
+	# 拖拽装备：背包中的胸甲 → 装备面板 body_top 槽
+	player.add_item("item.chest_iron", 1)
+	inv_ui.refresh()
+	var chest_slot: int = -1
+	for i in player.inv.inventory.size():
+		if player.inv.inventory[i] is Dictionary and str(player.inv.inventory[i].get("id", "")) == "item.chest_iron":
+			chest_slot = i
+			break
+	if chest_slot >= 0:
+		inv_ui._on_cell_gui_input(_make_left_down(), chest_slot, false)
+		var chest_btn: Button = _main.equipment_ui.get_slot_controls()["body_top"] as Button
+		var release_ev: InputEventMouseButton = _make_left_up()
+		if chest_btn != null:
+			release_ev.position = chest_btn.get_global_rect().get_center()
+		inv_ui._input(release_ev)
+	_check("drag equips armor", player.equipment.has("body_top") and inv_ui._held_item.is_empty(), str(player.equipment.get("body_top", {}).get("id", "")))
+	_main.equipment_ui._on_slot_pressed("body_top")
+	_check("click equipment slot unequips", not player.equipment.has("body_top"), "")
+	_main._close_all_panels()
 	inv_ui.close()
 
 	# ⑥ 面板互斥：走真实键位流程（_input → _close_all_panels）
@@ -286,16 +362,17 @@ func _run_checks() -> void:
 	_check("panels mutually exclusive", _main.talent_ui.is_open() and not _main.inventory_ui.is_open(), "")
 	_main.talent_ui.close()
 
-	# ⑦ 存档含天赋：F5 保存 → 修改 → 读档恢复
+	# ⑦ 人物存档含天赋：保存 → 清空 → 重新进入恢复（背包跟随人物）
 	player.talents.clear()
 	player._recalc_talent_bonus()
 	player.learn_talent(DataRegistry.get_talent("talent.core.strong"))
 	player.learn_talent(DataRegistry.get_talent("talent.core.toughness"))
-	_main._save_game()
+	_main._save_current_character_world_state()
 	player.talents.clear()
 	player._recalc_talent_bonus()
-	_main._load_game()
-	_check("talents persist via save", player.has_talent("talent.core.strong") and player.has_talent("talent.core.toughness"), "count=%d" % player.talents.size())
+	GameManager.current_character = SaveSystem.load_character("char_hud_test")
+	_main._load_current_character_world_state()
+	_check("talents persist via character save", player.has_talent("talent.core.strong") and player.has_talent("talent.core.toughness"), "count=%d" % player.talents.size())
 	_check("max_hp restored from talents", player.max_hp == Player3D.PLAYER_MAX_HP + 15.0, "max=%.0f" % player.max_hp)
 
 	print("RESULT: %s (%d fails)" % ["ALL PASS" if _fails == 0 else "HAS FAILS", _fails])

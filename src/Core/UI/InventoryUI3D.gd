@@ -12,6 +12,7 @@ class_name InventoryUI3D
 ## - 关闭面板时手持物品优先放回原格，其次背包，最后快捷栏（不丢物品）
 
 signal closed
+signal notify(text: String)
 
 const CELL_SIZE: float = UITheme3D.CELL_SIZE
 const CELL_GAP: float = UITheme3D.CELL_GAP
@@ -29,6 +30,7 @@ var _panel: PanelContainer = null
 var _grid: GridContainer = null
 var _cells: Array = []			# 背包格按钮
 var _hotbar_cells: Array = []	# HUD 底部快捷栏按钮（由 Main3D 注册，不再是面板内副本）
+var _equipment_slots: Dictionary = {}	# 装备槽：slot → Button（由 EquipmentUI3D 注册，可直接拖入装备）
 var _tab_buttons: Dictionary = {}
 var _current_tab: String = "all"
 var _held_item: Dictionary = {}
@@ -69,11 +71,15 @@ func _build_ui() -> void:
 	_panel = PanelContainer.new()
 	_panel.name = "InventoryPanel"
 	_panel.add_theme_stylebox_override("panel", UITheme3D.panel_style())
-	# 居中（2D 布局基准：背包在屏幕中央）；背包 10 列与底部快捷栏同轴
+	# 贴住底部快捷栏：下沿 = 快捷栏上沿（y=992），10 列与快捷栏同轴；高度上限不越过屏幕下半部分
 	_panel.anchor_left = 0.5
 	_panel.anchor_right = 0.5
-	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_panel.position.y = 96
+	_panel.anchor_top = 1.0
+	_panel.anchor_bottom = 1.0
+	_panel.offset_left = -354.0
+	_panel.offset_right = 354.0
+	_panel.offset_top = -520.0
+	_panel.offset_bottom = -88.0
 	add_child(_panel)
 	var vbox: VBoxContainer = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 8)
@@ -130,13 +136,23 @@ func _build_ui() -> void:
 	sort_btn.pressed.connect(_on_sort_pressed)
 	tabs_row.add_child(sort_btn)
 
-	# 背包 10×10 网格（与快捷栏同尺寸、同列宽）
+	# 背包 10 列网格（与快捷栏同尺寸、同列宽），限制可视高度（约 4.5 行，可滚动）
+	var scroll_holder: Control = Control.new()
+	scroll_holder.name = "InventoryScrollHolder"
+	scroll_holder.custom_minimum_size = Vector2(CELL_SIZE * GRID_COLS + CELL_GAP * (GRID_COLS - 1), 286)
+	vbox.add_child(scroll_holder)
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.name = "InventoryScroll"
+	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	scroll_holder.add_child(scroll)
 	_grid = GridContainer.new()
 	_grid.name = "InventoryGrid"
 	_grid.columns = GRID_COLS
 	_grid.add_theme_constant_override("h_separation", int(CELL_GAP))
 	_grid.add_theme_constant_override("v_separation", int(CELL_GAP))
-	vbox.add_child(_grid)
+	scroll.add_child(_grid)
 	for i in 100:
 		var cell: Button = _make_cell()
 		_grid.add_child(cell)
@@ -210,6 +226,11 @@ func register_hotbar_cells(cells: Array) -> void:
 		refresh()
 
 
+func register_equipment_slots(slots: Dictionary) -> void:
+	## Main3D 建好装备面板后注册：背包物品可直接拖到装备槽生效
+	_equipment_slots = slots
+
+
 # ---------- 分页 / 整理 ----------
 
 func _on_tab_pressed(tab: String) -> void:
@@ -255,6 +276,16 @@ func _input(event: InputEvent) -> void:
 	if mb.button_index == MOUSE_BUTTON_LEFT:
 		if mb.pressed:
 			var target: Dictionary = _slot_at(pos)
+			if str(target.get("kind", "")) == "equipment":
+				var equip_slot: String = str(target.get("slot", ""))
+				if _held_item.is_empty():
+					# 空手点击装备槽：卸下返还背包
+					player.unequip_slot(equip_slot)
+					refresh()
+				else:
+					_try_equip_held(equip_slot)
+				get_viewport().set_input_as_handled()
+				return
 			if target.is_empty():
 				# 面板内（分页/整理/关闭等）的点击交给 GUI 处理，不吞事件；面板外点击则收回手持物品
 				if _panel != null and _panel.get_global_rect().has_point(pos):
@@ -273,6 +304,12 @@ func _input(event: InputEvent) -> void:
 			var target: Dictionary = _slot_at(pos)
 			if target.is_empty():
 				return
+			if str(target.get("kind", "")) == "equipment":
+				# 从背包拖动装备到装备槽：松开时生效
+				_try_equip_held(str(target.get("slot", "")))
+				get_viewport().set_input_as_handled()
+				_drag_key = ""
+				return
 			var index: int = int(target["index"])
 			var from_hotbar: bool = bool(target["hotbar"])
 			if _slot_key(index, from_hotbar) != _drag_key:
@@ -289,15 +326,21 @@ func _input(event: InputEvent) -> void:
 
 
 func _slot_at(pos: Vector2) -> Dictionary:
-	## 命中测试：背包格优先，其次底部快捷栏；返回 {index, hotbar} 或 {}
-	for i in _cells.size():
-		var cell: Control = _cells[i] as Control
-		if cell != null and cell.is_visible_in_tree() and cell.get_global_rect().has_point(pos):
-			return {"index": i, "hotbar": false}
+	## 命中测试：背包格（仅面板可见区域）优先，其次底部快捷栏，最后装备槽
+	var within_panel: bool = _panel != null and _panel.get_global_rect().has_point(pos)
+	if within_panel:
+		for i in _cells.size():
+			var cell: Control = _cells[i] as Control
+			if cell != null and cell.is_visible_in_tree() and cell.get_global_rect().has_point(pos):
+				return {"index": i, "hotbar": false}
 	for i in _hotbar_cells.size():
 		var cell: Control = _hotbar_cells[i] as Control
 		if cell != null and cell.is_visible_in_tree() and cell.get_global_rect().has_point(pos):
 			return {"index": i, "hotbar": true}
+	for slot in _equipment_slots.keys():
+		var slot_control: Control = _equipment_slots[slot] as Control
+		if slot_control != null and slot_control.is_visible_in_tree() and slot_control.get_global_rect().has_point(pos):
+			return {"kind": "equipment", "slot": slot}
 	return {}
 
 
@@ -325,6 +368,29 @@ func _place_slot(index: int, from_hotbar: bool) -> void:
 	var previous: Dictionary = player.inv.place_slot(_held_item, index, from_hotbar)
 	_held_item = previous
 	_update_ghost()
+
+
+func _try_equip_held(slot: String) -> void:
+	## 把手上物品放入装备槽：类型必须匹配槽位；支持堆叠装备（只装备 1 个）
+	if player == null or _held_item.is_empty():
+		return
+	var target_slot: String = player._slot_for_item(_held_item)
+	if target_slot != slot:
+		notify.emit(I18nManager.t("ui.equipment.wrong_slot"))
+		return
+	var equip_one: Dictionary = _held_item.duplicate(true)
+	var quantity: int = int(equip_one.get("quantity", 1))
+	equip_one["quantity"] = 1
+	if not player.equip_item_direct(equip_one):
+		notify.emit(I18nManager.t("ui.equipment.cannot_equip"))
+		return
+	if quantity > 1:
+		_held_item["quantity"] = quantity - 1
+	else:
+		_held_item = {}
+	_drag_key = ""
+	_update_ghost()
+	refresh()
 
 
 func _release_slot(index: int, from_hotbar: bool) -> void:
@@ -477,7 +543,7 @@ func _refresh_cell(btn: Button, item, match_tab: bool) -> void:
 	var qty_label: Label = btn.get_node_or_null("Qty") as Label
 	if icon_view == null:
 		return
-	if item is Dictionary and int(item.get("quantity", 0)) > 0:
+	if item is Dictionary and not (item as Dictionary).is_empty() and int(item.get("quantity", 1)) > 0:
 		btn.tooltip_text = "%s ×%d" % [I18nManager.data_display_name(item, "?"), int(item.get("quantity", 1))]
 		icon_view.set_item(item)
 		icon_view.visible = true
