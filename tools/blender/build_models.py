@@ -2340,6 +2340,29 @@ def build_fence(cfg, key):
 	return root
 
 
+def build_fence_post(cfg, key):
+	"""单格篱笆段：一根立柱 + 上下两道横杆向两侧延伸。
+	相邻格横杆端点对接，连续放置即形成完整篱笆墙（立柱每隔 1m 一根）。"""
+	size = int(cfg.get("tex_size", 128))
+	m_wood = _bmat(key + "_wood", cfg.get("wall", (0.47, 0.34, 0.20)), "wood", size)
+	root = empty("ModelRoot", (0, 0, 0))
+	span = float(cfg.get("span", 1.0))
+	height = float(cfg.get("height", 1.05))
+	post = float(cfg.get("post", 0.09))
+	post_mesh = box("fence_post", (post, post, height), (0, 0, height * 0.5),
+					m_wood, bevel=0.01)
+	parent_to(post_mesh, root)
+	# 横杆长度略超格宽，保证相邻段无缝衔接
+	rail_len = span + 0.02
+	rail_h = max(0.06, height * 0.085)
+	for i in range(2):
+		rz = height * (0.86 if i == 0 else 0.50)
+		rail = box("fence_rail_%d" % i, (rail_len, 0.05, rail_h),
+				   (0, 0, rz), m_wood, bevel=0.006)
+		parent_to(rail, root)
+	return root
+
+
 def build_scarecrow(cfg, key):
 	"""稻草人：十字木架 + 稻草躯干/头 + 草帽 + 破布。"""
 	size = int(cfg.get("tex_size", 128))
@@ -3056,7 +3079,7 @@ BUILDING_RECIPES = {
 	"chicken_coop": (build_pen, dict(size=(3.0, 3.0), hutch=(1.4, 0.9, 1.2),
 									 wall=(0.48, 0.36, 0.22))),
 	"fence": (build_fence, {}),
-	"fence_wood": (build_fence, dict(span=0.98, height=0.95, wall=(0.47, 0.34, 0.20))),
+	"fence_wood": (build_fence_post, dict(span=1.0, height=1.05, post=0.09, wall=(0.47, 0.34, 0.20))),
 	"kitchen": (build_house, dict(size=(4.4, 2.8, 4.0), wall=(0.56, 0.45, 0.31),
 								  roof=(0.30, 0.21, 0.14), trim=(0.36, 0.26, 0.16),
 								  roof_h=1.4, door=(1.0, 2.0), windows=2, chimney=True,
