@@ -1,0 +1,5728 @@
+﻿"""Ashsoil 模型生成管线（Blender 4.5 无头模式）
+
+用法：
+  blender -b --factory-startup -P tools/blender/build_models.py -- \
+      --names zombie_normal,deer,axe_stone --out <输出目录>
+
+风格目标：
+  平滑着色的有机低模（blob 组合 + 细分曲面），不再使用方块拼装；
+  允许较高面数（不设 2000 三角面上限），按观感与运行帧率控制。
+
+坐标约定（与游戏既有 GLB 一致，勿改）：
+  Blender 创作空间：+Z 向上，+Y 朝前（角色正面），+X 朝右
+  导出 glTF 后由 Blender 自动转换：+Y 向上，-Z 朝前 —— 与 Godot 的 -Z 前向一致
+  单位模型原点在脚底中心；物品模型原点在底部中心
+  动画枢轴节点名必须保持：arm_left/arm_right/leg_left/leg_right（人形）、
+  leg_0..leg_7（四足/蜘蛛）、wing_left/wing_right（鸟/蝙蝠）——由 ExternalModelRig 识别
+"""
+
+import argparse
+import math
+import os
+import random
+import sys
+
+import bmesh
+import bpy
+from mathutils import Vector, Matrix, Quaternion, noise
+
+# ---------------------------------------------------------------- 基础工具
+
+
+def reset_scene() -> None:
+	bpy.ops.wm.read_factory_settings(use_empty=True)
+	_TEX_CACHE.clear()
+
+
+# 顶点色通道：贴图方案下关闭（避免 COLOR_0 与贴图重复相乘）
+USE_VERTEX_COLORS = False
+_TEX_CACHE = {}
+
+
+def make_material(name, color, roughness=0.92, metallic=0.0, emission=None, emission_strength=1.0):
+	m = bpy.data.materials.new(name)
+	m.use_nodes = True
+	bsdf = m.node_tree.nodes.get("Principled BSDF")
+	bsdf.inputs["Base Color"].default_value = (color[0], color[1], color[2], 1.0)
+	bsdf.inputs["Roughness"].default_value = roughness
+	bsdf.inputs["Metallic"].default_value = metallic
+	if emission is not None:
+		bsdf.inputs["Emission Color"].default_value = (emission[0], emission[1], emission[2], 1.0)
+		bsdf.inputs["Emission Strength"].default_value = emission_strength
+	return m
+
+
+def _hash_seed(text):
+	return sum((i + 1) * ord(ch) for i, ch in enumerate(text)) % 100000
+
+
+def _tile_noise(size, terms, seed):
+	"""可平铺的正弦叠加高度场，返回 [0,1] 浮点数组。"""
+	rnd = random.Random(seed)
+	wave = []
+	for (fx, fy, amp) in terms:
+		wave.append((fx, fy, amp, rnd.random() * math.tau))
+	buf = [0.0] * (size * size)
+	amp_sum = sum(abs(a) for _, _, a, _ph in wave) or 1.0
+	inv = 1.0 / size
+	tau = math.tau
+	for y in range(size):
+		row = y * size
+		for x in range(size):
+			v = 0.0
+			for (fx, fy, amp, ph) in wave:
+				v += amp * math.sin(tau * (fx * x * inv + fy * y * inv) + ph)
+			buf[row + x] = 0.5 + 0.5 * v / amp_sum
+	return buf
+
+
+def _srgb(v):
+	return clampf(v, 0.0, 1.0) ** (1.0 / 2.2)
+
+
+def _make_surface_images(name, base, style, size=192):
+	"""按风格生成可平铺的反照率贴图与法线贴图（存 PNG 并打包进 GLB）。"""
+	seed = _hash_seed(name)
+	coarse = _tile_noise(size, [(2, 1, 1.0), (1, 2, 0.8), (3, 3, 0.5)], seed)
+	fine = _tile_noise(size, [(7, 5, 1.0), (9, 9, 0.7), (13, 7, 0.5)], seed + 17)
+	alb = [0.0] * (size * size * 4)
+	height = [0.0] * (size * size)
+	tau = math.tau
+	for y in range(size):
+		row = y * size
+		for x in range(size):
+			i = row + x
+			c = coarse[i]
+			f = fine[i]
+			r, g, b = base[0], base[1], base[2]
+			if style == 'cloth':
+				w = 0.5 + 0.25 * (math.sin(tau * 15 * x / size) + math.sin(tau * 15 * y / size))
+				shade = 0.955 + 0.05 * w
+				if c < 0.42:
+					shade *= 0.84 + 0.24 * (c / 0.42)
+				h = 0.4 * c + 0.2 * f + 0.15 * w
+			elif style == 'skin':
+				shade = 0.95 + 0.07 * c + 0.02 * f
+				if c > 0.72:
+					t = min(1.0, (c - 0.72) / 0.20) * 0.4
+					r *= 1.0 - 0.22 * t
+					g *= 1.0 - 0.26 * t
+					b *= 1.0 - 0.28 * t
+				h = 0.5 * c + 0.5 * f
+			elif style == 'leather':
+				shade = 0.88 + 0.14 * c + 0.04 * f
+				h = 0.45 * c + 0.55 * f
+			elif style == 'fur':
+				s = math.sin(tau * 18 * y / size + 4.0 * c)
+				shade = 0.95 + 0.05 * f + 0.02 * c
+				h = 0.85 * c + 0.15 * f + 0.008 * (0.5 + 0.5 * s)
+			elif style == 'wood':
+				s = math.sin(tau * 18 * x / size + 5.0 * c)
+				shade = 0.90 + 0.10 * s
+				h = 0.4 * c + 0.25 * f + 0.3 * (0.5 + 0.5 * s)
+			elif style == 'stone':
+				shade = 0.86 + 0.18 * c + 0.06 * f
+				h = 0.6 * c + 0.4 * f
+			elif style == 'hair':
+				s = math.sin(tau * 40 * y / size + 5.0 * f)
+				shade = 0.84 + 0.10 * s
+				h = 0.35 * c + 0.35 * f + 0.3 * (0.5 + 0.5 * s)
+			elif style == 'bone':
+				shade = 0.90 + 0.10 * f
+				if f > 0.76:
+					shade *= 0.88
+				h = 0.5 * f + 0.5 * c
+			else:
+				shade = 0.9 + 0.15 * c
+				h = 0.5 * c + 0.5 * f
+			alb[i * 4] = clampf(r * shade, 0.0, 1.0)
+			alb[i * 4 + 1] = clampf(g * shade, 0.0, 1.0)
+			alb[i * 4 + 2] = clampf(b * shade, 0.0, 1.0)
+			alb[i * 4 + 3] = 1.0
+			height[i] = h
+	# 法线：高度场中心差分
+	nrm = [0.0] * (size * size * 4)
+	strength = 2.2
+	for y in range(size):
+		ym = ((y - 1) % size) * size
+		yp = ((y + 1) % size) * size
+		row = y * size
+		for x in range(size):
+			xm = (x - 1) % size
+			xp = (x + 1) % size
+			i = row + x
+			dx = (height[row + xp] - height[row + xm]) * strength
+			dy = (height[yp + x] - height[ym + x]) * strength
+			nx, ny, nz = -dx, -dy, 1.0
+			l = math.sqrt(nx * nx + ny * ny + nz * nz)
+			nrm[i * 4] = nx / l * 0.5 + 0.5
+			nrm[i * 4 + 1] = ny / l * 0.5 + 0.5
+			nrm[i * 4 + 2] = nz / l * 0.5 + 0.5
+			nrm[i * 4 + 3] = 1.0
+	img_a = bpy.data.images.new(name + "_alb", size, size, alpha=True)
+	img_a.pixels.foreach_set(alb)
+	img_a.pack()
+	img_n = bpy.data.images.new(name + "_nrm", size, size, alpha=True)
+	img_n.colorspace_settings.name = 'Non-Color'
+	img_n.pixels.foreach_set(nrm)
+	img_n.pack()
+	return img_a, img_n
+
+
+def tex_material(name, color, roughness=0.95, style='cloth', normal_strength=0.55,
+				 size=192, normal=True, metallic=0.0):
+	"""贴图材质：程序化反照率（+ 可选法线），glTF 导出为内嵌 PNG。
+
+	size/normal 用于控制纹理体积预算：小物件 96 且关闭法线，单位/建筑 128~192 开法线。
+	"""
+	if name in _TEX_CACHE:
+		return _TEX_CACHE[name]
+	m = bpy.data.materials.new(name)
+	m.use_nodes = True
+	nt = m.node_tree
+	bsdf = nt.nodes.get("Principled BSDF")
+	bsdf.inputs["Base Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+	bsdf.inputs["Roughness"].default_value = roughness
+	bsdf.inputs["Metallic"].default_value = metallic
+	if style != 'plain':
+		img_a, img_n = _make_surface_images(name, color, style, size=size)
+		ta = nt.nodes.new("ShaderNodeTexImage")
+		ta.image = img_a
+		ta.location = (-440, 260)
+		nt.links.new(ta.outputs["Color"], bsdf.inputs["Base Color"])
+		if normal:
+			tn = nt.nodes.new("ShaderNodeTexImage")
+			tn.image = img_n
+			tn.location = (-440, -120)
+			nm = nt.nodes.new("ShaderNodeNormalMap")
+			nm.location = (-160, -120)
+			nm.inputs["Strength"].default_value = normal_strength
+			nt.links.new(tn.outputs["Color"], nm.inputs["Color"])
+			nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+	else:
+		bsdf.inputs["Base Color"].default_value = (color[0], color[1], color[2], 1.0)
+	_TEX_CACHE[name] = m
+	return m
+
+
+def uv_unwrap_all(tile=4.0, margin=0.02):
+	"""为所有网格智能展开 UV 并平铺，供贴图采样。"""
+	for ob in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
+		if not ob.data.materials:
+			continue
+		bpy.ops.object.select_all(action='DESELECT')
+		ob.select_set(True)
+		bpy.context.view_layer.objects.active = ob
+		bpy.ops.object.mode_set(mode='EDIT')
+		bpy.ops.mesh.select_all(action='SELECT')
+		bpy.ops.uv.smart_project(angle_limit=math.radians(66.0), island_margin=margin)
+		bpy.ops.object.mode_set(mode='OBJECT')
+		uv = ob.data.uv_layers.active
+		if uv is None:
+			continue
+		for d in uv.data:
+			d.uv.x = (d.uv.x * tile) % 1.0
+			d.uv.y = (d.uv.y * tile) % 1.0
+
+
+def _add_bevel(ob, width, segments=2):
+	if width <= 0.0:
+		return
+	md = ob.modifiers.new("Bevel", 'BEVEL')
+	md.width = width
+	md.segments = segments
+	md.limit_method = 'ANGLE'
+	md.angle_limit = math.radians(35.0)
+	md.use_clamp_overlap = True
+
+
+def _add_solidify(ob, thickness):
+	md = ob.modifiers.new("Solidify", 'SOLIDIFY')
+	md.thickness = thickness
+	md.offset = 0.0
+
+
+def _set_smooth(ob, smooth=True):
+	if not smooth:
+		return
+	for poly in ob.data.polygons:
+		poly.use_smooth = True
+
+
+def new_mesh_object(name, verts, faces, material, loc=(0.0, 0.0, 0.0), rot=(0.0, 0.0, 0.0),
+					bevel=0.006, bevel_segments=2, smooth=False):
+	me = bpy.data.meshes.new(name)
+	me.from_pydata(verts, [], faces)
+	me.validate()
+	bm = bmesh.new()
+	bm.from_mesh(me)
+	bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+	bm.to_mesh(me)
+	bm.free()
+	for poly in me.polygons:
+		poly.use_smooth = smooth
+	ob = bpy.data.objects.new(name, me)
+	bpy.context.scene.collection.objects.link(ob)
+	ob.location = loc
+	ob.rotation_euler = rot
+	me.materials.append(material)
+	_add_bevel(ob, bevel, bevel_segments)
+	return ob
+
+
+# ---------------------------------------------------------------- 几何基元
+
+
+def ellipsoid(name, radius, loc, material, scale=(1.0, 1.0, 1.0), rot=(0.0, 0.0, 0.0),
+			  segments=16, rings=10, smooth=True):
+	"""平滑椭球：有机体块的基本单元（躯干/四肢/头部）。"""
+	bpy.ops.mesh.primitive_uv_sphere_add(segments=segments, ring_count=rings, radius=radius,
+										 location=loc, rotation=rot)
+	ob = bpy.context.active_object
+	ob.name = name
+	ob.scale = scale
+	_set_smooth(ob, smooth)
+	ob.data.materials.append(material)
+	bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+	return ob
+
+
+def capsule_between(name, a, b, radius, material, scale_yz=(1.0, 1.0), segments=14, rings=8):
+	"""两点之间的胶囊状体块（鹿角/手指）。"""
+	va, vb = Vector(a), Vector(b)
+	d = vb - va
+	length = max(d.length, 0.0001)
+	ob = ellipsoid(name, radius, (va + vb) * 0.5, material,
+				   scale=(scale_yz[0], scale_yz[1], length / (2.0 * radius)),
+				   segments=segments, rings=rings)
+	ob.rotation_mode = 'QUATERNION'
+	ob.rotation_quaternion = d.to_track_quat('Z', 'Y')
+	return ob
+
+
+def tube(name, z0, z1, r0, r1, loc, material, segments=16, jag_bottom=0.0, jag_top=0.0,
+		 thickness=0.0, seed=1, rot=(0.0, 0.0, 0.0), smooth=True):
+	"""竖直圆管（衣裤/护腕）；jag 为下摆/上摆的随机撕裂深度，thickness>0 时加厚。"""
+	rnd = random.Random(seed)
+	verts = []
+	for i in range(segments):
+		a = 2.0 * math.pi * i / segments
+		z = z0 - (rnd.random() * jag_bottom if jag_bottom > 0.0 else 0.0)
+		verts.append((math.cos(a) * r0, math.sin(a) * r0, z))
+	for i in range(segments):
+		a = 2.0 * math.pi * i / segments
+		z = z1 + (rnd.random() * jag_top if jag_top > 0.0 else 0.0)
+		verts.append((math.cos(a) * r1, math.sin(a) * r1, z))
+	faces = []
+	for i in range(segments):
+		j = (i + 1) % segments
+		faces.append((i, j, segments + j, segments + i))
+	ob = new_mesh_object(name, verts, faces, material, loc, rot, bevel=0.0, smooth=smooth)
+	if thickness > 0.0:
+		_add_solidify(ob, thickness)
+	return ob
+
+
+def torus(name, major_r, minor_r, loc, material, rot=(0.0, 0.0, 0.0), major_seg=14, minor_seg=6):
+	bpy.ops.mesh.primitive_torus_add(major_radius=major_r, minor_radius=minor_r,
+									 major_segments=major_seg, minor_segments=minor_seg,
+									 location=loc, rotation=rot)
+	ob = bpy.context.active_object
+	ob.name = name
+	_set_smooth(ob, True)
+	ob.data.materials.append(material)
+	return ob
+
+
+def box(name, size, loc, material, rot=(0.0, 0.0, 0.0), taper=(1.0, 1.0), bevel=0.008, bevel_segments=2, smooth=False):
+	sx, sy, sz = size
+	bx, by = sx * 0.5, sy * 0.5
+	tx, ty = bx * taper[0], by * taper[1]
+	hz = sz * 0.5
+	verts = [
+		(-bx, -by, -hz), (bx, -by, -hz), (bx, by, -hz), (-bx, by, -hz),
+		(-tx, -ty, hz), (tx, -ty, hz), (tx, ty, hz), (-tx, ty, hz),
+	]
+	faces = [
+		(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4),
+		(1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7),
+	]
+	return new_mesh_object(name, verts, faces, material, loc, rot, bevel, bevel_segments, smooth)
+
+
+def block_x(name, x0, x1, hy0, hz0, hy1, hz1, loc, material, bevel=0.004, bevel_segments=2):
+	"""沿 X 方向收窄的楔块（斧刃）。"""
+	verts = [
+		(x0, -hy0, -hz0), (x0, hy0, -hz0), (x0, hy0, hz0), (x0, -hy0, hz0),
+		(x1, -hy1, -hz1), (x1, hy1, -hz1), (x1, hy1, hz1), (x1, -hy1, hz1),
+	]
+	faces = [
+		(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4),
+		(1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7),
+	]
+	return new_mesh_object(name, verts, faces, material, loc, (0, 0, 0), bevel, bevel_segments, False)
+
+
+def cylinder(name, r_bottom, r_top, depth, loc, material, rot=(0.0, 0.0, 0.0), segments=16,
+			 bevel=0.0, smooth=True):
+	verts = []
+	for i in range(segments):
+		a = 2.0 * math.pi * i / segments
+		verts.append((math.cos(a) * r_bottom, math.sin(a) * r_bottom, -depth * 0.5))
+	for i in range(segments):
+		a = 2.0 * math.pi * i / segments
+		verts.append((math.cos(a) * r_top, math.sin(a) * r_top, depth * 0.5))
+	faces = []
+	for i in range(segments):
+		j = (i + 1) % segments
+		faces.append((i, j, segments + j, segments + i))
+	faces.append(tuple(range(segments - 1, -1, -1)))
+	faces.append(tuple(range(segments, segments * 2)))
+	return new_mesh_object(name, verts, faces, material, loc, rot, bevel, 2, smooth)
+
+
+def limb(name, a, b, r0, r1, material, segments=14):
+	"""两点之间的锥形圆柱（四肢骨干，配合关节点球体使用）。"""
+	va, vb = Vector(a), Vector(b)
+	d = vb - va
+	length = max(d.length, 0.001)
+	ob = cylinder(name, r0, r1, length, (va + vb) * 0.5, material, segments=segments, smooth=True)
+	ob.rotation_mode = 'QUATERNION'
+	ob.rotation_quaternion = d.to_track_quat('Z', 'Y')
+	return ob
+
+
+def ragged_limb(name, a, b, r0, r1, material, segments=16, jag=0.04, thickness=0.008,
+				seed=1, radial=0.15, smooth=True):
+	"""沿任意轴向的锥形布管，底端撕裂（短袖/裤腿），可加厚。"""
+	va, vb = Vector(a), Vector(b)
+	d = vb - va
+	length = max(d.length, 0.001)
+	rnd = random.Random(seed)
+	verts = []
+	bottom = []
+	for i in range(segments):
+		ang = 2.0 * math.pi * i / segments
+		rr = r0 * (1.0 + (rnd.random() - 0.5) * radial)
+		bottom.append(len(verts))
+		verts.append((math.cos(ang) * rr, math.sin(ang) * rr, -rnd.random() * jag))
+	top = []
+	for i in range(segments):
+		ang = 2.0 * math.pi * i / segments
+		top.append(len(verts))
+		verts.append((math.cos(ang) * r1, math.sin(ang) * r1, length))
+	faces = []
+	for i in range(segments):
+		j = (i + 1) % segments
+		faces.append((bottom[i], bottom[j], top[j], top[i]))
+	ob = new_mesh_object(name, verts, faces, material, (0, 0, 0), (0, 0, 0), bevel=0.0, smooth=smooth)
+	if thickness > 0.0:
+		_add_solidify(ob, thickness)
+	ob.rotation_mode = 'QUATERNION'
+	ob.rotation_quaternion = d.to_track_quat('Z', 'Y')
+	ob.location = va
+	return ob
+
+
+def sculpted_head(name, material, loc, scale, rot=(0.0, 0.0, 0.0), jaw_width=1.0,
+				  nose_strength=1.0, chin_drop=1.0, cheek_hollow=1.0):
+	"""程序化雕刻头部：单张连续网格，带眼窝凹陷/眉骨/鼻/嘴缝，避免积木脸。"""
+	bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=18, radius=1.0, location=(0, 0, 0))
+	ob = bpy.context.active_object
+	ob.name = name
+	me = ob.data
+
+	def g(d, s):
+		return math.exp(-(d * d) / (2.0 * s * s))
+
+	for v in me.vertices:
+		x, y, z = v.co.x, v.co.y, v.co.z
+		# 后脑略扁、颅顶收窄
+		if y < 0.0:
+			y *= 0.94
+		if z > 0.6:
+			x *= 1.0 - 0.10 * (z - 0.6) / 0.4
+		# 下颌前伸、收窄、下压
+		if z < -0.2:
+			t = min(1.0, (-z - 0.2) / 0.8)
+			if y > 0.0:
+				y += 0.16 * t * y
+			z -= 0.08 * t * chin_drop
+			x *= 1.0 - 0.20 * t
+		# 眼窝凹陷（加深、加宽）
+		for sx in (-1.0, 1.0):
+			d = math.sqrt((x - sx * 0.36) ** 2 + (y - 0.90) ** 2 + (z - 0.16) ** 2)
+			k = g(d, 0.19)
+			x -= x * 0.34 * k
+			y -= 0.060 * k
+			z -= z * 0.07 * k
+		# 颧骨下方凹陷（消瘦感）
+		for sx in (-1.0, 1.0):
+			d = math.sqrt((x - sx * 0.58) ** 2 + (y - 0.80) ** 2 + (z + 0.12) ** 2)
+			k = g(d, 0.17)
+			if y > 0.0:
+				y -= 0.040 * k * cheek_hollow
+				x -= x * 0.06 * k
+		# 眉骨
+		for sx in (-1.0, 1.0):
+			d = math.sqrt((x - sx * 0.36) ** 2 + (y - 0.88) ** 2 + (z - 0.40) ** 2)
+			k = g(d, 0.14)
+			if y > 0.0:
+				y += 0.050 * k
+		# 鼻梁
+		d = math.sqrt(x * x + (y - 0.98) ** 2 + (z + 0.02) ** 2)
+		k = g(d, 0.13)
+		if y > 0.0:
+			y += 0.160 * k * nose_strength
+		# 嘴缝内凹
+		d = math.sqrt(x * x + (y - 0.95) ** 2 + (z + 0.36) ** 2)
+		k = g(d, 0.10)
+		if y > 0.0:
+			y -= 0.045 * k
+		# 颧骨
+		for sx in (-1.0, 1.0):
+			d = math.sqrt((x - sx * 0.55) ** 2 + (y - 0.70) ** 2 + (z + 0.12) ** 2)
+			k = g(d, 0.16)
+			if y > 0.0:
+				y += 0.022 * k
+		# 下颌宽度（脸型变体）：越靠下越宽/窄
+		if jaw_width != 1.0 and z < -0.15:
+			t = min(1.0, (-z - 0.15) / 0.85)
+			x *= 1.0 + (jaw_width - 1.0) * t
+		v.co = Vector((x, y, z))
+	me.update()
+	for poly in me.polygons:
+		poly.use_smooth = True
+	me.materials.append(material)
+	ob.scale = scale
+	ob.location = loc
+	ob.rotation_euler = rot
+	bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+	return ob
+
+
+def hair_cap(name, material, loc, scale, rot=(0.0, 0.0, 0.0), segments=28, rings=10, seed=7):
+	"""贴合颅顶的发帽：截断球壳 + 锯齿发际线（前额后退、后脑下延）。"""
+	rnd = random.Random(seed)
+	verts = [(0.0, 0.0, 1.045 * 0.97)]
+	ring_idx = []
+	for i in range(rings + 1):
+		t = 0.10 + 0.90 * (i / rings)
+		ring = []
+		for j in range(segments):
+			a = 2.0 * math.pi * j / segments
+			theta_max = math.radians(92.0 - 34.0 * math.cos(a))
+			theta = theta_max * t + math.radians(rnd.random() * 7.0 - 3.5) * t
+			x = math.sin(theta) * math.sin(a)
+			y = math.sin(theta) * math.cos(a)
+			z = math.cos(theta)
+			r = 1.045
+			ring.append(len(verts))
+			verts.append((x * r, y * r, z * r * 0.97))
+		ring_idx.append(ring)
+	faces = []
+	for j in range(segments):
+		k = (j + 1) % segments
+		faces.append((0, ring_idx[0][k], ring_idx[0][j]))
+	for i in range(rings):
+		for j in range(segments):
+			k = (j + 1) % segments
+			faces.append((ring_idx[i][j], ring_idx[i][k], ring_idx[i + 1][k], ring_idx[i + 1][j]))
+	ob = new_mesh_object(name, verts, faces, material, (0, 0, 0), (0, 0, 0), bevel=0.0, smooth=True)
+	_add_solidify(ob, 0.010)
+	ob.location = loc
+	ob.rotation_euler = rot
+	ob.scale = scale
+	bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+	return ob
+
+
+def paint_face(ob, socket_dirs, socket_deg=26.0, mouth_deg_z=-0.44, mouth_half_z=0.17,
+			   mouth_half_x=0.42, mouth_gate_y=0.5):
+	"""按方向角压暗眼窝/口腔区域（顶点色），避免贴片式黑块。"""
+	attr = ob.data.color_attributes.get("Col")
+	if attr is None:
+		return
+	for i, v in enumerate(ob.data.vertices):
+		n = v.co.normalized()
+		shade = 1.0
+		for d in socket_dirs:
+			ang = math.degrees(math.acos(clampf(n.dot(d), -1.0, 1.0)))
+			if ang < socket_deg:
+				shade = min(shade, 0.22 + 0.78 * (ang / socket_deg))
+		if n.y > mouth_gate_y and abs(n.x) < mouth_half_x and abs(n.z - mouth_deg_z) < mouth_half_z:
+			t = max(abs(n.x) / mouth_half_x, abs(n.z - mouth_deg_z) / mouth_half_z)
+			shade = min(shade, 0.22 + 0.60 * clampf(t, 0.0, 1.0))
+		c = attr.data[i].color
+		attr.data[i].color = (c[0] * shade, c[1] * shade, c[2] * shade, 1.0)
+
+
+def loft_y(name, sections, material, segments=18, smooth=True):
+	"""沿 Y 轴放样的旋转体（鹿/狼等动物躯干），sections=[(y, rx, rz, zc)]。"""
+	verts = []
+	rings = []
+	for (y, rx, rz, zc) in sections:
+		ring = []
+		for i in range(segments):
+			a = 2.0 * math.pi * i / segments
+			ring.append(len(verts))
+			verts.append((math.cos(a) * rx, y, zc + math.sin(a) * rz))
+		rings.append(ring)
+	faces = []
+	for r in range(len(rings) - 1):
+		for i in range(segments):
+			j = (i + 1) % segments
+			faces.append((rings[r][i], rings[r][j], rings[r + 1][j], rings[r + 1][i]))
+	faces.append(tuple(reversed(rings[0])))
+	faces.append(tuple(rings[-1]))
+	return new_mesh_object(name, verts, faces, material, (0, 0, 0), (0, 0, 0), bevel=0.0, smooth=smooth)
+
+
+def loft_z(name, sections, material, segments=18, smooth=True):
+	"""沿 Z 轴放样的旋转体（躯干/衣身），sections=[(z, rx, ry, yc)]。"""
+	verts = []
+	rings = []
+	for (z, rx, ry, yc) in sections:
+		ring = []
+		for i in range(segments):
+			a = 2.0 * math.pi * i / segments
+			ring.append(len(verts))
+			verts.append((math.cos(a) * rx, yc + math.sin(a) * ry, z))
+		rings.append(ring)
+	faces = []
+	for r in range(len(rings) - 1):
+		for i in range(segments):
+			j = (i + 1) % segments
+			faces.append((rings[r][i], rings[r][j], rings[r + 1][j], rings[r + 1][i]))
+	faces.append(tuple(reversed(rings[0])))
+	faces.append(tuple(rings[-1]))
+	return new_mesh_object(name, verts, faces, material, (0, 0, 0), (0, 0, 0), bevel=0.0, smooth=smooth)
+
+
+def empty(name, loc, rot=(0.0, 0.0, 0.0)):
+	ob = bpy.data.objects.new(name, None)
+	ob.empty_display_type = 'PLAIN_AXES'
+	ob.empty_display_size = 0.08
+	bpy.context.scene.collection.objects.link(ob)
+	ob.location = loc
+	ob.rotation_euler = rot
+	return ob
+
+
+def parent_to(child, parent):
+	bpy.context.view_layer.update()
+	world = child.matrix_world.copy()
+	child.parent = parent
+	child.matrix_world = world
+	bpy.context.view_layer.update()
+
+
+# ---------------------------------------------------------------- 配色（低饱和灰烬调）
+
+
+def palette_zombie():
+	return {
+		"skin": make_material("skin", (0.40, 0.46, 0.35), 0.9),
+		"skin_dark": make_material("skin_dark", (0.33, 0.38, 0.29), 0.9),
+		"cloth": make_material("cloth", (0.29, 0.27, 0.24), 0.98),
+		"cloth_dark": make_material("cloth_dark", (0.21, 0.20, 0.18), 0.98),
+		"pants": make_material("pants", (0.225, 0.22, 0.20), 0.98),
+		"shoe": make_material("shoe", (0.10, 0.09, 0.08), 0.95),
+		"wound": make_material("wound", (0.30, 0.07, 0.06), 0.85),
+		"eye": make_material("eye", (0.85, 0.95, 0.55), 0.5, emission=(0.72, 0.88, 0.35), emission_strength=1.8),
+		"bone": make_material("bone", (0.80, 0.78, 0.68), 0.85),
+		"leather": make_material("leather", (0.28, 0.20, 0.13), 0.9),
+		"hair": make_material("hair", (0.11, 0.12, 0.09), 1.0),
+	}
+
+
+# ---------------------------------------------------------------- 顶点色 / 布料工具
+
+
+def clampf(v, lo, hi):
+	return lo if v < lo else (hi if v > hi else v)
+
+
+def vc_material(name, roughness=0.95, metallic=0.0):
+	"""顶点色材质：Base Color 直接取网格顶点色（glTF 导出为 COLOR_0）。"""
+	m = make_material(name, (1.0, 1.0, 1.0), roughness, metallic)
+	nt = m.node_tree
+	bsdf = nt.nodes.get("Principled BSDF")
+	attr = nt.nodes.new("ShaderNodeVertexColor")
+	attr.layer_name = "Col"
+	nt.links.new(attr.outputs["Color"], bsdf.inputs["Base Color"])
+	return m
+
+
+def add_vcol(ob, base, variation=0.10, dirt=0.0, seed=0, z_min=0.0, z_max=1.9):
+	"""写入顶点色：基色 + 噪声斑驳 + 底部污渍（按世界坐标计算）。"""
+	if not USE_VERTEX_COLORS:
+		return
+	bpy.context.view_layer.update()
+	me = ob.data
+	attr = me.color_attributes.get("Col")
+	if attr is None:
+		attr = me.color_attributes.new(name="Col", type='FLOAT_COLOR', domain='POINT')
+	me.color_attributes.active_color = attr
+	rnd = random.Random(seed)
+	mw = ob.matrix_world
+	for i, v in enumerate(me.vertices):
+		co = mw @ v.co
+		n = noise.noise(Vector((co.x * 7.0 + seed * 1.7, co.y * 7.0 - seed, co.z * 6.0)))
+		k = 1.0 + n * variation
+		if dirt > 0.0:
+			t = clampf((z_max - co.z) / max(z_max - z_min, 0.001), 0.0, 1.0)
+			k -= dirt * t * (0.5 + 0.5 * rnd.random())
+		k = clampf(k, 0.35, 1.12)
+		attr.data[i].color = (clampf(base[0] * k, 0.0, 1.0),
+							  clampf(base[1] * k, 0.0, 1.0),
+							  clampf(base[2] * k, 0.0, 1.0), 1.0)
+
+
+def jag_bottom(ob, depth, seed=1, radial=0.0):
+	"""撕裂下摆：最低一圈顶点下移并做轻微径向抖动。"""
+	rnd = random.Random(seed)
+	me = ob.data
+	zmin = min(v.co.z for v in me.vertices)
+	for v in me.vertices:
+		if v.co.z <= zmin + 0.005:
+			v.co.z -= rnd.random() * depth
+			if radial > 0.0:
+				s = 1.0 + (rnd.random() - 0.5) * radial
+				v.co.x *= s
+				v.co.y *= s
+	me.update()
+
+
+def weight_by_z(ob, arm, stops):
+	"""按高度在骨骼之间线性插值权重（stops 升序：[(z, {bone: weight})]）。"""
+	groups = {}
+	for v in ob.data.vertices:
+		z = v.co.z
+		if z <= stops[0][0]:
+			w = stops[0][1]
+		elif z >= stops[-1][0]:
+			w = stops[-1][1]
+		else:
+			w = stops[-1][1]
+			for i in range(len(stops) - 1):
+				z0, w0 = stops[i]
+				z1, w1 = stops[i + 1]
+				if z0 <= z <= z1:
+					t = (z - z0) / max(z1 - z0, 1e-6)
+					w = {}
+					for b in set(list(w0.keys()) + list(w1.keys())):
+						w[b] = w0.get(b, 0.0) * (1.0 - t) + w1.get(b, 0.0) * t
+					break
+		for b, wt in w.items():
+			if wt <= 0.001:
+				continue
+			g = groups.get(b)
+			if g is None:
+				g = ob.vertex_groups.new(name=b)
+				groups[b] = g
+			g.add([v.index], wt, 'REPLACE')
+	md = ob.modifiers.new("Armature", 'ARMATURE')
+	md.object = arm
+	ob.parent = arm
+
+
+# ---------------------------------------------------------------- 模型：丧尸
+
+
+def build_zombie_normal():
+	"""标准丧尸：驼背、瘦削肌肉体块、破旧衣裤、撕裂伤口、发光眼。"""
+	p = palette_zombie()
+	root = empty("ModelRoot", (0, 0, 0))
+
+	# ---- 躯干（叠置椭球：盆骨 / 腹 / 胸，向前弓背）
+	hips = ellipsoid("hips", 0.16, (0, 0.0, 0.94), p["pants"], scale=(1.0, 0.80, 0.70))
+	parent_to(hips, root)
+	belly = ellipsoid("belly", 0.155, (0, 0.012, 1.09), p["skin"], scale=(1.02, 0.80, 0.92))
+	parent_to(belly, root)
+	chest = ellipsoid("chest", 0.175, (0, 0.035, 1.30), p["skin"], scale=(1.18, 0.82, 0.95), rot=(-0.12, 0, 0))
+	parent_to(chest, root)
+
+	# 破旧上衣：放样的 V 形衣身（宽肩窄腰）+ 撕裂布条
+	shirt = loft_z("shirt", [
+		(0.86, 0.190, 0.150, 0.02),
+		(0.98, 0.180, 0.140, 0.02),
+		(1.12, 0.200, 0.150, 0.025),
+		(1.26, 0.235, 0.165, 0.03),
+		(1.35, 0.248, 0.155, 0.03),
+		(1.41, 0.215, 0.140, 0.03),
+	], p["cloth"], segments=20)
+	parent_to(shirt, root)
+	for i, (sx, ang) in enumerate(((-0.09, 0.25), (0.0, -0.15), (0.10, 0.1))):
+		rag = box("rag_%d" % i, (0.075, 0.02, 0.12), (sx, 0.17, 0.84), p["cloth_dark"], rot=(0.1, ang, 0.05), bevel=0.006)
+		parent_to(rag, root)
+	# 胸口撕裂：露出皮肤与伤口
+	tear = ellipsoid("chest_tear", 0.055, (0.045, 0.19, 1.17), p["skin"], scale=(1.0, 0.22, 1.35), segments=12, rings=8)
+	parent_to(tear, root)
+	wound = ellipsoid("chest_wound", 0.038, (0.045, 0.202, 1.17), p["wound"], scale=(1.0, 0.16, 1.20), segments=12, rings=8)
+	parent_to(wound, root)
+	# 腰带 + 铜扣
+	belt = torus("belt", 0.215, 0.024, (0, 0.02, 0.905), p["leather"], rot=(0, 0, 0), major_seg=18, minor_seg=6)
+	parent_to(belt, root)
+	buckle = box("buckle", (0.055, 0.02, 0.045), (0, 0.225, 0.905), p["bone"], bevel=0.006)
+	parent_to(buckle, root)
+
+	# ---- 肩 / 颈 / 头
+	for side, sx in (("left", -1.0), ("right", 1.0)):
+		sh = ellipsoid("shoulder_" + side, 0.085, (sx * 0.22, 0.02, 1.385), p["skin"], scale=(1.0, 0.95, 0.85))
+		parent_to(sh, root)
+	neck = limb("neck", (0, 0.03, 1.42), (0, 0.055, 1.585), 0.066, 0.055, p["skin"], segments=14)
+	parent_to(neck, root)
+	head = sculpted_head("head", p["skin"], (0, 0.055, 1.67), (0.152, 0.163, 0.186), (-0.12, 0, 0))
+	parent_to(head, root)
+	for side, sx in (("left", -1.0), ("right", 1.0)):
+		ear = ellipsoid("ear_" + side, 0.03, (sx * 0.147, 0.02, 1.65), p["skin_dark"], scale=(0.22, 0.75, 1.0), segments=10, rings=6)
+		parent_to(ear, root)
+		# 眼窝暗底 + 发光小眼球
+		eye_dark = ellipsoid("eye_dark_" + side, 0.032, (sx * 0.055, 0.186, 1.70), p["cloth_dark"], scale=(1.0, 0.22, 0.75), segments=12, rings=6)
+		parent_to(eye_dark, root)
+		eye = ellipsoid("eye_" + side, 0.016, (sx * 0.055, 0.196, 1.70), p["eye"], scale=(1.0, 0.55, 1.0), segments=12, rings=6)
+		parent_to(eye, root)
+	# 嘴缝 + 两颗獠牙
+	mouth = ellipsoid("mouth", 0.055, (0, 0.204, 1.607), p["cloth_dark"], scale=(1.0, 0.10, 0.18), segments=14, rings=6)
+	parent_to(mouth, root)
+	for i, dx in enumerate((-0.028, 0.028)):
+		tooth = box("tooth_%d" % i, (0.012, 0.008, 0.020), (dx, 0.209, 1.604), p["bone"], bevel=0.001)
+		parent_to(tooth, root)
+	# 头皮伤口（秃顶 + 血迹）
+	scalp = ellipsoid("scalp_wound", 0.045, (-0.035, 0.01, 1.835), p["wound"], scale=(1.0, 0.75, 0.10), segments=12, rings=8, rot=(-0.12, 0, 0.1))
+	parent_to(scalp, root)
+	# 背部隆起（驼背）
+	hump = ellipsoid("hump", 0.11, (0, -0.10, 1.40), p["skin"], scale=(1.15, 0.8, 0.75))
+	parent_to(hump, root)
+
+	# ---- 手臂（肩部枢轴；静止姿态自然下垂，由 rig 旋转前伸）
+	for side, x in (("left", -0.285), ("right", 0.285)):
+		sh = empty("arm_" + side, (x, 0.02, 1.39))
+		parent_to(sh, root)
+		upper = limb("upper_arm_" + side, (x, 0.02, 1.375), (x, 0.025, 1.07), 0.070, 0.055, p["skin"])
+		parent_to(upper, sh)
+		elbow = ellipsoid("elbow_" + side, 0.057, (x, 0.025, 1.06), p["skin"], scale=(1.0, 1.0, 0.95), segments=12, rings=8)
+		parent_to(elbow, sh)
+		fore = limb("forearm_" + side, (x, 0.03, 1.05), (x, 0.045, 0.77), 0.055, 0.043, p["skin"])
+		parent_to(fore, sh)
+		palm = ellipsoid("hand_" + side, 0.052, (x, 0.045, 0.715), p["skin_dark"], scale=(1.0, 1.15, 0.95), segments=12, rings=8)
+		parent_to(palm, sh)
+		# 三指 + 拇指（微微蜷曲）
+		for f in range(3):
+			fx = x + (f - 1) * 0.028
+			finger = capsule_between("finger_%s_%d" % (side, f), (fx, 0.06, 0.685), (fx, 0.085, 0.635), 0.017, p["skin_dark"], segments=8, rings=6)
+			parent_to(finger, sh)
+		thumb = capsule_between("thumb_" + side, (x + (-0.045 if side == "left" else 0.045), 0.085, 0.70), (x + (-0.06 if side == "left" else 0.06), 0.11, 0.665), 0.015, p["skin_dark"], segments=8, rings=6)
+		parent_to(thumb, sh)
+		if side == "right":
+			wrap = tube("wrist_wrap_right", 0.755, 0.80, 0.048, 0.048, (x, 0.035, 0), p["cloth_dark"], segments=12, jag_bottom=0.01, thickness=0.005, seed=6)
+			parent_to(wrap, sh)
+		else:
+			wrap = tube("wrist_wrap_left", 0.755, 0.80, 0.053, 0.053, (x, 0.035, 0), p["cloth_dark"], segments=12, jag_bottom=0.012, thickness=0.006, seed=5)
+			parent_to(wrap, sh)
+			arm_wound = ellipsoid("wound_arm", 0.032, (x, 0.075, 1.19), p["wound"], scale=(1.0, 0.35, 1.5), segments=10, rings=6)
+			parent_to(arm_wound, sh)
+		# 短袖（随臂摆动，遮住肩部接缝）
+		sleeve = tube("sleeve_" + side, 1.07, 1.41, 0.095, 0.105, (x, 0.02, 0), p["cloth"], segments=14, jag_bottom=0.045, thickness=0.008, seed=3)
+		parent_to(sleeve, sh)
+
+	# ---- 腿（髋部枢轴）
+	for side, x in (("left", -0.12), ("right", 0.12)):
+		hip = empty("leg_" + side, (x, 0.0, 0.86))
+		parent_to(hip, root)
+		thigh = limb("thigh_" + side, (x, 0.0, 0.86), (x, 0.005, 0.47), 0.078, 0.060, p["skin"])
+		parent_to(thigh, hip)
+		knee = ellipsoid("knee_" + side, 0.058, (x, 0.005, 0.465), p["skin"], scale=(1.0, 1.0, 0.95), segments=12, rings=8)
+		parent_to(knee, hip)
+		shin = limb("shin_" + side, (x, 0.008, 0.455), (x, 0.02, 0.10), 0.060, 0.043, p["skin"])
+		parent_to(shin, hip)
+		boot = ellipsoid("boot_" + side, 0.062, (x, 0.015, 0.085), p["shoe"], scale=(1.0, 1.1, 1.15), segments=14, rings=8)
+		parent_to(boot, hip)
+		cuff = tube("boot_cuff_" + side, 0.055, 0.20, 0.072, 0.079, (x, 0.01, 0), p["shoe"], segments=12, thickness=0.006, seed=2)
+		parent_to(cuff, hip)
+		toe = ellipsoid("boot_toe_" + side, 0.055, (x, 0.095, 0.045), p["shoe"], scale=(1.1, 1.9, 0.75), segments=14, rings=8)
+		parent_to(toe, hip)
+		sole = box("sole_" + side, (0.135, 0.235, 0.028), (x, 0.05, 0.014), p["cloth_dark"], bevel=0.01)
+		parent_to(sole, hip)
+		pants = tube("pants_" + side, 0.14, 0.88, 0.092, 0.105, (x, 0.0, 0), p["pants"],
+					 segments=14, jag_bottom=0.06, thickness=0.01, seed=11 + (0 if side == "left" else 1))
+		parent_to(pants, hip)
+		# 裤腿破洞露肤
+		knee_hole = ellipsoid("knee_hole_" + side, 0.036, (x + (0.025 if side == "left" else -0.025), 0.075, 0.44), p["skin"], scale=(1.0, 0.25, 1.2), segments=10, rings=6)
+		parent_to(knee_hole, hip)
+	return root
+
+
+# ---------------------------------------------------------------- 模型：鹿
+
+
+def build_deer():
+	"""鹿：圆润躯干 + 弯颈 + 分叉鹿角，四条腿枢轴 leg_0..leg_3。"""
+	fur = tex_material("fur", (0.45, 0.36, 0.25), 0.95, 'fur', 0.22)
+	fur_light = tex_material("fur_light", (0.58, 0.50, 0.38), 0.95, 'fur', 0.22)
+	fur_dark = tex_material("fur_dark", (0.32, 0.25, 0.17), 0.95, 'fur', 0.22)
+	hoof = tex_material("hoof", (0.11, 0.09, 0.08), 0.85, 'leather', 0.30)
+	antler = tex_material("antler", (0.52, 0.47, 0.37), 0.8, 'bone', 0.35)
+	eye = make_material("deer_eye", (0.06, 0.05, 0.04), 0.35)
+
+	root = empty("ModelRoot", (0, 0, 0))
+
+	# 躯干：沿 Y 放样的旋转体（胸厚、腰收、臀圆），避免多球拼接的接缝
+	body = loft_y("body", [
+		(-0.60, 0.075, 0.090, 0.78),
+		(-0.52, 0.170, 0.190, 0.79),
+		(-0.38, 0.230, 0.250, 0.79),
+		(-0.18, 0.260, 0.280, 0.79),
+		(0.04, 0.265, 0.285, 0.785),
+		(0.24, 0.245, 0.265, 0.79),
+		(0.40, 0.210, 0.235, 0.80),
+		(0.52, 0.150, 0.180, 0.81),
+		(0.58, 0.080, 0.110, 0.82),
+	], fur, segments=20)
+	parent_to(body, root)
+	belly = ellipsoid("belly", 0.20, (0, -0.02, 0.66), fur_light, scale=(0.95, 1.75, 0.55), segments=18, rings=10)
+	parent_to(belly, root)
+	rump_patch = ellipsoid("rump_patch", 0.13, (0, -0.53, 0.80), fur_light, scale=(0.9, 0.45, 0.75), segments=14, rings=8)
+	parent_to(rump_patch, root)
+
+	# 颈：单段渐细圆柱，接头埋入躯干与头部，避免两段接缝
+	neck = limb("neck", (0, 0.33, 0.90), (0, 0.63, 1.25), 0.118, 0.070, fur, segments=18)
+	parent_to(neck, root)
+
+	# 头 / 口鼻 / 眼 / 耳
+	head = ellipsoid("head", 0.125, (0, 0.70, 1.295), fur, scale=(0.78, 1.25, 0.92), segments=18, rings=10)
+	parent_to(head, root)
+	snout = ellipsoid("snout", 0.055, (0, 0.855, 1.258), fur, scale=(0.85, 2.60, 0.78), segments=14, rings=8)
+	parent_to(snout, root)
+	nose = ellipsoid("nose", 0.030, (0, 0.965, 1.246), hoof, scale=(1.0, 0.8, 0.9), segments=12, rings=8)
+	parent_to(nose, root)
+	mouth_line = ellipsoid("mouth_line", 0.038, (0, 0.940, 1.220), fur_dark, scale=(0.9, 0.6, 0.14), segments=10, rings=6)
+	parent_to(mouth_line, root)
+	for side, sx in (("left", -1.0), ("right", 1.0)):
+		deer_eye = ellipsoid("deer_eye_" + side, 0.024, (sx * 0.082, 0.745, 1.320), eye, scale=(1.0, 0.9, 1.05), segments=12, rings=8)
+		parent_to(deer_eye, root)
+		eye_rim = ellipsoid("eye_rim_" + side, 0.029, (sx * 0.082, 0.738, 1.320), fur_dark, scale=(1.0, 0.55, 1.05), segments=12, rings=8)
+		parent_to(eye_rim, root)
+		# 耳朵：窄长叶片，向外后方张开
+		ear = ellipsoid("ear_" + side, 0.072, (sx * 0.105, 0.645, 1.395), fur, scale=(0.55, 0.28, 1.05), rot=(0.25, sx * 0.95, 0.0), segments=14, rings=8)
+		parent_to(ear, root)
+		ear_in = ellipsoid("ear_in_" + side, 0.048, (sx * 0.108, 0.668, 1.398), fur_light, scale=(0.50, 0.18, 1.00), rot=(0.25, sx * 0.95, 0.0), segments=12, rings=6)
+		parent_to(ear_in, root)
+
+	# 鹿角：主枝 + 两根分叉，平滑圆柱 + 球形关节
+	for side, sx in (("left", -1.0), ("right", 1.0)):
+		base = (sx * 0.045, 0.66, 1.38)
+		mid = (sx * 0.10, 0.60, 1.53)
+		top = (sx * 0.15, 0.52, 1.67)
+		limb("antler_base_" + side, base, mid, 0.020, 0.015, antler, segments=10)
+		parent_to(bpy.data.objects["antler_base_" + side], root)
+		limb("antler_top_" + side, mid, top, 0.015, 0.010, antler, segments=10)
+		parent_to(bpy.data.objects["antler_top_" + side], root)
+		limb("antler_tine1_" + side, mid, (sx * 0.20, 0.70, 1.58), 0.011, 0.007, antler, segments=8)
+		parent_to(bpy.data.objects["antler_tine1_" + side], root)
+		limb("antler_tine2_" + side, (sx * 0.135, 0.56, 1.63), (sx * 0.23, 0.62, 1.74), 0.010, 0.006, antler, segments=8)
+		parent_to(bpy.data.objects["antler_tine2_" + side], root)
+
+	# 尾巴（上翘）
+	tail = capsule_between("tail", (0, -0.56, 0.86), (0, -0.66, 0.98), 0.045, fur_light, scale_yz=(1.0, 0.9), segments=12, rings=8)
+	parent_to(tail, root)
+
+	# ---- 四条腿（枢轴 leg_0..leg_3）
+	leg_defs = [
+		("leg_0", -0.16, 0.38), ("leg_1", 0.16, 0.38),
+		("leg_2", -0.16, -0.38), ("leg_3", 0.16, -0.38),
+	]
+	for name, lx, ly in leg_defs:
+		pivot = empty(name, (lx, ly, 0.62))
+		parent_to(pivot, root)
+		# 大腿上端深埋进躯干，避免“腿是插上去的”接缝
+		thigh = limb(name + "_thigh", (lx, ly, 0.80), (lx, ly, 0.31), 0.078, 0.040, fur)
+		parent_to(thigh, pivot)
+		knee = ellipsoid(name + "_knee", 0.036, (lx, ly, 0.30), fur_dark, scale=(1.0, 1.0, 0.95), segments=12, rings=8)
+		parent_to(knee, pivot)
+		shin = limb(name + "_shin", (lx, ly, 0.30), (lx, ly, 0.062), 0.038, 0.026, fur_dark)
+		parent_to(shin, pivot)
+		hoof_mesh = box(name + "_hoof", (0.078, 0.095, 0.062), (lx, ly + 0.008, 0.031), hoof, taper=(0.92, 0.88), bevel=0.012)
+		parent_to(hoof_mesh, pivot)
+	return root
+
+
+# ---------------------------------------------------------------- 模型：石斧
+
+
+def build_axe_stone():
+	"""石斧：微弯木柄 + 皮绳握把 + 外扩刃部石斧头，原点在底部。"""
+	wood = tex_material("wood", (0.40, 0.28, 0.16), 0.9, 'wood', 0.45)
+	wood_dark = tex_material("wood_dark", (0.30, 0.20, 0.11), 0.92, 'wood', 0.45)
+	stone = tex_material("stone", (0.31, 0.32, 0.34), 0.9, 'stone', 0.70)
+	stone_edge = tex_material("stone_edge", (0.44, 0.45, 0.47), 0.8, 'stone', 0.60)
+	stone_dark = tex_material("stone_dark", (0.22, 0.23, 0.25), 0.9, 'stone', 0.70)
+	leather = tex_material("leather", (0.26, 0.18, 0.11), 0.92, 'leather', 0.30)
+
+	root = empty("ModelRoot", (0, 0, 0))
+	# 木柄（三段微弯，平滑）
+	# 素木柄：单段渐细圆柱，无分段接缝
+	cylinder("handle", 0.032, 0.025, 0.78, (0, 0, 0.39), wood, segments=18, smooth=True)
+	parent_to(bpy.data.objects["handle"], root)
+	# 柄尾（保持素木柄，不加握把花纹）
+	pommel = ellipsoid("pommel", 0.036, (0, 0, 0.02), wood_dark, scale=(1.0, 1.0, 0.6), segments=14, rings=8)
+	parent_to(pommel, root)
+
+	# 斧头：根部收窄、刃部外扩（多段近似弧线）
+	head = block_x("head", 0.010, 0.080, 0.030, 0.060, 0.028, 0.052, (0, 0, 0.655), stone, bevel=0.006)
+	parent_to(head, root)
+	cheek = block_x("cheek", 0.080, 0.190, 0.028, 0.052, 0.018, 0.082, (0, 0, 0.655), stone, bevel=0.006)
+	parent_to(cheek, root)
+	blade = block_x("blade", 0.190, 0.235, 0.018, 0.082, 0.010, 0.090, (0, 0, 0.655), stone, bevel=0.005)
+	parent_to(blade, root)
+	edge = block_x("edge", 0.235, 0.245, 0.010, 0.090, 0.003, 0.086, (0, 0, 0.655), stone_edge, bevel=0.0015)
+	parent_to(edge, root)
+	back = block_x("back", -0.020, 0.010, 0.030, 0.056, 0.032, 0.058, (0, 0, 0.655), stone, bevel=0.006)
+	parent_to(back, root)
+	# 皮绳捆扎（两圈 + 交叉绑带）
+	for i, z in enumerate((0.625, 0.695)):
+		bind = torus("bind_%d" % i, 0.040, 0.007, (0, 0, z), leather, major_seg=16, minor_seg=6)
+		parent_to(bind, root)
+	for side, ang in (("a", 0.6), ("b", -0.6)):
+		strap = box("strap_" + side, (0.012, 0.09, 0.075), (0, 0, 0.66), leather, rot=(0, ang, 0), bevel=0.003)
+		parent_to(strap, root)
+	# 石面磨损点（深色凹坑，避免像铆钉）
+	for i, (x, z, rz) in enumerate(((0.105, 0.638, 0.3), (0.155, 0.668, -0.2))):
+		chip = ellipsoid("chip_%d" % i, 0.014, (x, 0.024, z), stone_dark, scale=(1.2, 0.18, 0.8), rot=(0, 0, rz), segments=10, rings=6)
+		parent_to(chip, root)
+	return root
+
+
+# ---------------------------------------------------------------- 蒙皮角色（骨骼 + 连续网格）
+
+
+def skin_mesh(name, points, edges, radii, material, subsurf=2):
+	"""Skin 修改器 + 细分：生成四肢与躯干相连的连续有机网格。"""
+	me = bpy.data.meshes.new(name)
+	me.from_pydata(points, edges, [])
+	me.update()
+	ob = bpy.data.objects.new(name, me)
+	bpy.context.scene.collection.objects.link(ob)
+	mod = ob.modifiers.new("Skin", 'SKIN')
+	mod.use_smooth_shade = True
+	for i, r in enumerate(radii):
+		sv = me.skin_vertices[0].data[i]
+		sv.radius = (r, r)
+	me.skin_vertices[0].data[0].use_root = True
+	sub = ob.modifiers.new("Subsurf", 'SUBSURF')
+	sub.levels = subsurf
+	sub.render_levels = subsurf
+	me.materials.append(material)
+	bpy.context.view_layer.objects.active = ob
+	bpy.ops.object.modifier_apply(modifier="Skin")
+	bpy.ops.object.modifier_apply(modifier="Subsurf")
+	for poly in ob.data.polygons:
+		poly.use_smooth = True
+	return ob
+
+
+def build_armature(name, bone_defs):
+	arm_data = bpy.data.armatures.new(name)
+	arm = bpy.data.objects.new(name, arm_data)
+	bpy.context.scene.collection.objects.link(arm)
+	bpy.context.view_layer.objects.active = arm
+	arm.select_set(True)
+	bpy.ops.object.mode_set(mode='EDIT')
+	for bname, head, tail, parent in bone_defs:
+		eb = arm_data.edit_bones.new(bname)
+		eb.head = head
+		eb.tail = tail
+		if parent:
+			eb.parent = arm_data.edit_bones[parent]
+			eb.use_connect = False
+	bpy.ops.object.mode_set(mode='OBJECT')
+	return arm
+
+
+def bind_armature(mesh_ob, arm):
+	bpy.ops.object.select_all(action='DESELECT')
+	mesh_ob.select_set(True)
+	arm.select_set(True)
+	bpy.context.view_layer.objects.active = arm
+	bpy.ops.object.parent_set(type='ARMATURE_AUTO')
+
+
+def bone_parent(child, arm, bone_name):
+	bpy.context.view_layer.update()
+	world = child.matrix_world.copy()
+	child.parent = arm
+	child.parent_type = 'BONE'
+	child.parent_bone = bone_name
+	child.matrix_world = world
+	bpy.context.view_layer.update()
+
+
+def make_action(arm, name, keys):
+	"""keys: [(frame, bone_name, (rx, ry, rz))]"""
+	arm.animation_data_create()
+	act = bpy.data.actions.new(name)
+	arm.animation_data.action = act
+	for frame, bname, euler in keys:
+		pb = arm.pose.bones[bname]
+		pb.rotation_mode = 'XYZ'
+		pb.rotation_euler = euler
+		pb.keyframe_insert(data_path="rotation_euler", frame=frame)
+	act.use_fake_user = True
+	return act
+
+
+def build_zombie_skinned_legacy():
+	"""蒙皮丧尸（旧版积木骨架，保留作对照）。"""
+	p = palette_zombie()
+	root = empty("ModelRoot", (0, 0, 0))
+
+	# 关节坐标（与骨骼一致）
+	P = {
+		"pelvis": (0, 0.0, 0.93),
+		"spine": (0, 0.01, 1.12),
+		"chest": (0, 0.02, 1.30),
+		"neck": (0, 0.04, 1.48),
+		"head": (0, 0.05, 1.62),
+		"shoulder_r": (0.18, 0.02, 1.38),
+		"elbow_r": (0.25, 0.02, 1.09),
+		"wrist_r": (0.25, 0.04, 0.80),
+		"hand_r": (0.25, 0.05, 0.68),
+		"shoulder_l": (-0.18, 0.02, 1.38),
+		"elbow_l": (-0.25, 0.02, 1.09),
+		"wrist_l": (-0.25, 0.04, 0.80),
+		"hand_l": (-0.25, 0.05, 0.68),
+		"hip_r": (0.10, 0.0, 0.88),
+		"knee_r": (0.11, 0.005, 0.48),
+		"ankle_r": (0.11, 0.02, 0.10),
+		"toe_r": (0.11, 0.12, 0.05),
+		"hip_l": (-0.10, 0.0, 0.88),
+		"knee_l": (-0.11, 0.005, 0.48),
+		"ankle_l": (-0.11, 0.02, 0.10),
+		"toe_l": (-0.11, 0.12, 0.05),
+	}
+	order = ["pelvis", "spine", "chest", "neck", "head",
+			 "hip_r", "knee_r", "ankle_r", "toe_r",
+			 "hip_l", "knee_l", "ankle_l", "toe_l"]
+	points = [P[k] for k in order]
+	edges = [(0, 1), (1, 2), (2, 3), (3, 4),
+			 (0, 5), (5, 6), (6, 7), (7, 8),
+			 (0, 9), (9, 10), (10, 11), (11, 12)]
+	radii = [0.145, 0.14, 0.170, 0.065, 0.085,
+			 0.09, 0.068, 0.050, 0.045,
+			 0.09, 0.068, 0.050, 0.045]
+
+	body = skin_mesh("body", points, edges, radii, p["skin"], subsurf=2)
+	for poly in body.data.polygons:
+		c = poly.center
+		if abs(c.x) > 0.23 and c.z > 0.6:
+			poly.material_index = 2  # 手臂裸露皮肤
+		elif c.z < 0.88:
+			poly.material_index = 1  # 裤子
+		elif c.z <= 1.44:
+			poly.material_index = 0  # 上衣
+		else:
+			poly.material_index = 2  # 颈部皮肤
+	# 材质槽：0 衣服 / 1 裤子 / 2 皮肤
+	body.data.materials.clear()
+	body.data.materials.append(p["cloth"])
+	body.data.materials.append(p["pants"])
+	body.data.materials.append(p["skin"])
+
+	# 骨架
+	bones = [
+		("spine", P["pelvis"], P["spine"], None),
+		("chest", P["spine"], P["chest"], "spine"),
+		("neck", P["chest"], P["neck"], "chest"),
+		("head", P["neck"], (0, 0.06, 1.78), "neck"),
+		("upper_arm.R", P["shoulder_r"], P["elbow_r"], "chest"),
+		("forearm.R", P["elbow_r"], P["wrist_r"], "upper_arm.R"),
+		("hand.R", P["wrist_r"], P["hand_r"], "forearm.R"),
+		("upper_arm.L", P["shoulder_l"], P["elbow_l"], "chest"),
+		("forearm.L", P["elbow_l"], P["wrist_l"], "upper_arm.L"),
+		("hand.L", P["wrist_l"], P["hand_l"], "forearm.L"),
+		("thigh.R", P["hip_r"], P["knee_r"], "spine"),
+		("shin.R", P["knee_r"], P["ankle_r"], "thigh.R"),
+		("foot.R", P["ankle_r"], P["toe_r"], "shin.R"),
+		("thigh.L", P["hip_l"], P["knee_l"], "spine"),
+		("shin.L", P["knee_l"], P["ankle_l"], "thigh.L"),
+		("foot.L", P["ankle_l"], P["toe_l"], "shin.L"),
+	]
+	arm = build_armature("Rig", bones)
+	bind_armature(body, arm)
+
+	# 独立手臂（骨骼驱动，避免 Skin 合并出蹼状腋下）
+	for side, sx in (("L", -1.0), ("R", 1.0)):
+		key = side.lower()
+		sh_pt = P["shoulder_" + key]
+		el_pt = P["elbow_" + key]
+		wr_pt = P["wrist_" + key]
+		hd_pt = P["hand_" + key]
+		shoulder = ellipsoid("shoulder_" + side, 0.070, sh_pt, p["skin"], scale=(1.0, 1.0, 0.92), segments=16, rings=10)
+		bone_parent(shoulder, arm, "upper_arm." + side)
+		upper = limb("upper_arm_" + side, sh_pt, el_pt, 0.065, 0.052, p["skin"], segments=16)
+		bone_parent(upper, arm, "upper_arm." + side)
+		sleeve = tube("sleeve_" + side, el_pt[2] + 0.03, sh_pt[2] + 0.02, 0.085, 0.092,
+					  (sx * 0.20, 0.02, 0), p["cloth"], segments=14, jag_bottom=0.05, thickness=0.008, seed=3)
+		bone_parent(sleeve, arm, "upper_arm." + side)
+		elbow = ellipsoid("elbow_" + side, 0.056, el_pt, p["skin"], scale=(1.0, 1.0, 0.95), segments=14, rings=8)
+		bone_parent(elbow, arm, "forearm." + side)
+		fore = limb("forearm_" + side, el_pt, wr_pt, 0.052, 0.042, p["skin"], segments=16)
+		bone_parent(fore, arm, "forearm." + side)
+		wrap = tube("wrist_wrap_" + side, wr_pt[2] - 0.045, wr_pt[2] + 0.015, 0.048, 0.048,
+					(sx * 0.25, 0.035, 0), p["cloth_dark"], segments=12, jag_bottom=0.012, thickness=0.006, seed=5)
+		bone_parent(wrap, arm, "forearm." + side)
+		hand = ellipsoid("hand_" + side, 0.052, (hd_pt[0], hd_pt[1], (wr_pt[2] + hd_pt[2]) * 0.5), p["skin_dark"],
+						 scale=(1.0, 1.15, 1.2), segments=14, rings=8)
+		bone_parent(hand, arm, "hand." + side)
+		for f in range(3):
+			fx = sx * 0.25 + (f - 1) * 0.028
+			finger = capsule_between("finger_%s_%d" % (side, f), (fx, 0.06, 0.655), (fx, 0.085, 0.605), 0.017,
+									 p["skin_dark"], segments=8, rings=6)
+			bone_parent(finger, arm, "hand." + side)
+
+	# 头部（雕刻网格，挂到 head 骨骼）
+	head = sculpted_head("head", p["skin"], (0, 0.055, 1.665), (0.150, 0.160, 0.180), (-0.12, 0, 0))
+	bone_parent(head, arm, "head")
+	hair = ellipsoid("hair", 0.150, (0, 0.02, 1.775), p["hair"], scale=(1.02, 1.04, 0.55), segments=18, rings=10)
+	parent_to(hair, head)
+	for side, sx in (("left", -1.0), ("right", 1.0)):
+		ear = ellipsoid("ear_" + side, 0.03, (sx * 0.144, 0.02, 1.645), p["skin_dark"], scale=(0.22, 0.75, 1.0), segments=10, rings=6)
+		parent_to(ear, head)
+		eye_dark = ellipsoid("eye_dark_" + side, 0.032, (sx * 0.054, 0.186, 1.698), p["cloth_dark"], scale=(1.0, 0.22, 0.75), segments=12, rings=6)
+		parent_to(eye_dark, head)
+		eye = ellipsoid("eye_" + side, 0.016, (sx * 0.054, 0.196, 1.698), p["eye"], scale=(1.0, 0.55, 1.0), segments=12, rings=6)
+		parent_to(eye, head)
+	mouth = ellipsoid("mouth", 0.055, (0, 0.202, 1.605), p["cloth_dark"], scale=(1.0, 0.10, 0.18), segments=14, rings=6)
+	parent_to(mouth, head)
+	for i, dx in enumerate((-0.028, 0.028)):
+		tooth = box("tooth_%d" % i, (0.012, 0.008, 0.020), (dx, 0.207, 1.602), p["bone"], bevel=0.001)
+		parent_to(tooth, head)
+	scalp = ellipsoid("scalp_wound", 0.045, (-0.035, 0.01, 1.83), p["wound"], scale=(1.0, 0.75, 0.10), segments=12, rings=8, rot=(-0.12, 0, 0.1))
+	parent_to(scalp, head)
+
+	# 靴子
+	for side, sx in (("left", -1.0), ("right", 1.0)):
+		boot = ellipsoid("boot_" + side, 0.062, (sx * 0.11, 0.015, 0.085), p["shoe"], scale=(1.0, 1.1, 1.15), segments=14, rings=8)
+		bone_parent(boot, arm, "foot." + ("L" if sx < 0 else "R"))
+		cuff = cylinder("boot_cuff_" + side, 0.075, 0.080, 0.16, (sx * 0.11, 0.01, 0.13), p["shoe"], segments=14, smooth=True)
+		bone_parent(cuff, arm, "foot." + ("L" if sx < 0 else "R"))
+
+	# 腰带 / 破布条
+	belt = torus("belt", 0.185, 0.024, (0, 0.01, 0.93), p["leather"], rot=(0, 0, 0), major_seg=18, minor_seg=6)
+	bone_parent(belt, arm, "spine")
+	buckle = box("buckle", (0.055, 0.02, 0.045), (0, 0.195, 0.93), p["bone"], bevel=0.006)
+	bone_parent(buckle, arm, "spine")
+	for i, (sx, ang) in enumerate(((-0.09, 0.25), (0.0, -0.15), (0.10, 0.1))):
+		rag = box("rag_%d" % i, (0.075, 0.02, 0.12), (sx, 0.16, 0.86), p["cloth_dark"], rot=(0.1, ang, 0.05), bevel=0.006)
+		bone_parent(rag, arm, "spine")
+
+	# 动画
+	make_action(arm, "idle", [
+		(1, "chest", (0.0, 0.0, 0.0)),
+		(30, "chest", (0.03, 0.0, 0.0)),
+		(60, "chest", (0.0, 0.0, 0.0)),
+		(1, "upper_arm.R", (0.05, 0.0, 0.0)),
+		(30, "upper_arm.R", (0.09, 0.0, 0.0)),
+		(60, "upper_arm.R", (0.05, 0.0, 0.0)),
+		(1, "upper_arm.L", (0.05, 0.0, 0.0)),
+		(30, "upper_arm.L", (0.09, 0.0, 0.0)),
+		(60, "upper_arm.L", (0.05, 0.0, 0.0)),
+	])
+	make_action(arm, "walk", [
+		(1, "thigh.R", (0.35, 0.0, 0.0)), (13, "thigh.R", (-0.35, 0.0, 0.0)), (25, "thigh.R", (0.35, 0.0, 0.0)),
+		(1, "thigh.L", (-0.35, 0.0, 0.0)), (13, "thigh.L", (0.35, 0.0, 0.0)), (25, "thigh.L", (-0.35, 0.0, 0.0)),
+		(1, "shin.R", (0.22, 0.0, 0.0)), (13, "shin.R", (0.0, 0.0, 0.0)), (25, "shin.R", (0.22, 0.0, 0.0)),
+		(1, "shin.L", (0.0, 0.0, 0.0)), (13, "shin.L", (0.22, 0.0, 0.0)), (25, "shin.L", (0.0, 0.0, 0.0)),
+		(1, "upper_arm.R", (-0.30, 0.0, 0.0)), (13, "upper_arm.R", (0.30, 0.0, 0.0)), (25, "upper_arm.R", (-0.30, 0.0, 0.0)),
+		(1, "upper_arm.L", (0.30, 0.0, 0.0)), (13, "upper_arm.L", (-0.30, 0.0, 0.0)), (25, "upper_arm.L", (0.30, 0.0, 0.0)),
+	])
+	make_action(arm, "attack", [
+		(1, "upper_arm.R", (0.0, 0.0, 0.0)),
+		(6, "upper_arm.R", (-1.5, 0.0, 0.0)),
+		(12, "upper_arm.R", (0.9, 0.0, 0.0)),
+		(19, "upper_arm.R", (0.0, 0.0, 0.0)),
+		(1, "forearm.R", (0.0, 0.0, 0.0)),
+		(6, "forearm.R", (-0.9, 0.0, 0.0)),
+		(12, "forearm.R", (-0.2, 0.0, 0.0)),
+		(19, "forearm.R", (0.0, 0.0, 0.0)),
+	])
+	arm.animation_data.action = None
+
+	parent_to(arm, root)
+	return root
+
+
+
+
+# ---------------------------------------------------------------- 模型：丧尸（V2 蒙皮）
+
+
+def build_zombie_skinned(style=None):
+	"""蒙皮丧尸 V2：连续四肢 + 分层衣装（撕裂衬衫/破裤/靴）+ 雕刻面部。
+
+	style 用于派生变体：配色、体型缩放、装甲/浮肿/脓包/裂口等附加件。
+	"""
+	st = style or {}
+	skin_c = st.get("skin", (0.42, 0.47, 0.36))
+	skin_dark_c = st.get("skin_dark", (0.33, 0.37, 0.28))
+	shirt_c = st.get("shirt", (0.31, 0.29, 0.25))
+	shirt_dark_c = st.get("shirt_dark", (0.21, 0.20, 0.17))
+	pants_c = st.get("pants", (0.27, 0.26, 0.23))
+	shoe_c = st.get("shoe", (0.11, 0.10, 0.09))
+	leather_c = st.get("leather", (0.25, 0.18, 0.12))
+	hair_c = st.get("hair", (0.12, 0.13, 0.10))
+	wound_c = st.get("wound", (0.33, 0.08, 0.06))
+	bone_c = st.get("bone", (0.78, 0.75, 0.64))
+	eye_c = st.get("eye", (0.85, 0.95, 0.55))
+	tex_size = int(st.get("tex_size", 160))
+	add_armor = bool(st.get("armor", False))
+	belly = float(st.get("belly", 0.0))
+	pustules = int(st.get("pustules", 0))
+	jaw_open = bool(st.get("jaw_open", False))
+	hair_style = int(st.get("hair_style", 1))
+	extra_scale = st.get("scale", (1.0, 1.0, 1.0))
+
+	m_skin = tex_material("z_skin", skin_c, 0.88, 'skin', 0.22, tex_size)
+	m_skin_dark = tex_material("z_skin_dark", skin_dark_c, 0.88, 'skin', 0.22, tex_size)
+	m_shirt = tex_material("z_shirt", shirt_c, 0.97, 'cloth', 0.30, tex_size)
+	m_shirt_dark = tex_material("z_shirt_dark", shirt_dark_c, 0.97, 'cloth', 0.30, tex_size)
+	m_pants = tex_material("z_pants", pants_c, 0.97, 'cloth', 0.30, tex_size)
+	m_shoe = tex_material("z_shoe", shoe_c, 0.90, 'leather', 0.28, tex_size)
+	m_leather = tex_material("z_leather", leather_c, 0.90, 'leather', 0.28, tex_size)
+	m_hair = tex_material("z_hair", hair_c, 1.0, 'hair', 0.25, tex_size)
+	m_wound = tex_material("z_wound", wound_c, 0.85, 'leather', 0.25, tex_size)
+	m_bone = tex_material("z_bone", bone_c, 0.85, 'bone', 0.30, tex_size)
+	m_eye = make_material("z_eye", eye_c, 0.5, emission=(eye_c[0] * 0.85, eye_c[1] * 0.9, eye_c[2] * 0.7), emission_strength=2.2)
+
+	root = empty("ModelRoot", (0, 0, 0))
+
+	# 关节坐标：含前倾驼背与轻微左右不对称
+	P = {
+		"pelvis": (0, 0.0, 0.95),
+		"spine": (0, 0.015, 1.13),
+		"chest": (0, 0.045, 1.31),
+		"neck": (0, 0.105, 1.48),
+		"shoulder_r": (0.185, 0.05, 1.37),
+		"elbow_r": (0.262, 0.085, 1.08),
+		"wrist_r": (0.272, 0.145, 0.82),
+		"hand_r": (0.276, 0.175, 0.70),
+		"shoulder_l": (-0.185, 0.05, 1.35),
+		"elbow_l": (-0.265, 0.075, 1.08),
+		"wrist_l": (-0.275, 0.13, 0.82),
+		"hand_l": (-0.278, 0.165, 0.70),
+		"hip_r": (0.10, 0.0, 0.90),
+		"knee_r": (0.105, 0.02, 0.50),
+		"ankle_r": (0.105, 0.005, 0.12),
+		"toe_r": (0.105, 0.14, 0.05),
+		"hip_l": (-0.10, 0.0, 0.90),
+		"knee_l": (-0.105, -0.015, 0.50),
+		"ankle_l": (-0.105, -0.03, 0.12),
+		"toe_l": (-0.105, 0.10, 0.05),
+	}
+
+	# 底层躯体（皮肤）：躯干 + 双腿，作为衣装下的连续基体
+	order = ["pelvis", "spine", "chest", "neck",
+			 "hip_r", "knee_r", "ankle_r", "toe_r",
+			 "hip_l", "knee_l", "ankle_l", "toe_l"]
+	points = [P[k] for k in order]
+	edges = [(0, 1), (1, 2), (2, 3),
+			 (0, 4), (4, 5), (5, 6), (6, 7),
+			 (0, 8), (8, 9), (9, 10), (10, 11)]
+	radii = [0.135, 0.120, 0.140, 0.060,
+			 0.085, 0.068, 0.048, 0.040,
+			 0.085, 0.068, 0.048, 0.040]
+	body = skin_mesh("body", points, edges, radii, m_skin, subsurf=2)
+	add_vcol(body, skin_c, 0.16, dirt=0.18, seed=41, z_min=0.0, z_max=1.7)
+
+	# 骨架
+	bones = [
+		("spine", P["pelvis"], P["spine"], None),
+		("chest", P["spine"], P["chest"], "spine"),
+		("neck", P["chest"], P["neck"], "chest"),
+		("head", P["neck"], (0, 0.13, 1.78), "neck"),
+		("upper_arm.R", P["shoulder_r"], P["elbow_r"], "chest"),
+		("forearm.R", P["elbow_r"], P["wrist_r"], "upper_arm.R"),
+		("hand.R", P["wrist_r"], P["hand_r"], "forearm.R"),
+		("upper_arm.L", P["shoulder_l"], P["elbow_l"], "chest"),
+		("forearm.L", P["elbow_l"], P["wrist_l"], "upper_arm.L"),
+		("hand.L", P["wrist_l"], P["hand_l"], "forearm.L"),
+		("thigh.R", P["hip_r"], P["knee_r"], "spine"),
+		("shin.R", P["knee_r"], P["ankle_r"], "thigh.R"),
+		("foot.R", P["ankle_r"], P["toe_r"], "shin.R"),
+		("thigh.L", P["hip_l"], P["knee_l"], "spine"),
+		("shin.L", P["knee_l"], P["ankle_l"], "thigh.L"),
+		("foot.L", P["ankle_l"], P["toe_l"], "shin.L"),
+	]
+	arm = build_armature("Rig", bones)
+	bind_armature(body, arm)
+
+	# ---- 衬衫：放样衣身 + 撕裂下摆 + 加厚
+	shirt = loft_z("shirt", [
+		(0.96, 0.190, 0.148, 0.0),
+		(1.06, 0.176, 0.142, 0.01),
+		(1.16, 0.176, 0.152, 0.02),
+		(1.28, 0.205, 0.172, 0.038),
+		(1.38, 0.188, 0.158, 0.05),
+		(1.45, 0.140, 0.120, 0.065),
+		(1.50, 0.098, 0.090, 0.082),
+	], m_shirt, segments=22)
+	jag_bottom(shirt, 0.06, seed=11, radial=0.03)
+	_add_solidify(shirt, 0.012)
+	_set_smooth(shirt, True)
+	add_vcol(shirt, shirt_c, 0.09, dirt=0.30, seed=12, z_min=0.96, z_max=1.5)
+	weight_by_z(shirt, arm, [
+		(0.96, {"spine": 1.0}),
+		(1.10, {"spine": 0.65, "chest": 0.35}),
+		(1.26, {"spine": 0.15, "chest": 0.85}),
+		(1.38, {"chest": 1.0}),
+		(1.50, {"chest": 0.65, "neck": 0.35}),
+	])
+	collar = tube("collar", 1.43, 1.51, 0.092, 0.086, (0, 0.09, 0), m_shirt,
+				  segments=18, jag_top=0.035, thickness=0.008, seed=14)
+	add_vcol(collar, shirt_c, 0.08, seed=15, z_min=1.43, z_max=1.51)
+	bone_parent(collar, arm, "chest")
+
+	# ---- 裤子：两条撕边裤腿（按高度蒙皮到大腿/小腿）
+	for side, sx in (("left", -1.0), ("right", 1.0)):
+		k = "thigh." + ("L" if sx < 0 else "R")
+		s = "shin." + ("L" if sx < 0 else "R")
+		pl = tube("pants_" + side, 0.22, 0.99, 0.064, 0.100, (sx * 0.103, 0.005, 0), m_pants,
+				  segments=18, jag_bottom=0.035, thickness=0.010, seed=21 if sx < 0 else 22)
+		add_vcol(pl, pants_c, 0.09, dirt=0.28, seed=23 if sx < 0 else 24, z_min=0.22, z_max=0.99)
+		weight_by_z(pl, arm, [
+			(0.22, {s: 1.0}),
+			(0.42, {s: 0.7, k: 0.3}),
+			(0.56, {k: 1.0}),
+			(0.99, {k: 1.0}),
+		])
+
+	# ---- 靴子
+	for side, sx in (("left", -1.0), ("right", 1.0)):
+		bn = "foot." + ("L" if sx < 0 else "R")
+		ay = -0.03 if sx < 0 else 0.005
+		sole = ellipsoid("sole_" + side, 0.070, (sx * 0.105, ay + 0.030, 0.020), m_shoe,
+						 scale=(0.85, 1.45, 0.22), segments=14, rings=8)
+		add_vcol(sole, shoe_c, 0.06, seed=31, z_min=0.0, z_max=0.04)
+		bone_parent(sole, arm, bn)
+		boot = ellipsoid("boot_" + side, 0.078, (sx * 0.105, ay + 0.030, 0.082), m_shoe,
+						 scale=(0.90, 1.45, 1.10), segments=16, rings=10)
+		add_vcol(boot, shoe_c, 0.07, seed=32, z_min=0.0, z_max=0.15)
+		bone_parent(boot, arm, bn)
+		heel = ellipsoid("heel_" + side, 0.048, (sx * 0.105, ay - 0.040, 0.060), m_shoe,
+						 scale=(0.85, 0.75, 0.90), segments=14, rings=8)
+		add_vcol(heel, shoe_c, 0.05, seed=33, z_min=0.0, z_max=0.12)
+		bone_parent(heel, arm, bn)
+		cuff = tube("boot_cuff_" + side, 0.14, 0.30, 0.082, 0.090, (sx * 0.105, ay + 0.01, 0), m_shoe,
+					segments=16, jag_top=0.03, thickness=0.009, seed=34 if sx < 0 else 35)
+		add_vcol(cuff, shoe_c, 0.07, dirt=0.25, seed=36, z_min=0.14, z_max=0.30)
+		bone_parent(cuff, arm, bn)
+
+	# ---- 手臂：肩布团 + 皮肤上臂 + 撕裂短袖 + 前臂/手
+	for side, sx in (("L", -1.0), ("R", 1.0)):
+		key = side.lower()
+		sh = Vector(P["shoulder_" + key])
+		el = Vector(P["elbow_" + key])
+		wr = Vector(P["wrist_" + key])
+		hd = Vector(P["hand_" + key])
+		ua = "upper_arm." + side
+		fa = "forearm." + side
+		hb = "hand." + side
+
+		upper = limb("upper_arm_" + side, sh, el, 0.060, 0.050, m_skin, segments=16)
+		add_vcol(upper, skin_c, 0.09, seed=52, z_min=el.z, z_max=sh.z)
+		bone_parent(upper, arm, ua)
+		sleeve = capsule_between("sleeve_" + side, sh, sh.lerp(el, 0.62), 0.092, m_shirt,
+								 scale_yz=(1.0, 0.96), segments=18, rings=10)
+		add_vcol(sleeve, shirt_c, 0.08, seed=55, z_min=el.z, z_max=sh.z + 0.03)
+		bone_parent(sleeve, arm, ua)
+		elbow = ellipsoid("elbow_" + side, 0.052, el, m_skin_dark, scale=(1.0, 1.0, 0.95), segments=14, rings=8)
+		add_vcol(elbow, skin_dark_c, 0.08, seed=56, z_min=el.z - 0.05, z_max=el.z + 0.05)
+		bone_parent(elbow, arm, fa)
+		fore = limb("forearm_" + side, el, wr, 0.050, 0.040, m_skin, segments=16)
+		add_vcol(fore, skin_c, 0.09, seed=57, z_min=wr.z, z_max=el.z)
+		bone_parent(fore, arm, fa)
+		wrap = tube("wrist_wrap_" + side, wr.z - 0.05, wr.z + 0.02, 0.047, 0.046, (wr.x, wr.y, 0),
+					m_shirt_dark, segments=14, jag_bottom=0.015, thickness=0.006, seed=58)
+		add_vcol(wrap, shirt_dark_c, 0.10, seed=59, z_min=wr.z - 0.05, z_max=wr.z + 0.02)
+		bone_parent(wrap, arm, fa)
+		palm = ellipsoid("palm_" + side, 0.055, (hd.x, hd.y - 0.01, (wr.z + hd.z) * 0.5), m_skin_dark,
+						 scale=(0.78, 1.05, 1.45), segments=14, rings=8)
+		add_vcol(palm, skin_dark_c, 0.09, seed=60, z_min=hd.z - 0.05, z_max=wr.z)
+		bone_parent(palm, arm, hb)
+		for f in range(4):
+			fx = hd.x + (f - 1.5) * 0.021
+			finger = capsule_between("finger_%s_%d" % (side, f),
+									 (fx, hd.y + 0.005, hd.z),
+									 (fx + sx * 0.004, hd.y + 0.034, hd.z - 0.095),
+									 0.0155, m_skin_dark, segments=8, rings=6)
+			add_vcol(finger, skin_dark_c, 0.08, seed=61 + f, z_min=hd.z - 0.09, z_max=hd.z)
+			bone_parent(finger, arm, hb)
+		thumb = capsule_between("thumb_" + side, (hd.x - sx * 0.045, hd.y - 0.02, hd.z + 0.035),
+								(hd.x - sx * 0.06, hd.y + 0.01, hd.z - 0.015), 0.0135, m_skin_dark)
+		add_vcol(thumb, skin_dark_c, 0.08, seed=65, z_min=hd.z - 0.02, z_max=hd.z + 0.04)
+		bone_parent(thumb, arm, hb)
+		for i in range(2):
+			rag = box("sleeve_rag_%s_%d" % (side, i), (0.03, 0.008, 0.09),
+					  (sx * (0.225 + i * 0.02), 0.075, el.z + 0.055), m_shirt_dark,
+					  rot=(0.05, 0.12, 0), bevel=0.002)
+			add_vcol(rag, shirt_dark_c, 0.12, seed=70 + i, z_min=el.z, z_max=el.z + 0.1)
+			bone_parent(rag, arm, ua)
+
+	# ---- 头部：雕刻颅面（真实头身比）+ 顶点色凹陷眼窝/口腔 + 发帽
+	head = sculpted_head("head", m_skin, (0, 0.115, 1.625), (0.108, 0.128, 0.138), (-0.14, 0, 0))
+	add_vcol(head, skin_c, 0.12, dirt=0.10, seed=81, z_min=1.44, z_max=1.82)
+	paint_face(head, [
+		Vector((0.36, 0.90, 0.16)).normalized(),
+		Vector((-0.36, 0.90, 0.16)).normalized(),
+	])
+	bone_parent(head, arm, "head")
+
+	for side, sx in (("left", -1.0), ("right", 1.0)):
+		socket = ellipsoid("socket_" + side, 0.033, (sx * 0.041, 0.216, 1.651), m_shirt_dark,
+						   scale=(1.00, 0.36, 0.64), segments=16, rings=8)
+		add_vcol(socket, (0.11, 0.11, 0.10), 0.05, seed=82, z_min=1.6, z_max=1.7)
+		parent_to(socket, head)
+		eye = ellipsoid("eye_" + side, 0.0075, (sx * 0.041, 0.228, 1.650), m_eye,
+						scale=(1.0, 0.6, 1.0), segments=12, rings=8)
+		parent_to(eye, head)
+		ear = ellipsoid("ear_" + side, 0.027, (sx * 0.108, 0.10, 1.638), m_skin,
+						scale=(0.26, 0.72, 1.0), segments=12, rings=8)
+		add_vcol(ear, skin_c, 0.08, seed=84, z_min=1.6, z_max=1.7)
+		parent_to(ear, head)
+
+	nos = ellipsoid("nose", 0.016, (0, 0.224, 1.622), m_skin,
+					scale=(0.80, 1.0, 1.20), segments=12, rings=8)
+	add_vcol(nos, skin_dark_c, 0.10, seed=85, z_min=1.59, z_max=1.67)
+	parent_to(nos, head)
+	for i, dx in enumerate((-0.020, -0.007, 0.007, 0.020)):
+		tooth = box("tooth_up_%d" % i, (0.009, 0.006, 0.013), (dx, 0.225, 1.573), m_bone, bevel=0.001)
+		add_vcol(tooth, bone_c, 0.05, seed=87 + i, z_min=1.55, z_max=1.6)
+		parent_to(tooth, head)
+	for i, dx in enumerate((-0.014, 0.0, 0.014)):
+		tooth = box("tooth_dn_%d" % i, (0.008, 0.006, 0.010), (dx, 0.222, 1.561), m_bone, bevel=0.001)
+		add_vcol(tooth, bone_c, 0.05, seed=91 + i, z_min=1.55, z_max=1.6)
+		parent_to(tooth, head)
+
+	if hair_style > 0:
+		hair = hair_cap("hair_cap", m_hair, (0, 0.115, 1.625), (0.111, 0.131, 0.142), (-0.14, 0, 0), seed=7)
+		add_vcol(hair, hair_c, 0.10, seed=95, z_min=1.7, z_max=1.86)
+		parent_to(hair, head)
+		for i, (loc, r, sc, rot) in enumerate((
+			((0.022, 0.095, 1.722), 0.035, (1.0, 0.7, 0.5), (0.2, 0.1, 0.3)),
+			((-0.034, 0.090, 1.716), 0.030, (0.9, 0.7, 0.5), (0.15, -0.2, 0.1)),
+		)):
+			tuft = ellipsoid("hair_tuft_%d" % i, r, loc, m_hair, scale=sc, rot=rot, segments=12, rings=8)
+			add_vcol(tuft, hair_c, 0.10, seed=96 + i, z_min=1.78, z_max=1.86)
+			parent_to(tuft, head)
+	scalp = ellipsoid("scalp_wound", 0.030, (-0.082, 0.128, 1.700), m_wound,
+					  scale=(0.7, 0.9, 0.35), rot=(0.1, -0.5, 0.2), segments=14, rings=8)
+	add_vcol(scalp, wound_c, 0.06, seed=101, z_min=1.7, z_max=1.78)
+	parent_to(scalp, head)
+
+	# ---- 腰带 / 破布条 / 胸口撕裂伤
+	belt = torus("belt", 0.196, 0.022, (0, 0.02, 0.972), m_leather, major_seg=20, minor_seg=6)
+	add_vcol(belt, leather_c, 0.08, seed=102, z_min=0.94, z_max=1.0)
+	bone_parent(belt, arm, "spine")
+	buckle = box("buckle", (0.052, 0.018, 0.042), (0, 0.176, 0.972), m_bone, bevel=0.006)
+	add_vcol(buckle, bone_c, 0.05, seed=103, z_min=0.9, z_max=1.0)
+	bone_parent(buckle, arm, "spine")
+	for i, (dx, ang) in enumerate(((-0.075, 0.22), (0.0, -0.12), (0.08, 0.1))):
+		rag = box("rag_%d" % i, (0.06, 0.014, 0.16), (dx, 0.148, 0.885), m_shirt_dark,
+				  rot=(0.08, ang, 0.04), bevel=0.004)
+		add_vcol(rag, shirt_dark_c, 0.12, seed=104 + i, z_min=0.8, z_max=0.97)
+		bone_parent(rag, arm, "spine")
+	tear = ellipsoid("chest_tear", 0.052, (0.055, 0.205, 1.245), m_wound,
+					 scale=(1.15, 0.18, 1.35), segments=14, rings=8, rot=(0, 0, 0.25))
+	add_vcol(tear, wound_c, 0.06, seed=107, z_min=1.15, z_max=1.32)
+	bone_parent(tear, arm, "chest")
+
+	# ---- 变体附加件：浮肿 / 装甲 / 脓包 / 裂口
+	if extra_scale != (1.0, 1.0, 1.0):
+		root.scale = Vector(extra_scale)
+	if belly > 0.0:
+		gut = ellipsoid("gut", 0.10 + 0.10 * belly, (0, 0.13, 1.01), m_shirt,
+						scale=(1.05 + 0.35 * belly, 0.95, 0.95), segments=20, rings=12)
+		bone_parent(gut, arm, "spine")
+	if add_armor:
+		m_metal = make_material("z_metal", (0.30, 0.31, 0.33), 0.42, metallic=0.75)
+		plate = box("chest_plate", (0.30, 0.07, 0.30), (0, 0.195, 1.23), m_metal,
+					bevel=0.012, bevel_segments=3, smooth=True)
+		bone_parent(plate, arm, "chest")
+		for side, sx in (("L", -1.0), ("R", 1.0)):
+			pad = ellipsoid("pauldron_" + side, 0.105, (sx * 0.205, 0.03, 1.40), m_metal,
+							scale=(1.05, 1.0, 0.72), segments=16, rings=10)
+			bone_parent(pad, arm, "upper_arm." + side)
+		helm = ellipsoid("helm", 0.117, (0, 0.10, 1.695), m_metal,
+						 scale=(1.0, 1.05, 0.98), segments=20, rings=12)
+		bone_parent(helm, arm, "head")
+	if pustules > 0:
+		m_pus = make_material("z_pus", (0.52, 0.70, 0.12), 0.55,
+							  emission=(0.32, 0.52, 0.05), emission_strength=1.2)
+		rnd = random.Random(9)
+		for i in range(pustules):
+			px = (rnd.random() - 0.5) * 0.26
+			pz = 1.02 + rnd.random() * 0.34
+			py = 0.19 if rnd.random() > 0.35 else -0.16
+			pb = ellipsoid("pustule_%d" % i, 0.022 + rnd.random() * 0.022,
+						   (px, py, pz), m_pus, segments=12, rings=8)
+			bone_parent(pb, arm, "chest")
+	if jaw_open:
+		m_mouth = make_material("z_mouth", (0.10, 0.04, 0.04), 0.9)
+		cav = ellipsoid("mouth_cavity", 0.052, (0, 0.218, 1.582), m_mouth,
+						scale=(1.0, 0.42, 1.05), segments=16, rings=10)
+		parent_to(cav, head)
+
+	# ---- 动画
+	make_action(arm, "idle", [
+		(1, "chest", (0.0, 0.0, 0.0)),
+		(30, "chest", (0.035, 0.0, 0.015)),
+		(60, "chest", (0.0, 0.0, 0.0)),
+		(1, "head", (0.0, 0.0, 0.0)),
+		(30, "head", (0.02, 0.10, 0.0)),
+		(60, "head", (0.0, 0.0, 0.0)),
+		(1, "upper_arm.R", (1.10, 0.0, 0.0)),
+		(30, "upper_arm.R", (1.18, 0.0, 0.0)),
+		(60, "upper_arm.R", (1.10, 0.0, 0.0)),
+		(1, "upper_arm.L", (0.95, 0.0, 0.0)),
+		(30, "upper_arm.L", (1.02, 0.0, 0.0)),
+		(60, "upper_arm.L", (0.95, 0.0, 0.0)),
+		(1, "forearm.R", (-0.35, 0.0, 0.0)),
+		(30, "forearm.R", (-0.28, 0.0, 0.0)),
+		(60, "forearm.R", (-0.35, 0.0, 0.0)),
+		(1, "forearm.L", (-0.45, 0.0, 0.0)),
+		(30, "forearm.L", (-0.38, 0.0, 0.0)),
+		(60, "forearm.L", (-0.45, 0.0, 0.0)),
+	])
+	make_action(arm, "walk", [
+		(1, "thigh.R", (0.30, 0.0, 0.0)), (13, "thigh.R", (-0.30, 0.0, 0.0)), (25, "thigh.R", (0.30, 0.0, 0.0)),
+		(1, "thigh.L", (-0.30, 0.0, 0.0)), (13, "thigh.L", (0.30, 0.0, 0.0)), (25, "thigh.L", (-0.30, 0.0, 0.0)),
+		(1, "shin.R", (0.20, 0.0, 0.0)), (13, "shin.R", (0.0, 0.0, 0.0)), (25, "shin.R", (0.20, 0.0, 0.0)),
+		(1, "shin.L", (0.0, 0.0, 0.0)), (13, "shin.L", (0.20, 0.0, 0.0)), (25, "shin.L", (0.0, 0.0, 0.0)),
+		(1, "upper_arm.R", (-0.24, 0.0, 0.0)), (13, "upper_arm.R", (0.30, 0.0, 0.0)), (25, "upper_arm.R", (-0.24, 0.0, 0.0)),
+		(1, "upper_arm.L", (0.24, 0.0, 0.0)), (13, "upper_arm.L", (-0.20, 0.0, 0.0)), (25, "upper_arm.L", (0.24, 0.0, 0.0)),
+	])
+	make_action(arm, "attack", [
+		(1, "upper_arm.R", (0.0, 0.0, 0.0)),
+		(6, "upper_arm.R", (-1.5, 0.0, 0.0)),
+		(12, "upper_arm.R", (0.9, 0.0, 0.0)),
+		(19, "upper_arm.R", (0.0, 0.0, 0.0)),
+		(1, "forearm.R", (0.0, 0.0, 0.0)),
+		(6, "forearm.R", (-0.9, 0.0, 0.0)),
+		(12, "forearm.R", (-0.2, 0.0, 0.0)),
+		(19, "forearm.R", (0.0, 0.0, 0.0)),
+	])
+	arm.animation_data.action = None
+
+	parent_to(arm, root)
+	return root
+
+
+# ---------------------------------------------------------------- 通用原型：四足/鸟/蝙蝠/蜘蛛/甲壳/蠕虫/眼魔
+
+
+def _creature_mat(key, color, style, size=160, normal=True, rough=0.95):
+	return tex_material(key, color, rough, style, 0.22, size, normal)
+
+
+def _spike_row(prefix, y0, y1, z0, z1, count, r, material, back_tilt=0.6):
+	"""沿脊背排列的尖刺（鬃毛/骨刺）：用短圆锥近似。"""
+	for i in range(count):
+		t = float(i) / max(count - 1, 1)
+		y = y0 + (y1 - y0) * t
+		z = z0 + (z1 - z0) * t
+		cylinder("%s_%d" % (prefix, i), r, 0.0, r * 3.2,
+				 (0, y, z), material, rot=(-back_tilt, 0, 0), segments=8)
+
+
+def _quad_leg(root, idx, x, y, hip_z, r0, r1, m_leg, m_hoof, knee_fwd=0.04, embed=0.14):
+	"""四足腿：大腿深埋躯干 + 膝关节球 + 小腿 + 蹄，避免腿身分离感。"""
+	pv = empty("leg_%d" % idx, (x, y, hip_z))
+	parent_to(pv, root)
+	knee_z = max(hip_z * 0.45, 0.06)
+	thigh = limb("leg_%d_thigh" % idx, (x, y, hip_z + embed),
+				 (x, y + knee_fwd, knee_z), r0 * 1.20, r0 * 0.88, m_leg, segments=12)
+	parent_to(thigh, pv)
+	knee = ellipsoid("leg_%d_knee" % idx, 1.0, (x, y + knee_fwd, knee_z), m_leg,
+					 scale=(r0 * 0.92, r0 * 0.92, r0 * 0.92), segments=14, rings=10)
+	parent_to(knee, pv)
+	shin = limb("leg_%d_shin" % idx, (x, y + knee_fwd, knee_z),
+				(x, y + knee_fwd * 0.55, 0.06), r0 * 0.82, r1, m_leg, segments=12)
+	parent_to(shin, pv)
+	hoof = ellipsoid("leg_%d_hoof" % idx, 1.0, (x, y + knee_fwd * 0.55 + 0.015, 0.048),
+					 m_hoof, scale=(r1 * 1.15, r1 * 1.95, 0.048),
+					 segments=12, rings=8)
+	parent_to(hoof, pv)
+
+
+def build_quadruped(cfg, key):
+	"""四足动物原型：躯干 + 单段颈 + 头/耳/口鼻 + 尾巴 + leg_0..3 枢轴。"""
+	size = int(cfg.get("tex_size", 160))
+	m_body = _creature_mat(key + "_fur", cfg["color"], cfg.get("style", "fur"),
+						   size, True, cfg.get("rough", 0.95))
+	m_dark = _creature_mat(key + "_dark", cfg.get("color_dark", cfg["color"]), cfg.get("style", "fur"), size)
+	m_hoof = _creature_mat(key + "_hoof", cfg.get("hoof", (0.16, 0.14, 0.12)), "leather", max(96, size // 2), False)
+	m_eye = make_material(key + "_eye", (0.06, 0.05, 0.04), 0.4)
+	if cfg.get("eye_glow"):
+		m_eye = make_material(key + "_eye", cfg["eye_glow"], 0.4,
+							  emission=cfg["eye_glow"], emission_strength=2.0)
+
+	root = empty("ModelRoot", (0, 0, 0))
+	hx, hl, hz = cfg["body"]
+	bz = cfg["body_z"]
+	torso = ellipsoid("torso", 1.0, (0, 0, bz), m_body,
+					  scale=(hx, hl, hz), segments=24, rings=16)
+	parent_to(torso, root)
+	chest = ellipsoid("chest", 1.0, (0, hl * 0.35, bz - hz * 0.05), m_body,
+					  scale=(hx * 1.04, hl * 0.55, hz * 1.02), segments=20, rings=12)
+	parent_to(chest, root)
+	rump = ellipsoid("rump", 1.0, (0, -hl * 0.45, bz), m_body,
+					 scale=(hx * 0.92, hl * 0.5, hz * 0.95), segments=20, rings=12)
+	parent_to(rump, root)
+
+	# 颈部与头部
+	neck = cfg.get("neck", 0.22)
+	neck_start = (0, hl * 0.42, bz + hz * 0.10)
+	neck_end = (0, hl * 0.42 + neck * 0.72, bz + hz * 0.10 + neck * 0.72)
+	nk = limb("neck", neck_start, neck_end, cfg.get("neck_r", 0.10), cfg.get("neck_r", 0.10) * 0.82,
+			  m_body, segments=16)
+	parent_to(nk, root)
+	hhx, hhy, hhz = cfg["head"]
+	head_c = (0, neck_end[1] + hhy * 0.55, neck_end[2] + hhz * 0.35)
+	head = ellipsoid("head", 1.0, head_c, m_body, scale=(hhx, hhy, hhz), segments=20, rings=14)
+	parent_to(head, root)
+	snout_len = cfg.get("snout", hhy * 0.55)
+	snout = ellipsoid("snout", 1.0, (0, head_c[1] + hhy * 0.72, head_c[2] - hhz * 0.18),
+					  m_body, scale=(hhx * 0.62, snout_len, hhz * 0.52), segments=16, rings=10)
+	parent_to(snout, root)
+	nose = ellipsoid("nose", 1.0, (0, head_c[1] + hhy * 0.72 + snout_len * 0.85, head_c[2] - hhz * 0.22),
+					 m_dark, scale=(hhx * 0.30, 0.028, hhz * 0.26), segments=12, rings=8)
+	parent_to(nose, root)
+	for sx in (-1.0, 1.0):
+		eye = ellipsoid("eye_%s" % ("l" if sx < 0 else "r"), 1.0,
+						(sx * hhx * 0.62, head_c[1] + hhy * 0.52, head_c[2] + hhz * 0.28),
+						m_eye, scale=(0.024, 0.018, 0.024), segments=12, rings=8)
+		parent_to(eye, root)
+		ear_l, ear_w, ear_rot = cfg.get("ears", (0.10, 0.05, 0.35))
+		ear = ellipsoid("ear_%s" % ("l" if sx < 0 else "r"), 1.0,
+						(sx * hhx * 0.72, head_c[1] - hhy * 0.12, head_c[2] + hhz * 0.55),
+						m_body, scale=(ear_w, ear_l * 0.55, ear_l),
+						rot=(0.0, 0.0, sx * ear_rot), segments=14, rings=10)
+		parent_to(ear, root)
+
+	# 牛角 / 长角
+	horn = cfg.get("horns", "")
+	if horn == "bull":
+		for sx in (-1.0, 1.0):
+			a = (sx * hhx * 0.62, head_c[1], head_c[2] + hhz * 0.72)
+			b = (sx * (hhx + 0.14), head_c[1] + 0.05, head_c[2] + hhz * 1.05)
+			hr = capsule_between("horn_%s" % ("l" if sx < 0 else "r"), a, b, 0.035, m_hoof,
+								 segments=10, rings=6)
+			parent_to(hr, root)
+	elif horn == "big":
+		for sx in (-1.0, 1.0):
+			a = (sx * hhx * 0.55, head_c[1] - 0.02, head_c[2] + hhz * 0.62)
+			b = (sx * (hhx + 0.20), head_c[1] - 0.16, head_c[2] + hhz * 1.25)
+			hr = capsule_between("horn_%s" % ("l" if sx < 0 else "r"), a, b, 0.055, m_hoof,
+								 segments=12, rings=6)
+			parent_to(hr, root)
+
+	# 尾巴
+	tail = cfg.get("tail", (0.24, 0.03, 0.10))
+	if tail[0] > 0.0:
+		a = (0, -hl * 0.92, bz - hz * 0.10)
+		b = (0, -hl * 0.92 - tail[0] * 0.75, bz - hz * 0.10 + tail[2])
+		tl = limb("tail", a, b, tail[1], tail[1] * 0.5, m_body, segments=12)
+		parent_to(tl, root)
+		if cfg.get("tail_tuft", 0.0) > 0.0:
+			tip2 = (b[0], b[1] - tail[0] * 0.30, b[2] + tail[2] * 0.30)
+			tuft = capsule_between("tail_tuft", b, tip2, tail[1] * 2.4, m_body,
+								   segments=12, rings=8)
+			parent_to(tuft, root)
+
+	# 四条腿（前两只 + 后两只），枢轴保持 leg_0..3
+	leg_cfg = cfg["legs"]
+	xs = hx * leg_cfg.get("x", 0.58)
+	front_y = hl * leg_cfg.get("front", 0.55)
+	back_y = -hl * leg_cfg.get("back", 0.55)
+	hip_z = bz - hz * 0.30
+	r0 = leg_cfg.get("r0", 0.070)
+	r1 = leg_cfg.get("r1", 0.042)
+	for i, (sx, y) in enumerate(((-1.0, front_y), (1.0, front_y), (-1.0, back_y), (1.0, back_y))):
+		_quad_leg(root, i, sx * xs, y, hip_z, r0, r1, m_body, m_hoof,
+				  knee_fwd=leg_cfg.get("knee", 0.04))
+
+	# 花色（奶牛斑块）
+	if cfg.get("patches"):
+		m_patch = _creature_mat(key + "_patch", cfg["patches"], "fur", size)
+		rnd = random.Random(_hash_seed(key))
+		for i in range(5):
+			sx = 1.0 if i % 2 == 0 else -1.0
+			loc = (sx * hx * 0.92, (rnd.random() - 0.5) * hl * 0.9, bz + (rnd.random() - 0.5) * hz * 0.8)
+			pt = ellipsoid("patch_%d" % i, 1.0, loc, m_patch,
+						   scale=(0.02, 0.14 + rnd.random() * 0.10, 0.12 + rnd.random() * 0.08),
+						   segments=12, rings=8)
+			parent_to(pt, root)
+
+	# 羊毛/绒毛团
+	wool = int(cfg.get("wool", 0))
+	if wool > 0:
+		rnd = random.Random(_hash_seed(key) + 3)
+		for i in range(wool):
+			ang = rnd.random() * math.tau
+			loc = (math.cos(ang) * hx * 0.75, (rnd.random() - 0.5) * hl * 1.4, bz + math.sin(ang) * hz * 0.7)
+			wb = ellipsoid("wool_%d" % i, 0.10 + rnd.random() * 0.05, loc, m_body,
+						   segments=12, rings=8)
+			parent_to(wb, root)
+
+	# 脊背尖刺/鬃毛
+	if cfg.get("spikes", 0) > 0:
+		_spike_row("spike", -hl * 0.55, hl * 0.45, bz + hz * 0.85, bz + hz * 0.70,
+				   cfg["spikes"], cfg.get("spike_r", 0.035), m_hoof, back_tilt=0.55)
+
+	# 獠牙
+	if cfg.get("tusks"):
+		for sx in (-1.0, 1.0):
+			a = (sx * hhx * 0.46, head_c[1] + hhy * 0.75, head_c[2] - hhz * 0.42)
+			b = (sx * hhx * 0.60, head_c[1] + hhy * 0.86, head_c[2] - hhz * 0.05)
+			tk = capsule_between("tusk_%s" % ("l" if sx < 0 else "r"), a, b, 0.017, m_hoof)
+			parent_to(tk, root)
+
+	return root
+
+
+def build_bird(cfg, key):
+	"""鸟类原型：椭球躯干 + 紧凑头部/喙/冠 + wing_left/right 翅膀 + leg_left/right 腿。"""
+	size = int(cfg.get("tex_size", 128))
+	m_body = _creature_mat(key + "_feather", cfg["color"], "fur", size)
+	m_dark = _creature_mat(key + "_dark", cfg.get("color_dark", cfg["color"]), "fur", size)
+	m_beak = _creature_mat(key + "_beak", cfg.get("beak", (0.62, 0.45, 0.16)), "bone", 96, False)
+	m_leg = _creature_mat(key + "_leg", (0.55, 0.42, 0.22), "leather", 96, False)
+	m_eye = make_material(key + "_eye", (0.05, 0.05, 0.05), 0.35)
+	root = empty("ModelRoot", (0, 0, 0))
+	bx, by, bz = cfg["body"]
+	z = cfg["body_z"]
+	body = ellipsoid("body", 1.0, (0, 0, z), m_body, scale=(bx, by, bz), segments=20, rings=14)
+	parent_to(body, root)
+	head_c = (0, by * 0.62, z + bz * 0.92)
+	head = ellipsoid("head", 1.0, head_c, m_body,
+					 scale=(bx * 0.54, by * 0.42, bz * 0.54), segments=18, rings=12)
+	parent_to(head, root)
+	beak_depth = cfg.get("beak_len", 0.09)
+	beak = cylinder("beak", 0.0, bx * 0.30, beak_depth, (0, 0, 0), m_beak,
+					rot=(math.pi * 0.5, 0, 0), segments=12)
+	beak.location = (0, head_c[1] + by * 0.38, head_c[2] - bz * 0.04)
+	parent_to(beak, root)
+	for sx in (-1.0, 1.0):
+		eye = ellipsoid("eye_%s" % ("l" if sx < 0 else "r"), 1.0,
+						(sx * bx * 0.34, head_c[1] + by * 0.22, head_c[2] + bz * 0.16),
+						m_eye, scale=(0.019, 0.014, 0.019), segments=10, rings=6)
+		parent_to(eye, root)
+		wing = empty("wing_%s" % ("left" if sx < 0 else "right"), (sx * bx * 0.52, -by * 0.04, z + bz * 0.10))
+		parent_to(wing, root)
+		wm = ellipsoid("wing_mesh_%s" % ("l" if sx < 0 else "r"), 1.0,
+					   (sx * bx * 0.60, -by * 0.04, z + bz * 0.02), m_dark,
+					   scale=(bx * 0.52, by * 0.66, bz * 0.16),
+					   rot=(0.0, 0.0, sx * 0.22), segments=14, rings=8)
+		parent_to(wm, wing)
+		leg = empty("leg_%s" % ("left" if sx < 0 else "right"), (sx * bx * 0.30, 0, z - bz * 0.85))
+		parent_to(leg, root)
+		shin = limb("leg_mesh_%s" % ("l" if sx < 0 else "r"),
+					(sx * bx * 0.30, 0, z - bz * 0.80), (sx * bx * 0.30, 0.01, 0.03),
+					0.017, 0.014, m_leg, segments=8)
+		parent_to(shin, leg)
+		foot = box("foot_%s" % ("l" if sx < 0 else "r"), (0.040, 0.055, 0.016),
+				   (sx * bx * 0.30, 0.028, 0.014), m_leg, bevel=0.005)
+		parent_to(foot, leg)
+		for j in (-1, 0, 1):
+			toe = capsule_between("toe_%s_%d" % ("l" if sx < 0 else "r", j + 1),
+								  (sx * bx * 0.30 + j * 0.014, 0.045, 0.012),
+								  (sx * bx * 0.30 + j * 0.018, 0.085, 0.010),
+								  0.008, m_leg, segments=6, rings=4)
+			parent_to(toe, leg)
+	if cfg.get("comb"):
+		m_comb = make_material(key + "_comb", cfg["comb"], 0.8)
+		for i, dy in enumerate((-0.030, 0.0, 0.030)):
+			lobe = ellipsoid("comb_%d" % i, 1.0,
+							 (0, head_c[1] + dy, head_c[2] + bz * 0.46),
+							 m_comb, scale=(bx * 0.10, by * 0.16, bz * 0.20),
+							 segments=12, rings=8)
+			parent_to(lobe, root)
+	if cfg.get("tail"):
+		for i, dx in enumerate((-0.030, 0.0, 0.030)):
+			tf = box("tail_feather_%d" % i, (0.022, 0.150, 0.012),
+					 (dx, -by * 0.92, z + bz * 0.18), m_dark,
+					 rot=(-1.15 - i * 0.08, 0, 0), bevel=0.004)
+			parent_to(tf, root)
+	return root
+
+
+def build_bat(cfg, key):
+	"""蝙蝠原型：绒毛小躯体 + 耳朵 + 双翼膜（wing_left/right 枢轴）。"""
+	size = int(cfg.get("tex_size", 128))
+	m = _creature_mat(key + "_fur", cfg["color"], "fur", size)
+	m_mem = _creature_mat(key + "_membrane", cfg.get("membrane", (0.20, 0.17, 0.20)), "leather", size)
+	root = empty("ModelRoot", (0, 0, 0))
+	bx, by, bz = cfg["body"]
+	z = cfg["body_z"]
+	body = ellipsoid("body", 1.0, (0, 0, z), m, scale=(bx, by, bz), segments=18, rings=12)
+	parent_to(body, root)
+	head = ellipsoid("head", 1.0, (0, by * 0.72, z + bz * 0.9), m,
+					 scale=(bx * 0.72, by * 0.55, bz * 0.72), segments=16, rings=10)
+	parent_to(head, root)
+	for sx in (-1.0, 1.0):
+		ear = ellipsoid("ear_%s" % ("l" if sx < 0 else "r"), 1.0,
+						(sx * bx * 0.35, by * 0.66, z + bz * 1.65), m,
+						scale=(0.022, 0.016, 0.070), rot=(0, sx * 0.25, 0), segments=10, rings=8)
+		parent_to(ear, root)
+		eye = ellipsoid("eye_%s" % ("l" if sx < 0 else "r"), 1.0,
+						(sx * bx * 0.32, by * 1.02, z + bz * 1.02),
+						make_material(key + "_eye", (0.75, 0.55, 0.1), 0.4,
+									  emission=(0.8, 0.55, 0.08), emission_strength=1.5),
+						scale=(0.012, 0.008, 0.012), segments=8, rings=6)
+		parent_to(eye, root)
+		wing = empty("wing_%s" % ("left" if sx < 0 else "right"), (sx * bx * 0.6, 0, z))
+		parent_to(wing, root)
+		span = cfg.get("wingspan", 0.55) * 0.5
+		verts = [
+			(sx * bx * 0.3, 0.02, 0.0), (sx * span, 0.10, 0.02), (sx * span * 0.9, -0.10, 0.0),
+			(sx * span * 0.55, -0.20, -0.02), (sx * bx * 0.3, -0.10, 0.0),
+		]
+		faces = [(0, 1, 2), (0, 2, 3), (0, 3, 4)]
+		mem = new_mesh_object("wing_mesh_%s" % ("l" if sx < 0 else "r"), verts, faces, m_mem,
+							  bevel=0.0, smooth=True)
+		mem.location = (sx * bx * 0.6, 0, z)
+		parent_to(mem, wing)
+	leg = limb("legs", (0, -by * 0.5, z - bz * 0.5), (0, -by * 0.7, 0.03), 0.014, 0.010, m, segments=8)
+	parent_to(leg, root)
+	return root
+
+
+def build_spider(cfg, key):
+	"""蜘蛛原型：腹部+头胸部 + 8 条两段腿（leg_0..7）。"""
+	size = int(cfg.get("tex_size", 128))
+	m = _creature_mat(key + "_chitin", cfg["color"], "leather", size)
+	m_dark = _creature_mat(key + "_dark", cfg.get("color_dark", cfg["color"]), "leather", size)
+	root = empty("ModelRoot", (0, 0, 0))
+	z = cfg.get("body_z", 0.24)
+	abd = ellipsoid("abdomen", 1.0, (0, -0.10, z), m, scale=(0.16, 0.20, 0.14), segments=20, rings=12)
+	parent_to(abd, root)
+	head = ellipsoid("cephalothorax", 1.0, (0, 0.08, z), m_dark,
+					 scale=(0.11, 0.10, 0.09), segments=18, rings=10)
+	parent_to(head, root)
+	eye_c = cfg.get("eye", (0.8, 0.2, 0.1))
+	for i in range(4):
+		sx = -1.0 if i % 2 == 0 else 1.0
+		eye = ellipsoid("eye_%d" % i, 1.0, (sx * 0.035, 0.16, z + 0.035 - (i // 2) * 0.02),
+						make_material(key + "_eye%d" % i, eye_c, 0.4, emission=eye_c, emission_strength=1.8),
+						scale=(0.012, 0.010, 0.012), segments=8, rings=6)
+		parent_to(eye, root)
+	leg_r = cfg.get("leg_r", 0.016)
+	for i in range(8):
+		side = -1.0 if i < 4 else 1.0
+		idx = i % 4
+		y = 0.10 - idx * 0.09
+		hip = empty("leg_%d" % i, (side * 0.08, y, z - 0.02))
+		parent_to(hip, root)
+		knee = (side * (0.20 + idx * 0.02), y + 0.03, z + 0.10)
+		seg1 = limb("leg_%d_a" % i, (side * 0.08, y, z - 0.02), knee, leg_r, leg_r * 0.85, m_dark, segments=8)
+		parent_to(seg1, hip)
+		seg2 = limb("leg_%d_b" % i, knee, (side * (0.34 + idx * 0.03), y + 0.06, 0.02),
+					leg_r * 0.85, leg_r * 0.55, m_dark, segments=8)
+		parent_to(seg2, hip)
+	return root
+
+
+def build_crab(cfg, key):
+	"""甲壳类原型：扁平壳 + 6 条腿（leg_0..5）+ 双螯（钳形）。"""
+	size = int(cfg.get("tex_size", 128))
+	m = _creature_mat(key + "_shell", cfg["color"], "stone", size)
+	m_dark = _creature_mat(key + "_dark", cfg.get("color_dark", cfg["color"]), "stone", size)
+	root = empty("ModelRoot", (0, 0, 0))
+	z = cfg.get("body_z", 0.20)
+	shell = ellipsoid("shell", 1.0, (0, 0, z), m, scale=(0.30, 0.24, 0.075), segments=24, rings=12)
+	parent_to(shell, root)
+	ridge = ellipsoid("shell_ridge", 1.0, (0, 0.02, z + 0.03), m,
+					  scale=(0.20, 0.16, 0.05), segments=18, rings=10)
+	parent_to(ridge, root)
+	belly = ellipsoid("belly", 1.0, (0, 0, z - 0.05), m_dark,
+					  scale=(0.25, 0.20, 0.045), segments=18, rings=10)
+	parent_to(belly, root)
+	for sx in (-1.0, 1.0):
+		stalk = capsule_between("eye_stalk_%s" % ("l" if sx < 0 else "r"),
+								(sx * 0.055, 0.15, z + 0.03), (sx * 0.065, 0.17, z + 0.12),
+								0.010, m_dark, segments=8, rings=6)
+		parent_to(stalk, root)
+		eye = ellipsoid("eye_%s" % ("l" if sx < 0 else "r"), 1.0,
+						(sx * 0.065, 0.17, z + 0.135), make_material(key + "_eye", (0.06, 0.06, 0.07), 0.35),
+						scale=(0.015, 0.015, 0.015), segments=10, rings=8)
+		parent_to(eye, root)
+		arm = capsule_between("claw_arm_%s" % ("l" if sx < 0 else "r"),
+							  (sx * 0.20, 0.14, z), (sx * 0.28, 0.22, z + 0.01),
+							  0.034, m, segments=10, rings=6)
+		parent_to(arm, root)
+		jaw_up = capsule_between("claw_up_%s" % ("l" if sx < 0 else "r"),
+								 (sx * 0.28, 0.22, z + 0.01), (sx * 0.38, 0.31, z + 0.035),
+								 0.034, m, segments=10, rings=6)
+		parent_to(jaw_up, root)
+		jaw_dn = capsule_between("claw_dn_%s" % ("l" if sx < 0 else "r"),
+								 (sx * 0.28, 0.22, z + 0.01), (sx * 0.37, 0.31, z - 0.02),
+								 0.028, m_dark, segments=10, rings=6)
+		parent_to(jaw_dn, root)
+	leg_r = cfg.get("leg_r", 0.015)
+	for i in range(6):
+		side = -1.0 if i < 3 else 1.0
+		idx = i % 3
+		y = 0.05 - idx * 0.09
+		hip = empty("leg_%d" % i, (side * 0.25, y, z - 0.03))
+		parent_to(hip, root)
+		knee = (side * 0.34, y + 0.01, z + 0.03)
+		seg1 = limb("leg_%d_a" % i, (side * 0.25, y, z - 0.03), knee, leg_r, leg_r * 0.9, m_dark, segments=8)
+		parent_to(seg1, hip)
+		seg2 = limb("leg_%d_b" % i, knee, (side * 0.41, y + 0.03, 0.015),
+					leg_r * 0.9, leg_r * 0.6, m_dark, segments=8)
+		parent_to(seg2, hip)
+	return root
+
+
+def build_worm(cfg, key):
+	"""蠕虫原型：连续分节躯体（无腿）+ 前端口器齿环。"""
+	size = int(cfg.get("tex_size", 128))
+	m = _creature_mat(key + "_skin", cfg["color"], "skin", size)
+	m_dark = _creature_mat(key + "_dark", cfg.get("color_dark", cfg["color"]), "skin", size)
+	m_teeth = _creature_mat(key + "_teeth", (0.80, 0.76, 0.62), "bone", 96, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	segs = int(cfg.get("segments", 10))
+	length = cfg.get("length", 1.1)
+	r = cfg.get("radius", 0.16)
+	arch = cfg.get("arch", 0.55)
+	head_pos = (0, 0, 0.3)
+	head_r = r * 0.55
+	for i in range(segs):
+		t = float(i) / max(segs - 1, 1)
+		y = -length * 0.5 + length * 0.62 * t
+		rr = r * (1.0 - 0.45 * t)
+		z = rr + 0.012 + arch * t * t
+		seg = ellipsoid("segment_%d" % i, 1.0, (0, y, z), m if i % 2 == 0 else m_dark,
+						scale=(rr, length / segs * 0.85, rr), segments=18, rings=12)
+		parent_to(seg, root)
+		if i == segs - 1:
+			head_pos = (0, y + rr * 0.35, z)
+			head_r = rr
+	mouth = torus("mouth", head_r * 0.55, head_r * 0.16, head_pos, m_dark,
+				  rot=(math.pi * 0.5, 0, 0), major_seg=18, minor_seg=6)
+	parent_to(mouth, root)
+	for i in range(10):
+		a = math.tau * i / 10.0
+		tooth = capsule_between("tooth_%d" % i,
+								(0, head_pos[1] + 0.02, head_pos[2]),
+								(math.cos(a) * head_r * 0.42, head_pos[1] + 0.10,
+								 head_pos[2] + math.sin(a) * head_r * 0.42),
+								0.011, m_teeth, segments=6, rings=4)
+		parent_to(tooth, root)
+	return root
+
+
+def build_eye_monster(cfg, key):
+	"""眼魔原型：悬浮巨眼球 + 虹膜/瞳孔 + 下垂触须。"""
+	size = int(cfg.get("tex_size", 160))
+	m = _creature_mat(key + "_hide", cfg["color"], "leather", size)
+	m_dark = _creature_mat(key + "_dark", cfg.get("color_dark", cfg["color"]), "skin", size)
+	iris_c = cfg.get("iris", (0.55, 0.10, 0.08))
+	m_iris = make_material(key + "_iris", iris_c, 0.45, emission=iris_c, emission_strength=0.7)
+	root = empty("ModelRoot", (0, 0, 0))
+	z = cfg.get("body_z", 0.95)
+	r = cfg.get("radius", 0.45)
+	ball = ellipsoid("eyeball", 1.0, (0, 0, z), m, scale=(r, r, r), segments=28, rings=18)
+	parent_to(ball, root)
+	socket = torus("eye_socket", r * 0.44, r * 0.045, (0, r * 0.80, z), m_dark,
+				   rot=(math.pi * 0.5, 0, 0), major_seg=24, minor_seg=8)
+	parent_to(socket, root)
+	iris = ellipsoid("iris", 1.0, (0, r * 0.88, z), m_iris,
+					 scale=(r * 0.52, r * 0.22, r * 0.52), segments=20, rings=12)
+	parent_to(iris, root)
+	pupil = ellipsoid("pupil", 1.0, (0, r * 1.02, z),
+					  make_material(key + "_pupil", (0.03, 0.02, 0.03), 0.3),
+					  scale=(r * 0.16, r * 0.08, r * 0.40), segments=16, rings=10)
+	parent_to(pupil, root)
+	veins = int(cfg.get("tentacles", 7))
+	for i in range(veins):
+		a = math.tau * i / veins
+		x = math.cos(a) * r * 0.55
+		y = math.sin(a) * r * 0.55
+		top = (x, y, z - r * 0.72)
+		mid = (x * 1.35, y * 1.35, z - r * 1.25)
+		bot = (x * 1.55, y * 1.55, z - r * 1.85)
+		t1 = limb("tentacle_%d_a" % i, top, mid, r * 0.09, r * 0.07, m_dark, segments=10)
+		parent_to(t1, root)
+		t2 = limb("tentacle_%d_b" % i, mid, bot, r * 0.07, r * 0.02, m_dark, segments=10)
+		parent_to(t2, root)
+	return root
+
+
+# ---------------------------------------------------------------- 单位配方（生物 / 丧尸变体）
+
+QUAD_RECIPES = {
+	"cow": dict(color=(0.78, 0.74, 0.66), color_dark=(0.60, 0.55, 0.48),
+				patches=(0.36, 0.24, 0.16), style="skin", tex_size=160,
+				body=(0.34, 0.62, 0.36), body_z=1.02, neck=0.30, neck_r=0.13,
+				head=(0.13, 0.20, 0.14), snout=0.12, ears=(0.12, 0.05, 0.55),
+				horns="bull", tail=(0.34, 0.022, -0.28), tail_tuft=1.0,
+				legs=dict(r0=0.078, r1=0.048, x=0.60, front=0.55, back=0.55)),
+	"pig": dict(color=(0.72, 0.54, 0.48), color_dark=(0.54, 0.40, 0.36), style="skin",
+				body=(0.24, 0.44, 0.24), body_z=0.56, neck=0.10, neck_r=0.10,
+				head=(0.12, 0.14, 0.12), snout=0.08, ears=(0.09, 0.07, 0.95),
+				tail=(0.14, 0.016, 0.06),
+				legs=dict(r0=0.052, r1=0.040, x=0.62, front=0.55, back=0.55)),
+	"sheep": dict(color=(0.80, 0.78, 0.72), color_dark=(0.62, 0.60, 0.55), style="fur",
+				  body=(0.27, 0.46, 0.28), body_z=0.74, neck=0.14, neck_r=0.09,
+				  head=(0.10, 0.15, 0.11), snout=0.08, ears=(0.10, 0.06, 0.9),
+				  wool=16, tail=(0.10, 0.03, 0.04),
+				  legs=dict(r0=0.044, r1=0.034, x=0.62, front=0.55, back=0.55)),
+	"rabbit": dict(color=(0.60, 0.50, 0.40), color_dark=(0.44, 0.36, 0.28), style="fur",
+				   body=(0.14, 0.24, 0.15), body_z=0.30, neck=0.05, neck_r=0.06,
+				   head=(0.08, 0.11, 0.09), snout=0.05, ears=(0.16, 0.035, 0.18),
+				   tail=(0.05, 0.03, 0.03), tail_tuft=1.0, tex_size=128,
+				   legs=dict(r0=0.040, r1=0.032, x=0.62, front=0.52, back=0.62)),
+	"boar": dict(color=(0.34, 0.28, 0.23), color_dark=(0.24, 0.20, 0.16), style="fur",
+				 body=(0.26, 0.52, 0.30), body_z=0.68, neck=0.12, neck_r=0.12,
+				 head=(0.13, 0.18, 0.13), snout=0.10, ears=(0.07, 0.05, 0.65),
+				 tusks=True, spikes=6, spike_r=0.030, tail=(0.16, 0.02, 0.08),
+				 legs=dict(r0=0.062, r1=0.044, x=0.60, front=0.55, back=0.55)),
+	"wolf_mutant": dict(color=(0.36, 0.35, 0.37), color_dark=(0.26, 0.25, 0.27), style="fur",
+						body=(0.19, 0.50, 0.23), body_z=0.72, neck=0.24, neck_r=0.085,
+						head=(0.10, 0.17, 0.10), snout=0.13, ears=(0.08, 0.04, 0.45),
+						spikes=6, spike_r=0.036, tail=(0.46, 0.030, -0.02), tail_tuft=1.0,
+						legs=dict(r0=0.050, r1=0.036, x=0.60, front=0.55, back=0.55)),
+	"mutant_lizard": dict(color=(0.30, 0.44, 0.26), color_dark=(0.22, 0.33, 0.19), style="skin",
+						  body=(0.20, 0.44, 0.15), body_z=0.38, neck=0.08, neck_r=0.08,
+						  head=(0.11, 0.17, 0.08), snout=0.10, ears=(0.03, 0.02, 0.3),
+						  spikes=8, spike_r=0.026, tail=(0.55, 0.05, 0.05), tex_size=128,
+						  legs=dict(r0=0.045, r1=0.032, x=0.66, front=0.55, back=0.55)),
+	"rat_giant": dict(color=(0.40, 0.36, 0.31), color_dark=(0.29, 0.26, 0.22), style="fur",
+					  body=(0.15, 0.28, 0.14), body_z=0.30, neck=0.05, neck_r=0.055,
+					  head=(0.08, 0.11, 0.08), snout=0.09, ears=(0.09, 0.06, 0.2),
+					  tail=(0.45, 0.018, 0.04), tex_size=128,
+					  legs=dict(r0=0.036, r1=0.028, x=0.60, front=0.55, back=0.55)),
+	"abyss_guardian": dict(color=(0.32, 0.20, 0.45), color_dark=(0.22, 0.13, 0.32), style="skin",
+						   body=(0.45, 0.85, 0.48), body_z=1.08, neck=0.34, neck_r=0.18,
+						   head=(0.19, 0.28, 0.20), snout=0.16, ears=(0.10, 0.05, 0.5),
+						   horns="big", eye_glow=(1.0, 0.35, 0.10), spikes=10, spike_r=0.05,
+						   tail=(0.50, 0.06, 0.16), tex_size=192,
+						   legs=dict(r0=0.10, r1=0.06, x=0.58, front=0.55, back=0.55)),
+}
+
+BIRD_RECIPES = {
+	"chicken": dict(color=(0.74, 0.68, 0.56), color_dark=(0.56, 0.48, 0.38),
+					beak=(0.70, 0.50, 0.16), body=(0.14, 0.20, 0.16), body_z=0.32,
+					beak_len=0.075, comb=(0.62, 0.10, 0.10), tail=True, tex_size=128),
+	"bird": dict(color=(0.42, 0.52, 0.66), color_dark=(0.30, 0.38, 0.50),
+				 beak=(0.58, 0.46, 0.20), body=(0.10, 0.17, 0.10), body_z=0.24,
+				 beak_len=0.065, tail=True, tex_size=128),
+}
+
+ZOMBIE_VARIANTS = {
+	"zombie_normal": dict(tex_size=160),
+	"zombie_runner": dict(skin=(0.44, 0.48, 0.38), shirt=(0.30, 0.27, 0.22),
+						  pants=(0.22, 0.21, 0.19), scale=(0.92, 0.90, 1.04), tex_size=128),
+	"zombie_spitter": dict(skin=(0.34, 0.46, 0.26), skin_dark=(0.26, 0.36, 0.20),
+						   eye=(0.62, 1.0, 0.22), pustules=4, belly=0.25, tex_size=128),
+	"zombie_burster": dict(skin=(0.52, 0.48, 0.28), eye=(1.0, 0.55, 0.10),
+						   belly=0.85, pustules=8, tex_size=128),
+	"zombie_screamer": dict(skin=(0.56, 0.54, 0.50), hair=(0.30, 0.30, 0.28),
+							eye=(1.0, 0.92, 0.55), jaw_open=True, hair_style=0,
+							scale=(0.94, 0.94, 1.0), tex_size=128),
+	"zombie_armored": dict(armor=True, scale=(1.06, 1.0, 1.0), tex_size=128),
+	"zombie_fatty": dict(belly=1.0, shirt=(0.40, 0.34, 0.26), pants=(0.28, 0.25, 0.22),
+						 scale=(1.28, 1.18, 1.02), tex_size=128),
+	"zombie_crawler": dict(scale=(1.10, 1.20, 0.58), skin=(0.40, 0.36, 0.30),
+						   hair_style=0, tex_size=128),
+	"zombie_player": dict(skin=(0.62, 0.50, 0.42), skin_dark=(0.50, 0.40, 0.33),
+						  shirt=(0.25, 0.32, 0.40), shirt_dark=(0.18, 0.23, 0.30),
+						  pants=(0.22, 0.25, 0.32), hair=(0.18, 0.13, 0.09),
+						  eye=(0.78, 0.88, 1.0), tex_size=128),
+	"zombie_alpha": dict(skin=(0.34, 0.42, 0.28), shirt=(0.22, 0.19, 0.17),
+						 scale=(1.10, 1.05, 1.06), pustules=3, eye=(1.0, 0.50, 0.15),
+						 tex_size=128),
+	"zombie_giant": dict(skin=(0.36, 0.40, 0.30), shirt=(0.24, 0.21, 0.18),
+						 belly=0.5, scale=(1.18, 1.12, 1.05), tex_size=128),
+}
+
+
+# ---------------------------------------------------------------- 通用原型：建筑 / 场景物件
+
+
+def _bmat(key, color, style, size=128, normal=True, rough=0.9):
+	return tex_material(key, color, rough, style, 0.30, size, normal)
+
+
+def _emit(key, color, strength=2.0):
+	return make_material(key, color, 0.6, emission=color, emission_strength=strength)
+
+
+def _roof_gable(name, w, d, h, overhang, loc, material):
+	hw = w * 0.5 + overhang
+	hd = d * 0.5 + overhang
+	verts = [(-hw, -hd, 0.0), (hw, -hd, 0.0), (hw, hd, 0.0), (-hw, hd, 0.0),
+			 (0.0, -hd, h), (0.0, hd, h)]
+	faces = [(0, 1, 2, 3), (0, 4, 1), (1, 4, 5, 2), (2, 5, 3), (3, 5, 4, 0)]
+	return new_mesh_object(name, verts, faces, material, loc=loc, bevel=0.015,
+						   bevel_segments=2, smooth=False)
+
+
+def build_house(cfg, key):
+	"""木/石房屋原型：地基 + 墙体 + 山墙屋顶 + 门 + 发光窗 + 可选烟囱/招牌。"""
+	size = int(cfg.get("tex_size", 128))
+	w, h, d = cfg["size"]
+	m_wall = _bmat(key + "_wall", cfg["wall"], cfg.get("style", "wood"), size)
+	m_wall2 = _bmat(key + "_wall2", cfg.get("trim", cfg["wall"]), "wood", size)
+	m_roof = _bmat(key + "_roof", cfg["roof"], cfg.get("roof_style", "wood"), size)
+	m_stone = _bmat(key + "_stone", (0.36, 0.35, 0.34), "stone", max(96, size // 2), False)
+	m_door = _bmat(key + "_door", cfg.get("door_color", (0.24, 0.16, 0.10)), "wood", 96, False)
+	m_glow = _emit(key + "_window", cfg.get("window_glow", (1.0, 0.78, 0.35)), 1.6)
+	root = empty("ModelRoot", (0, 0, 0))
+	base_h = 0.18
+	found = box("foundation", (w + 0.3, d + 0.3, base_h), (0, 0, base_h * 0.5), m_stone,
+				bevel=0.02, bevel_segments=2)
+	parent_to(found, root)
+	walls = box("walls", (w, d, h), (0, 0, base_h + h * 0.5), m_wall, bevel=0.03, bevel_segments=2)
+	parent_to(walls, root)
+	_roof_gable("roof", w, d, cfg.get("roof_h", max(0.8, w * 0.35)), 0.28,
+				(0, 0, base_h + h), m_roof)
+	parent_to(bpy.context.scene.objects["roof"], root)
+	# 门窗
+	dw, dh = cfg.get("door", (1.0, 1.9))
+	door = box("door", (dw, 0.10, dh), (0, d * 0.5 + 0.03, base_h + dh * 0.5), m_door,
+			   bevel=0.012, bevel_segments=2)
+	parent_to(door, root)
+	frame = box("door_frame", (dw + 0.16, 0.06, dh + 0.12), (0, d * 0.5 + 0.005, base_h + dh * 0.5),
+				m_wall2, bevel=0.01)
+	parent_to(frame, root)
+	win_n = int(cfg.get("windows", 2))
+	for i in range(win_n):
+		wx = (-1.0 + 2.0 * i / max(win_n - 1, 1)) * w * 0.30 if win_n > 1 else 0.0
+		win = box("window_%d" % i, (0.62, 0.06, 0.68), (wx, d * 0.5 + 0.035, base_h + h * 0.62),
+				  m_glow, bevel=0.01)
+		parent_to(win, root)
+		wf = box("window_frame_%d" % i, (0.72, 0.045, 0.78), (wx, d * 0.5 + 0.005, base_h + h * 0.62),
+				 m_wall2, bevel=0.008)
+		parent_to(wf, root)
+	# 四角立柱
+	for sx in (-1.0, 1.0):
+		for sy in (-1.0, 1.0):
+			post = box("post_%d_%d" % (int(sx), int(sy)), (0.12, 0.12, h),
+					   (sx * (w * 0.5 - 0.06), sy * (d * 0.5 - 0.06), base_h + h * 0.5), m_wall2,
+					   bevel=0.012)
+			parent_to(post, root)
+	if cfg.get("chimney"):
+		chim = box("chimney", (0.42, 0.42, 1.6), (w * 0.28, -d * 0.18, base_h + h + 0.75),
+				   m_stone, bevel=0.02)
+		parent_to(chim, root)
+	if cfg.get("awning"):
+		awn = box("awning", (w * 0.7, 1.1, 0.05), (0, d * 0.5 + 0.35, base_h + h * 0.88),
+				  m_wall2, rot=(0.32, 0, 0), bevel=0.01)
+		parent_to(awn, root)
+	return root
+
+
+def build_silo(cfg, key):
+	"""筒仓：圆柱仓体 + 金属箍 + 半球顶 + 检修门。"""
+	size = int(cfg.get("tex_size", 128))
+	r, h = cfg["radius"], cfg["height"]
+	m_body = _bmat(key + "_body", cfg["wall"], "wood", size)
+	m_band = _bmat(key + "_band", cfg.get("trim", (0.30, 0.30, 0.30)), "stone", 96, False)
+	m_roof = _bmat(key + "_roof", cfg["roof"], "leather", size)
+	m_door = _bmat(key + "_door", (0.24, 0.17, 0.11), "wood", 96, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	body = cylinder("silo_body", r, r * 0.96, h, (0, 0, h * 0.5), m_body, segments=24, smooth=True)
+	parent_to(body, root)
+	for i in range(3):
+		band = torus("silo_band_%d" % i, r * 0.99, 0.035, (0, 0, h * (0.25 + i * 0.25)), m_band,
+					 major_seg=24, minor_seg=6)
+		parent_to(band, root)
+	dome = ellipsoid("silo_dome", 1.0, (0, 0, h), m_roof, scale=(r * 1.02, r * 1.02, r * 0.55),
+					 segments=24, rings=12)
+	parent_to(dome, root)
+	door = box("silo_door", (0.9, 0.10, 1.6), (0, r + 0.02, 0.95), m_door, bevel=0.01)
+	parent_to(door, root)
+	return root
+
+
+def build_well(cfg, key):
+	"""水井：石砌井圈 + 双立柱 + 小屋顶 + 吊桶。"""
+	size = int(cfg.get("tex_size", 128))
+	m_stone = _bmat(key + "_stone", (0.40, 0.39, 0.37), "stone", size)
+	m_wood = _bmat(key + "_wood", (0.30, 0.21, 0.13), "wood", size)
+	m_roof = _bmat(key + "_roof", (0.28, 0.20, 0.14), "wood", size)
+	m_water = _emit(key + "_water", (0.18, 0.30, 0.36), 0.35)
+	root = empty("ModelRoot", (0, 0, 0))
+	ring = cylinder("well_ring", 0.85, 0.80, 0.75, (0, 0, 0.375), m_stone, segments=20, smooth=True)
+	parent_to(ring, root)
+	water = cylinder("well_water", 0.72, 0.72, 0.02, (0, 0, 0.72), m_water, segments=20)
+	parent_to(water, root)
+	for sx in (-1.0, 1.0):
+		post = box("well_post_%d" % int(sx), (0.10, 0.10, 1.5), (sx * 0.78, 0, 1.05), m_wood,
+				   bevel=0.012)
+		parent_to(post, root)
+	_roof_gable("well_roof", 1.9, 1.9, 0.55, 0.15, (0, 0, 1.75), m_roof)
+	parent_to(bpy.context.scene.objects["well_roof"], root)
+	bucket = cylinder("well_bucket", 0.16, 0.20, 0.26, (0, 0, 1.15), m_wood, segments=14, smooth=True)
+	parent_to(bucket, root)
+	rope = cylinder("well_rope", 0.012, 0.012, 0.45, (0, 0, 1.5), m_wood, segments=6)
+	parent_to(rope, root)
+	return root
+
+
+def build_pen(cfg, key):
+	"""畜栏：木栅围栏 + 饲料槽 + 可选棚屋/窝箱。"""
+	size = int(cfg.get("tex_size", 128))
+	w, d = cfg["size"]
+	m_wood = _bmat(key + "_wood", cfg.get("wall", (0.42, 0.31, 0.20)), "wood", size)
+	m_dark = _bmat(key + "_dark", (0.26, 0.19, 0.13), "wood", 96, False)
+	m_roof = _bmat(key + "_roof", cfg.get("roof", (0.30, 0.24, 0.18)), "wood", 96)
+	m_hay = _bmat(key + "_hay", (0.66, 0.56, 0.28), "fur", 96, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	post_h = 0.95
+	# 围栏立柱与横杆
+	for sx in (-1.0, 1.0):
+		for i in range(3):
+			t = (-1.0 + i)
+			px = sx * w * 0.5
+			py = t * d * 0.33
+			p = box("pen_post_%d_%d" % (int(sx), i), (0.09, 0.09, post_h),
+					(px, py, post_h * 0.5), m_dark, bevel=0.01)
+			parent_to(p, root)
+	for sy in (-1.0, 1.0):
+		m = box("pen_post_mid_%d" % int(sy), (0.09, 0.09, post_h),
+				(0, sy * d * 0.5, post_h * 0.5), m_dark, bevel=0.01)
+		parent_to(m, root)
+	for sx in (-1.0, 1.0):
+		for i in range(3):
+			rail = box("pen_rail_x_%d_%d" % (int(sx), i), (0.07, d * 0.72, 0.07),
+					   (sx * w * 0.5, 0, 0.42 + i * 0.20), m_wood, bevel=0.008)
+			parent_to(rail, root)
+	for sy in (-1.0, 1.0):
+		for i in range(3):
+			rail = box("pen_rail_y_%d_%d" % (int(sy), i), (w * 0.72, 0.07, 0.07),
+					   (0, sy * d * 0.5, 0.42 + i * 0.20), m_wood, bevel=0.008)
+			parent_to(rail, root)
+	trough = box("pen_trough", (0.9, 0.32, 0.30), (0, -d * 0.28, 0.20), m_wood, bevel=0.02)
+	parent_to(trough, root)
+	hay = box("pen_hay", (0.6, 0.35, 0.50), (-w * 0.28, d * 0.10, 0.25), m_hay, bevel=0.05)
+	parent_to(hay, root)
+	if cfg.get("hutch"):
+		hw, hh, hd = cfg["hutch"]
+		hut = box("pen_hutch", (hw, hd, hh), (w * 0.30, -d * 0.18, hh * 0.5), m_wood,
+				  bevel=0.03)
+		parent_to(hut, root)
+		_roof_gable("pen_hutch_roof", hw, hd, 0.45, 0.15, (w * 0.30, -d * 0.18, hh), m_roof)
+		parent_to(bpy.context.scene.objects["pen_hutch_roof"], root)
+	return root
+
+
+def build_fence(cfg, key):
+	"""栅栏：两柱三横杆（可拼接）。span=柱心距，height=柱高，按建筑格尺寸缩放。"""
+	size = int(cfg.get("tex_size", 128))
+	m_wood = _bmat(key + "_wood", cfg.get("wall", (0.42, 0.31, 0.20)), "wood", size)
+	root = empty("ModelRoot", (0, 0, 0))
+	span = float(cfg.get("span", 1.9))
+	height = float(cfg.get("height", 1.05))
+	post = float(cfg.get("post", 0.10))
+	rail_h = max(0.045, height * 0.072)
+	for sx in (-1.0, 1.0):
+		p = box("fence_post_%d" % int(sx), (post, post, height),
+				(sx * span * 0.5, 0, height * 0.5), m_wood, bevel=0.012)
+		parent_to(p, root)
+	for i in range(3):
+		rail = box("fence_rail_%d" % i, (span * 0.99, 0.07, rail_h),
+				   (0, 0, height * (0.36 + i * 0.23)), m_wood, bevel=0.008)
+		parent_to(rail, root)
+	return root
+
+
+def build_scarecrow(cfg, key):
+	"""稻草人：十字木架 + 稻草躯干/头 + 草帽 + 破布。"""
+	size = int(cfg.get("tex_size", 128))
+	m_wood = _bmat(key + "_wood", (0.30, 0.22, 0.14), "wood", size)
+	m_straw = _bmat(key + "_straw", (0.70, 0.60, 0.30), "fur", 96, False)
+	m_cloth = _bmat(key + "_cloth", (0.42, 0.30, 0.22), "cloth", 96, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	pole = cylinder("scarecrow_pole", 0.05, 0.045, 1.7, (0, 0, 0.85), m_wood, segments=10)
+	parent_to(pole, root)
+	arms = cylinder("scarecrow_arms", 0.035, 0.035, 1.3, (0, 0, 1.25), m_wood,
+					rot=(0, math.pi * 0.5, 0), segments=10)
+	parent_to(arms, root)
+	body = ellipsoid("scarecrow_body", 1.0, (0, 0, 1.12), m_cloth, scale=(0.22, 0.16, 0.34),
+					 segments=16, rings=10)
+	parent_to(body, root)
+	head = ellipsoid("scarecrow_head", 1.0, (0, 0.02, 1.56), m_straw,
+					 scale=(0.13, 0.13, 0.14), segments=14, rings=10)
+	parent_to(head, root)
+	hat = cylinder("scarecrow_hat_brim", 0.24, 0.20, 0.03, (0, 0.02, 1.68), m_straw, segments=16)
+	parent_to(hat, root)
+	hat_top = cylinder("scarecrow_hat_top", 0.11, 0.13, 0.16, (0, 0.02, 1.76), m_straw, segments=14)
+	parent_to(hat_top, root)
+	for sx in (-1.0, 1.0):
+		tuft = ellipsoid("scarecrow_hand_%d" % int(sx), 1.0, (sx * 0.62, 0, 1.25), m_straw,
+						 scale=(0.07, 0.07, 0.10), segments=10, rings=8)
+		parent_to(tuft, root)
+	return root
+
+
+def build_chest(cfg, key):
+	"""箱子：木箱体 + 拱形盖 + 金属包边 + 锁扣。"""
+	size = int(cfg.get("tex_size", 128))
+	w, h, d = cfg.get("size", (0.9, 0.55, 0.6))
+	m_wood = _bmat(key + "_wood", cfg.get("wall", (0.38, 0.26, 0.15)), "wood", size)
+	m_iron = _bmat(key + "_iron", (0.28, 0.28, 0.30), "stone", 96, False, 0.5)
+	root = empty("ModelRoot", (0, 0, 0))
+	body = box("chest_body", (w, d, h), (0, 0, h * 0.5), m_wood, bevel=0.02, bevel_segments=2)
+	parent_to(body, root)
+	lid = ellipsoid("chest_lid", 1.0, (0, 0, h), m_wood, scale=(w * 0.5, d * 0.5, h * 0.42),
+					segments=18, rings=10)
+	parent_to(lid, root)
+	for sx in (-0.30, 0.30):
+		band = box("chest_band_%s" % str(sx), (0.07, d * 1.02, h * 1.05), (sx * w, 0, h * 0.52),
+				   m_iron, bevel=0.008)
+		parent_to(band, root)
+	lock = box("chest_lock", (0.11, 0.13, 0.06), (0, d * 0.5 + 0.025, h * 0.82), m_iron, bevel=0.008)
+	parent_to(lock, root)
+	return root
+
+
+def build_table(cfg, key):
+	"""工作台/实验台：台面 + 四腿 + 后挡板 + 台面工具。"""
+	size = int(cfg.get("tex_size", 128))
+	w, h, d = cfg.get("size", (1.8, 0.9, 0.9))
+	m_wood = _bmat(key + "_wood", cfg.get("wall", (0.40, 0.28, 0.16)), "wood", size)
+	m_dark = _bmat(key + "_dark", (0.24, 0.17, 0.11), "wood", 96, False)
+	m_metal = _bmat(key + "_metal", (0.34, 0.35, 0.37), "stone", 96, False, 0.5)
+	root = empty("ModelRoot", (0, 0, 0))
+	top = box("table_top", (w, d, 0.10), (0, 0, h), m_wood, bevel=0.015, bevel_segments=2)
+	parent_to(top, root)
+	for sx in (-1.0, 1.0):
+		for sy in (-1.0, 1.0):
+			leg = box("table_leg_%d_%d" % (int(sx), int(sy)), (0.09, 0.09, h),
+					  (sx * (w * 0.5 - 0.08), sy * (d * 0.5 - 0.08), h * 0.5), m_dark, bevel=0.01)
+			parent_to(leg, root)
+	board = box("table_board", (w * 0.95, 0.05, 0.55), (0, -d * 0.42, h + 0.32), m_dark, bevel=0.01)
+	parent_to(board, root)
+	for i in range(3):
+		tool = box("table_tool_%d" % i, (0.05, 0.04, 0.26), (-w * 0.30 + i * 0.16, -d * 0.42, h + 0.48),
+				   m_metal, bevel=0.006)
+		parent_to(tool, root)
+	if cfg.get("beakers"):
+		for i in range(3):
+			beaker = cylinder("beaker_%d" % i, 0.055, 0.06, 0.16,
+							  (-0.35 + i * 0.35, 0.1, h + 0.08), _emit(key + "_liquid_%d" % i,
+																	  cfg["beakers"][i], 0.8),
+							  segments=12, smooth=True)
+			parent_to(beaker, root)
+	return root
+
+
+def build_stove(cfg, key):
+	"""炉灶/熔炉：石砌炉体 + 烟囱 + 发光炉口 + 铁架。"""
+	size = int(cfg.get("tex_size", 128))
+	w, h, d = cfg.get("size", (1.4, 1.3, 1.3))
+	m_stone = _bmat(key + "_stone", cfg.get("wall", (0.38, 0.36, 0.34)), "stone", size)
+	m_iron = _bmat(key + "_iron", (0.26, 0.26, 0.28), "stone", 96, False, 0.4)
+	m_fire = _emit(key + "_fire", (1.0, 0.45, 0.12), 3.0)
+	root = empty("ModelRoot", (0, 0, 0))
+	body = box("stove_body", (w, d, h), (0, 0, h * 0.5), m_stone, bevel=0.03, bevel_segments=2)
+	parent_to(body, root)
+	chim = box("stove_chimney", (0.36, 0.36, 1.1), (w * 0.28, -d * 0.15, h + 0.55), m_stone, bevel=0.02)
+	parent_to(chim, root)
+	door = box("stove_door", (w * 0.40, 0.08, h * 0.42), (0, d * 0.5 + 0.02, h * 0.40), m_fire,
+			   bevel=0.012)
+	parent_to(door, root)
+	rim = box("stove_rim", (w * 0.48, 0.05, h * 0.50), (0, d * 0.5 - 0.01, h * 0.40), m_iron,
+			  bevel=0.01)
+	parent_to(rim, root)
+	pipe = cylinder("stove_pipe", 0.05, 0.05, 0.6, (-w * 0.34, d * 0.30, h + 0.30), m_iron, segments=10)
+	parent_to(pipe, root)
+	return root
+
+
+def build_campfire(cfg, key):
+	"""营火：石圈 + 交叉木柴 + 火焰 + 余烬。"""
+	size = int(cfg.get("tex_size", 128))
+	m_stone = _bmat(key + "_stone", (0.34, 0.33, 0.32), "stone", 96, False)
+	m_wood = _bmat(key + "_wood", (0.28, 0.18, 0.10), "wood", 96, False)
+	m_fire = _emit(key + "_fire", (1.0, 0.52, 0.14), 3.0)
+	m_coal = _emit(key + "_coal", (0.9, 0.28, 0.06), 1.2)
+	root = empty("ModelRoot", (0, 0, 0))
+	for i in range(8):
+		a = math.tau * i / 8.0
+		rock = ellipsoid("fire_rock_%d" % i, 1.0, (math.cos(a) * 0.52, math.sin(a) * 0.52, 0.08),
+						 m_stone, scale=(0.13, 0.11, 0.10), segments=12, rings=8)
+		parent_to(rock, root)
+	for i in range(4):
+		a = math.tau * i / 4.0
+		log = cylinder("fire_log_%d" % i, 0.055, 0.045, 0.9, (0, 0, 0.12), m_wood,
+					   rot=(math.pi * 0.5, 0, a), segments=10)
+		parent_to(log, root)
+	flame = cylinder("fire_flame", 0.26, 0.0, 0.55, (0, 0, 0.42), m_fire, segments=12)
+	parent_to(flame, root)
+	flame2 = cylinder("fire_flame2", 0.16, 0.0, 0.38, (0.10, 0.06, 0.34), m_fire, segments=10)
+	parent_to(flame2, root)
+	for i in range(5):
+		a = math.tau * i / 5.0
+		coal = ellipsoid("fire_coal_%d" % i, 1.0, (math.cos(a) * 0.16, math.sin(a) * 0.16, 0.06),
+						 m_coal, scale=(0.035, 0.03, 0.028), segments=10, rings=6)
+		parent_to(coal, root)
+	return root
+
+
+def build_panel(cfg, key):
+	"""墙板/地板/门：覆盖建筑模块化部件的平板原型。"""
+	size = int(cfg.get("tex_size", 128))
+	w, h, d = cfg["size"]
+	m_main = _bmat(key + "_main", cfg.get("wall", (0.42, 0.33, 0.22)), cfg.get("style", "wood"), size)
+	m_dark = _bmat(key + "_dark", cfg.get("trim", (0.26, 0.20, 0.14)), "wood", 96, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	if cfg.get("flat"):
+		panel = box("panel", (w, d, h), (0, 0, h * 0.5), m_main, bevel=0.02, bevel_segments=2)
+		parent_to(panel, root)
+	else:
+		panel = box("panel", (w, d, h), (0, 0, h * 0.5), m_main, bevel=0.02, bevel_segments=2)
+		parent_to(panel, root)
+		for i in range(3):
+			beam = box("panel_beam_%d" % i, (w * 1.02, d * 1.05, 0.09), (0, 0, h * (0.25 + i * 0.25)),
+					   m_dark, bevel=0.008)
+			parent_to(beam, root)
+		for sx in (-1.0, 1.0):
+			beam = box("panel_post_%d" % int(sx), (0.10, d * 1.05, h), (sx * w * 0.47, 0, h * 0.5),
+					   m_dark, bevel=0.008)
+			parent_to(beam, root)
+	if cfg.get("door"):
+		dw, dh = cfg["door"]
+		hole = box("panel_door", (dw, d * 1.05, dh), (0, 0, dh * 0.5), m_dark, bevel=0.01)
+		parent_to(hole, root)
+	if cfg.get("spikes"):
+		for i in range(cfg["spikes"]):
+			x = (-1.0 + 2.0 * i / max(cfg["spikes"] - 1, 1)) * w * 0.40
+			sp = cylinder("panel_spike_%d" % i, 0.05, 0.0, 0.22, (x, 0, h + 0.11), m_dark,
+						  segments=8)
+			parent_to(sp, root)
+	return root
+
+
+def build_barricade(cfg, key):
+	"""路障：斜撑木板 + 沙袋/横杆。"""
+	size = int(cfg.get("tex_size", 128))
+	m_wood = _bmat(key + "_wood", (0.30, 0.22, 0.14), "wood", size)
+	m_sand = _bmat(key + "_sand", (0.52, 0.46, 0.32), "cloth", 96, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	for i in range(3):
+		plank = box("barricade_plank_%d" % i, (2.0, 0.16, 0.07), (0, 0, 0.35 + i * 0.28),
+					m_wood, rot=(0, 0, 0.12 * (i - 1)), bevel=0.01)
+		parent_to(plank, root)
+	for sx in (-1.0, 1.0):
+		post = box("barricade_post_%d" % int(sx), (0.12, 0.12, 1.05), (sx * 0.92, 0, 0.525),
+				   m_wood, rot=(0, 0, -sx * 0.18), bevel=0.01)
+		parent_to(post, root)
+	for i in range(4):
+		sand = ellipsoid("barricade_sand_%d" % i, 1.0, (-0.65 + i * 0.43, 0.16, 0.10), m_sand,
+						 scale=(0.20, 0.14, 0.10), segments=12, rings=8)
+		parent_to(sand, root)
+	return root
+
+
+def build_spike_trap(cfg, key):
+	"""尖刺陷阱：木质基座 + 交错尖刺。"""
+	size = int(cfg.get("tex_size", 128))
+	m_wood = _bmat(key + "_wood", (0.30, 0.21, 0.13), "wood", size)
+	m_metal = _bmat(key + "_metal", (0.36, 0.36, 0.38), "stone", 96, False, 0.55)
+	root = empty("ModelRoot", (0, 0, 0))
+	base = box("trap_base", (0.9, 0.9, 0.10), (0, 0, 0.05), m_wood, bevel=0.015)
+	parent_to(base, root)
+	for i, (x, y) in enumerate(((-0.25, -0.25), (0.25, -0.25), (-0.25, 0.25), (0.25, 0.25), (0, 0))):
+		sp = cylinder("trap_spike_%d" % i, 0.055, 0.0, 0.34, (x, y, 0.27), m_metal, segments=8)
+		parent_to(sp, root)
+	return root
+
+
+def build_barbed_wire(cfg, key):
+	"""铁丝网：木桩 + 多圈铁丝 + 倒刺。"""
+	size = int(cfg.get("tex_size", 128))
+	m_wood = _bmat(key + "_wood", (0.30, 0.22, 0.14), "wood", size)
+	m_wire = make_material(key + "_wire", (0.30, 0.30, 0.32), 0.5, metallic=0.7)
+	root = empty("ModelRoot", (0, 0, 0))
+	for sx in (-1.0, 1.0):
+		p = box("wire_post_%d" % int(sx), (0.10, 0.10, 1.1), (sx * 1.0, 0, 0.55), m_wood, bevel=0.012)
+		parent_to(p, root)
+	for i in range(3):
+		coil = torus("wire_coil_%d" % i, 1.0, 0.012, (0, 0, 0.45 + i * 0.24), m_wire,
+					 rot=(0, math.pi * 0.5, 0), major_seg=20, minor_seg=4)
+		parent_to(coil, root)
+		for j in range(5):
+			x = -0.85 + j * 0.42
+			spike = capsule_between("wire_barb_%d_%d" % (i, j), (x, 0, 0.45 + i * 0.24),
+									(x + 0.06, 0, 0.52 + i * 0.24), 0.008, m_wire, segments=4, rings=3)
+			parent_to(spike, root)
+	return root
+
+
+def build_turret(cfg, key):
+	"""炮塔：底座 + 转台 + 炮管 + 发光感应器。"""
+	size = int(cfg.get("tex_size", 128))
+	m_metal = _bmat(key + "_metal", (0.32, 0.33, 0.35), "stone", size, True, 0.45)
+	m_dark = _bmat(key + "_dark", (0.20, 0.21, 0.22), "stone", 96, False, 0.5)
+	m_glow = _emit(key + "_glow", (0.9, 0.25, 0.12), 2.0)
+	root = empty("ModelRoot", (0, 0, 0))
+	base = cylinder("turret_base", 0.55, 0.48, 0.22, (0, 0, 0.11), m_dark, segments=16, smooth=True)
+	parent_to(base, root)
+	col = cylinder("turret_column", 0.16, 0.14, 0.55, (0, 0, 0.50), m_metal, segments=12, smooth=True)
+	parent_to(col, root)
+	head = box("turret_head", (0.42, 0.40, 0.30), (0, 0, 0.90), m_metal, bevel=0.025, bevel_segments=2)
+	parent_to(head, root)
+	barrel = cylinder("turret_barrel", 0.055, 0.045, 0.62, (0, 0.42, 0.92), m_dark,
+					  rot=(math.pi * 0.5, 0, 0), segments=10)
+	parent_to(barrel, root)
+	eye = ellipsoid("turret_eye", 1.0, (0, 0.19, 0.98), m_glow, scale=(0.065, 0.03, 0.065),
+					segments=12, rings=8)
+	parent_to(eye, root)
+	return root
+
+
+def build_altar(cfg, key):
+	"""祭坛：石台 + 立柱 + 悬浮晶体。"""
+	size = int(cfg.get("tex_size", 128))
+	m_stone = _bmat(key + "_stone", cfg.get("wall", (0.34, 0.32, 0.38)), "stone", size)
+	m_dark = _bmat(key + "_dark", (0.22, 0.20, 0.26), "stone", 96, False)
+	crystal_c = cfg.get("glow", (0.45, 0.60, 1.0))
+	m_crystal = make_material(key + "_crystal", crystal_c, 0.15,
+							  emission=crystal_c, emission_strength=1.8)
+	root = empty("ModelRoot", (0, 0, 0))
+	base = cylinder("altar_base", 0.85, 0.72, 0.24, (0, 0, 0.12), m_stone, segments=18, smooth=True)
+	parent_to(base, root)
+	step = cylinder("altar_step", 0.62, 0.55, 0.22, (0, 0, 0.35), m_dark, segments=16, smooth=True)
+	parent_to(step, root)
+	for i in range(4):
+		a = math.tau * i / 4.0
+		p = box("altar_pillar_%d" % i, (0.10, 0.60, 0.10),
+				(math.cos(a) * 0.48, math.sin(a) * 0.48, 0.76), m_stone, bevel=0.012)
+		parent_to(p, root)
+	crystal = ellipsoid("altar_crystal", 1.0, (0, 0, 1.10), m_crystal,
+						scale=(0.16, 0.16, 0.34), rot=(0, 0, 0.785), segments=6, rings=4)
+	parent_to(crystal, root)
+	return root
+
+
+def build_lamp(cfg, key):
+	"""路灯：立柱 + 灯头 + 发光灯罩。"""
+	size = int(cfg.get("tex_size", 128))
+	m_metal = _bmat(key + "_metal", (0.24, 0.24, 0.26), "stone", 96, False, 0.5)
+	m_glow = _emit(key + "_glow", cfg.get("glow", (1.0, 0.82, 0.45)), 2.4)
+	root = empty("ModelRoot", (0, 0, 0))
+	pole = cylinder("lamp_pole", 0.07, 0.05, 2.1, (0, 0, 1.05), m_metal, segments=10, smooth=True)
+	parent_to(pole, root)
+	arm = capsule_between("lamp_arm", (0, 0, 2.05), (0, 0.30, 2.15), 0.035, m_metal, segments=8, rings=6)
+	parent_to(arm, root)
+	head = ellipsoid("lamp_head", 1.0, (0, 0.32, 2.05), m_glow, scale=(0.15, 0.15, 0.18),
+					 segments=14, rings=10)
+	parent_to(head, root)
+	cage = torus("lamp_cage", 0.16, 0.015, (0, 0.32, 2.05), m_metal, rot=(0, math.pi * 0.5, 0),
+				 major_seg=14, minor_seg=4)
+	parent_to(cage, root)
+	return root
+
+
+def build_scanner(cfg, key):
+	"""扫描仪：三脚架 + 环形天线 + 发光屏幕。"""
+	size = int(cfg.get("tex_size", 128))
+	m_metal = _bmat(key + "_metal", (0.30, 0.31, 0.33), "stone", size, True, 0.45)
+	m_dark = _bmat(key + "_dark", (0.18, 0.19, 0.21), "stone", 96, False)
+	m_glow = _emit(key + "_glow", cfg.get("glow", (0.20, 0.85, 0.90)), 2.0)
+	root = empty("ModelRoot", (0, 0, 0))
+	for i in range(3):
+		a = math.tau * i / 3.0
+		leg = capsule_between("scanner_leg_%d" % i, (0, 0, 0.0), (math.cos(a) * 0.42, math.sin(a) * 0.42, 0.9),
+							  0.035, m_dark, segments=8, rings=6)
+		parent_to(leg, root)
+	body = cylinder("scanner_body", 0.28, 0.22, 0.24, (0, 0, 1.02), m_metal, segments=16, smooth=True)
+	parent_to(body, root)
+	dish = torus("scanner_dish", 0.34, 0.035, (0, 0, 1.28), m_metal, rot=(0.45, 0, 0),
+				 major_seg=18, minor_seg=6)
+	parent_to(dish, root)
+	screen = box("scanner_screen", (0.22, 0.14, 0.03), (0, 0.24, 1.06), m_glow, bevel=0.006)
+	parent_to(screen, root)
+	return root
+
+
+def build_training_dummy(cfg, key):
+	"""训练假人：木桩 + 稻草躯干 + 横臂 + 靶心。"""
+	size = int(cfg.get("tex_size", 128))
+	m_wood = _bmat(key + "_wood", (0.30, 0.22, 0.14), "wood", size)
+	m_straw = _bmat(key + "_straw", (0.62, 0.54, 0.32), "fur", 96, False)
+	m_ring = _bmat(key + "_ring", (0.62, 0.20, 0.14), "cloth", 96, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	pole = cylinder("dummy_pole", 0.09, 0.07, 1.2, (0, 0, 0.6), m_wood, segments=10)
+	parent_to(pole, root)
+	body = ellipsoid("dummy_body", 1.0, (0, 0, 1.25), m_straw, scale=(0.26, 0.20, 0.38),
+					 segments=16, rings=10)
+	parent_to(body, root)
+	arms = cylinder("dummy_arms", 0.055, 0.055, 1.25, (0, 0, 1.38), m_wood,
+					rot=(0, math.pi * 0.5, 0), segments=8)
+	parent_to(arms, root)
+	head = ellipsoid("dummy_head", 1.0, (0, 0, 1.74), m_straw, scale=(0.13, 0.13, 0.14),
+					 segments=14, rings=10)
+	parent_to(head, root)
+	target = cylinder("dummy_target", 0.16, 0.16, 0.03, (0, 0.21, 1.28), m_ring,
+					  rot=(math.pi * 0.5, 0, 0), segments=16)
+	parent_to(target, root)
+	return root
+
+
+def build_greenhouse(cfg, key):
+	"""温室：金属框架 + 半透光板 + 山墙屋顶 + 种植槽。"""
+	size = int(cfg.get("tex_size", 128))
+	w, h, d = cfg.get("size", (4.0, 2.4, 5.0))
+	m_frame = _bmat(key + "_frame", (0.32, 0.34, 0.33), "stone", size, True, 0.4)
+	m_glass = _bmat(key + "_glass", (0.36, 0.52, 0.50), "plain", 96, False, 0.28)
+	m_soil = _bmat(key + "_soil", (0.26, 0.20, 0.14), "cloth", 96, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	base = box("greenhouse_base", (w, d, 0.25), (0, 0, 0.125), m_frame, bevel=0.02)
+	parent_to(base, root)
+	glass = box("greenhouse_glass", (w * 0.96, d * 0.96, h), (0, 0, 0.25 + h * 0.5), m_glass,
+				bevel=0.01)
+	parent_to(glass, root)
+	for sx in (-1.0, 0.0, 1.0):
+		for sy in (-1.0, 1.0):
+			post = box("greenhouse_post_%d_%d" % (int(sx), int(sy)), (0.10, 0.10, h),
+					   (sx * w * 0.48, sy * d * 0.48, 0.25 + h * 0.5), m_frame, bevel=0.01)
+			parent_to(post, root)
+	_roof_gable("greenhouse_roof", w, d, 0.9, 0.20, (0, 0, 0.25 + h), m_frame)
+	parent_to(bpy.context.scene.objects["greenhouse_roof"], root)
+	for i in range(3):
+		bed = box("greenhouse_bed_%d" % i, (w * 0.70, 0.38, 0.35),
+				  (0, -d * 0.28 + i * d * 0.28, 0.42), m_soil, bevel=0.02)
+		parent_to(bed, root)
+	return root
+
+
+def build_mill(cfg, key):
+	"""风车磨坊：塔身 + 锥顶 + 四叶风车。"""
+	size = int(cfg.get("tex_size", 128))
+	m_stone = _bmat(key + "_stone", cfg.get("wall", (0.52, 0.48, 0.42)), "stone", size)
+	m_roof = _bmat(key + "_roof", (0.30, 0.22, 0.15), "wood", size)
+	m_blade = _bmat(key + "_blade", (0.62, 0.56, 0.44), "cloth", 96, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	tower = cylinder("mill_tower", 1.10, 0.72, 3.6, (0, 0, 1.8), m_stone, segments=18, smooth=True)
+	parent_to(tower, root)
+	roof = cylinder("mill_roof", 0.86, 0.0, 1.2, (0, 0, 4.2), m_roof, segments=18, smooth=True)
+	parent_to(roof, root)
+	hub = cylinder("mill_hub", 0.14, 0.12, 0.30, (0, 1.05, 3.7), m_roof,
+				   rot=(math.pi * 0.5, 0, 0), segments=10)
+	parent_to(hub, root)
+	for i in range(4):
+		a = math.tau * i / 4.0
+		blade = box("mill_blade_%d" % i, (0.16, 1.7, 0.06), (0, 0, 0), m_blade,
+					bevel=0.01)
+		blade.rotation_euler = (0.0, 0.0, a)
+		blade.location = (math.cos(a + math.pi * 0.5) * 0.88, 1.10 + math.sin(a + math.pi * 0.5) * 0.0,
+						  3.7 + math.sin(a + math.pi * 0.5) * 0.88)
+		parent_to(blade, root)
+	door = box("mill_door", (0.95, 0.10, 1.8), (0, 1.04, 0.95), m_roof, bevel=0.012)
+	parent_to(door, root)
+	return root
+
+
+def build_respawn(cfg, key):
+	"""复活点：石座 + 立石 + 发光符文。"""
+	size = int(cfg.get("tex_size", 128))
+	m_stone = _bmat(key + "_stone", (0.36, 0.36, 0.38), "stone", size)
+	m_glow = _emit(key + "_glow", cfg.get("glow", (0.35, 0.85, 0.95)), 1.8)
+	root = empty("ModelRoot", (0, 0, 0))
+	base = cylinder("respawn_base", 0.75, 0.68, 0.18, (0, 0, 0.09), m_stone, segments=18, smooth=True)
+	parent_to(base, root)
+	for i in range(4):
+		a = math.tau * i / 4.0
+		p = box("respawn_stone_%d" % i, (0.16, 0.22, 0.55),
+				(math.cos(a) * 0.55, math.sin(a) * 0.55, 0.36), m_stone,
+				rot=(0, 0, a), bevel=0.015)
+		parent_to(p, root)
+	crystal = ellipsoid("respawn_crystal", 1.0, (0, 0, 0.85), m_glow,
+						scale=(0.13, 0.13, 0.30), segments=6, rings=4)
+	parent_to(crystal, root)
+	return root
+
+
+def build_container(cfg, key):
+	"""工业容器/实验室：金属箱体 + 管线 + 发光面板。"""
+	size = int(cfg.get("tex_size", 128))
+	w, h, d = cfg.get("size", (2.0, 1.7, 1.4))
+	m_body = _bmat(key + "_body", cfg.get("wall", (0.34, 0.36, 0.38)), "stone", size, True, 0.45)
+	m_dark = _bmat(key + "_dark", (0.20, 0.21, 0.23), "stone", 96, False, 0.5)
+	m_glow = _emit(key + "_glow", cfg.get("glow", (0.20, 0.85, 0.90)), 1.8)
+	root = empty("ModelRoot", (0, 0, 0))
+	body = box("container_body", (w, d, h), (0, 0, h * 0.5), m_body, bevel=0.03, bevel_segments=2)
+	parent_to(body, root)
+	for i in range(3):
+		panel = box("container_panel_%d" % i, (w * 0.22, 0.04, 0.16),
+					(-w * 0.28 + i * w * 0.28, d * 0.5 + 0.02, h * 0.62), m_glow, bevel=0.006)
+		parent_to(panel, root)
+	for i in range(2):
+		pipe = cylinder("container_pipe_%d" % i, 0.06, 0.06, h * 0.8,
+						(w * 0.5 + 0.10, -d * 0.2 + i * d * 0.4, h * 0.5), m_dark, segments=10)
+		parent_to(pipe, root)
+	vent = box("container_vent", (w * 0.5, 0.06, 0.22), (0, -d * 0.5 - 0.03, h * 0.30), m_dark,
+			   bevel=0.008)
+	parent_to(vent, root)
+	return root
+
+
+# ---- 场景物件
+
+
+def build_tree(cfg, key):
+	"""树木：锥形树干 + 分支 + 树冠团块（可带果实）。"""
+	size = int(cfg.get("tex_size", 128))
+	h = cfg.get("height", 4.5)
+	trunk_r = cfg.get("trunk_r", 0.22)
+	m_bark = _bmat(key + "_bark", cfg.get("bark", (0.30, 0.23, 0.16)), "wood", size)
+	m_leaf = _bmat(key + "_leaf", cfg.get("leaf", (0.28, 0.42, 0.20)), "fur", size)
+	m_fruit = _bmat(key + "_fruit", cfg.get("fruit", (0.55, 0.16, 0.12)), "skin", 96, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	trunk = cylinder("tree_trunk", trunk_r, trunk_r * 0.55, h * 0.62, (0, 0, h * 0.31), m_bark,
+					 segments=12, smooth=True)
+	parent_to(trunk, root)
+	for i in range(3):
+		a = math.tau * i / 3.0 + 0.4
+		br = capsule_between("tree_branch_%d" % i, (0, 0, h * 0.52),
+							 (math.cos(a) * 0.65, math.sin(a) * 0.65, h * 0.72), 0.08, m_bark,
+							 segments=8, rings=6)
+		parent_to(br, root)
+	rnd = random.Random(_hash_seed(key))
+	blobs = int(cfg.get("blobs", 6))
+	for i in range(blobs):
+		a = math.tau * i / max(blobs - 1, 1)
+		rr = 0.95 + rnd.random() * 0.35
+		loc = (math.cos(a) * 0.55 * (0.5 + rnd.random() * 0.5),
+			   math.sin(a) * 0.55 * (0.5 + rnd.random() * 0.5),
+			   h * (0.68 + rnd.random() * 0.18))
+		blob = ellipsoid("tree_leaf_%d" % i, 1.0, loc, m_leaf,
+						 scale=(rr, rr, rr * 0.85), segments=16, rings=10)
+		parent_to(blob, root)
+	if cfg.get("fruit"):
+		for i in range(7):
+			a = math.tau * i / 7.0
+			f = ellipsoid("tree_fruit_%d" % i, 1.0,
+						  (math.cos(a) * 0.62, math.sin(a) * 0.62, h * 0.66 + rnd.random() * 0.25),
+						  m_fruit, scale=(0.075, 0.075, 0.075), segments=10, rings=8)
+			parent_to(f, root)
+	return root
+
+
+def build_stump(cfg, key):
+	"""树桩：矮圆柱 + 树皮 + 年轮顶面 + 根须。"""
+	size = int(cfg.get("tex_size", 128))
+	m_bark = _bmat(key + "_bark", (0.30, 0.23, 0.16), "wood", size)
+	m_top = _bmat(key + "_top", (0.55, 0.44, 0.30), "wood", 96, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	stump = cylinder("stump_body", 0.34, 0.30, 0.45, (0, 0, 0.225), m_bark, segments=14, smooth=True)
+	parent_to(stump, root)
+	top = cylinder("stump_top", 0.31, 0.31, 0.03, (0, 0, 0.455), m_top, segments=14)
+	parent_to(top, root)
+	ring = torus("stump_ring", 0.20, 0.012, (0, 0, 0.47), m_top, major_seg=16, minor_seg=4)
+	parent_to(ring, root)
+	for i in range(4):
+		a = math.tau * i / 4.0 + 0.3
+		rt = capsule_between("stump_root_%d" % i, (0, 0, 0.12),
+							 (math.cos(a) * 0.5, math.sin(a) * 0.5, 0.02), 0.055, m_bark,
+							 segments=8, rings=6)
+		parent_to(rt, root)
+	return root
+
+
+def build_log(cfg, key):
+	"""倒木：横放原木 + 断面年轮 + 枝桠。"""
+	size = int(cfg.get("tex_size", 128))
+	m_bark = _bmat(key + "_bark", (0.30, 0.23, 0.16), "wood", size)
+	m_top = _bmat(key + "_top", (0.55, 0.44, 0.30), "wood", 96, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	body = cylinder("log_body", 0.26, 0.24, 1.5, (0, 0, 0.26), m_bark,
+					rot=(0, math.pi * 0.5, 0), segments=14, smooth=True)
+	parent_to(body, root)
+	for sx in (-1.0, 1.0):
+		end = cylinder("log_end_%d" % int(sx), 0.245, 0.245, 0.02, (sx * 0.755, 0, 0.26), m_top,
+					   rot=(0, math.pi * 0.5, 0), segments=14)
+		parent_to(end, root)
+	branch = capsule_between("log_branch", (0.25, 0, 0.32), (0.55, 0.18, 0.52), 0.07, m_bark,
+							 segments=8, rings=6)
+	parent_to(branch, root)
+	return root
+
+
+def build_rock(cfg, key):
+	"""岩石：2~4 个不规则椭球叠合，可带水/矿脉色。"""
+	size = int(cfg.get("tex_size", 128))
+	m = _bmat(key + "_rock", cfg.get("color", (0.38, 0.38, 0.39)), "stone", size,
+			  cfg.get("normal", True))
+	m_dark = _bmat(key + "_dark", cfg.get("color_dark", (0.28, 0.28, 0.29)), "stone", 96, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	count = int(cfg.get("count", 3))
+	scale = cfg.get("scale", 1.0)
+	rnd = random.Random(_hash_seed(key))
+	for i in range(count):
+		r = (0.30 + rnd.random() * 0.22) * scale
+		loc = ((rnd.random() - 0.5) * 0.6 * scale, (rnd.random() - 0.5) * 0.6 * scale,
+			   r * (0.55 + rnd.random() * 0.25))
+		ob = ellipsoid("rock_%d" % i, 1.0, loc, m if i % 2 == 0 else m_dark,
+					   scale=(r, r * (0.8 + rnd.random() * 0.5), r * (0.6 + rnd.random() * 0.3)),
+					   rot=(rnd.random() * 0.3, rnd.random() * 0.3, rnd.random() * 3.0),
+					   segments=14, rings=10)
+		parent_to(ob, root)
+	if cfg.get("crystal"):
+		m_cr = make_material(key + "_crystal", cfg["crystal"], 0.2,
+							 emission=cfg["crystal"], emission_strength=1.2)
+		for i in range(4):
+			a = math.tau * i / 4.0
+			c = capsule_between("rock_crystal_%d" % i,
+								(math.cos(a) * 0.18, math.sin(a) * 0.18, 0.22),
+								(math.cos(a) * 0.30, math.sin(a) * 0.30, 0.52),
+								0.05, m_cr, segments=6, rings=4)
+			parent_to(c, root)
+	return root
+
+
+def build_bush(cfg, key):
+	"""灌木：叶团 + 可选浆果 + 枯枝/纤维枝束（小灌木可采木材与纤维）。"""
+	size = int(cfg.get("tex_size", 128))
+	m_leaf = _bmat(key + "_leaf", cfg.get("leaf", (0.26, 0.40, 0.20)), "fur", size)
+	m_berry = _bmat(key + "_berry", cfg.get("berry", (0.52, 0.16, 0.22)), "skin", 96, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	for i in range(4):
+		a = math.tau * i / 4.0
+		b = ellipsoid("bush_leaf_%d" % i, 1.0, (math.cos(a) * 0.18, math.sin(a) * 0.18, 0.24),
+					  m_leaf, scale=(0.28, 0.28, 0.24), segments=14, rings=10)
+		parent_to(b, root)
+	if cfg.get("berries", True):
+		for i in range(8):
+			a = math.tau * i / 8.0
+			b = ellipsoid("bush_berry_%d" % i, 1.0,
+						  (math.cos(a) * 0.30, math.sin(a) * 0.30, 0.22 + (i % 3) * 0.07),
+						  m_berry, scale=(0.035, 0.035, 0.035), segments=8, rings=6)
+			parent_to(b, root)
+	twigs = int(cfg.get("twigs", 0))
+	if twigs > 0:
+		m_twig = _bmat(key + "_twig", cfg.get("twig", (0.38, 0.28, 0.17)), "wood", 96, False)
+		for i in range(twigs):
+			a = math.tau * i / twigs + 0.35
+			base = (math.cos(a) * 0.16, math.sin(a) * 0.16, 0.20)
+			mid = (math.cos(a) * 0.30, math.sin(a) * 0.30, 0.34 + 0.03 * (i % 3))
+			tip = (math.cos(a) * 0.36, math.sin(a) * 0.36, 0.46 + 0.05 * (i % 4))
+			parent_to(limb("bush_twig_a_%d" % i, base, mid, 0.016, 0.010, m_twig,
+						   segments=6), root)
+			parent_to(limb("bush_twig_b_%d" % i, mid, tip, 0.010, 0.004, m_twig,
+						   segments=6), root)
+	tufts = int(cfg.get("tufts", 0))
+	if tufts > 0:
+		m_fiber = _bmat(key + "_fiber", cfg.get("fiber", (0.66, 0.60, 0.36)), "fur", 96, False)
+		for i in range(tufts):
+			a = math.tau * i / tufts + 0.15
+			base = (math.cos(a) * 0.10, math.sin(a) * 0.10, 0.22)
+			rr = 0.30 + 0.04 * (i % 3)
+			tip = (math.cos(a) * rr, math.sin(a) * rr, 0.40 + 0.06 * (i % 4))
+			parent_to(limb("bush_fiber_%d" % i, base, tip, 0.010, 0.002, m_fiber,
+						   segments=6), root)
+	return root
+
+
+def build_flower(cfg, key):
+	"""花：茎 + 叶 + 花瓣环 + 花心（向日葵为大花头）。"""
+	size = int(cfg.get("tex_size", 96))
+	petal_c = cfg.get("petal", (0.88, 0.72, 0.20))
+	m_stem = _bmat(key + "_stem", (0.24, 0.36, 0.16), "plain", 96, False)
+	m_petal = _bmat(key + "_petal", petal_c, "cloth", 96, False)
+	m_heart = _bmat(key + "_heart", cfg.get("heart", (0.42, 0.28, 0.12)), "cloth", 96, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	height = cfg.get("height", 0.42)
+	stem = cylinder("flower_stem", 0.014, 0.011, height, (0, 0, height * 0.5), m_stem, segments=8)
+	parent_to(stem, root)
+	for i in range(3):
+		a = 1.2 + i * 2.1
+		leaf = ellipsoid("flower_leaf_%d" % i, 1.0,
+						 (math.cos(a) * 0.055, math.sin(a) * 0.055, height * (0.24 + i * 0.16)),
+						 m_stem, scale=(0.085, 0.032, 0.014),
+						 rot=(0.25, 0.35, a), segments=10, rings=6)
+		parent_to(leaf, root)
+	petals = int(cfg.get("petals", 7))
+	pr = cfg.get("petal_r", 0.07)
+	for i in range(petals):
+		a = math.tau * i / petals
+		p = ellipsoid("flower_petal_%d" % i, 1.0,
+					  (math.cos(a) * pr * 0.6, math.sin(a) * pr * 0.6, height + 0.01),
+					  m_petal, scale=(pr * 0.5, pr * 0.28, 0.012), rot=(0, 0, a),
+					  segments=10, rings=6)
+		parent_to(p, root)
+	heart = ellipsoid("flower_heart", 1.0, (0, 0, height + 0.02), m_heart,
+					  scale=(pr * 0.40, pr * 0.40, pr * 0.22), segments=12, rings=8)
+	parent_to(heart, root)
+	return root
+
+
+def build_mushroom(cfg, key):
+	"""蘑菇：菌柄 + 伞盖 + 斑点。"""
+	size = int(cfg.get("tex_size", 96))
+	m_stem = _bmat(key + "_stem", (0.72, 0.68, 0.58), "bone", 96, False)
+	m_cap = _bmat(key + "_cap", cfg.get("cap", (0.62, 0.24, 0.16)), "skin", size)
+	m_spot = _bmat(key + "_spot", cfg.get("spot", (0.85, 0.82, 0.72)), "plain", 96, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	h = cfg.get("height", 0.20)
+	stem = cylinder("mushroom_stem", 0.045, 0.055, h, (0, 0, h * 0.5), m_stem, segments=10, smooth=True)
+	parent_to(stem, root)
+	cap = ellipsoid("mushroom_cap", 1.0, (0, 0, h), m_cap,
+					scale=(0.17, 0.17, 0.10), segments=16, rings=10)
+	parent_to(cap, root)
+	for i in range(5):
+		a = math.tau * i / 5.0
+		s = ellipsoid("mushroom_spot_%d" % i, 1.0,
+					  (math.cos(a) * 0.09, math.sin(a) * 0.09, h + 0.075),
+					  m_spot, scale=(0.025, 0.025, 0.010), segments=8, rings=6)
+		parent_to(s, root)
+	return root
+
+
+def build_crop(cfg, key):
+	"""作物植株：茎叶 + 成熟果实（按作物类型换色/换形）。"""
+	size = int(cfg.get("tex_size", 96))
+	m_stem = _bmat(key + "_stem", cfg.get("stem", (0.26, 0.40, 0.18)), "fur", 96, False)
+	m_leaf = _bmat(key + "_leaf", cfg.get("leaf", (0.30, 0.46, 0.20)), "fur", 96, False)
+	fruit_c = cfg.get("fruit", (0.62, 0.24, 0.16))
+	m_fruit = _bmat(key + "_fruit", fruit_c, cfg.get("fruit_style", "skin"), 96, False)
+	if cfg.get("glow"):
+		m_fruit = make_material(key + "_fruit_glow", fruit_c, 0.4,
+								emission=fruit_c, emission_strength=cfg["glow"])
+	root = empty("ModelRoot", (0, 0, 0))
+	h = cfg.get("height", 0.6)
+	stem = cylinder("crop_stem", 0.02, 0.014, h, (0, 0, h * 0.5), m_stem, segments=8)
+	parent_to(stem, root)
+	leaves = int(cfg.get("leaves", 4))
+	for i in range(leaves):
+		a = math.tau * i / max(leaves, 1)
+		l = ellipsoid("crop_leaf_%d" % i, 1.0,
+					  (math.cos(a) * 0.12, math.sin(a) * 0.12, h * (0.35 + 0.12 * (i % 3))),
+					  m_leaf, scale=(0.13, 0.05, 0.02), rot=(0, 0, a), segments=10, rings=6)
+		parent_to(l, root)
+	fruits = int(cfg.get("fruits", 3))
+	shape = cfg.get("fruit_shape", "berry")
+	for i in range(fruits):
+		a = math.tau * i / max(fruits, 1) + 0.5
+		fx = math.cos(a) * cfg.get("fruit_r", 0.10)
+		fy = math.sin(a) * cfg.get("fruit_r", 0.10)
+		fz = h * (0.55 + 0.15 * (i % 2))
+		if shape == "berry":
+			f = ellipsoid("crop_fruit_%d" % i, 1.0, (fx, fy, fz), m_fruit,
+						  scale=(0.035, 0.035, 0.035), segments=10, rings=8)
+		elif shape == "pod":
+			f = ellipsoid("crop_fruit_%d" % i, 1.0, (fx, fy, fz), m_fruit,
+						  scale=(0.035, 0.020, 0.075), rot=(0.3, 0, a), segments=10, rings=8)
+		elif shape == "spike":
+			f = cylinder("crop_fruit_%d" % i, 0.045, 0.0, 0.18, (fx, fy, fz), m_fruit,
+						 segments=8)
+		elif shape == "flower":
+			for k in range(5):
+				pa = math.tau * k / 5.0
+				p = ellipsoid("crop_petal_%d_%d" % (i, k), 1.0,
+							  (fx + math.cos(pa) * 0.05, fy + math.sin(pa) * 0.05, fz),
+							  m_fruit, scale=(0.045, 0.022, 0.010), rot=(0, 0, pa),
+							  segments=8, rings=6)
+				parent_to(p, root)
+			continue
+		else:
+			f = ellipsoid("crop_fruit_%d" % i, 1.0, (fx, fy, fz), m_fruit,
+						  scale=(0.055, 0.055, 0.050), segments=12, rings=8)
+		parent_to(f, root)
+	return root
+
+
+# ---------------------------------------------------------------- 建筑 / 物件配方
+
+BUILDING_RECIPES = {
+	"campfire": (build_campfire, {}),
+	"chest": (build_chest, {}),
+	"door": (build_panel, dict(size=(1.0, 2.1, 0.10), flat=True, wall=(0.34, 0.24, 0.15),
+							  door=(0.86, 1.98))),
+	"floor": (build_panel, dict(size=(0.98, 0.12, 0.98), flat=True, wall=(0.44, 0.34, 0.22))),
+	"respawn_point": (build_respawn, dict(glow=(0.35, 0.85, 0.95))),
+	"stove": (build_stove, dict(size=(1.4, 1.3, 1.3))),
+	"wall": (build_panel, dict(size=(0.98, 2.2, 0.20), wall=(0.42, 0.32, 0.21))),
+	"workbench": (build_table, dict(size=(1.8, 0.9, 0.9))),
+	"barn": (build_house, dict(size=(5.2, 3.6, 7.0), wall=(0.46, 0.17, 0.13),
+							   roof=(0.22, 0.19, 0.17), trim=(0.82, 0.78, 0.70),
+							   roof_h=2.4, door=(1.8, 2.5), windows=2, tex_size=160)),
+	"chicken_coop": (build_pen, dict(size=(3.0, 3.0), hutch=(1.4, 0.9, 1.2),
+									 wall=(0.48, 0.36, 0.22))),
+	"fence": (build_fence, {}),
+	"fence_wood": (build_fence, dict(span=0.98, height=0.95, wall=(0.47, 0.34, 0.20))),
+	"kitchen": (build_house, dict(size=(4.4, 2.8, 4.0), wall=(0.56, 0.45, 0.31),
+								  roof=(0.30, 0.21, 0.14), trim=(0.36, 0.26, 0.16),
+								  roof_h=1.4, door=(1.0, 2.0), windows=2, chimney=True,
+								  awning=True)),
+	"mill": (build_mill, dict(wall=(0.54, 0.50, 0.44))),
+	"pigsty": (build_pen, dict(size=(3.6, 3.0), wall=(0.40, 0.30, 0.20))),
+	"rabbit_hutch": (build_pen, dict(size=(2.0, 2.2), hutch=(1.2, 0.8, 1.0),
+									 wall=(0.44, 0.33, 0.20))),
+	"scarecrow": (build_scarecrow, {}),
+	"sheep_pen": (build_pen, dict(size=(4.0, 4.0), wall=(0.46, 0.35, 0.22))),
+	"silo": (build_silo, dict(radius=1.10, height=3.6, wall=(0.52, 0.50, 0.46),
+							  roof=(0.32, 0.33, 0.35), trim=(0.32, 0.32, 0.32))),
+	"well": (build_well, {}),
+	"defense_wall": (build_panel, dict(size=(0.98, 2.6, 0.40), wall=(0.34, 0.36, 0.37),
+									   style="stone", spikes=4)),
+	"greenhouse": (build_greenhouse, dict(size=(4.2, 2.4, 5.0))),
+	"mood_lamp": (build_lamp, dict(glow=(1.0, 0.80, 0.45))),
+	"purification_station": (build_container, dict(size=(1.8, 1.6, 1.2),
+												   wall=(0.36, 0.38, 0.40), glow=(0.25, 0.75, 0.95))),
+	"shelter": (build_house, dict(size=(4.0, 2.6, 3.6), wall=(0.40, 0.40, 0.38),
+								  roof=(0.26, 0.26, 0.28), trim=(0.26, 0.27, 0.28),
+								  roof_h=1.2, door=(1.0, 1.9), windows=1)),
+	"core_lab": (build_container, dict(size=(2.4, 2.0, 1.8), wall=(0.34, 0.37, 0.40),
+									   glow=(0.20, 0.85, 0.95))),
+	"core_storage": (build_container, dict(size=(1.8, 1.6, 1.4), wall=(0.38, 0.34, 0.40),
+										   glow=(0.65, 0.45, 0.95))),
+	"energy_altar": (build_altar, dict(wall=(0.34, 0.32, 0.40), glow=(0.45, 0.70, 1.0))),
+	"scanner": (build_scanner, dict(glow=(0.20, 0.85, 0.90))),
+	"training_ground": (build_training_dummy, {}),
+	"barbed_wire": (build_barbed_wire, {}),
+	"barricade": (build_barricade, {}),
+	"lab_table": (build_table, dict(size=(1.8, 0.95, 0.9), wall=(0.34, 0.34, 0.36),
+									beakers=[(0.35, 0.85, 0.45), (0.30, 0.60, 0.95),
+											 (0.90, 0.40, 0.65)])),
+	"spike_trap": (build_spike_trap, {}),
+	"turret": (build_turret, {}),
+}
+
+OBJECT_RECIPES = {
+	"tree": (build_tree, dict(height=5.6, blobs=7, trunk_r=0.24)),
+	"apple_tree": (build_tree, dict(height=4.2, blobs=6, trunk_r=0.20,
+									leaf=(0.30, 0.44, 0.22), fruit=(0.58, 0.15, 0.10))),
+	"tree_stump": (build_stump, {}),
+	"chopped_log": (build_log, {}),
+	"stone_large": (build_rock, dict(scale=1.5, count=4)),
+	"stone_small": (build_rock, dict(scale=0.75, count=2)),
+	"water_stone_small": (build_rock, dict(scale=0.65, count=2,
+										   color=(0.34, 0.40, 0.44), color_dark=(0.26, 0.31, 0.35))),
+	"raspberry_bush": (build_bush, {}),
+	"fiber_bush": (build_bush, dict(leaf=(0.34, 0.47, 0.23), berries=False, twigs=5, tufts=10,
+									fiber=(0.68, 0.62, 0.38), twig=(0.38, 0.28, 0.17))),
+	"flower_yellow_small": (build_flower, dict(petal=(0.90, 0.76, 0.22), petals=7)),
+	"sunflower": (build_flower, dict(height=1.15, petals=11, petal_r=0.17,
+									 petal=(0.92, 0.74, 0.18), heart=(0.32, 0.20, 0.10))),
+	"mushroom": (build_mushroom, dict(height=0.20, cap=(0.62, 0.30, 0.18))),
+	"poison_mushroom": (build_mushroom, dict(height=0.24, cap=(0.42, 0.22, 0.50),
+											spot=(0.55, 0.80, 0.45))),
+}
+
+PLANT_RECIPES = {
+	"blood_vine": (build_crop, dict(height=0.85, fruits=4, fruit_shape="pod",
+									stem=(0.30, 0.12, 0.12), leaf=(0.36, 0.14, 0.14),
+									fruit=(0.50, 0.08, 0.12), glow=0.6, leaves=4)),
+	"crystal_cactus": (build_crop, dict(height=0.70, fruits=5, fruit_shape="spike",
+										stem=(0.30, 0.40, 0.36), leaf=(0.34, 0.48, 0.44),
+										fruit=(0.45, 0.70, 0.95), glow=1.4, leaves=3)),
+	"glow_berry": (build_crop, dict(height=0.62, fruits=6, fruit_shape="berry",
+									stem=(0.24, 0.34, 0.20), leaf=(0.28, 0.40, 0.22),
+									fruit=(0.40, 0.85, 0.85), glow=1.6, leaves=4)),
+	"iron_root": (build_crop, dict(height=0.50, fruits=3, fruit_shape="berry",
+								   stem=(0.30, 0.30, 0.24), leaf=(0.34, 0.32, 0.26),
+								   fruit=(0.42, 0.40, 0.38), leaves=3)),
+	"mutant_tomato": (build_crop, dict(height=0.72, fruits=4, fruit_shape="berry",
+									   stem=(0.26, 0.38, 0.20), leaf=(0.30, 0.44, 0.22),
+									   fruit=(0.62, 0.16, 0.18), leaves=4)),
+	"radiation_flower": (build_crop, dict(height=0.80, fruits=3, fruit_shape="flower",
+										  stem=(0.34, 0.42, 0.18), leaf=(0.38, 0.46, 0.20),
+										  fruit=(0.82, 0.88, 0.30), glow=1.0, leaves=3)),
+	"toxic_mushroom": (build_mushroom, dict(height=0.24, cap=(0.42, 0.22, 0.50),
+											spot=(0.55, 0.80, 0.45))),
+	"void_grass": (build_crop, dict(height=0.75, fruits=0, fruit_shape="berry",
+									stem=(0.20, 0.18, 0.28), leaf=(0.24, 0.22, 0.36),
+									leaves=7)),
+}
+
+
+# ---------------------------------------------------------------- 通用原型：物品 / 工具
+
+
+def _im(key, color, style='wood', size=96, normal=False, rough=0.9, metal=0.0):
+	return tex_material(key, color, rough, style, 0.25, size, normal, metal)
+
+
+def _wood_mats(key):
+	return (_im(key + "_handle", (0.42, 0.29, 0.17), "wood", 128),
+			_im(key + "_grip", (0.28, 0.19, 0.12), "leather", 96))
+
+
+def item_axe(cfg, key):
+	m_handle, m_grip = _wood_mats(key)
+	m_head = _im(key + "_head", cfg["head"], cfg.get("style", "stone"), 128, True, 0.55,
+				 cfg.get("metal", 0.0))
+	m_edge = _im(key + "_edge", cfg.get("edge", cfg["head"]), "stone", 96, False, 0.35,
+				 cfg.get("metal", 0.0))
+	root = empty("ModelRoot", (0, 0, 0))
+	h = cfg.get("len", 0.82)
+	handle = cylinder("axe_handle", 0.030, 0.024, h, (0, 0, h * 0.5), m_handle, segments=16,
+					  smooth=True)
+	parent_to(handle, root)
+	grip = cylinder("axe_grip", 0.033, 0.031, 0.14, (0, 0, 0.16), m_grip, segments=14, smooth=True)
+	parent_to(grip, root)
+	z = h - 0.095
+	back = block_x("axe_back", -0.020, 0.010, 0.032, 0.066, 0.034, 0.070, (0, 0, z), m_head, bevel=0.006)
+	parent_to(back, root)
+	cheek = block_x("axe_cheek", 0.010, 0.150, 0.032, 0.072, 0.026, 0.092, (0, 0, z), m_head, bevel=0.006)
+	parent_to(cheek, root)
+	blade = block_x("axe_blade", 0.150, 0.215, 0.026, 0.092, 0.013, 0.110, (0, 0, z), m_head, bevel=0.005)
+	parent_to(blade, root)
+	edge = block_x("axe_edge", 0.215, 0.226, 0.013, 0.110, 0.003, 0.104, (0, 0, z), m_edge, bevel=0.0015)
+	parent_to(edge, root)
+	for i, zz in enumerate((z - 0.040, z + 0.040)):
+		bind = torus("axe_bind_%d" % i, 0.040, 0.006, (0, 0, zz), m_grip, major_seg=14, minor_seg=6)
+		parent_to(bind, root)
+	return root
+
+
+def item_pickaxe(cfg, key):
+	m_handle, m_grip = _wood_mats(key)
+	m_head = _im(key + "_head", cfg["head"], cfg.get("style", "stone"), 128, True, 0.5,
+				 cfg.get("metal", 0.0))
+	root = empty("ModelRoot", (0, 0, 0))
+	h = cfg.get("len", 0.84)
+	handle = cylinder("pick_handle", 0.028, 0.022, h, (0, 0, h * 0.5), m_handle, segments=14,
+					  smooth=True)
+	parent_to(handle, root)
+	grip = cylinder("pick_grip", 0.031, 0.029, 0.12, (0, 0, 0.14), m_grip, segments=12, smooth=True)
+	parent_to(grip, root)
+	z = h - 0.06
+	eye = box("pick_eye", (0.075, 0.05, 0.06), (0, 0, z), m_head, bevel=0.006)
+	parent_to(eye, root)
+	for sx in (-1.0, 1.0):
+		pts = [(sx * 0.035, 0, z + 0.005), (sx * 0.110, 0, z + 0.012),
+			   (sx * 0.165, 0, z - 0.025), (sx * 0.198, 0, z - 0.095)]
+		rads = [0.028, 0.023, 0.014, 0.002]
+		for i in range(3):
+			seg = limb("pick_spike_%d_%d" % (int(sx), i), pts[i], pts[i + 1],
+					   rads[i], rads[i + 1], m_head, segments=8)
+			parent_to(seg, root)
+	return root
+
+
+def item_sword(cfg, key):
+	m_handle, m_grip = _wood_mats(key)
+	m_blade = _im(key + "_blade", cfg["blade"], cfg.get("blade_style", "stone"), 128, True,
+				  cfg.get("blade_rough", 0.35), cfg.get("metal", 0.7))
+	m_guard = _im(key + "_guard", cfg.get("guard", (0.30, 0.31, 0.33)),
+				  cfg.get("guard_style", "stone"), 96, False,
+				  cfg.get("guard_rough", 0.5), cfg.get("metal", 0.6))
+	root = empty("ModelRoot", (0, 0, 0))
+	handle = cylinder("sword_handle", 0.022, 0.020, 0.17, (0, 0, 0.085), m_grip, segments=12,
+					  smooth=True)
+	parent_to(handle, root)
+	pommel = ellipsoid("sword_pommel", 1.0, (0, 0, 0.032), m_guard, scale=(0.035, 0.035, 0.030),
+					   segments=12, rings=8)
+	parent_to(pommel, root)
+	guard = box("sword_guard", (0.20, 0.045, 0.035), (0, 0, 0.185), m_guard, bevel=0.008,
+				bevel_segments=2)
+	parent_to(guard, root)
+	blade = box("sword_blade", (0.070, 0.022, 0.58), (0, 0, 0.50), m_blade,
+				taper=(0.42, 0.55), bevel=0.006, bevel_segments=2)
+	parent_to(blade, root)
+	tip = ellipsoid("sword_tip", 1.0, (0, 0, 0.80), m_blade, scale=(0.014, 0.010, 0.045),
+					segments=10, rings=8)
+	parent_to(tip, root)
+	ridge = box("sword_ridge", (0.012, 0.026, 0.52), (0, 0, 0.50), m_guard, bevel=0.003)
+	parent_to(ridge, root)
+	return root
+
+
+def item_spear(cfg, key):
+	"""长枪：木杆 + 削尖枪头 + 皮绳缠绕（握点在杆身中后段）。"""
+	m_shaft = _im(key + "_shaft", cfg.get("shaft", (0.47, 0.33, 0.19)), "wood", 128)
+	m_grip = _im(key + "_grip", (0.28, 0.19, 0.12), "leather", 96)
+	m_head = _im(key + "_head", cfg.get("head", (0.44, 0.30, 0.16)), "wood", 96, False, 0.65)
+	root = empty("ModelRoot", (0, 0, 0))
+	length = float(cfg.get("len", 1.75))
+	grip_z = float(cfg.get("grip_z", 0.55))
+	shaft = cylinder("spear_shaft", 0.021, 0.017, length, (0, 0, length * 0.5), m_shaft,
+					 segments=14, smooth=True)
+	parent_to(shaft, root)
+	grip = cylinder("spear_grip", 0.025, 0.023, 0.22, (0, 0, grip_z), m_grip,
+					segments=12, smooth=True)
+	parent_to(grip, root)
+	z0 = length
+	socket = cylinder("spear_socket", 0.024, 0.019, 0.05, (0, 0, z0 + 0.025), m_grip,
+					  segments=12)
+	parent_to(socket, root)
+	blade = ellipsoid("spear_head", 1.0, (0, 0, z0 + 0.165), m_head,
+					  scale=(0.055, 0.020, 0.165), segments=14, rings=10)
+	parent_to(blade, root)
+	tip = ellipsoid("spear_tip", 1.0, (0, 0, z0 + 0.320), m_head,
+					scale=(0.018, 0.012, 0.070), segments=10, rings=8)
+	parent_to(tip, root)
+	ridge = box("spear_ridge", (0.016, 0.036, 0.26), (0, 0, z0 + 0.16), m_head, bevel=0.003)
+	parent_to(ridge, root)
+	for i, zz in enumerate((z0 + 0.030, z0 + 0.075, grip_z - 0.12, grip_z + 0.12)):
+		bind = torus("spear_bind_%d" % i, 0.028, 0.006, (0, 0, zz), m_grip,
+					 major_seg=12, minor_seg=6)
+		parent_to(bind, root)
+	return root
+
+
+def item_bow(cfg, key):
+	m_wood = _im(key + "_wood", cfg.get("wood", (0.42, 0.29, 0.17)), "wood", 128)
+	m_grip = _im(key + "_grip", (0.28, 0.19, 0.12), "leather", 96)
+	m_string = _im(key + "_string", (0.78, 0.74, 0.62), "plain", 64, False, 0.7)
+	root = empty("ModelRoot", (0, 0, 0))
+	pts = [(0, -0.02, 0.007), (0, -0.115, 0.217), (0, -0.13, 0.417),
+		   (0, -0.13, 0.497), (0, -0.115, 0.697), (0, -0.02, 0.887)]
+	for i in range(len(pts) - 1):
+		seg = limb("bow_limb_%d" % i, pts[i], pts[i + 1], 0.017, 0.017, m_wood, segments=10)
+		parent_to(seg, root)
+	grip = cylinder("bow_grip", 0.024, 0.022, 0.15, (0, -0.135, 0.457), m_grip, segments=12,
+					smooth=True)
+	parent_to(grip, root)
+	string = capsule_between("bow_string", (0, -0.02, 0.012), (0, -0.02, 0.882), 0.004,
+							 m_string, segments=6, rings=4)
+	parent_to(string, root)
+	if cfg.get("toxic"):
+		for i in range(4):
+			orb = ellipsoid("bow_orb_%d" % i, 1.0,
+							(0, -0.14, 0.32 + i * 0.09),
+							_emit(key + "_glow", cfg.get("glow", (0.45, 0.85, 0.25)), 1.2),
+							scale=(0.018, 0.018, 0.018), segments=10, rings=8)
+			parent_to(orb, root)
+	return root
+
+
+def item_arrow(cfg, key):
+	m_shaft = _im(key + "_shaft", (0.46, 0.33, 0.19), "wood", 96)
+	m_head = _im(key + "_head", cfg.get("head", (0.42, 0.43, 0.45)), "stone", 96, False, 0.4,
+				  cfg.get("metal", 0.5))
+	m_feather = _im(key + "_feather", cfg.get("feather", (0.82, 0.78, 0.68)), "plain", 64, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	shaft = cylinder("arrow_shaft", 0.008, 0.008, 0.56, (0, 0, 0.29), m_shaft, segments=8,
+					 smooth=True)
+	parent_to(shaft, root)
+	head = cylinder("arrow_head", 0.0, 0.022, 0.09, (0, 0, 0.595), m_head, segments=8)
+	parent_to(head, root)
+	head2 = cylinder("arrow_head2", 0.022, 0.0, -0.02, (0, 0, 0.575), m_head, segments=8)
+	parent_to(head2, root)
+	for i in range(3):
+		a = math.tau * i / 3.0
+		fin = box("arrow_fin_%d" % i, (0.004, 0.075, 0.10), (0, 0, 0.10), m_feather,
+				  rot=(0, 0, a), bevel=0.001)
+		fin.location = (math.cos(a) * 0.012, math.sin(a) * 0.012, 0.10)
+		parent_to(fin, root)
+	if cfg.get("toxic"):
+		glow = ellipsoid("arrow_glow", 1.0, (0, 0, 0.60),
+						 _emit(key + "_glow", cfg.get("glow", (0.45, 0.85, 0.25)), 1.4),
+						 scale=(0.025, 0.025, 0.025), segments=10, rings=8)
+		parent_to(glow, root)
+	return root
+
+
+def item_shield(cfg, key):
+	m_body = _im(key + "_body", cfg.get("body", (0.45, 0.31, 0.18)), cfg.get("style", "wood"), 128, True)
+	m_rim = _im(key + "_rim", cfg.get("rim", (0.30, 0.31, 0.33)), "stone", 96, False, 0.45,
+				cfg.get("metal", 0.4))
+	root = empty("ModelRoot", (0, 0, 0))
+	body = ellipsoid("shield_body", 1.0, (0, 0, 0.38), m_body, scale=(0.30, 0.055, 0.38),
+					 segments=20, rings=12)
+	parent_to(body, root)
+	boss = ellipsoid("shield_boss", 1.0, (0, 0.06, 0.38), m_rim, scale=(0.075, 0.045, 0.075),
+					 segments=16, rings=10)
+	parent_to(boss, root)
+	for sx in (-1.0, 1.0):
+		band = box("shield_band_%d" % int(sx), (0.045, 0.075, 0.62), (sx * 0.17, 0.01, 0.38),
+				   m_rim, bevel=0.008)
+		parent_to(band, root)
+	return root
+
+
+def item_ingot(cfg, key):
+	m = _im(key + "_metal", cfg.get("color", (0.52, 0.54, 0.57)), "stone", 128, True, 0.35,
+			cfg.get("metal", 0.85))
+	root = empty("ModelRoot", (0, 0, 0))
+	body = box("ingot_body", (0.30, 0.15, 0.10), (0, 0, 0.05), m, taper=(0.86, 0.80),
+			   bevel=0.008, bevel_segments=2)
+	parent_to(body, root)
+	return root
+
+
+def item_ore(cfg, key):
+	m_rock = _im(key + "_rock", cfg.get("rock", (0.36, 0.36, 0.37)), "stone", 128, True)
+	m_ore = _im(key + "_ore", cfg.get("ore", (0.55, 0.35, 0.22)), "stone", 96, False, 0.5,
+				cfg.get("metal", 0.2))
+	root = empty("ModelRoot", (0, 0, 0))
+	rnd = random.Random(_hash_seed(key))
+	for i in range(3):
+		rr = 0.10 + rnd.random() * 0.06
+		ob = ellipsoid("ore_rock_%d" % i, 1.0,
+					   ((rnd.random() - 0.5) * 0.16, (rnd.random() - 0.5) * 0.16, rr * 0.8),
+					   m_rock, scale=(rr, rr * (0.8 + rnd.random() * 0.4), rr * 0.75),
+					   rot=(rnd.random() * 0.3, rnd.random() * 0.3, rnd.random() * 3.0),
+					   segments=10, rings=7, smooth=False)
+		parent_to(ob, root)
+	veins = max(int(cfg.get("veins", 4)), 1)
+	for i in range(veins):
+		a = math.tau * i / veins + 0.4
+		rr2 = 0.028 + 0.012 * (i % 2)
+		sh = ellipsoid("ore_vein_%d" % i, 1.0,
+					   (math.cos(a) * 0.085, math.sin(a) * 0.085, 0.19 - 0.03 * (i % 2)),
+					   m_ore, scale=(rr2, rr2, rr2 * 0.85),
+					   rot=(0.4 * i, 0.3 * i, a), segments=8, rings=6, smooth=False)
+		parent_to(sh, root)
+	return root
+
+
+def item_wood(cfg, key):
+	m_bark = _im(key + "_bark", (0.36, 0.26, 0.16), "wood", 128)
+	m_end = _im(key + "_end", (0.58, 0.46, 0.31), "wood", 96, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	for i, (y, z) in enumerate(((-0.06, 0.09), (0.06, 0.09), (0, 0.25))):
+		log = cylinder("wood_log_%d" % i, 0.085, 0.08, 0.62, (0, y, z), m_bark,
+					   rot=(0, math.pi * 0.5, 0), segments=14, smooth=True)
+		parent_to(log, root)
+		for sx in (-1.0, 1.0):
+			end = cylinder("wood_end_%d_%d" % (i, int(sx)), 0.082, 0.082, 0.02,
+						   (sx * 0.312, y, z), m_end, rot=(0, math.pi * 0.5, 0), segments=14)
+			parent_to(end, root)
+	return root
+
+
+def item_fiber(cfg, key):
+	"""植物纤维：一束弯曲草茎 + 中段捆绳。"""
+	m_strand = _im(key + "_strand", cfg.get("color", (0.68, 0.62, 0.38)), "fur", 96)
+	m_cord = _im(key + "_cord", (0.40, 0.30, 0.18), "leather", 96)
+	root = empty("ModelRoot", (0, 0, 0))
+	rnd = random.Random(_hash_seed(key))
+	for i in range(9):
+		a = math.tau * i / 9.0
+		ox, oy = math.cos(a) * 0.016, math.sin(a) * 0.016
+		h = 0.34 + rnd.random() * 0.12
+		mid = (ox * 2.4, oy * 2.4, h * 0.62)
+		tip = (ox * 5.0 + (rnd.random() - 0.5) * 0.05,
+			   oy * 5.0 + (rnd.random() - 0.5) * 0.05, h)
+		parent_to(limb("fiber_stem_a_%d" % i, (ox, oy, 0.0), mid, 0.008, 0.006,
+					   m_strand, segments=6), root)
+		parent_to(limb("fiber_stem_b_%d" % i, mid, tip, 0.006, 0.0015,
+					   m_strand, segments=6), root)
+	tie = torus("fiber_tie", 0.032, 0.009, (0, 0, 0.15), m_cord, major_seg=12, minor_seg=6)
+	parent_to(tie, root)
+	return root
+
+
+def item_torch(cfg, key):
+	m_wood = _im(key + "_wood", (0.40, 0.28, 0.16), "wood", 96)
+	m_wrap = _im(key + "_wrap", (0.30, 0.21, 0.12), "leather", 96)
+	m_flame = _emit(key + "_flame", (1.0, 0.55, 0.16), 3.2)
+	root = empty("ModelRoot", (0, 0, 0))
+	stick = cylinder("torch_stick", 0.026, 0.020, 0.52, (0, 0, 0.26), m_wood, segments=12,
+					 smooth=True)
+	parent_to(stick, root)
+	wrap = cylinder("torch_wrap", 0.040, 0.034, 0.12, (0, 0, 0.55), m_wrap, segments=12,
+					smooth=True)
+	parent_to(wrap, root)
+	flame = ellipsoid("torch_flame", 1.0, (0, 0, 0.65), m_flame, scale=(0.045, 0.045, 0.085),
+					  segments=12, rings=10)
+	parent_to(flame, root)
+	return root
+
+
+def item_produce(cfg, key):
+	shape = cfg.get("shape", "sphere")
+	m_body = _im(key + "_body", cfg["color"], cfg.get("style", "skin"), 96, False, 0.9)
+	m_leaf = _im(key + "_leaf", cfg.get("leaf", (0.30, 0.46, 0.20)), "fur", 96)
+	root = empty("ModelRoot", (0, 0, 0))
+	if shape == "sphere":
+		body = ellipsoid("produce_body", 1.0, (0, 0, cfg.get("r", 0.13)), m_body,
+						 scale=(cfg.get("r", 0.13), cfg.get("r", 0.13) * 0.95,
+								cfg.get("rz", 0.12)), segments=20, rings=14)
+		parent_to(body, root)
+	elif shape == "cone":
+		h = cfg.get("h", 0.22)
+		body = cylinder("produce_body", 0.0, cfg.get("r", 0.055), h, (0, 0, h * 0.5), m_body,
+						segments=14, smooth=True)
+		parent_to(body, root)
+		for i in range(3):
+			a = math.tau * i / 3.0
+			tip = capsule_between("produce_leaf_%d" % i, (0, 0, h * 0.95),
+								  (math.cos(a) * 0.035, math.sin(a) * 0.035, h + 0.13),
+								  0.012, m_leaf, segments=6, rings=4)
+			parent_to(tip, root)
+	elif shape == "cob":
+		body = ellipsoid("produce_body", 1.0, (0, 0, 0.12), m_body,
+						 scale=(0.055, 0.055, 0.17), segments=16, rings=12)
+		parent_to(body, root)
+		for i in range(2):
+			a = math.pi * i
+			husk = ellipsoid("produce_husk_%d" % i, 1.0,
+							 (math.cos(a) * 0.045, math.sin(a) * 0.045, 0.10), m_leaf,
+							 scale=(0.030, 0.075, 0.15), rot=(0, 0, a), segments=12, rings=8)
+			parent_to(husk, root)
+	elif shape == "lumpy":
+		r = cfg.get("r", 0.11)
+		for i, (x, y) in enumerate(((0, 0), (0.045, 0.02), (-0.04, -0.02))):
+			body = ellipsoid("produce_body_%d" % i, 1.0, (x, y, r * (0.85 + i * 0.04)), m_body,
+							 scale=(r, r * 0.85, r * 0.75), rot=(0, 0, i * 0.7),
+							 segments=16, rings=10)
+			parent_to(body, root)
+	elif shape == "pod":
+		r = cfg.get("r", 0.05)
+		body = ellipsoid("produce_body", 1.0, (0, 0, 0.10), m_body,
+						 scale=(r, r * 0.7, 0.15), rot=(0.15, 0, 0.3), segments=14, rings=10)
+		parent_to(body, root)
+		thorn = capsule_between("produce_thorn", (0, 0, 0.24), (0, 0, 0.29), 0.010, m_body,
+								segments=6, rings=4)
+		parent_to(thorn, root)
+	if cfg.get("outer_leaves"):
+		r = cfg.get("r", 0.13)
+		for i in range(5):
+			a = math.tau * i / 5.0 + 0.35
+			leaf = ellipsoid("produce_outer_leaf_%d" % i, 1.0,
+							 (math.cos(a) * r * 0.58, math.sin(a) * r * 0.58, r * 0.62),
+							 m_leaf, scale=(r * 0.66, r * 0.34, r * 0.36),
+							 rot=(0.0, 0.4, a), segments=12, rings=8)
+			parent_to(leaf, root)
+	if cfg.get("top_leaves"):
+		for i in range(4):
+			a = math.tau * i / 4.0
+			leaf = ellipsoid("produce_top_leaf_%d" % i, 1.0,
+							 (math.cos(a) * 0.06, math.sin(a) * 0.06, cfg.get("r", 0.13) * 1.85),
+							 m_leaf, scale=(0.06, 0.025, 0.012), rot=(0, 0, a),
+							 segments=10, rings=6)
+			parent_to(leaf, root)
+	if cfg.get("stem"):
+		st = cylinder("produce_stem", 0.012, 0.010, cfg.get("r", 0.13) * 0.9,
+					  (0, 0, cfg.get("r", 0.13) * 1.55), m_leaf, segments=8)
+		parent_to(st, root)
+	return root
+
+
+def item_seed(cfg, key):
+	m_bag = _im(key + "_bag", cfg.get("bag", (0.60, 0.52, 0.36)), "cloth", 96)
+	m_seed = _im(key + "_seed", cfg.get("seed", (0.52, 0.40, 0.22)), "skin", 64, False)
+	m_tie = _im(key + "_tie", (0.34, 0.26, 0.16), "plain", 64, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	body = ellipsoid("seed_bag", 1.0, (0, 0, 0.085), m_bag, scale=(0.095, 0.09, 0.085),
+					 segments=16, rings=12)
+	parent_to(body, root)
+	neck = cylinder("seed_neck", 0.030, 0.040, 0.07, (0, 0, 0.19), m_bag, segments=12, smooth=True)
+	parent_to(neck, root)
+	tie = torus("seed_tie", 0.033, 0.008, (0, 0, 0.205), m_tie, major_seg=12, minor_seg=5)
+	parent_to(tie, root)
+	for i in range(4):
+		a = math.tau * i / 4.0
+		s = ellipsoid("seed_item_%d" % i, 1.0,
+					  (math.cos(a) * 0.045, math.sin(a) * 0.045, 0.245), m_seed,
+					  scale=(0.016, 0.010, 0.010), rot=(0, 0, a), segments=8, rings=6)
+		parent_to(s, root)
+	return root
+
+
+def item_fish(cfg, key):
+	m_body = _im(key + "_body", cfg["color"], "skin", 128, True, 0.55)
+	m_dark = _im(key + "_dark", cfg.get("color_dark", cfg["color"]), "skin", 96, False)
+	m_fin = _im(key + "_fin", cfg.get("fin", cfg["color"]), "plain", 64, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	body = ellipsoid("fish_body", 1.0, (0, 0, 0.13), m_body, scale=(0.10, 0.27, 0.13),
+					 segments=20, rings=14)
+	parent_to(body, root)
+	head = ellipsoid("fish_head", 1.0, (0, 0.19, 0.13), m_body, scale=(0.078, 0.09, 0.105),
+					 segments=16, rings=10)
+	parent_to(head, root)
+	tail_stalk = capsule_between("fish_tail_stalk", (0, -0.24, 0.13), (0, -0.30, 0.13),
+								 0.030, m_body, segments=8, rings=6)
+	parent_to(tail_stalk, root)
+	for sx in (-1.0, 1.0):
+		eye = ellipsoid("fish_eye_%d" % int(sx), 1.0, (sx * 0.060, 0.22, 0.155),
+						make_material(key + "_eye", (0.04, 0.04, 0.05), 0.3),
+						scale=(0.017, 0.017, 0.017), segments=8, rings=6)
+		parent_to(eye, root)
+	tail = new_mesh_object("fish_tail", [(-0.02, 0, 0), (0.02, 0, 0), (0, -0.16, 0.10),
+										 (0, -0.16, -0.10)], [(0, 1, 2), (1, 3, 2), (0, 2, 3), (1, 0, 3)],
+						   m_fin, loc=(0, -0.30, 0.13), bevel=0.003, smooth=True)
+	parent_to(tail, root)
+	dorsal = new_mesh_object("fish_dorsal",
+							 [(-0.006, -0.07, 0), (-0.006, 0.09, 0), (-0.006, 0.02, 0.10),
+							  (0.006, -0.07, 0), (0.006, 0.09, 0), (0.006, 0.02, 0.10)],
+							 [(0, 2, 1), (3, 4, 5), (0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)],
+							 m_fin, loc=(0, 0.10, 0.238), bevel=0.002, smooth=False)
+	parent_to(dorsal, root)
+	return root
+
+
+def item_bottle(cfg, key):
+	m_glass = _im(key + "_glass", cfg.get("glass", (0.42, 0.52, 0.50)), "plain", 96, False, 0.25)
+	m_liquid = _emit(key + "_liquid", cfg["liquid"], cfg.get("glow", 0.6))
+	m_cork = _im(key + "_cork", (0.44, 0.33, 0.18), "wood", 64, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	body = cylinder("bottle_body", 0.070, 0.075, 0.16, (0, 0, 0.08), m_glass, segments=16,
+					smooth=True)
+	parent_to(body, root)
+	liquid = cylinder("bottle_liquid", 0.062, 0.066, 0.11, (0, 0, 0.06), m_liquid, segments=14,
+					  smooth=True)
+	parent_to(liquid, root)
+	shoulder = cylinder("bottle_shoulder", 0.075, 0.030, 0.06, (0, 0, 0.19), m_glass, segments=16,
+						smooth=True)
+	parent_to(shoulder, root)
+	neck = cylinder("bottle_neck", 0.028, 0.026, 0.07, (0, 0, 0.245), m_glass, segments=12,
+					smooth=True)
+	parent_to(neck, root)
+	cork = cylinder("bottle_cork", 0.026, 0.024, 0.035, (0, 0, 0.29), m_cork, segments=10)
+	parent_to(cork, root)
+	return root
+
+
+def item_bowl(cfg, key):
+	m_bowl = _im(key + "_bowl", cfg.get("bowl", (0.52, 0.46, 0.38)), "stone", 96, False, 0.7)
+	m_food = _im(key + "_food", cfg.get("food", (0.60, 0.38, 0.18)), "skin", 96, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	bowl = cylinder("bowl_body", 0.085, 0.155, 0.09, (0, 0, 0.045), m_bowl, segments=18,
+					smooth=True)
+	parent_to(bowl, root)
+	rim = torus("bowl_rim", 0.150, 0.012, (0, 0, 0.092), m_bowl, major_seg=18, minor_seg=5)
+	parent_to(rim, root)
+	soup = cylinder("bowl_soup", 0.140, 0.140, 0.012, (0, 0, 0.083), m_food, segments=18)
+	parent_to(soup, root)
+	rnd = random.Random(_hash_seed(key))
+	for i in range(4):
+		a = math.tau * i / 4.0
+		bit = ellipsoid("bowl_bit_%d" % i, 1.0,
+						(math.cos(a) * 0.07, math.sin(a) * 0.07, 0.095),
+						_im(key + "_bit_%d" % i, cfg.get("bit", (0.72, 0.52, 0.24)), "skin", 64, False),
+						scale=(0.022, 0.018, 0.012), segments=8, rings=6)
+		parent_to(bit, root)
+	if cfg.get("steam") is not None:
+		for i in range(2):
+			s = ellipsoid("bowl_steam_%d" % i, 1.0, ((i - 0.5) * 0.05, 0, 0.16 + i * 0.04),
+						  _im(key + "_steam_%d" % i, (0.86, 0.86, 0.82), "plain", 32, False, 0.9),
+						  scale=(0.03, 0.03, 0.05), segments=8, rings=6)
+			parent_to(s, root)
+	return root
+
+
+def item_bread(cfg, key):
+	m_crust = _im(key + "_crust", cfg.get("crust", (0.60, 0.38, 0.18)), "skin", 96, False, 0.85)
+	m_crumb = _im(key + "_crumb", (0.44, 0.27, 0.13), "skin", 64, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	body = ellipsoid("bread_body", 1.0, (0, 0, 0.075), m_crust, scale=(0.17, 0.095, 0.085),
+					 segments=20, rings=12)
+	parent_to(body, root)
+	for i in range(3):
+		cut = box("bread_cut_%d" % i, (0.010, 0.095, 0.008), (-0.06 + i * 0.06, 0, 0.146),
+				  m_crumb, rot=(0, 0.5, 0), bevel=0.002)
+		parent_to(cut, root)
+	return root
+
+
+def item_meat(cfg, key):
+	m_meat = _im(key + "_meat", cfg["color"], "skin", 96, False, 0.7)
+	m_bone = _im(key + "_bone", (0.80, 0.76, 0.64), "bone", 64, False)
+	fat_c = cfg.get("fat", (0.82, 0.72, 0.58))
+	m_fat = _im(key + "_fat", fat_c, "skin", 64, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	body = ellipsoid("meat_body", 1.0, (0, 0, 0.075), m_meat, scale=(0.13, 0.10, 0.075),
+					 segments=18, rings=12)
+	parent_to(body, root)
+	for i in range(2):
+		strip = ellipsoid("meat_fat_%d" % i, 1.0, (0.02 - i * 0.05, 0, 0.14 - i * 0.02), m_fat,
+						  scale=(0.06, 0.05, 0.012), segments=10, rings=6)
+		parent_to(strip, root)
+	bone = capsule_between("meat_bone", (-0.04, -0.02, 0.06), (-0.16, -0.05, 0.02), 0.020,
+						   m_bone, segments=8, rings=6)
+	parent_to(bone, root)
+	knob = ellipsoid("meat_knob", 1.0, (-0.165, -0.052, 0.02), m_bone,
+					 scale=(0.028, 0.028, 0.028), segments=10, rings=8)
+	parent_to(knob, root)
+	if cfg.get("rot"):
+		for i in range(4):
+			a = math.tau * i / 4.0
+			sp = ellipsoid("meat_spot_%d" % i, 1.0,
+						   (math.cos(a) * 0.07, math.sin(a) * 0.05, 0.11 + (i % 2) * 0.02),
+						   _im(key + "_spot", (0.34, 0.40, 0.18), "skin", 64, False),
+						   scale=(0.018, 0.014, 0.010), segments=8, rings=6)
+			parent_to(sp, root)
+	return root
+
+
+def item_egg(cfg, key):
+	m = _im(key + "_shell", cfg.get("color", (0.88, 0.84, 0.74)), "bone", 96, False, 0.6)
+	root = empty("ModelRoot", (0, 0, 0))
+	body = ellipsoid("egg_body", 1.0, (0, 0, cfg.get("h", 0.065)), m,
+					 scale=(0.052, 0.052, cfg.get("h", 0.065) * 1.15), segments=18, rings=12)
+	parent_to(body, root)
+	if cfg.get("spots"):
+		for i in range(4):
+			a = math.tau * i / 4.0
+			sp = ellipsoid("egg_spot_%d" % i, 1.0,
+						   (math.cos(a) * 0.035, math.sin(a) * 0.035, 0.075 + (i % 2) * 0.02),
+						   _im(key + "_spot", (0.42, 0.50, 0.26), "skin", 64, False),
+						   scale=(0.014, 0.014, 0.009), segments=8, rings=6)
+			parent_to(sp, root)
+	return root
+
+
+def item_fried_egg(cfg, key):
+	m_pan = _im(key + "_pan", (0.24, 0.24, 0.26), "stone", 96, False, 0.4, 0.6)
+	m_white = _im(key + "_white", (0.92, 0.90, 0.82), "skin", 64, False, 0.7)
+	m_yolk = _im(key + "_yolk", (0.92, 0.66, 0.16), "skin", 64, False, 0.5)
+	root = empty("ModelRoot", (0, 0, 0))
+	pan = cylinder("pan_body", 0.15, 0.16, 0.03, (0, 0, 0.015), m_pan, segments=20, smooth=True)
+	parent_to(pan, root)
+	handle = capsule_between("pan_handle", (0.15, 0, 0.02), (0.34, 0, 0.035), 0.018, m_pan,
+							 segments=8, rings=6)
+	parent_to(handle, root)
+	white = ellipsoid("egg_white", 1.0, (0, 0, 0.045), m_white, scale=(0.10, 0.085, 0.018),
+					  segments=16, rings=10)
+	parent_to(white, root)
+	yolk = ellipsoid("egg_yolk", 1.0, (0.01, 0.01, 0.055), m_yolk, scale=(0.036, 0.036, 0.024),
+					 segments=14, rings=10)
+	parent_to(yolk, root)
+	return root
+
+
+def item_sack(cfg, key):
+	m_sack = _im(key + "_sack", cfg.get("bag", (0.60, 0.54, 0.42)), "cloth", 96)
+	m_tie = _im(key + "_tie", (0.34, 0.26, 0.16), "plain", 64, False)
+	m_tag = _im(key + "_tag", cfg.get("tag", (0.72, 0.62, 0.40)), "cloth", 64, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	body = ellipsoid("sack_body", 1.0, (0, 0, 0.14), m_sack, scale=(0.13, 0.12, 0.15),
+					 segments=16, rings=12)
+	parent_to(body, root)
+	neck = cylinder("sack_neck", 0.045, 0.060, 0.07, (0, 0, 0.29), m_sack, segments=12, smooth=True)
+	parent_to(neck, root)
+	tie = torus("sack_tie", 0.050, 0.009, (0, 0, 0.30), m_tie, major_seg=12, minor_seg=5)
+	parent_to(tie, root)
+	tag = box("sack_tag", (0.05, 0.012, 0.07), (0.08, 0.10, 0.14), m_tag, rot=(0, 0, 0.3),
+			  bevel=0.003)
+	parent_to(tag, root)
+	return root
+
+
+def item_hide(cfg, key):
+	m = _im(key + "_hide", cfg["color"], cfg.get("style", "leather"), 96, True, 0.85)
+	root = empty("ModelRoot", (0, 0, 0))
+	count = int(cfg.get("layers", 3))
+	for i in range(count):
+		layer = box("hide_layer_%d" % i, (0.24 - i * 0.02, 0.17 - i * 0.01, 0.028),
+					(0.008 * i, -0.006 * i, 0.014 + i * 0.028), m,
+					rot=(0, 0, 0.10 * (i - 1)), bevel=0.010, bevel_segments=2)
+		parent_to(layer, root)
+	if cfg.get("fluff"):
+		for i in range(6):
+			a = math.tau * i / 6.0
+			p = ellipsoid("hide_fluff_%d" % i, 1.0,
+						  (math.cos(a) * 0.09, math.sin(a) * 0.09, 0.06 + (i % 3) * 0.03),
+						  m, scale=(0.045, 0.045, 0.035), segments=10, rings=8)
+			parent_to(p, root)
+	return root
+
+
+def item_bone(cfg, key):
+	m = _im(key + "_bone", (0.80, 0.76, 0.64), "bone", 96, True, 0.8)
+	root = empty("ModelRoot", (0, 0, 0))
+	shaft = cylinder("bone_shaft", 0.020, 0.020, 0.26, (0, 0, 0.15), m, segments=10, smooth=True)
+	parent_to(shaft, root)
+	for sz in (0.02, 0.28):
+		for sx in (-1.0, 1.0):
+			knob = ellipsoid("bone_knob_%d_%d" % (int(sz * 100), int(sx)), 1.0,
+							 (sx * 0.022, 0, sz), m, scale=(0.028, 0.028, 0.030),
+							 segments=10, rings=8)
+			parent_to(knob, root)
+	return root
+
+
+def item_gel(cfg, key):
+	m = _emit(key + "_gel", cfg["color"], cfg.get("glow", 0.8))
+	root = empty("ModelRoot", (0, 0, 0))
+	body = ellipsoid("gel_body", 1.0, (0, 0, 0.06), m, scale=(0.11, 0.10, 0.06),
+					 segments=18, rings=12)
+	parent_to(body, root)
+	for i in range(3):
+		a = math.tau * i / 3.0 + 0.4
+		drop = ellipsoid("gel_drop_%d" % i, 1.0,
+						 (math.cos(a) * 0.09, math.sin(a) * 0.09, 0.03), m,
+						 scale=(0.025, 0.025, 0.022), segments=10, rings=8)
+		parent_to(drop, root)
+	return root
+
+
+def item_pill(cfg, key):
+	m_body = _im(key + "_body", cfg.get("body", (0.82, 0.80, 0.76)), "cloth", 96)
+	m_cap = _im(key + "_cap", cfg.get("cap", (0.35, 0.55, 0.45)), "plain", 64, False)
+	m_pill = _im(key + "_pill", cfg.get("pill", (0.92, 0.90, 0.86)), "plain", 64, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	body = cylinder("pill_bottle", 0.060, 0.060, 0.13, (0, 0, 0.065), m_body, segments=14,
+					smooth=True)
+	parent_to(body, root)
+	cap = cylinder("pill_cap", 0.062, 0.058, 0.035, (0, 0, 0.148), m_cap, segments=14, smooth=True)
+	parent_to(cap, root)
+	for i in range(2):
+		p = capsule_between("pill_%d" % i, (0.09 + i * 0.05, 0.02, 0.012),
+							(0.12 + i * 0.05, 0.05, 0.012), 0.014, m_pill, segments=8, rings=5)
+		parent_to(p, root)
+	return root
+
+
+def item_ammo(cfg, key):
+	m_box = _im(key + "_box", (0.30, 0.32, 0.22), "cloth", 96)
+	m_metal = _im(key + "_metal", (0.62, 0.52, 0.28), "stone", 64, False, 0.35, 0.8)
+	root = empty("ModelRoot", (0, 0, 0))
+	if cfg.get("kind") == "rounds":
+		for i in range(5):
+			round_ = cylinder("ammo_round_%d" % i, 0.012, 0.012, 0.10,
+							  (-0.08 + i * 0.04, 0.0, 0.05), m_metal, segments=8)
+			parent_to(round_, root)
+		return root
+	body = box("ammo_box", (0.24, 0.15, 0.09), (0, 0, 0.045), m_box, bevel=0.008)
+	parent_to(body, root)
+	lid = box("ammo_lid", (0.25, 0.16, 0.025), (0, 0, 0.10), m_box, bevel=0.006)
+	parent_to(lid, root)
+	for i in range(5):
+		round_ = cylinder("ammo_round_%d" % i, 0.011, 0.011, 0.09,
+						  (-0.08 + i * 0.04, 0.0, 0.14), m_metal, segments=8)
+		parent_to(round_, root)
+	return root
+
+
+def item_gun(cfg, key):
+	kind = cfg.get("kind", "pistol")
+	m_metal = _im(key + "_metal", (0.22, 0.23, 0.25), "stone", 128, True, 0.35, 0.8)
+	m_grip = _im(key + "_grip", (0.26, 0.18, 0.12), "leather", 96)
+	m_wood = _im(key + "_wood", (0.36, 0.25, 0.15), "wood", 96)
+	root = empty("ModelRoot", (0, 0, 0))
+	if kind == "pistol":
+		body = box("gun_body", (0.05, 0.16, 0.07), (0, 0.02, 0.137), m_metal, bevel=0.006)
+		parent_to(body, root)
+		barrel = cylinder("gun_barrel", 0.016, 0.014, 0.18, (0, 0.10, 0.152), m_metal,
+						  rot=(math.pi * 0.5, 0, 0), segments=10)
+		parent_to(barrel, root)
+		grip = box("gun_grip", (0.045, 0.06, 0.13), (0, -0.045, 0.072), m_grip,
+				   rot=(-0.35, 0, 0), bevel=0.008)
+		parent_to(grip, root)
+	elif kind == "rifle":
+		body = box("gun_body", (0.06, 0.55, 0.08), (0, 0.05, 0.14), m_metal, bevel=0.006)
+		parent_to(body, root)
+		barrel = cylinder("gun_barrel", 0.015, 0.012, 0.34, (0, 0.36, 0.15), m_metal,
+						  rot=(math.pi * 0.5, 0, 0), segments=10)
+		parent_to(barrel, root)
+		stock = box("gun_stock", (0.06, 0.18, 0.07), (0, -0.22, 0.12), m_wood, bevel=0.012)
+		parent_to(stock, root)
+		scope = cylinder("gun_scope", 0.022, 0.022, 0.14, (0, 0.06, 0.21), m_metal,
+						 rot=(math.pi * 0.5, 0, 0), segments=10)
+		parent_to(scope, root)
+		grip = box("gun_grip", (0.04, 0.05, 0.10), (0, -0.10, 0.06), m_grip,
+				   rot=(-0.3, 0, 0), bevel=0.006)
+		parent_to(grip, root)
+	elif kind == "shotgun":
+		body = box("gun_body", (0.07, 0.46, 0.075), (0, 0.05, 0.14), m_metal, bevel=0.006)
+		parent_to(body, root)
+		for i in range(2):
+			barrel = cylinder("gun_barrel_%d" % i, 0.017, 0.015, 0.34,
+							  (0.022 - i * 0.044, 0.34, 0.155), m_metal,
+							  rot=(math.pi * 0.5, 0, 0), segments=10)
+			parent_to(barrel, root)
+		stock = box("gun_stock", (0.06, 0.18, 0.07), (0, -0.20, 0.12), m_wood, bevel=0.012)
+		parent_to(stock, root)
+		grip = box("gun_grip", (0.04, 0.05, 0.09), (0, -0.07, 0.06), m_grip,
+				   rot=(-0.3, 0, 0), bevel=0.006)
+		parent_to(grip, root)
+	else:
+		body = box("gun_body", (0.055, 0.30, 0.09), (0, 0.03, 0.14), m_metal, bevel=0.006)
+		parent_to(body, root)
+		barrel = cylinder("gun_barrel", 0.013, 0.012, 0.16, (0, 0.22, 0.15), m_metal,
+						  rot=(math.pi * 0.5, 0, 0), segments=10)
+		parent_to(barrel, root)
+		mag = box("gun_mag", (0.035, 0.04, 0.12), (0, 0.02, 0.065), m_metal, bevel=0.005)
+		parent_to(mag, root)
+		grip = box("gun_grip", (0.04, 0.05, 0.09), (0, -0.10, 0.07), m_grip,
+				   rot=(-0.3, 0, 0), bevel=0.006)
+		parent_to(grip, root)
+	return root
+
+
+def item_melee(cfg, key):
+	kind = cfg.get("kind", "bat")
+	m_metal = _im(key + "_metal", (0.40, 0.42, 0.44), "stone", 128, True, 0.35, 0.75)
+	m_wood = _im(key + "_wood", (0.40, 0.28, 0.16), "wood", 96)
+	m_grip = _im(key + "_grip", (0.24, 0.17, 0.11), "leather", 96)
+	root = empty("ModelRoot", (0, 0, 0))
+	if kind == "bat":
+		body = cylinder("bat_body", 0.030, 0.055, 0.62, (0, 0, 0.33), m_wood, segments=14,
+						smooth=True)
+		parent_to(body, root)
+		cap = ellipsoid("bat_cap", 1.0, (0, 0, 0.635), m_wood, scale=(0.055, 0.055, 0.028),
+						segments=14, rings=8)
+		parent_to(cap, root)
+		grip = cylinder("bat_grip", 0.034, 0.031, 0.14, (0, 0, 0.07), m_grip, segments=12,
+						smooth=True)
+		parent_to(grip, root)
+	elif kind == "machete":
+		handle = box("machete_handle", (0.045, 0.05, 0.15), (0, 0, 0.075), m_grip, bevel=0.006)
+		parent_to(handle, root)
+		blade = box("machete_blade", (0.07, 0.018, 0.46), (0.01, 0, 0.38), m_metal,
+					rot=(0, 0.06, 0), taper=(0.55, 0.7), bevel=0.004)
+		parent_to(blade, root)
+	else:
+		body = box("saw_body", (0.10, 0.35, 0.16), (0, 0.08, 0.08), m_metal, bevel=0.015)
+		parent_to(body, root)
+		bar = box("saw_bar", (0.035, 0.46, 0.10), (0, 0.48, 0.07), m_metal, bevel=0.006)
+		parent_to(bar, root)
+		sprocket = cylinder("saw_sprocket", 0.048, 0.048, 0.02, (0.056, 0.27, 0.07), m_metal,
+							rot=(0, math.pi * 0.5, 0), segments=14)
+		parent_to(sprocket, root)
+		for si, sz in enumerate((0.018, 0.122)):
+			for i in range(8):
+				tooth = box("saw_tooth_%d_%d" % (si, i), (0.045, 0.024, 0.028),
+							(0, 0.30 + i * 0.05, sz), m_metal,
+							rot=(0, 0, 0.4 if i % 2 == 0 else -0.4), bevel=0.002)
+				parent_to(tooth, root)
+		rear = torus("saw_handle_rear", 0.062, 0.012, (0, -0.10, 0.17), m_grip,
+					 rot=(0, math.pi * 0.5, 0), major_seg=14, minor_seg=6)
+		parent_to(rear, root)
+		front = torus("saw_handle_front", 0.070, 0.011, (0, 0.02, 0.155), m_grip,
+					  rot=(math.pi * 0.5, 0, 0), major_seg=14, minor_seg=6)
+		parent_to(front, root)
+	return root
+
+
+def item_hoe(cfg, key):
+	m_handle = _im(key + "_handle", (0.42, 0.29, 0.17), "wood", 96)
+	m_blade = _im(key + "_blade", cfg.get("blade", (0.42, 0.43, 0.45)), "stone", 96, False, 0.55,
+				  cfg.get("metal", 0.2))
+	root = empty("ModelRoot", (0, 0, 0))
+	h = cfg.get("len", 0.78)
+	handle = cylinder("hoe_handle", 0.026, 0.021, h, (0, 0, h * 0.5), m_handle, segments=12,
+					  smooth=True)
+	parent_to(handle, root)
+	neck = capsule_between("hoe_neck", (0, 0, h * 0.94), (0, 0.10, h * 0.92), 0.020, m_blade,
+						   segments=8, rings=6)
+	parent_to(neck, root)
+	blade = box("hoe_blade", (0.055, 0.14, 0.025), (0, 0.16, h * 0.90), m_blade, bevel=0.004)
+	parent_to(blade, root)
+	return root
+
+
+def item_sickle(cfg, key):
+	m_handle = _im(key + "_handle", (0.38, 0.27, 0.16), "wood", 96)
+	m_blade = _im(key + "_blade", (0.55, 0.56, 0.58), "stone", 96, False, 0.4, 0.6)
+	root = empty("ModelRoot", (0, 0, 0))
+	handle = cylinder("sickle_handle", 0.024, 0.020, 0.24, (0, 0, 0.12), m_handle, segments=10,
+					  smooth=True)
+	parent_to(handle, root)
+	pts = [(0, 0, 0.24), (0.10, 0, 0.30), (0.19, 0, 0.42), (0.20, 0, 0.56)]
+	rads = [0.022, 0.018, 0.010, 0.002]
+	for i in range(len(pts) - 1):
+		seg = limb("sickle_blade_%d" % i, pts[i], pts[i + 1], rads[i], rads[i + 1],
+				   m_blade, segments=8)
+		seg.scale = (0.40, 1.0, 1.0)
+		parent_to(seg, root)
+	return root
+
+
+def item_rod(cfg, key):
+	m_rod = _im(key + "_rod", (0.40, 0.30, 0.18), "wood", 128)
+	m_metal = _im(key + "_metal", (0.45, 0.46, 0.48), "stone", 96, False, 0.4, 0.6)
+	m_string = _im(key + "_string", (0.82, 0.80, 0.72), "plain", 32, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	rod = cylinder("rod_body", 0.020, 0.007, 1.15, (0, 0, 0.58), m_rod, segments=10, smooth=True)
+	parent_to(rod, root)
+	reel = cylinder("rod_reel", 0.048, 0.048, 0.022, (0.036, 0, 0.24), m_metal,
+					rot=(0, math.pi * 0.5, 0), segments=14)
+	parent_to(reel, root)
+	crank = box("rod_crank", (0.016, 0.014, 0.075), (0.052, 0, 0.24), m_metal, bevel=0.003)
+	parent_to(crank, root)
+	grip = cylinder("rod_grip", 0.026, 0.024, 0.20, (0, 0, 0.14), _im(key + "_grip", (0.26, 0.18, 0.12), "leather", 64),
+					segments=10, smooth=True)
+	parent_to(grip, root)
+	line = capsule_between("rod_line", (0, 0, 1.14), (0, 0.16, 0.12), 0.003, m_string, segments=4, rings=3)
+	parent_to(line, root)
+	hook = capsule_between("rod_hook", (0, 0.16, 0.12), (0, 0.20, 0.085), 0.005, m_metal, segments=4, rings=3)
+	parent_to(hook, root)
+	return root
+
+
+def item_bucket(cfg, key):
+	m = _im(key + "_metal", cfg.get("color", (0.42, 0.44, 0.46)), "stone", 96, False, 0.5, 0.5)
+	root = empty("ModelRoot", (0, 0, 0))
+	body = cylinder("bucket_body", 0.13, 0.16, 0.26, (0, 0, 0.13), m, segments=16, smooth=True)
+	parent_to(body, root)
+	rim = torus("bucket_rim", 0.16, 0.012, (0, 0, 0.26), m, major_seg=16, minor_seg=5)
+	parent_to(rim, root)
+	handle = torus("bucket_handle", 0.15, 0.010, (0, 0, 0.30), m, rot=(math.pi * 0.5, 0, 0),
+				   major_seg=16, minor_seg=4)
+	parent_to(handle, root)
+	return root
+
+
+def item_can(cfg, key):
+	m = _im(key + "_metal", (0.42, 0.50, 0.46), "stone", 96, False, 0.5, 0.4)
+	root = empty("ModelRoot", (0, 0, 0))
+	body = cylinder("can_body", 0.11, 0.10, 0.20, (0, 0, 0.10), m, segments=16, smooth=True)
+	parent_to(body, root)
+	spout = capsule_between("can_spout", (0.08, 0.04, 0.13), (0.26, 0.10, 0.26), 0.020, m,
+							segments=8, rings=6)
+	parent_to(spout, root)
+	head = cylinder("can_head", 0.030, 0.045, 0.03, (0.27, 0.10, 0.275), m, segments=10)
+	parent_to(head, root)
+	handle = torus("can_handle", 0.08, 0.010, (0, 0, 0.24), m, rot=(math.pi * 0.5, 0, 0),
+				   major_seg=14, minor_seg=4)
+	parent_to(handle, root)
+	return root
+
+
+def item_crystal(cfg, key):
+	m = _emit(key + "_crystal", cfg["color"], cfg.get("glow", 1.4))
+	root = empty("ModelRoot", (0, 0, 0))
+	for i in range(5):
+		a = math.tau * i / 5.0
+		h = 0.24 + (i % 3) * 0.10
+		c = capsule_between("crystal_%d" % i, (math.cos(a) * 0.05, math.sin(a) * 0.05, 0.0),
+							(math.cos(a) * 0.10, math.sin(a) * 0.10, h), 0.035, m,
+							segments=6, rings=4)
+		parent_to(c, root)
+	return root
+
+
+def item_petal(cfg, key):
+	m = _emit(key + "_petal", cfg["color"], cfg.get("glow", 0.8))
+	m_heart = _im(key + "_heart", (0.42, 0.44, 0.24), "skin", 64, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	for i in range(6):
+		a = math.tau * i / 6.0
+		p = ellipsoid("petal_%d" % i, 1.0,
+					  (math.cos(a) * 0.055, math.sin(a) * 0.055, 0.05), m,
+					  scale=(0.040, 0.020, 0.008), rot=(0.25, 0, a), segments=10, rings=6)
+		parent_to(p, root)
+	heart = ellipsoid("petal_heart", 1.0, (0, 0, 0.045), m_heart, scale=(0.032, 0.032, 0.022),
+					  segments=12, rings=8)
+	parent_to(heart, root)
+	return root
+
+
+def item_core(cfg, key):
+	"""异能核心：元素色晶体 + 内核发光 + 环绕碎片（tier 0..5 逐级增大）。"""
+	tier = int(cfg.get("tier", 0))
+	color = cfg["color"]
+	m_shell = _im(key + "_shell", tuple(c * 0.72 for c in color), "stone", 96, True, 0.5, 0.05)
+	m_core = _emit(key + "_core", color, 2.6)
+	scale = 0.075 + tier * 0.012
+	root = empty("ModelRoot", (0, 0, 0))
+	core = ellipsoid("core_inner", 1.0, (0, 0, scale * 1.45), m_core,
+					 scale=(scale * 0.80, scale * 0.80, scale * 0.92), segments=14, rings=10)
+	parent_to(core, root)
+	shards = 4 + tier // 2
+	for i in range(shards):
+		a = math.tau * i / shards + tier * 0.4
+		rb = scale * (0.55 + 0.08 * (i % 2))
+		rt = scale * (0.95 + 0.10 * (i % 3))
+		z1 = scale * (2.60 + 0.22 * (i % 2))
+		s = limb("core_shard_%d" % i,
+				 (math.cos(a) * rb, math.sin(a) * rb, 0.0),
+				 (math.cos(a) * rt, math.sin(a) * rt, z1),
+				 scale * (0.32 + 0.04 * (i % 2)), 0.0015, m_shell, segments=7)
+		parent_to(s, root)
+	return root
+
+
+def item_zombie_core(cfg, key):
+	m_flesh = _im(key + "_flesh", (0.42, 0.16, 0.14), "skin", 96, False, 0.5)
+	m_glow = _emit(key + "_glow", (0.62, 0.95, 0.30), 2.0)
+	root = empty("ModelRoot", (0, 0, 0))
+	body = ellipsoid("zcore_body", 1.0, (0, 0, 0.09), m_flesh, scale=(0.10, 0.10, 0.09),
+					 segments=18, rings=12)
+	parent_to(body, root)
+	for i in range(3):
+		ring = torus("zcore_vein_%d" % i, 0.094, 0.009, (0, 0, 0.09), m_glow,
+					 rot=(0.6 + i * 0.5, 0.4 * i, 0.9 * i), major_seg=20, minor_seg=5)
+		parent_to(ring, root)
+	return root
+
+
+def item_artifact(cfg, key):
+	kind = cfg.get("kind", "shard")
+	m_dark = _im(key + "_dark", (0.30, 0.30, 0.34), "stone", 96, True, 0.4, 0.3)
+	m_glow = _emit(key + "_glow", cfg.get("glow", (0.55, 0.45, 0.95)), 1.8)
+	m_wood = _im(key + "_wood", (0.42, 0.30, 0.18), "wood", 64, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	if kind == "shard":
+		for i in range(3):
+			a = math.tau * i / 3.0
+			sh = capsule_between("artifact_shard_%d" % i, (0, 0, 0.0),
+								 (math.cos(a) * 0.06, math.sin(a) * 0.06, 0.20 + i * 0.04),
+								 0.030, m_dark, segments=6, rings=4)
+			parent_to(sh, root)
+		glow = ellipsoid("artifact_glow", 1.0, (0, 0, 0.13), m_glow,
+						 scale=(0.045, 0.045, 0.045), segments=10, rings=8)
+		parent_to(glow, root)
+	elif kind == "flask":
+		body = ellipsoid("artifact_flask", 1.0, (0, 0, 0.10), _im(key + "_glass", (0.40, 0.50, 0.50), "plain", 64, False, 0.2),
+						 scale=(0.09, 0.09, 0.10), segments=16, rings=10)
+		parent_to(body, root)
+		liq = ellipsoid("artifact_liquid", 1.0, (0, 0, 0.08), m_glow,
+						scale=(0.07, 0.07, 0.07), segments=14, rings=10)
+		parent_to(liq, root)
+		neck = cylinder("artifact_neck", 0.030, 0.026, 0.07, (0, 0, 0.21),
+						_im(key + "_glass2", (0.40, 0.50, 0.50), "plain", 64, False, 0.2),
+						segments=10)
+		parent_to(neck, root)
+		cork = cylinder("artifact_cork", 0.026, 0.024, 0.03, (0, 0, 0.245), m_wood, segments=10)
+		parent_to(cork, root)
+	elif kind == "orb":
+		orb = ellipsoid("artifact_orb", 1.0, (0, 0, 0.12), m_glow,
+						scale=(0.09, 0.09, 0.09), segments=16, rings=10)
+		parent_to(orb, root)
+		for i in range(2):
+			ring = torus("artifact_ring_%d" % i, 0.12 + i * 0.02, 0.008, (0, 0, 0.12), m_dark,
+						 rot=(math.pi * 0.5 * i, 0.4 * i, 0), major_seg=18, minor_seg=4)
+			parent_to(ring, root)
+	elif kind == "shell":
+		for i in range(4):
+			ring = torus("artifact_shell_%d" % i, 0.105 - i * 0.024, 0.028 - i * 0.004,
+						 (0.012 * i, 0.01 * i, 0.035 + i * 0.045), m_dark,
+						 rot=(math.pi * 0.42, 0, 0.4 * i), major_seg=16, minor_seg=6)
+			parent_to(ring, root)
+	elif kind == "scroll":
+		body = cylinder("artifact_scroll", 0.06, 0.06, 0.26, (0, 0, 0.06), m_wood,
+						rot=(0, math.pi * 0.5, 0), segments=12, smooth=True)
+		parent_to(body, root)
+		for sx in (-1.0, 1.0):
+			cap = cylinder("artifact_cap_%d" % int(sx), 0.065, 0.065, 0.02, (sx * 0.14, 0, 0.06),
+						   m_dark, rot=(0, math.pi * 0.5, 0), segments=12)
+			parent_to(cap, root)
+		ribbon = box("artifact_ribbon", (0.04, 0.12, 0.012), (0, 0, 0.13), m_glow, bevel=0.003)
+		parent_to(ribbon, root)
+	else:  # vial
+		body = cylinder("artifact_vial", 0.035, 0.040, 0.14, (0, 0, 0.07),
+						_im(key + "_glass3", (0.40, 0.50, 0.50), "plain", 64, False, 0.2),
+						segments=12, smooth=True)
+		parent_to(body, root)
+		liq = cylinder("artifact_vial_liq", 0.030, 0.034, 0.10, (0, 0, 0.06), m_glow,
+					   segments=10, smooth=True)
+		parent_to(liq, root)
+		cap = cylinder("artifact_vial_cap", 0.032, 0.030, 0.03, (0, 0, 0.155), m_wood, segments=10)
+		parent_to(cap, root)
+	return root
+
+
+def item_armor(cfg, key):
+	m = _im(key + "_armor", cfg.get("color", (0.38, 0.36, 0.30)), cfg.get("style", "leather"), 128, True)
+	m_rim = _im(key + "_rim", (0.28, 0.26, 0.22), "bone", 96, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	chest = ellipsoid("armor_chest", 1.0, (0, 0, 0.22), m, scale=(0.20, 0.11, 0.22),
+					  segments=18, rings=12)
+	parent_to(chest, root)
+	collar = torus("armor_collar", 0.072, 0.014, (0, 0, 0.415), m_rim, major_seg=16, minor_seg=6)
+	parent_to(collar, root)
+	belt = torus("armor_belt", 0.175, 0.016, (0, 0, 0.075), m_rim, major_seg=18, minor_seg=6)
+	parent_to(belt, root)
+	for sx in (-1.0, 1.0):
+		pad = ellipsoid("armor_pad_%d" % int(sx), 1.0, (sx * 0.185, 0, 0.355), m,
+						scale=(0.080, 0.078, 0.052), segments=14, rings=10)
+		parent_to(pad, root)
+		strap = box("armor_strap_%d" % int(sx), (0.035, 0.014, 0.22), (sx * 0.075, 0.108, 0.23),
+					m_rim, bevel=0.004)
+		parent_to(strap, root)
+	return root
+
+
+def item_rice_ball(cfg, key):
+	m_rice = _im(key + "_rice", (0.90, 0.88, 0.82), "skin", 64, False)
+	m_nori = _im(key + "_nori", (0.12, 0.16, 0.12), "plain", 64, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	body = ellipsoid("rice_ball", 1.0, (0, 0, 0.075), m_rice, scale=(0.10, 0.09, 0.085),
+					 segments=16, rings=12)
+	parent_to(body, root)
+	nori = box("rice_nori", (0.09, 0.11, 0.10), (0, 0.005, 0.06), m_nori, bevel=0.004)
+	parent_to(nori, root)
+	return root
+
+
+def item_wheat(cfg, key):
+	m_stem = _im(key + "_stem", (0.62, 0.52, 0.26), "fur", 64, False)
+	m_head = _im(key + "_head", (0.78, 0.66, 0.34), "fur", 64, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	for i in range(6):
+		a = math.tau * i / 6.0
+		ox, oy = math.cos(a) * 0.035, math.sin(a) * 0.035
+		st = capsule_between("wheat_stem_%d" % i, (ox, oy, 0.0), (ox * 1.6, oy * 1.6, 0.34),
+							 0.008, m_stem, segments=6, rings=4)
+		parent_to(st, root)
+		head = ellipsoid("wheat_head_%d" % i, 1.0, (ox * 1.6, oy * 1.6, 0.38), m_head,
+						 scale=(0.018, 0.018, 0.045), rot=(0.2 * math.cos(a), 0.2 * math.sin(a), 0),
+						 segments=8, rings=6)
+		parent_to(head, root)
+	return root
+
+
+# ---------------------------------------------------------------- 物品配方（工具/食物/材料/异能核心）
+
+ITEM_RECIPES = {}
+
+
+def _reg(stem, func, cfg=None):
+	ITEM_RECIPES[stem] = (func, cfg or {})
+
+
+STONE_HEAD = ((0.44, 0.45, 0.47), 0.0)
+IRON_HEAD = ((0.52, 0.54, 0.57), 0.80)
+ADAM_HEAD = ((0.36, 0.60, 0.56), 0.70)
+
+for _mat, (_hc, _hm) in (("iron", IRON_HEAD), ("adamantite", ADAM_HEAD)):
+	_reg("axe_" + _mat, item_axe, dict(head=_hc, metal=_hm,
+									   edge=tuple(min(1.0, c * 1.25) for c in _hc)))
+	_reg("pickaxe_" + _mat, item_pickaxe, dict(head=_hc, metal=_hm))
+	_reg("sword_" + _mat, item_sword, dict(blade=_hc, metal=_hm,
+										   guard=(0.34, 0.34, 0.36) if _mat == "iron" else (0.30, 0.44, 0.42)))
+	_reg("bow_" + _mat, item_bow, dict(wood=(0.42, 0.29, 0.17) if _mat == "iron" else (0.32, 0.40, 0.34)))
+
+_reg("pickaxe_stone", item_pickaxe, dict(head=STONE_HEAD[0], metal=0.0))
+_reg("sword_stone", item_sword, dict(blade=STONE_HEAD[0], metal=0.0, guard=(0.36, 0.30, 0.22)))
+_reg("axe_wood", item_axe, dict(head=(0.56, 0.41, 0.23), metal=0.0, style="wood",
+								edge=(0.66, 0.51, 0.29)))
+_reg("sword_wood", item_sword, dict(blade=(0.57, 0.42, 0.24), metal=0.0,
+									guard=(0.44, 0.32, 0.19), blade_style="wood",
+									guard_style="wood", blade_rough=0.72, guard_rough=0.72))
+_reg("spear_wood", item_spear, dict())
+_reg("sword_adamantite", item_sword, dict(blade=ADAM_HEAD[0], metal=0.7,
+										  guard=(0.30, 0.44, 0.42)))
+_reg("crystal_sword", item_sword, dict(blade=(0.58, 0.82, 0.95), metal=0.15,
+									   guard=(0.40, 0.55, 0.60)))
+_reg("bow_wood", item_bow, dict())
+_reg("toxic_bow", item_bow, dict(wood=(0.32, 0.38, 0.24), toxic=True,
+								 glow=(0.45, 0.85, 0.25)))
+_reg("arrow", item_arrow, dict())
+_reg("bone_arrow", item_arrow, dict(head=(0.78, 0.74, 0.62), metal=0.0))
+_reg("toxic_arrow", item_arrow, dict(head=(0.55, 0.80, 0.30), metal=0.0, toxic=True,
+									 glow=(0.45, 0.85, 0.25)))
+_reg("weapon_shield_wood", item_shield, dict())
+_reg("weapon_shield_iron", item_shield, dict(body=(0.42, 0.44, 0.47), style="stone",
+											 rim=(0.55, 0.56, 0.58), metal=0.6))
+_reg("iron_ingot", item_ingot, dict())
+_reg("coal", item_ore, dict(rock=(0.20, 0.20, 0.21), ore=(0.10, 0.10, 0.11), veins=2))
+_reg("iron_ore", item_ore, dict(rock=(0.36, 0.36, 0.37), ore=(0.62, 0.40, 0.24), veins=5,
+								metal=0.3))
+_reg("adamantine_ore", item_ore, dict(rock=(0.30, 0.32, 0.35), ore=(0.35, 0.65, 0.60),
+									  veins=5, metal=0.4))
+_reg("stone", item_ore, dict(rock=(0.42, 0.42, 0.43), ore=(0.50, 0.50, 0.50), veins=2))
+_reg("wood", item_wood, dict())
+_reg("fiber", item_fiber, dict())
+_reg("torch", item_torch, dict())
+
+_reg("gun_pistol", item_gun, dict(kind="pistol"))
+_reg("gun_rifle", item_gun, dict(kind="rifle"))
+_reg("gun_shotgun", item_gun, dict(kind="shotgun"))
+_reg("gun_smg", item_gun, dict(kind="smg"))
+_reg("melee_bat", item_melee, dict(kind="bat"))
+_reg("melee_machete", item_melee, dict(kind="machete"))
+_reg("melee_chainsaw", item_melee, dict(kind="chainsaw"))
+_reg("hoe_wood", item_hoe, dict(blade=(0.46, 0.36, 0.22), metal=0.0))
+_reg("hoe_iron", item_hoe, dict(blade=(0.52, 0.54, 0.57), metal=0.7))
+_reg("sickle", item_sickle, dict())
+_reg("fishing_rod", item_rod, dict())
+_reg("bucket", item_bucket, dict())
+_reg("watering_can", item_can, dict())
+_reg("chitin_armor", item_armor, dict(color=(0.42, 0.34, 0.24), style="leather"))
+
+# 作物产物 / 食材
+_reg("cabbage", item_produce, dict(shape="sphere", color=(0.46, 0.62, 0.28), r=0.13,
+								   rz=0.115, top_leaves=True, outer_leaves=True))
+_reg("carrot", item_produce, dict(shape="cone", color=(0.82, 0.42, 0.18), h=0.22, r=0.055))
+_reg("corn", item_produce, dict(shape="cob", color=(0.88, 0.72, 0.28)))
+_reg("potato", item_produce, dict(shape="lumpy", color=(0.68, 0.54, 0.34), r=0.11))
+_reg("baked_potato", item_produce, dict(shape="lumpy", color=(0.55, 0.38, 0.20), r=0.11))
+_reg("pumpkin", item_produce, dict(shape="sphere", color=(0.86, 0.46, 0.14), r=0.17,
+								   rz=0.14, stem=True))
+_reg("tomato", item_produce, dict(shape="sphere", color=(0.80, 0.20, 0.16), r=0.11,
+								  top_leaves=True))
+_reg("mutant_tomato", item_produce, dict(shape="sphere", color=(0.66, 0.18, 0.30), r=0.12,
+										 top_leaves=True))
+_reg("blood_vine_fruit", item_produce, dict(shape="pod", color=(0.55, 0.08, 0.12), r=0.06))
+_reg("iron_root", item_produce, dict(shape="lumpy", color=(0.42, 0.40, 0.36), r=0.10))
+_reg("crystal_spike", item_crystal, dict(color=(0.55, 0.80, 0.95), glow=0.7))
+_reg("radiation_petal", item_petal, dict(color=(0.75, 0.90, 0.30), glow=0.6))
+_reg("toxic_gel", item_gel, dict(color=(0.35, 0.75, 0.25), glow=0.8))
+_reg("venom_gland", item_gel, dict(color=(0.50, 0.62, 0.18), glow=0.35))
+_reg("shell", item_artifact, dict(kind="shell"))
+
+_reg("seed", item_seed, dict())
+_SEED_COLORS = {
+	"carrot_seed": (0.82, 0.46, 0.20), "corn_seed": (0.86, 0.72, 0.30),
+	"potato_seed": (0.60, 0.48, 0.30), "pumpkin_seed": (0.84, 0.52, 0.20),
+	"tomato_seed": (0.76, 0.24, 0.20), "cabbage_seed": (0.44, 0.60, 0.28),
+	"wheat_seed": (0.82, 0.68, 0.32), "rice_seed": (0.84, 0.80, 0.66),
+	"blood_vine_seed": (0.50, 0.12, 0.16), "crystal_cactus_seed": (0.40, 0.64, 0.62),
+	"glow_berry_seed": (0.38, 0.72, 0.72), "iron_root_seed": (0.42, 0.40, 0.36),
+	"mutant_tomato_seed": (0.58, 0.20, 0.40), "radiation_flower_seed": (0.66, 0.76, 0.28),
+	"void_grass_seed": (0.30, 0.24, 0.40),
+}
+for _stem, _sc in _SEED_COLORS.items():
+	_reg(_stem, item_seed, dict(seed=_sc, bag=tuple(min(1.0, c * 0.85 + 0.20) for c in _sc)))
+
+_reg("egg", item_egg, dict())
+_reg("mutant_egg", item_egg, dict(color=(0.72, 0.80, 0.62), h=0.075, spots=True))
+_reg("fried_egg", item_fried_egg, dict())
+_reg("glow_omelette", item_fried_egg, dict())
+_reg("bread", item_bread, dict())
+_reg("corn_bread", item_bread, dict(crust=(0.74, 0.58, 0.28)))
+_reg("rice_ball", item_rice_ball, dict())
+_reg("wheat", item_wheat, dict())
+
+_FISH = {
+	"fish_bass": ((0.46, 0.52, 0.36), (0.34, 0.40, 0.26)),
+	"fish_carp": ((0.58, 0.46, 0.30), (0.44, 0.34, 0.22)),
+	"fish_catfish": ((0.34, 0.32, 0.28), (0.24, 0.23, 0.20)),
+	"fish_golden": ((0.86, 0.68, 0.22), (0.68, 0.50, 0.12)),
+	"fish_salmon": ((0.80, 0.42, 0.30), (0.64, 0.30, 0.22)),
+}
+for _stem, (_c, _d) in _FISH.items():
+	_reg(_stem, item_fish, dict(color=_c, color_dark=_d))
+
+_MEAT = {
+	"raw_beef": ((0.62, 0.20, 0.18), False), "raw_pork": ((0.78, 0.46, 0.42), False),
+	"raw_mutton": ((0.64, 0.30, 0.26), False), "raw_chicken": ((0.80, 0.60, 0.48), False),
+	"raw_rabbit": ((0.68, 0.46, 0.40), False), "roasted_meat": ((0.50, 0.30, 0.16), False),
+	"rotten_flesh": ((0.42, 0.44, 0.22), True), "mutant_beef": ((0.50, 0.32, 0.42), True),
+	"mutant_chicken_meat": ((0.56, 0.44, 0.30), True),
+	"mutant_rabbit_meat": ((0.48, 0.34, 0.30), True),
+}
+for _stem, (_c, _r) in _MEAT.items():
+	_reg(_stem, item_meat, dict(color=_c, rot=_r))
+
+_SOUP = {
+	"carrot_soup": ((0.86, 0.50, 0.20), (0.86, 0.62, 0.30)),
+	"pumpkin_soup": ((0.88, 0.52, 0.16), (0.90, 0.68, 0.28)),
+	"tomato_soup": ((0.74, 0.20, 0.16), (0.82, 0.34, 0.24)),
+	"fish_soup": ((0.62, 0.55, 0.40), (0.76, 0.70, 0.52)),
+	"meat_stew": ((0.44, 0.26, 0.14), (0.58, 0.38, 0.20)),
+	"apocalypse_stew": ((0.38, 0.36, 0.22), (0.52, 0.56, 0.28)),
+	"blood_soup": ((0.52, 0.08, 0.10), (0.66, 0.16, 0.18)),
+	"vegetable_salad": ((0.40, 0.58, 0.24), (0.54, 0.72, 0.30)),
+	"mutant_feast": ((0.46, 0.30, 0.22), (0.62, 0.42, 0.26)),
+}
+for _stem, (_c, _b) in _SOUP.items():
+	_reg(_stem, item_bowl, dict(food=_c, bit=_b))
+
+_BOTTLE = {
+	"milk": ((0.90, 0.90, 0.86), 0.1), "mutant_milk": ((0.72, 0.80, 0.62), 0.2),
+	"purified_water": ((0.30, 0.55, 0.70), 0.25), "serum": ((0.80, 0.16, 0.12), 0.9),
+	"full_cure": ((0.85, 0.30, 0.55), 0.9), "energy_potion": ((0.25, 0.75, 0.95), 1.2),
+	"greater_energy_potion": ((0.35, 0.55, 0.98), 1.5),
+	"night_vision_potion": ((0.45, 0.80, 0.35), 1.0),
+	"radiation_tea": ((0.70, 0.85, 0.25), 0.7),
+}
+for _stem, (_c, _g) in _BOTTLE.items():
+	_reg(_stem, item_bottle, dict(liquid=_c, glow=_g))
+
+_reg("anti_radiation_pill", item_pill, dict(cap=(0.45, 0.62, 0.35)))
+_reg("anti_infection_pill", item_pill, dict(cap=(0.62, 0.40, 0.30)))
+_reg("zombie_core", item_zombie_core, dict())
+_reg("core_fragment", item_artifact, dict(kind="shard", glow=(0.55, 0.75, 0.95)))
+_reg("awakening_booster", item_artifact, dict(kind="flask", glow=(0.70, 0.45, 0.95)))
+_reg("affinity_reset", item_artifact, dict(kind="orb", glow=(0.45, 0.65, 0.95)))
+_reg("skill_reroll", item_artifact, dict(kind="scroll", glow=(0.85, 0.72, 0.30)))
+_reg("zombie_essence", item_artifact, dict(kind="vial", glow=(0.55, 0.90, 0.35)))
+_reg("toxic_mushroom_spore", item_artifact, dict(kind="vial", glow=(0.62, 0.42, 0.85)))
+
+_reg("bullet", item_ammo, dict(kind="rounds"))
+_reg("rifle_ammo", item_ammo, dict())
+_reg("gunpowder", item_sack, dict(bag=(0.32, 0.32, 0.34), tag=(0.44, 0.44, 0.40)))
+_reg("flour", item_sack, dict(bag=(0.82, 0.78, 0.68)))
+_reg("bone_meal", item_sack, dict(bag=(0.72, 0.68, 0.56)))
+_reg("basic_fertilizer", item_sack, dict(bag=(0.40, 0.34, 0.24)))
+_reg("advanced_fertilizer", item_sack, dict(bag=(0.32, 0.44, 0.30)))
+_reg("mutant_fertilizer", item_sack, dict(bag=(0.38, 0.34, 0.42)))
+_reg("rice_grain", item_sack, dict(bag=(0.85, 0.82, 0.70)))
+_reg("rice", item_sack, dict(bag=(0.88, 0.86, 0.76)))
+_reg("leather", item_hide, dict(color=(0.36, 0.24, 0.15)))
+_reg("rabbit_fur", item_hide, dict(color=(0.58, 0.50, 0.42), fluff=True))
+_reg("wool", item_hide, dict(color=(0.82, 0.80, 0.74), layers=2, fluff=True))
+_reg("chitin", item_hide, dict(color=(0.42, 0.36, 0.24)))
+_reg("void_fiber", item_hide, dict(color=(0.26, 0.22, 0.32), style="fur"))
+_reg("bone", item_bone, dict())
+
+ELEMENT_COLORS = {
+	"body": (0.78, 0.42, 0.38), "earth": (0.56, 0.42, 0.24), "fire": (0.95, 0.35, 0.12),
+	"healing": (0.45, 0.90, 0.55), "ice": (0.45, 0.78, 0.95), "lightning": (0.95, 0.88, 0.30),
+	"plant": (0.35, 0.70, 0.30), "psychic": (0.75, 0.40, 0.85), "shadow": (0.38, 0.26, 0.46),
+	"spatial": (0.40, 0.60, 0.85), "universal": (0.85, 0.80, 0.55), "wind": (0.62, 0.88, 0.80),
+}
+for _elem, _col in ELEMENT_COLORS.items():
+	for _tier in range(6):
+		_reg("%s_%d" % (_elem, _tier), item_core, dict(color=_col, tier=_tier))
+
+
+# ---------------------------------------------------------------- 模型：玩家（分件 GLB：捏脸/服装变体）
+
+
+PLAYER_SHOULDER_X = 0.195
+PLAYER_SHOULDER_Y = 1.40
+PLAYER_UPPER_LEN = 0.26
+PLAYER_FORE_LEN = 0.24
+PLAYER_HIP_X = 0.095
+PLAYER_LEG_LEN = 0.92
+PLAYER_HEAD_Z = 1.66
+
+
+def _player_materials():
+	"""(白基色纯色材质 + Godot 端 albedo 染色) 的材质表；名称用于 Godot 识别槽位。"""
+	m = {}
+	m["skin"] = make_material("m_skin", (1.0, 1.0, 1.0), 0.86)
+	m["hair"] = make_material("m_hair", (1.0, 1.0, 1.0), 0.94)
+	m["upper"] = make_material("m_upper", (1.0, 1.0, 1.0), 0.96)
+	m["lower"] = make_material("m_lower", (1.0, 1.0, 1.0), 0.96)
+	m["shoe"] = make_material("m_shoe", (1.0, 1.0, 1.0), 0.88)
+	m["torso"] = make_material("m_torso", (1.0, 1.0, 1.0), 0.88)
+	m["legs"] = make_material("m_legs", (1.0, 1.0, 1.0), 0.94)
+	m["arm"] = make_material("m_arm", (1.0, 1.0, 1.0), 0.90)
+	m["foot"] = make_material("m_foot", (1.0, 1.0, 1.0), 0.90)
+	m["trim"] = make_material("m_trim", (1.0, 1.0, 1.0), 0.82)
+	m["metal"] = make_material("m_metal", (0.62, 0.64, 0.68), 0.34, metallic=0.72)
+	m["sclera"] = make_material("m_sclera", (0.95, 0.95, 0.93), 0.35)
+	m["eye"] = make_material("m_eye", (0.50, 0.62, 0.80), 0.30)
+	m["mouth"] = make_material("m_mouth", (0.55, 0.30, 0.27), 0.70)
+	return m
+
+
+def _parent_local(child, parent):
+	"""以父级局部坐标挂接（child 的 location/rotation/scale 即为局部变换）。"""
+	bpy.context.view_layer.update()
+	child.parent = parent
+	child.matrix_parent_inverse = Matrix.Identity(4)
+	bpy.context.view_layer.update()
+
+
+def _bake_rs(ob):
+	"""把对象自身旋转/缩放烘进网格（保留位置），供关节局部空间挂接。"""
+	bpy.ops.object.select_all(action='DESELECT')
+	ob.select_set(True)
+	bpy.context.view_layer.objects.active = ob
+	bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+
+
+def _band(name, sections, material, segments=28, jag=0.0, thickness=0.006, seed=1):
+	"""椭圆截面开口筒带（衣摆/袖口/绑腿/裙摆），sections=[(z, rx, ry, yc)]，末环可撕裂。"""
+	rnd = random.Random(seed)
+	verts = []
+	rings = []
+	last = len(sections) - 1
+	for si, (z, rx, ry, yc) in enumerate(sections):
+		ring = []
+		for i in range(segments):
+			a = 2.0 * math.pi * i / segments
+			zz = z - (rnd.random() * jag if (jag > 0.0 and si == last) else 0.0)
+			ring.append(len(verts))
+			verts.append((math.cos(a) * rx, yc + math.sin(a) * ry, zz))
+		rings.append(ring)
+	faces = []
+	for r in range(len(rings) - 1):
+		for i in range(segments):
+			j = (i + 1) % segments
+			faces.append((rings[r][i], rings[r][j], rings[r + 1][j], rings[r + 1][i]))
+	ob = new_mesh_object(name, verts, faces, material, (0, 0, 0), (0, 0, 0),
+						 bevel=0.0, smooth=True)
+	if thickness > 0.0:
+		_add_solidify(ob, thickness)
+	return ob
+
+
+def _belt(name, z, rx, ry, yc, minor, material, major_seg=30):
+	"""椭圆腰带/束环（贴住髋部或头部）。"""
+	major = (rx + ry) * 0.5
+	ob = torus(name, major, minor, (0.0, yc, z), material, major_seg=major_seg, minor_seg=6)
+	ob.scale = (rx / major, ry / major, 1.0)
+	_bake_rs(ob)
+	return ob
+
+
+def _strap(name, a, b, width, thick, material, bevel=0.003):
+	"""两点之间的扁平带（肩带/胸带/绑带），烘焙朝向并保留局部位置。"""
+	va, vb = Vector(a), Vector(b)
+	d = vb - va
+	length = max(d.length, 0.001)
+	ob = box(name, (width, thick, length), (0.0, 0.0, 0.0), material,
+			 bevel=bevel, bevel_segments=2)
+	ob.rotation_mode = 'QUATERNION'
+	ob.rotation_quaternion = d.to_track_quat('Z', 'Y')
+	ob.location = (va + vb) * 0.5
+	_bake_rs(ob)
+	return ob
+
+
+def _local_limb(name, z_top, z_bottom, r_top, r_bottom, material, segments=18):
+	"""关节局部空间的锥形圆柱（z_top 向上、z_bottom 向下），对象原点留在关节处。"""
+	depth = max(abs(z_top - z_bottom), 0.001)
+	ob = cylinder(name, r_bottom, r_top, depth, (0.0, 0.0, (z_top + z_bottom) * 0.5),
+				  material, segments=segments, smooth=True)
+	_bake_rs(ob)
+	return ob
+
+
+def _player_foot(name, material):
+	return ellipsoid(name, 1.0, (0.0, 0.052, -0.888), material,
+					 scale=(0.054, 0.106, 0.030), segments=16, rings=9)
+
+
+def _player_eye_pair(m, head, style, sclera_scale, iris_scale, x=0.031, y=0.1065, z=1.6645,
+					 iris_y=0.1105, rot_z=0.0):
+	"""窄眼裂 + 上眼睑压边：降低卡通感，贴近成年拾荒者气质。"""
+	for side, sx in (("l", -1.0), ("r", 1.0)):
+		white = ellipsoid("Eyes_%d_white_%s" % (style, side), 1.0,
+						  (sx * x, y, z), m["sclera"], scale=sclera_scale,
+						  rot=(0.0, 0.0, rot_z * sx), segments=14, rings=8)
+		parent_to(white, head)
+		iris = ellipsoid("Eyes_%d_iris_%s" % (style, side), 1.0,
+						 (sx * x, iris_y, z), m["eye"], scale=iris_scale,
+						 rot=(0.0, 0.0, rot_z * sx), segments=12, rings=7)
+		parent_to(iris, head)
+		lid = ellipsoid("Eyes_%d_lid_%s" % (style, side), 1.0,
+						(sx * x, y + 0.0015, z + sclera_scale[2] * 0.75), m["skin"],
+						scale=(sclera_scale[0] * 1.04, 0.0038, sclera_scale[2] * 0.36),
+						segments=12, rings=6)
+		parent_to(lid, head)
+
+
+def _player_brow(m, head, style, radius, inner, outer, y, z, tilt):
+	for side, sx in (("l", -1.0), ("r", 1.0)):
+		a = (sx * inner, y, z - tilt)
+		b = (sx * outer, y - 0.006, z + tilt)
+		brow = capsule_between("Brows_%d_%s" % (style, side), a, b, radius, m["hair"],
+							   segments=10, rings=6)
+		parent_to(brow, head)
+
+
+def build_player():
+	"""玩家分件低模：灰烬末日拾荒者。
+
+	美术方向：做旧分层衣物 + 皮革束带/口袋 + 护腕手套 + 厚底靴/绑腿 + 撕裂下摆；
+	肩部用斜坡肩线 + 肩章/披肩遮住袖身与躯干接缝，避免球关节观感。
+	节点契约（Godot CharacterModel / PlayerActionRig 依赖，勿改）：
+	  ModelRoot → ArmL/ArmR → ElbowL/R → HandL/R（0.26 / 0.24 m）
+	  LegL/R → LegScaleL/R；Head；HipRoot
+	"""
+	m = _player_materials()
+	root = empty("ModelRoot", (0, 0, 0))
+
+	# ---------- 裸身基础（被服装覆盖；NPC 关闭定制时作为身体直接染色） ----------
+	torso = loft_z("BodyTorso", [
+		(0.86, 0.140, 0.098, 0.000),
+		(0.92, 0.148, 0.104, 0.002),
+		(1.00, 0.132, 0.096, 0.004),
+		(1.08, 0.138, 0.100, 0.006),
+		(1.16, 0.150, 0.108, 0.008),
+		(1.24, 0.166, 0.118, 0.010),
+		(1.31, 0.186, 0.128, 0.012),
+		(1.36, 0.202, 0.134, 0.012),
+		(1.40, 0.212, 0.136, 0.012),
+		(1.425, 0.210, 0.132, 0.012),
+		(1.450, 0.168, 0.114, 0.014),
+		(1.466, 0.108, 0.088, 0.016),
+		(1.474, 0.068, 0.060, 0.016),
+	], m["torso"], segments=32)
+	parent_to(torso, root)
+
+	neck = cylinder("BodyNeck", 0.057, 0.052, 0.125, (0.0, 0.012, 1.503), m["skin"], segments=18)
+	parent_to(neck, root)
+
+	# 颈间围巾：两层布卷 + 背后垂尾，压住高领口接缝
+	for i, (sz, sr, sy) in enumerate(((1.500, 0.090, 0.006), (1.514, 0.084, 0.004))):
+		scarf_wrap = torus("GearScarf_%d" % i, sr, 0.013, (0.0, sy, sz), m["trim"],
+						   major_seg=22, minor_seg=6)
+		scarf_wrap.scale = (1.0, 0.94, 1.0)
+		_bake_rs(scarf_wrap)
+		parent_to(scarf_wrap, root)
+	scarf_tail = capsule_between("GearScarfTail", (0.030, -0.072, 1.500),
+								 (0.056, -0.108, 1.352), 0.015, m["trim"],
+								 segments=10, rings=6)
+	parent_to(scarf_tail, root)
+
+	# ---------- 手臂：肩→肘 0.26 / 肘→手 0.24（二骨 IK 契约） ----------
+	# A-pose：肩枢轴绕前向轴外张 18°，避免双臂紧贴身体（游戏中由 PlayerActionRig IK 覆盖）
+	for side, sx in (("L", -1.0), ("R", 1.0)):
+		arm = empty("Arm" + side, (sx * PLAYER_SHOULDER_X, 0.0, PLAYER_SHOULDER_Y),
+					rot=(0.0, math.radians(-18.0 * sx), 0.0))
+		parent_to(arm, root)
+		# 三角肌纵向拉长、顶点收进衣肩斜坡内，抬臂时轮廓稳定
+		delt = ellipsoid("ArmDeltoid" + side, 1.0, (0.0, 0.002, -0.046), m["arm"],
+						 scale=(0.064, 0.066, 0.076), segments=22, rings=12)
+		_parent_local(delt, arm)
+		upper = loft_z("ArmUpper" + side, [
+			(0.020, 0.058, 0.061, 0.001),
+			(-0.070, 0.056, 0.059, 0.002),
+			(-0.150, 0.050, 0.052, 0.001),
+			(-0.230, 0.043, 0.045, 0.0),
+			(-0.258, 0.041, 0.043, 0.0),
+		], m["arm"], segments=20)
+		_parent_local(upper, arm)
+		elbow = empty("Elbow" + side, (0.0, 0.0, -PLAYER_UPPER_LEN))
+		_parent_local(elbow, arm)
+		ball = ellipsoid("ElbowBall" + side, 0.041, (0.0, 0.002, 0.0), m["skin"],
+						 scale=(1.0, 1.05, 1.0), segments=16, rings=9)
+		_parent_local(ball, elbow)
+		fore = loft_z("ArmFore" + side, [
+			(0.012, 0.043, 0.045, 0.0),
+			(-0.060, 0.046, 0.048, 0.0),
+			(-0.140, 0.038, 0.040, 0.0),
+			(-0.200, 0.032, 0.034, 0.0),
+			(-0.238, 0.029, 0.031, 0.0),
+		], m["skin"], segments=18)
+		_parent_local(fore, elbow)
+		for wi, wz in enumerate((-0.150, -0.196)):
+			wrap = torus("GearWristWrap%s_%d" % (side, wi), 0.038 - wi * 0.003, 0.006,
+						 (0.0, 0.0, wz), m["trim"], major_seg=14, minor_seg=5)
+			_parent_local(wrap, elbow)
+		hand = empty("Hand" + side, (0.0, 0.0, -PLAYER_FORE_LEN))
+		_parent_local(hand, elbow)
+		cuff = torus("GearGloveCuff" + side, 0.035, 0.008, (0.0, 0.0, -0.006),
+					 m["trim"], major_seg=14, minor_seg=6)
+		_parent_local(cuff, hand)
+		palm = ellipsoid("HandMesh" + side, 1.0, (0.0, 0.004, -0.052), m["trim"],
+						 scale=(0.040, 0.044, 0.058), segments=16, rings=10)
+		_parent_local(palm, hand)
+		for fi in range(4):
+			fx = (fi - 1.5) * 0.020
+			finger = capsule_between("GloveFinger%s_%d" % (side, fi),
+									 (fx, 0.008, -0.092), (fx, 0.018, -0.128),
+									 0.0095, m["skin"], segments=10, rings=6)
+			_parent_local(finger, hand)
+		thumb = capsule_between("GloveThumb" + side, (-sx * 0.028, 0.024, -0.042),
+								(-sx * 0.040, 0.044, -0.078), 0.011, m["skin"],
+								segments=10, rings=6)
+		_parent_local(thumb, hand)
+
+	# ---------- 腿（Leg → LegScale → 腿/膝/脚，LegScale 承担身高拉伸） ----------
+	for side, sx in (("L", 1.0), ("R", -1.0)):
+		leg = empty("Leg" + side, (sx * PLAYER_HIP_X, 0.0, PLAYER_LEG_LEN))
+		parent_to(leg, root)
+		leg_scale = empty("LegScale" + side, (0, 0, 0))
+		_parent_local(leg_scale, leg)
+		limb = loft_z("LegMesh" + side, [
+			(0.020, 0.090, 0.096, 0.0),
+			(-0.100, 0.082, 0.088, 0.0),
+			(-0.240, 0.072, 0.078, 0.0),
+			(-0.380, 0.062, 0.067, 0.0),
+			(-0.440, 0.058, 0.063, 0.002),
+			(-0.520, 0.058, 0.066, -0.004),
+			(-0.620, 0.054, 0.068, -0.008),
+			(-0.720, 0.047, 0.056, -0.004),
+			(-0.820, 0.038, 0.044, 0.0),
+			(-0.890, 0.034, 0.039, 0.0),
+		], m["legs"], segments=22)
+		_parent_local(limb, leg_scale)
+		knee = ellipsoid("Knee" + side, 1.0, (0.0, 0.014, -0.442), m["legs"],
+						 scale=(0.056, 0.058, 0.052), segments=16, rings=9)
+		_parent_local(knee, leg_scale)
+		_parent_local(_player_foot("Foot" + side, m["foot"]), leg_scale)
+
+	# ---------- 头部（Head 承载五官/发型/头盔） ----------
+	head = empty("Head", (0.0, 0.008, PLAYER_HEAD_Z))
+	parent_to(head, root)
+	# 脸型 20 款（0-9 偏阳刚：方颌/宽面/棱角；10-19 偏柔和：窄颌/圆润/细腻）
+	# 网格统一基础比例，颌宽/下巴/颧骨/鼻梁由雕刻参数区分；整体宽高比例走 customization 的 head_scale
+	FACE_BASE = (0.083, 0.103, 0.118)
+	face_defs = [
+		(0, 1.05, 0.72, 0.55, 0.85), (1, 1.16, 0.78, 0.75, 0.78),
+		(2, 1.12, 0.82, 0.65, 0.75), (3, 1.20, 0.80, 0.70, 0.80),
+		(4, 0.94, 0.75, 0.50, 1.05), (5, 0.98, 0.78, 0.60, 0.95),
+		(6, 1.08, 0.85, 0.80, 0.90), (7, 1.06, 0.90, 0.60, 0.88),
+		(8, 0.96, 0.70, 0.52, 1.00), (9, 1.04, 0.76, 0.72, 1.10),
+		(10, 0.92, 0.65, 0.45, 0.70), (11, 0.86, 0.62, 0.40, 0.65),
+		(12, 0.88, 0.60, 0.42, 0.72), (13, 0.94, 0.66, 0.48, 0.68),
+		(14, 0.90, 0.63, 0.44, 0.74), (15, 0.92, 0.61, 0.46, 0.66),
+		(16, 0.96, 0.68, 0.50, 0.78), (17, 1.00, 0.64, 0.52, 0.70),
+		(18, 0.87, 0.58, 0.40, 0.75), (19, 0.95, 0.67, 0.47, 0.80),
+	]
+	for style, jaw, nose_strength, chin_drop, cheek_hollow in face_defs:
+		face = sculpted_head("Face_%d" % style, m["skin"], (0.0, 0.008, PLAYER_HEAD_Z),
+							 FACE_BASE, jaw_width=jaw, nose_strength=nose_strength,
+							 chin_drop=chin_drop, cheek_hollow=cheek_hollow)
+		parent_to(face, head)
+	for side, sx in (("L", -1.0), ("R", 1.0)):
+		ear = ellipsoid("Ear" + side, 0.020, (sx * 0.082, 0.0, 1.648), m["skin"],
+						scale=(0.40, 0.72, 0.96), segments=12, rings=7)
+		parent_to(ear, head)
+
+	# 眼睛 20 款（0-9 窄长/上挑显硬朗，10-19 圆大/柔和显秀气）
+	eye_defs = [
+		((0.0162, 0.0042, 0.0092), (0.0086, 0.0032, 0.0078), 0.0),
+		((0.0168, 0.0044, 0.0096), (0.0086, 0.0032, 0.0080), 0.0),
+		((0.0170, 0.0038, 0.0088), (0.0086, 0.0030, 0.0076), 6.0),
+		((0.0164, 0.0038, 0.0090), (0.0086, 0.0030, 0.0078), -6.0),
+		((0.0176, 0.0034, 0.0080), (0.0078, 0.0028, 0.0070), 8.0),
+		((0.0158, 0.0048, 0.0094), (0.0090, 0.0034, 0.0080), -4.0),
+		((0.0172, 0.0040, 0.0086), (0.0082, 0.0030, 0.0074), 4.0),
+		((0.0160, 0.0036, 0.0084), (0.0076, 0.0028, 0.0072), 10.0),
+		((0.0180, 0.0042, 0.0090), (0.0092, 0.0034, 0.0082), -8.0),
+		((0.0166, 0.0046, 0.0098), (0.0088, 0.0032, 0.0078), 0.0),
+		((0.0170, 0.0056, 0.0104), (0.0096, 0.0040, 0.0090), 0.0),
+		((0.0176, 0.0060, 0.0108), (0.0100, 0.0042, 0.0094), 4.0),
+		((0.0168, 0.0062, 0.0110), (0.0098, 0.0044, 0.0096), -4.0),
+		((0.0182, 0.0058, 0.0102), (0.0102, 0.0040, 0.0090), 6.0),
+		((0.0174, 0.0064, 0.0112), (0.0100, 0.0046, 0.0098), -6.0),
+		((0.0166, 0.0054, 0.0100), (0.0094, 0.0038, 0.0088), 8.0),
+		((0.0178, 0.0066, 0.0114), (0.0104, 0.0048, 0.0100), 0.0),
+		((0.0172, 0.0052, 0.0098), (0.0096, 0.0036, 0.0086), -8.0),
+		((0.0184, 0.0060, 0.0106), (0.0102, 0.0042, 0.0092), 4.0),
+		((0.0164, 0.0050, 0.0096), (0.0092, 0.0036, 0.0084), -4.0),
+	]
+	for style, (sclera, iris, tilt) in enumerate(eye_defs):
+		_player_eye_pair(m, head, style, sclera, iris, rot_z=tilt)
+
+	# 眉毛 20 款（0-9 粗直/剑眉，10-19 细弯/柔和）
+	brow_defs = [
+		(0.0032, 0.013, 0.052, 0.1085, 1.6775, 0.0),
+		(0.0030, 0.012, 0.053, 0.1085, 1.6775, 0.003),
+		(0.0036, 0.013, 0.050, 0.1085, 1.6770, 0.0),
+		(0.0032, 0.013, 0.054, 0.1085, 1.6782, -0.0035),
+		(0.0040, 0.014, 0.050, 0.1088, 1.6778, 0.002),
+		(0.0028, 0.011, 0.055, 0.1082, 1.6780, 0.005),
+		(0.0034, 0.012, 0.051, 0.1086, 1.6768, 0.001),
+		(0.0038, 0.015, 0.052, 0.1084, 1.6772, -0.002),
+		(0.0030, 0.013, 0.056, 0.1087, 1.6784, 0.004),
+		(0.0033, 0.012, 0.049, 0.1083, 1.6776, 0.0),
+		(0.0024, 0.011, 0.052, 0.1085, 1.6778, 0.006),
+		(0.0022, 0.010, 0.050, 0.1085, 1.6780, 0.008),
+		(0.0026, 0.012, 0.054, 0.1084, 1.6774, 0.004),
+		(0.0020, 0.009, 0.048, 0.1086, 1.6782, 0.010),
+		(0.0028, 0.012, 0.055, 0.1083, 1.6776, 0.007),
+		(0.0023, 0.010, 0.051, 0.1087, 1.6779, 0.005),
+		(0.0025, 0.011, 0.053, 0.1085, 1.6773, 0.009),
+		(0.0021, 0.009, 0.049, 0.1084, 1.6781, 0.006),
+		(0.0027, 0.012, 0.056, 0.1086, 1.6775, 0.003),
+		(0.0022, 0.010, 0.050, 0.1085, 1.6777, 0.008),
+	]
+	for style, (radius, inner, outer, by, bz, tilt) in enumerate(brow_defs):
+		_player_brow(m, head, style, radius, inner, outer, by, bz, tilt)
+
+	# 鼻子 20 款（0-9 宽挺/鹰钩，10-19 秀气/小巧）
+	noses = [
+		(0, (0.013, 0.023, 0.021), (0.0, 0.119, 1.642)),
+		(1, (0.012, 0.025, 0.023), (0.0, 0.121, 1.639)),
+		(2, (0.017, 0.020, 0.017), (0.0, 0.119, 1.638)),
+		(3, (0.012, 0.024, 0.021), (0.0, 0.122, 1.637)),
+		(4, (0.016, 0.026, 0.022), (0.0, 0.120, 1.640)),
+		(5, (0.014, 0.022, 0.019), (0.0, 0.118, 1.641)),
+		(6, (0.018, 0.021, 0.018), (0.0, 0.119, 1.637)),
+		(7, (0.013, 0.027, 0.024), (0.0, 0.122, 1.638)),
+		(8, (0.015, 0.023, 0.020), (0.0, 0.120, 1.643)),
+		(9, (0.011, 0.028, 0.025), (0.0, 0.123, 1.636)),
+		(10, (0.011, 0.022, 0.019), (0.0, 0.120, 1.641)),
+		(11, (0.012, 0.023, 0.020), (0.0, 0.121, 1.642)),
+		(12, (0.010, 0.021, 0.018), (0.0, 0.119, 1.643)),
+		(13, (0.011, 0.024, 0.021), (0.0, 0.121, 1.640)),
+		(14, (0.012, 0.020, 0.017), (0.0, 0.118, 1.642)),
+		(15, (0.010, 0.025, 0.022), (0.0, 0.122, 1.639)),
+		(16, (0.013, 0.022, 0.019), (0.0, 0.120, 1.642)),
+		(17, (0.010, 0.023, 0.020), (0.0, 0.120, 1.641)),
+		(18, (0.012, 0.021, 0.018), (0.0, 0.119, 1.643)),
+		(19, (0.011, 0.026, 0.023), (0.0, 0.122, 1.638)),
+	]
+	for style, scale, loc in noses:
+		nose = ellipsoid("Nose_%d" % style, 1.0, loc, m["skin"], scale=scale,
+						 segments=12, rings=7)
+		parent_to(nose, head)
+
+	# 嘴巴 20 款（0-9 薄唇/宽直，10-19 丰唇/柔和）
+	mouths = [
+		(0, 0.030, 0.0042, 0.0),
+		(1, 0.028, 0.0038, -0.006),
+		(2, 0.018, 0.0052, 0.0),
+		(3, 0.032, 0.0058, 0.0),
+		(4, 0.034, 0.0040, 0.004),
+		(5, 0.026, 0.0036, -0.004),
+		(6, 0.029, 0.0050, 0.006),
+		(7, 0.033, 0.0046, -0.008),
+		(8, 0.027, 0.0044, 0.0),
+		(9, 0.031, 0.0054, 0.003),
+		(10, 0.026, 0.0068, 0.006),
+		(11, 0.025, 0.0072, 0.008),
+		(12, 0.024, 0.0064, 0.004),
+		(13, 0.028, 0.0076, 0.010),
+		(14, 0.023, 0.0066, 0.006),
+		(15, 0.027, 0.0070, 0.005),
+		(16, 0.025, 0.0080, 0.012),
+		(17, 0.026, 0.0062, 0.004),
+		(18, 0.024, 0.0074, 0.008),
+		(19, 0.029, 0.0069, 0.007),
+	]
+	for style, half_w, half_h, corner in mouths:
+		lip = ellipsoid("Mouth_%d" % style, 1.0, (0.0, 0.106, 1.598), m["mouth"],
+						scale=(half_w, 0.005, half_h), segments=14, rings=7)
+		parent_to(lip, head)
+		if corner != 0.0:
+			for side, sx in (("l", -1.0), ("r", 1.0)):
+				c = ellipsoid("Mouth_%d_corner_%s" % (style, side), 0.006,
+							  (sx * half_w, 0.106, 1.598 + corner), m["mouth"],
+							  scale=(1.0, 0.6, 1.0), segments=10, rings=5)
+				parent_to(c, head)
+	# ---------- 发型（0 光头 / 1 短寸 / 2 中乱发 / 3 长发 / 4 蓬松 / 5 马尾） ----------
+	hair_loc = (0.0, 0.004, 1.658)
+
+	def _hair_cap(style, scale, seed):
+		cap = hair_cap("Hair_%d_cap" % style, m["hair"], hair_loc, scale, seed=seed)
+		parent_to(cap, head)
+		return cap
+
+	def _hair_tuft(style, tag, a, b, r):
+		tuft = capsule_between("Hair_%d_%s" % (style, tag), a, b, r, m["hair"],
+							   segments=10, rings=6)
+		parent_to(tuft, head)
+		return tuft
+
+	for style in (1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19):
+		for side, sx in (("l", -1.0), ("r", 1.0)):
+			burn = capsule_between("Hair_%d_burn_%s" % (style, side),
+								   (sx * 0.078, 0.034, 1.706), (sx * 0.080, 0.028, 1.650),
+								   0.0115 if style in (4, 19) else 0.0095, m["hair"],
+								   segments=10, rings=6)
+			parent_to(burn, head)
+
+	# 1 短寸：贴头短发 + 前额碎刘海
+	_hair_cap(1, (0.094, 0.110, 0.124), 11)
+	for i, px in enumerate((-0.042, 0.0, 0.042)):
+		fringe = ellipsoid("Hair_1_fringe_%d" % i, 1.0, (px, 0.076, 1.716),
+						   m["hair"], scale=(0.038, 0.018, 0.021), segments=12, rings=7)
+		parent_to(fringe, head)
+
+	# 2 中乱发：后脑发量 + 两侧翘发
+	_hair_cap(2, (0.097, 0.113, 0.126), 12)
+	back2 = ellipsoid("Hair_2_back", 1.0, (0.0, -0.060, 1.604), m["hair"],
+					  scale=(0.086, 0.050, 0.080), segments=16, rings=9)
+	parent_to(back2, head)
+	_hair_tuft(2, "tuft_l", (-0.082, 0.010, 1.702), (-0.104, -0.020, 1.660), 0.020)
+	_hair_tuft(2, "tuft_r", (0.082, 0.010, 1.702), (0.104, -0.020, 1.660), 0.020)
+	for i, (px, py) in enumerate(((-0.040, 0.070), (0.040, 0.066))):
+		_hair_tuft(2, "fringe_%d" % i, (px, py, 1.722), (px * 1.15, py + 0.030, 1.694), 0.014)
+
+	# 3 长发：后发披肩 + 面颊两侧长缕
+	_hair_cap(3, (0.098, 0.114, 0.127), 13)
+	locks3 = loft_z("Hair_3_back", [
+		(1.42, 0.074, 0.042, -0.062),
+		(1.50, 0.084, 0.048, -0.058),
+		(1.60, 0.092, 0.054, -0.050),
+	], m["hair"], segments=18)
+	parent_to(locks3, head)
+	for side, sx in (("l", -1.0), ("r", 1.0)):
+		strand = capsule_between("Hair_3_strand_%s" % side,
+								 (sx * 0.070, 0.058, 1.686), (sx * 0.082, 0.032, 1.545),
+								 0.0135, m["hair"], segments=10, rings=6)
+		parent_to(strand, head)
+
+	# 4 蓬松：多发团轮廓
+	_hair_cap(4, (0.102, 0.118, 0.130), 14)
+	for i, ang in enumerate((0.5, 1.6, 2.7, 3.7, 4.8, 5.9)):
+		px = math.cos(ang) * 0.082
+		py = math.sin(ang) * 0.052 + 0.004
+		pz = 1.706 + math.sin(ang * 2.0) * 0.012
+		tuft = ellipsoid("Hair_4_tuft_%d" % i, 1.0, (px, py, pz), m["hair"],
+						 scale=(0.030, 0.030, 0.036), segments=12, rings=7)
+		parent_to(tuft, head)
+
+	# 5 马尾：高马尾 + 布绳发圈
+	_hair_cap(5, (0.093, 0.109, 0.122), 15)
+	tail = capsule_between("Hair_5_tail", (0.0, -0.086, 1.700), (0.0, -0.132, 1.522),
+						   0.024, m["hair"], segments=12, rings=7)
+	parent_to(tail, head)
+	tie = torus("Hair_5_tie", 0.026, 0.008, (0.0, -0.090, 1.678), m["trim"],
+				rot=(math.radians(80.0), 0.0, 0.0), major_seg=12, minor_seg=5)
+	parent_to(tie, head)
+	for side, sx in (("l", -1.0), ("r", 1.0)):
+		_hair_tuft(5, "fringe_%s" % side, (sx * 0.052, 0.066, 1.716),
+				   (sx * 0.072, 0.076, 1.680), 0.012)
+
+	# ---------- 发型扩展 6~19（0-9 偏硬朗，10-19 偏柔和；角色不设性别，可任意搭配） ----------
+	# 6 两侧铲青：顶部向后梳的短发
+	_hair_cap(6, (0.091, 0.107, 0.118), 16)
+	for i, px in enumerate((-0.034, 0.0, 0.034)):
+		_hair_tuft(6, "sweep_%d" % i, (px, 0.078, 1.714), (px * 1.2, -0.058, 1.706), 0.0135)
+
+	# 7 背头：全部向后梳
+	_hair_cap(7, (0.093, 0.109, 0.121), 17)
+	for i, px in enumerate((-0.04, 0.0, 0.04)):
+		_hair_tuft(7, "back_%d" % i, (px, 0.090, 1.712), (px * 1.15, -0.080, 1.714), 0.0145)
+
+	# 8 狼尾：顶部短、后颈留长
+	_hair_cap(8, (0.095, 0.111, 0.124), 18)
+	tail8 = loft_z("Hair_8_tail", [
+		(1.46, 0.052, 0.030, -0.058),
+		(1.54, 0.058, 0.034, -0.060),
+		(1.62, 0.064, 0.038, -0.056),
+	], m["hair"], segments=16)
+	parent_to(tail8, head)
+	for side, sx in (("l", -1.0), ("r", 1.0)):
+		_hair_tuft(8, "spike_%s" % side, (sx * 0.074, 0.006, 1.700), (sx * 0.092, -0.036, 1.664), 0.014)
+
+	# 9 碎盖：不规则短碎发
+	_hair_cap(9, (0.094, 0.110, 0.123), 19)
+	for i, px in enumerate((-0.048, -0.016, 0.016, 0.048)):
+		fringe = ellipsoid("Hair_9_fringe_%d" % i, 1.0, (px, 0.078, 1.712 - (i % 2) * 0.006),
+						   m["hair"], scale=(0.026, 0.016, 0.020 + (i % 2) * 0.004), segments=10, rings=6)
+		parent_to(fringe, head)
+	for i, px in enumerate((-0.030, 0.030)):
+		_hair_tuft(9, "top_%d" % i, (px, 0.030, 1.726), (px * 1.3, -0.010, 1.718), 0.012)
+
+	# 10 长直发：中分披肩
+	_hair_cap(10, (0.098, 0.114, 0.127), 20)
+	long10 = loft_z("Hair_10_back", [
+		(1.36, 0.082, 0.040, -0.064),
+		(1.48, 0.090, 0.047, -0.060),
+		(1.60, 0.096, 0.054, -0.052),
+	], m["hair"], segments=20)
+	parent_to(long10, head)
+	for side, sx in (("l", -1.0), ("r", 1.0)):
+		_hair_tuft(10, "front_%s" % side, (sx * 0.066, 0.056, 1.688), (sx * 0.078, 0.026, 1.430), 0.0135)
+
+	# 11 双马尾
+	_hair_cap(11, (0.094, 0.110, 0.123), 21)
+	for side, sx in (("l", -1.0), ("r", 1.0)):
+		tie11 = torus("Hair_11_tie_%s" % side, 0.020, 0.0065, (sx * 0.078, -0.020, 1.700), m["trim"],
+					  rot=(0.0, math.radians(90.0), 0.0), major_seg=10, minor_seg=5)
+		parent_to(tie11, head)
+		_hair_tuft(11, "tail_a_%s" % side, (sx * 0.080, -0.026, 1.692), (sx * 0.104, -0.058, 1.545), 0.021)
+		_hair_tuft(11, "tail_b_%s" % side, (sx * 0.104, -0.058, 1.545), (sx * 0.112, -0.074, 1.432), 0.0145)
+
+	# 12 丸子头
+	_hair_cap(12, (0.093, 0.109, 0.121), 22)
+	bun12 = ellipsoid("Hair_12_bun", 1.0, (0.0, -0.086, 1.724), m["hair"],
+					  scale=(0.035, 0.035, 0.032), segments=14, rings=8)
+	parent_to(bun12, head)
+	tie12 = torus("Hair_12_tie", 0.028, 0.006, (0.0, -0.062, 1.712), m["trim"],
+				  rot=(math.radians(72.0), 0.0, 0.0), major_seg=12, minor_seg=5)
+	parent_to(tie12, head)
+
+	# 13 波波头：齐肩内扣
+	_hair_cap(13, (0.096, 0.112, 0.125), 23)
+	for side, sx in (("l", -1.0), ("r", 1.0)):
+		_hair_tuft(13, "side_%s" % side, (sx * 0.084, 0.010, 1.646), (sx * 0.086, -0.010, 1.566), 0.022)
+	_hair_tuft(13, "back", (0.0, -0.052, 1.640), (0.0, -0.066, 1.560), 0.028)
+
+	# 14 侧马尾
+	_hair_cap(14, (0.094, 0.110, 0.123), 24)
+	tie14 = torus("Hair_14_tie", 0.021, 0.006, (0.082, -0.012, 1.694), m["trim"],
+				  rot=(0.0, math.radians(90.0), 0.0), major_seg=10, minor_seg=5)
+	parent_to(tie14, head)
+	_hair_tuft(14, "tail_a", (0.084, -0.018, 1.688), (0.102, -0.048, 1.548), 0.021)
+	_hair_tuft(14, "tail_b", (0.102, -0.048, 1.548), (0.094, -0.070, 1.438), 0.0145)
+
+	# 15 波浪长发
+	_hair_cap(15, (0.099, 0.115, 0.128), 25)
+	wavy = loft_z("Hair_15_back", [
+		(1.38, 0.088, 0.050, -0.074),
+		(1.46, 0.082, 0.044, -0.056),
+		(1.54, 0.094, 0.052, -0.070),
+		(1.62, 0.088, 0.048, -0.050),
+	], m["hair"], segments=20)
+	parent_to(wavy, head)
+	for side, sx in (("l", -1.0), ("r", 1.0)):
+		for i, (pz, py) in enumerate(((1.560, 0.030), (1.470, 0.052), (1.388, 0.026))):
+			bump = ellipsoid("Hair_15_wave_%s_%d" % (side, i), 1.0,
+							 (sx * (0.078 + i * 0.006), py, pz), m["hair"],
+							 scale=(0.020, 0.024, 0.032), segments=10, rings=6)
+			parent_to(bump, head)
+
+	# 16 高马尾
+	_hair_cap(16, (0.093, 0.109, 0.121), 26)
+	tie16 = torus("Hair_16_tie", 0.022, 0.006, (0.0, -0.070, 1.728), m["trim"],
+				  rot=(math.radians(80.0), 0.0, 0.0), major_seg=10, minor_seg=5)
+	parent_to(tie16, head)
+	_hair_tuft(16, "tail_a", (0.0, -0.076, 1.722), (0.0, -0.106, 1.570), 0.023)
+	_hair_tuft(16, "tail_b", (0.0, -0.106, 1.570), (0.0, -0.120, 1.462), 0.015)
+
+	# 17 齐刘海短发
+	_hair_cap(17, (0.097, 0.113, 0.125), 27)
+	for i, px in enumerate((-0.052, -0.026, 0.0, 0.026, 0.052)):
+		bang = ellipsoid("Hair_17_bang_%d" % i, 1.0, (px, 0.082, 1.700), m["hair"],
+						 scale=(0.016, 0.014, 0.022), segments=10, rings=6)
+		parent_to(bang, head)
+	for side, sx in (("l", -1.0), ("r", 1.0)):
+		_hair_tuft(17, "side_%s" % side, (sx * 0.086, 0.010, 1.652), (sx * 0.088, -0.008, 1.586), 0.019)
+
+	# 18 编发：脑后一条辫子
+	_hair_cap(18, (0.094, 0.110, 0.122), 28)
+	for i in range(6):
+		bz = 1.610 - i * 0.034
+		bx = 0.010 if i % 2 == 0 else -0.010
+		knot = ellipsoid("Hair_18_braid_%d" % i, 1.0, (bx, -0.072 - i * 0.003, bz), m["hair"],
+						 scale=(0.020 - i * 0.0015, 0.018, 0.026), segments=10, rings=6)
+		parent_to(knot, head)
+	_hair_tuft(18, "side_l", (-0.068, 0.050, 1.684), (-0.078, 0.020, 1.520), 0.012)
+	_hair_tuft(18, "side_r", (0.068, 0.050, 1.684), (0.078, 0.020, 1.520), 0.012)
+
+	# 19 短卷发：蓬松小卷
+	_hair_cap(19, (0.100, 0.116, 0.128), 29)
+	for i, ang in enumerate((0.4, 1.2, 2.0, 2.8, 3.6, 4.4, 5.2, 6.0)):
+		px = math.cos(ang) * 0.084
+		py = math.sin(ang) * 0.050 + 0.004
+		pz = 1.700 + math.sin(ang * 2.0) * 0.010
+		curl = ellipsoid("Hair_19_curl_%d" % i, 1.0, (px, py, pz), m["hair"],
+						 scale=(0.022, 0.022, 0.026), segments=10, rings=6)
+		parent_to(curl, head)
+
+	# ---------- 上衣（4 型：旧夹克 / 长风衣 / 工装背心 / 厚罩衣） ----------
+	def _sleeve_cap(style, side, sx, material, scale=(0.95, 0.94, 0.93), r=0.068):
+		owner = bpy.data.objects.get("Arm" + ("L" if sx < 0.0 else "R"))
+		if owner is None:
+			return
+		cap = ellipsoid("Top_%d_sleevecap_%s" % (style, side), r, (0.0, 0.002, -0.032),
+						material, scale=scale, segments=22, rings=12)
+		_parent_local(cap, owner)
+
+	def _sleeve(style, side, sx, z_hem, r_top, r_hem, material, ragged=0.0, seed=1):
+		owner = bpy.data.objects.get("Arm" + ("L" if sx < 0.0 else "R"))
+		if owner is None:
+			return
+		sl = tube("Top_%d_sleeve_%s" % (style, side), z_hem, -0.010, r_hem, r_top,
+				  (0.0, 0.0, 0.0), material, segments=20, jag_bottom=ragged,
+				  thickness=0.008, seed=seed)
+		_parent_local(sl, owner)
+
+	def _fore_sleeve(style, side, sx, z_hem, r_top, r_hem, material, ragged=0.0, seed=1):
+		owner = bpy.data.objects.get("Elbow" + ("L" if sx < 0.0 else "R"))
+		if owner is None:
+			return
+		cov = ellipsoid("Top_%d_elbowsleeve_%s" % (style, side), 0.047,
+						(0.0, 0.002, 0.0), material, scale=(1.0, 1.04, 1.0),
+						segments=16, rings=9)
+		_parent_local(cov, owner)
+		sl = tube("Top_%d_foresleeve_%s" % (style, side), z_hem, 0.006, r_hem, r_top,
+				  (0.0, 0.0, 0.0), material, segments=18, jag_bottom=ragged,
+				  thickness=0.007, seed=seed)
+		_parent_local(sl, owner)
+		cuff = torus("Top_%d_wristcuff_%s" % (style, side), r_hem + 0.002, 0.007,
+					 (0.0, 0.0, z_hem), m["trim"], major_seg=14, minor_seg=5)
+		_parent_local(cuff, owner)
+
+	def _epaulette(style, sx, material):
+		side = "l" if sx < 0.0 else "r"
+		ep = box("Top_%d_epaulette_%s" % (style, side), (0.052, 0.115, 0.010),
+				 (sx * 0.150, 0.004, 1.452), material, rot=(0.0, sx * 0.12, 0.0),
+				 bevel=0.005, bevel_segments=2)
+		parent_to(ep, root)
+		btn = cylinder("Top_%d_epbutton_%s" % (style, side), 0.007, 0.007, 0.007,
+					   (sx * 0.176, 0.004, 1.446), m["metal"], segments=10)
+		parent_to(btn, root)
+
+	# 0 旧夹克：短下摆撕裂 + 立领 + 肩章 + 双肩背带 + 胸袋
+	parent_to(loft_z("Top_0_body", [
+		(0.955, 0.154, 0.109, 0.002),
+		(1.010, 0.152, 0.106, 0.004),
+		(1.090, 0.150, 0.104, 0.006),
+		(1.170, 0.162, 0.112, 0.008),
+		(1.250, 0.180, 0.122, 0.010),
+		(1.320, 0.198, 0.134, 0.012),
+		(1.375, 0.216, 0.144, 0.012),
+		(1.415, 0.218, 0.146, 0.012),
+		(1.445, 0.190, 0.132, 0.014),
+		(1.463, 0.134, 0.106, 0.016),
+		(1.476, 0.082, 0.076, 0.016),
+		(1.492, 0.070, 0.062, 0.016),
+	], m["upper"], segments=32), root)
+	parent_to(_band("Top_0_hem", [(0.958, 0.156, 0.111, 0.002),
+								  (0.930, 0.161, 0.114, 0.002),
+								  (0.908, 0.158, 0.112, 0.002)],
+					m["upper"], segments=32, jag=0.026, thickness=0.007, seed=31), root)
+	parent_to(_band("Top_0_collar", [(1.486, 0.074, 0.068, 0.012),
+									 (1.528, 0.080, 0.074, 0.010)],
+					m["upper"], segments=26, thickness=0.008, seed=32), root)
+	for sx in (-1.0, 1.0):
+		side = "l" if sx < 0 else "r"
+		_epaulette(0, sx, m["upper"])
+		parent_to(_strap("Top_0_strap_lo_%s" % side, (sx * 0.105, 0.086, 1.020),
+						 (sx * 0.134, 0.093, 1.240), 0.034, 0.009, m["trim"]), root)
+		parent_to(_strap("Top_0_strap_hi_%s" % side, (sx * 0.134, 0.093, 1.240),
+						 (sx * 0.150, 0.094, 1.446), 0.034, 0.009, m["trim"]), root)
+		parent_to(box("Top_0_strapring_%s" % side, (0.020, 0.008, 0.022),
+					  (sx * 0.134, 0.097, 1.240), m["metal"], bevel=0.003), root)
+		_sleeve_cap(0, side, sx, m["upper"])
+		_sleeve(0, side, sx, -0.252, 0.062, 0.055, m["upper"], seed=33)
+		cuff_owner = bpy.data.objects.get("Arm" + ("L" if sx < 0 else "R"))
+		if cuff_owner is not None:
+			cuff = torus("Top_0_sleevecuff_%s" % side, 0.057, 0.010, (0.0, 0.0, -0.250),
+						 m["upper"], major_seg=16, minor_seg=5)
+			_parent_local(cuff, cuff_owner)
+	parent_to(box("Top_0_patch", (0.048, 0.006, 0.052), (-0.058, 0.135, 1.272),
+				  m["trim"], rot=(0.0, 0.0, 0.18), bevel=0.004), root)
+	parent_to(box("Top_0_chestpouch", (0.056, 0.026, 0.074), (0.128, 0.108, 1.236),
+				  m["trim"], rot=(0.0, -0.25, 0.0), bevel=0.006), root)
+	parent_to(box("Top_0_chestflap", (0.060, 0.030, 0.018), (0.128, 0.108, 1.276),
+				  m["trim"], rot=(0.0, -0.25, 0.0), bevel=0.004), root)
+
+	# 1 长风衣：及膝撕裂下摆 + 肩披 + 立领 + 腰带 + 门襟/铜扣
+	parent_to(loft_z("Top_1_body", [
+		(0.665, 0.198, 0.142, 0.004),
+		(0.760, 0.186, 0.133, 0.004),
+		(0.860, 0.172, 0.123, 0.004),
+		(0.960, 0.158, 0.114, 0.004),
+		(1.040, 0.152, 0.108, 0.006),
+		(1.120, 0.160, 0.112, 0.008),
+		(1.200, 0.172, 0.120, 0.010),
+		(1.280, 0.190, 0.130, 0.012),
+		(1.340, 0.208, 0.140, 0.012),
+		(1.390, 0.216, 0.146, 0.012),
+		(1.425, 0.218, 0.146, 0.012),
+		(1.452, 0.190, 0.133, 0.014),
+		(1.466, 0.134, 0.107, 0.016),
+		(1.478, 0.082, 0.076, 0.016),
+		(1.492, 0.070, 0.062, 0.016),
+	], m["upper"], segments=32), root)
+	parent_to(_band("Top_1_hem", [(0.668, 0.200, 0.144, 0.004),
+								  (0.632, 0.205, 0.148, 0.004),
+								  (0.608, 0.202, 0.146, 0.004)],
+					m["upper"], segments=32, jag=0.030, thickness=0.008, seed=34), root)
+	parent_to(_band("Top_1_cape", [(1.468, 0.100, 0.089, 0.014),
+								   (1.436, 0.160, 0.124, 0.012),
+								   (1.372, 0.232, 0.156, 0.012)],
+					m["upper"], segments=30, jag=0.016, thickness=0.009, seed=35), root)
+	parent_to(_band("Top_1_collar", [(1.486, 0.076, 0.070, 0.012),
+									 (1.538, 0.084, 0.078, 0.010)],
+					m["upper"], segments=26, jag=0.008, thickness=0.008, seed=36), root)
+	for sx in (-1.0, 1.0):
+		side = "l" if sx < 0 else "r"
+		_epaulette(1, sx, m["upper"])
+		_sleeve_cap(1, side, sx, m["upper"], scale=(0.96, 0.95, 0.94), r=0.070)
+		_sleeve(1, side, sx, -0.245, 0.064, 0.057, m["upper"], seed=37)
+		_fore_sleeve(1, side, sx, -0.205, 0.048, 0.044, m["upper"], seed=38)
+	parent_to(_belt("Top_1_belt", 1.020, 0.164, 0.122, 0.006, 0.012, m["trim"]), root)
+	parent_to(box("Top_1_buckle", (0.052, 0.014, 0.038), (0.0, 0.132, 1.020),
+				  m["metal"], bevel=0.004), root)
+	for i, (pz, py) in enumerate(((0.790, 0.136), (1.070, 0.122), (1.330, 0.146))):
+		parent_to(box("Top_1_placket_%d" % i, (0.026, 0.008, 0.280), (0.0, py, pz),
+					  m["trim"], bevel=0.003), root)
+	for i, (pz, py) in enumerate(((0.980, 0.126), (1.120, 0.126), (1.260, 0.140))):
+		parent_to(box("Top_1_button_%d" % i, (0.018, 0.010, 0.018), (0.052, py, pz),
+					  m["metal"], bevel=0.003), root)
+
+	# 2 工装背心：无袖 + 深色内衬短袖 + 胸袋 + 斜挎带
+	parent_to(loft_z("Top_2_body", [
+		(0.950, 0.150, 0.106, 0.002),
+		(1.020, 0.146, 0.102, 0.004),
+		(1.100, 0.150, 0.105, 0.006),
+		(1.180, 0.162, 0.113, 0.008),
+		(1.260, 0.178, 0.123, 0.010),
+		(1.330, 0.194, 0.133, 0.012),
+		(1.385, 0.204, 0.142, 0.012),
+		(1.420, 0.206, 0.142, 0.012),
+		(1.445, 0.180, 0.130, 0.014),
+		(1.462, 0.126, 0.102, 0.016),
+		(1.474, 0.076, 0.070, 0.016),
+		(1.490, 0.068, 0.060, 0.016),
+	], m["upper"], segments=32), root)
+	parent_to(_band("Top_2_hem", [(0.948, 0.152, 0.108, 0.002),
+								  (0.922, 0.156, 0.111, 0.002)],
+					m["upper"], segments=30, jag=0.022, thickness=0.006, seed=39), root)
+	for sx in (-1.0, 1.0):
+		side = "l" if sx < 0 else "r"
+		arm_owner = bpy.data.objects.get("Arm" + ("L" if sx < 0 else "R"))
+		if arm_owner is not None:
+			cap = ellipsoid("Top_2_sleevecap_%s" % side, 0.066, (0.0, 0.002, -0.032),
+							m["lower"], scale=(0.95, 0.94, 0.93), segments=22, rings=12)
+			_parent_local(cap, arm_owner)
+		_sleeve(2, side, sx, -0.145, 0.062, 0.059, m["lower"], ragged=0.018, seed=40)
+		parent_to(_strap("Top_2_strap_%s" % side, (sx * 0.112, 0.120, 1.330),
+						 (sx * 0.150, 0.096, 1.448), 0.032, 0.008, m["trim"]), root)
+	for i, sx in enumerate((-1.0, 1.0)):
+		parent_to(box("Top_2_pocket_%d" % i, (0.058, 0.024, 0.064),
+					  (sx * 0.074, 0.122, 1.230), m["upper"], bevel=0.005), root)
+		parent_to(box("Top_2_flap_%d" % i, (0.062, 0.028, 0.016),
+					  (sx * 0.074, 0.122, 1.270), m["trim"], bevel=0.004), root)
+	sling_pts = [(0.120, 0.124, 1.350), (0.020, 0.130, 1.220),
+				 (-0.100, 0.090, 1.080), (-0.135, 0.052, 0.990)]
+	for i in range(len(sling_pts) - 1):
+		parent_to(_strap("Top_2_sling_%d" % i, sling_pts[i], sling_pts[i + 1],
+						 0.030, 0.008, m["trim"]), root)
+
+	# 3 厚罩衣：披肩 + 高领 + 袋鼠口袋 + 抽绳
+	parent_to(loft_z("Top_3_body", [
+		(0.885, 0.174, 0.122, 0.002),
+		(0.960, 0.174, 0.122, 0.002),
+		(1.040, 0.164, 0.116, 0.006),
+		(1.120, 0.168, 0.118, 0.008),
+		(1.200, 0.182, 0.128, 0.010),
+		(1.280, 0.198, 0.138, 0.012),
+		(1.340, 0.214, 0.146, 0.012),
+		(1.392, 0.220, 0.150, 0.012),
+		(1.425, 0.226, 0.150, 0.012),
+		(1.452, 0.196, 0.136, 0.014),
+		(1.468, 0.136, 0.108, 0.016),
+		(1.478, 0.084, 0.078, 0.016),
+		(1.492, 0.072, 0.064, 0.016),
+	], m["upper"], segments=32), root)
+	parent_to(_band("Top_3_hem", [(0.888, 0.176, 0.124, 0.002),
+								  (0.858, 0.182, 0.128, 0.002),
+								  (0.838, 0.178, 0.125, 0.002)],
+					m["upper"], segments=32, jag=0.030, thickness=0.008, seed=41), root)
+	parent_to(_band("Top_3_cape", [(1.470, 0.102, 0.090, 0.014),
+								   (1.438, 0.166, 0.128, 0.012),
+								   (1.368, 0.244, 0.162, 0.012)],
+					m["upper"], segments=30, jag=0.020, thickness=0.010, seed=42), root)
+	parent_to(_band("Top_3_collar", [(1.486, 0.078, 0.072, 0.012),
+									 (1.542, 0.090, 0.082, 0.010)],
+					m["upper"], segments=26, jag=0.012, thickness=0.009, seed=43), root)
+	for sx in (-1.0, 1.0):
+		side = "l" if sx < 0 else "r"
+		_sleeve_cap(3, side, sx, m["upper"], scale=(0.97, 0.96, 0.94), r=0.072)
+		_sleeve(3, side, sx, -0.250, 0.066, 0.059, m["upper"], ragged=0.010, seed=44)
+		_fore_sleeve(3, side, sx, -0.210, 0.050, 0.045, m["upper"], seed=45)
+	parent_to(box("Top_3_kangaroo", (0.146, 0.028, 0.100), (0.0, 0.142, 1.030),
+				  m["upper"], bevel=0.008), root)
+	parent_to(box("Top_3_kangarooflap", (0.150, 0.032, 0.018), (0.0, 0.142, 1.086),
+				  m["trim"], bevel=0.005), root)
+	for sx in (-1.0, 1.0):
+		side = "l" if sx < 0 else "r"
+		parent_to(_strap("Top_3_draw_%s" % side, (sx * 0.045, 0.140, 1.432),
+						 (sx * 0.052, 0.152, 1.320), 0.012, 0.012, m["trim"],
+						 bevel=0.004), root)
+		parent_to(cylinder("Top_3_drawtip_%s" % side, 0.009, 0.009, 0.020,
+						   (sx * 0.052, 0.152, 1.310), m["metal"], segments=8), root)
+	# ---------- 髋部装备（宽腰带/金属扣/侧袋/水壶） ----------
+	hip_root = empty("HipRoot", (0.0, 0.0, PLAYER_LEG_LEN))
+	parent_to(hip_root, root)
+	hip_block = loft_z("HipBase", [
+		(-0.090, 0.144, 0.102, 0.0),
+		(-0.040, 0.150, 0.106, 0.0),
+		(0.030, 0.146, 0.104, 0.002),
+		(0.090, 0.136, 0.098, 0.004),
+	], m["lower"], segments=26)
+	_parent_local(hip_block, hip_root)
+	_parent_local(_belt("GearBelt", 0.022, 0.162, 0.114, 0.004, 0.012, m["trim"]), hip_root)
+	_parent_local(box("GearBuckle", (0.052, 0.016, 0.038), (0.0, 0.122, 0.022),
+					  m["metal"], bevel=0.004), hip_root)
+	for sx in (-1.0, 1.0):
+		side = "l" if sx < 0 else "r"
+		_parent_local(box("GearPouch_%s" % side, (0.052, 0.072, 0.086),
+						  (sx * 0.130, 0.020, -0.070), m["trim"],
+						  rot=(0.0, 0.0, sx * 0.18), bevel=0.007), hip_root)
+		_parent_local(box("GearPouchFlap_%s" % side, (0.056, 0.076, 0.022),
+						  (sx * 0.130, 0.020, -0.028), m["trim"],
+						  rot=(0.0, 0.0, sx * 0.18), bevel=0.005), hip_root)
+		_parent_local(cylinder("GearPouchStud_%s" % side, 0.007, 0.007, 0.006,
+							   (sx * 0.130, 0.058, -0.050), m["metal"], segments=8), hip_root)
+	_parent_local(cylinder("GearCanteen", 0.034, 0.034, 0.078, (-0.100, -0.112, -0.078),
+						   m["trim"], segments=14), hip_root)
+	_parent_local(cylinder("GearCanteenCap", 0.012, 0.012, 0.014, (-0.100, -0.112, -0.034),
+						   m["metal"], segments=10), hip_root)
+
+	# ---------- 下装（4 型：工装长裤 / 短裤+绑腿 / 长裙 / 束脚裤） ----------
+	for side, sx in (("l", 1.0), ("r", -1.0)):
+		owner = bpy.data.objects.get("LegScale" + ("L" if side == "l" else "R"))
+		if owner is None:
+			continue
+
+		# 0 工装长裤：膝补丁 + 侧袋
+		_parent_local(_band("Bottom_0_leg_%s" % side, [
+			(0.020, 0.088, 0.094, 0.0),
+			(-0.120, 0.092, 0.098, 0.0),
+			(-0.260, 0.086, 0.092, 0.0),
+			(-0.380, 0.070, 0.075, 0.0),
+			(-0.460, 0.064, 0.069, 0.0),
+			(-0.580, 0.064, 0.070, -0.004),
+			(-0.700, 0.056, 0.062, 0.0),
+			(-0.848, 0.049, 0.055, 0.0),
+		], m["lower"], segments=22, jag=0.016, thickness=0.006, seed=50), owner)
+		_parent_local(_band("Bottom_0_knee_%s" % side, [
+			(-0.385, 0.072, 0.077, 0.0),
+			(-0.495, 0.070, 0.075, 0.0),
+		], m["trim"], segments=20, thickness=0.004, seed=51), owner)
+		_parent_local(box("Bottom_0_pocket_%s" % side, (0.034, 0.066, 0.082),
+						  (sx * 0.082, 0.012, -0.250), m["trim"], bevel=0.006), owner)
+		_parent_local(box("Bottom_0_pocketflap_%s" % side, (0.036, 0.070, 0.020),
+						  (sx * 0.082, 0.012, -0.204), m["trim"], bevel=0.004), owner)
+		if side == "l":
+			_parent_local(box("Bottom_0_thighpouch_%s" % side, (0.058, 0.032, 0.082),
+							  (0.028, 0.088, -0.245), m["trim"], bevel=0.007), owner)
+			_parent_local(box("Bottom_0_thighflap_%s" % side, (0.062, 0.036, 0.018),
+							  (0.028, 0.088, -0.200), m["trim"], bevel=0.004), owner)
+
+		# 1 短裤 + 布条绑腿（膝部裸露）
+		_parent_local(_band("Bottom_1_leg_%s" % side, [
+			(0.020, 0.092, 0.098, 0.0),
+			(-0.100, 0.100, 0.106, 0.0),
+			(-0.220, 0.102, 0.108, 0.0),
+			(-0.300, 0.098, 0.104, 0.0),
+		], m["lower"], segments=22, jag=0.020, thickness=0.007, seed=52), owner)
+		_parent_local(box("Bottom_1_pocket_%s" % side, (0.034, 0.060, 0.070),
+						  (sx * 0.090, 0.010, -0.170), m["trim"], bevel=0.006), owner)
+		_parent_local(_band("Bottom_1_wrap_%s" % side, [
+			(-0.470, 0.060, 0.065, 0.0),
+			(-0.580, 0.056, 0.061, 0.0),
+			(-0.700, 0.051, 0.056, 0.0),
+			(-0.858, 0.045, 0.050, 0.0),
+		], m["trim"], segments=18, jag=0.010, thickness=0.006, seed=53), owner)
+		_parent_local(torus("Bottom_1_ridge_%s_0" % side, 0.054, 0.005,
+							(0.0, 0.0, -0.620), m["trim"], major_seg=14, minor_seg=5), owner)
+		_parent_local(torus("Bottom_1_ridge_%s_1" % side, 0.050, 0.005,
+							(0.0, 0.0, -0.745), m["trim"], major_seg=14, minor_seg=5), owner)
+
+		# 3 束脚裤 + 护膝 + 绑腿
+		_parent_local(_band("Bottom_3_leg_%s" % side, [
+			(0.020, 0.094, 0.100, 0.0),
+			(-0.140, 0.102, 0.110, 0.0),
+			(-0.300, 0.098, 0.106, 0.0),
+			(-0.460, 0.090, 0.098, 0.0),
+			(-0.580, 0.080, 0.088, 0.0),
+			(-0.660, 0.072, 0.080, 0.0),
+		], m["lower"], segments=22, jag=0.014, thickness=0.006, seed=54), owner)
+		_parent_local(box("Bottom_3_kneepad_%s" % side, (0.078, 0.030, 0.090),
+						  (0.0, 0.078, -0.440), m["trim"], bevel=0.010), owner)
+		_parent_local(_band("Bottom_3_wrap_%s" % side, [
+			(-0.640, 0.062, 0.068, 0.0),
+			(-0.720, 0.055, 0.061, 0.0),
+			(-0.858, 0.048, 0.054, 0.0),
+		], m["trim"], segments=18, thickness=0.006, seed=55), owner)
+		_parent_local(torus("Bottom_3_ridge_%s" % side, 0.053, 0.005,
+							(0.0, 0.0, -0.740), m["trim"], major_seg=14, minor_seg=5), owner)
+
+	# 2 长裙：外层撕裂裙摆 + 内衬 + 布腰带
+	_parent_local(_band("Bottom_2_skirt", [
+		(-0.020, 0.160, 0.112, 0.0),
+		(-0.160, 0.180, 0.126, 0.0),
+		(-0.300, 0.200, 0.140, 0.0),
+	], m["lower"], segments=28, jag=0.024, thickness=0.006, seed=56), hip_root)
+	_parent_local(_band("Bottom_2_under", [
+		(-0.260, 0.190, 0.133, 0.0),
+		(-0.420, 0.196, 0.137, 0.0),
+	], m["trim"], segments=26, jag=0.020, thickness=0.005, seed=57), hip_root)
+	_parent_local(_belt("Bottom_2_sash", 0.012, 0.166, 0.118, 0.004, 0.014, m["trim"]), hip_root)
+
+	# ---------- 鞋（4 型：旧便鞋 / 高筒皮靴 / 铁头工装靴 / 绑带布鞋） ----------
+	for side, sx in (("l", 1.0), ("r", -1.0)):
+		owner = bpy.data.objects.get("LegScale" + ("L" if side == "l" else "R"))
+		if owner is None:
+			continue
+
+		_parent_local(box("Shoes_0_body_%s" % side, (0.096, 0.220, 0.078),
+						  (0.0, 0.055, -0.874), m["shoe"], bevel=0.018,
+						  bevel_segments=3), owner)
+		_parent_local(box("Shoes_0_sole_%s" % side, (0.104, 0.228, 0.020),
+						  (0.0, 0.058, -0.909), m["trim"], bevel=0.006), owner)
+		for i, py in enumerate((0.040, 0.090)):
+			_parent_local(box("Shoes_0_strap_%s_%d" % (side, i), (0.098, 0.014, 0.009),
+							  (0.0, py, -0.845), m["trim"], bevel=0.003), owner)
+		_parent_local(tube("Shoes_0_shaft_%s" % side, -0.858, -0.720, 0.050, 0.056,
+						   (0.0, 0.0, 0.0), m["shoe"], segments=16, thickness=0.007,
+						   seed=64), owner)
+		_parent_local(torus("Shoes_0_top_%s" % side, 0.057, 0.009, (0.0, 0.0, -0.718),
+							m["trim"], major_seg=14, minor_seg=5), owner)
+
+		_parent_local(tube("Shoes_1_shaft_%s" % side, -0.858, -0.600, 0.058, 0.064,
+						   (0.0, 0.0, 0.0), m["shoe"], segments=18, thickness=0.008,
+						   seed=60), owner)
+		_parent_local(torus("Shoes_1_top_%s" % side, 0.067, 0.011, (0.0, 0.0, -0.598),
+							m["trim"], major_seg=16, minor_seg=6), owner)
+		_parent_local(box("Shoes_1_body_%s" % side, (0.098, 0.222, 0.082),
+						  (0.0, 0.055, -0.872), m["shoe"], bevel=0.018,
+						  bevel_segments=3), owner)
+		_parent_local(box("Shoes_1_sole_%s" % side, (0.106, 0.232, 0.024),
+						  (0.0, 0.058, -0.906), m["trim"], bevel=0.006), owner)
+		for i, pz in enumerate((-0.660, -0.735)):
+			_parent_local(torus("Shoes_1_strap_%s_%d" % (side, i), 0.063, 0.007,
+								(0.0, 0.0, pz), m["trim"], major_seg=16, minor_seg=5), owner)
+			_parent_local(box("Shoes_1_buckle_%s_%d" % (side, i), (0.018, 0.012, 0.016),
+							  (sx * 0.060, 0.030, pz), m["metal"], bevel=0.003), owner)
+
+		_parent_local(box("Shoes_2_body_%s" % side, (0.102, 0.228, 0.084),
+						  (0.0, 0.055, -0.870), m["shoe"], bevel=0.018,
+						  bevel_segments=3), owner)
+		_parent_local(box("Shoes_2_toe_%s" % side, (0.086, 0.050, 0.040),
+						  (0.0, 0.158, -0.890), m["metal"], bevel=0.012,
+						  bevel_segments=2), owner)
+		_parent_local(box("Shoes_2_sole_%s" % side, (0.110, 0.238, 0.028),
+						  (0.0, 0.058, -0.904), m["trim"], bevel=0.007), owner)
+		_parent_local(tube("Shoes_2_shaft_%s" % side, -0.858, -0.700, 0.060, 0.064,
+						   (0.0, 0.0, 0.0), m["shoe"], segments=16, thickness=0.008,
+						   seed=61), owner)
+		_parent_local(torus("Shoes_2_top_%s" % side, 0.066, 0.009, (0.0, 0.0, -0.698),
+							m["trim"], major_seg=14, minor_seg=5), owner)
+		for i, py in enumerate((0.090, 0.130)):
+			_parent_local(box("Shoes_2_lace_%s_%d" % (side, i), (0.100, 0.014, 0.009),
+							  (0.0, py, -0.856), m["trim"], bevel=0.003), owner)
+		for i, px in enumerate((-0.026, 0.0, 0.026)):
+			_parent_local(ellipsoid("Shoes_2_rivet_%s_%d" % (side, i), 0.006,
+									(px, 0.184, -0.884), m["metal"],
+									segments=8, rings=5), owner)
+
+		_parent_local(box("Shoes_3_body_%s" % side, (0.088, 0.205, 0.070),
+						  (0.0, 0.050, -0.880), m["shoe"], bevel=0.016,
+						  bevel_segments=2), owner)
+		_parent_local(box("Shoes_3_sole_%s" % side, (0.096, 0.215, 0.018),
+						  (0.0, 0.058, -0.906), m["trim"], bevel=0.005), owner)
+		for i, py in enumerate((0.030, 0.075, 0.115)):
+			_parent_local(box("Shoes_3_wrap_%s_%d" % (side, i), (0.106, 0.016, 0.010),
+							  (0.0, py, -0.844), m["trim"], bevel=0.003), owner)
+		_parent_local(torus("Shoes_3_cuff_%s" % side, 0.050, 0.007, (0.0, 0.0, -0.822),
+							m["trim"], major_seg=14, minor_seg=5), owner)
+		_parent_local(tube("Shoes_3_ankle_%s" % side, -0.862, -0.812, 0.047, 0.050,
+						   (0.0, 0.0, 0.0), m["trim"], segments=16, thickness=0.006,
+						   seed=63), owner)
+
+	# ---------- 头饰（4 型：头巾 / 宽檐帽 / 废铁盔 / 兜帽） ----------
+	scarf = hair_cap("Helm_0_cap", m["trim"], (0.0, 0.004, 1.656),
+					 (0.097, 0.113, 0.116), seed=21)
+	parent_to(scarf, head)
+	parent_to(_belt("Helm_0_band", 1.694, 0.086, 0.102, 0.006, 0.009, m["trim"],
+					major_seg=24), head)
+	knot = ellipsoid("Helm_0_knot", 1.0, (0.0, -0.108, 1.690), m["trim"],
+					 scale=(0.024, 0.020, 0.020), segments=10, rings=6)
+	parent_to(knot, head)
+	for i, (px, py, pz, ex, ey, ez) in enumerate(((-0.012, -0.112, 1.680, -0.020, -0.128, 1.598),
+												  (0.014, -0.110, 1.682, 0.028, -0.122, 1.610))):
+		tail = capsule_between("Helm_0_tail_%d" % i, (px, py, pz), (ex, ey, ez),
+							   0.012, m["trim"], segments=10, rings=6)
+		parent_to(tail, head)
+
+	parent_to(cylinder("Helm_1_brim", 0.190, 0.190, 0.014, (0.0, 0.010, 1.708),
+					   m["trim"], segments=28), head)
+	parent_to(cylinder("Helm_1_crown", 0.106, 0.088, 0.095, (0.0, 0.006, 1.757),
+					   m["trim"], segments=24), head)
+	parent_to(_belt("Helm_1_band", 1.724, 0.104, 0.112, 0.006, 0.008, m["upper"],
+					major_seg=24), head)
+	parent_to(box("Helm_1_buckle", (0.020, 0.012, 0.016), (0.0, 0.120, 1.724),
+				  m["metal"], bevel=0.003), head)
+
+	dome = hair_cap("Helm_2_dome", m["metal"], (0.0, 0.004, 1.660),
+					(0.104, 0.118, 0.122), seed=23)
+	parent_to(dome, head)
+	parent_to(_belt("Helm_2_rim", 1.736, 0.098, 0.114, 0.006, 0.010, m["trim"],
+					major_seg=24), head)
+	for i, ang in enumerate((0.35, 1.2, 2.4, 3.5, 4.6, 5.5)):
+		px = math.cos(ang) * 0.094
+		py = math.sin(ang) * 0.106 + 0.006
+		rivet = ellipsoid("Helm_2_rivet_%d" % i, 0.008, (px, py, 1.734), m["metal"],
+						  segments=8, rings=5)
+		parent_to(rivet, head)
+	parent_to(box("Helm_2_nose", (0.020, 0.012, 0.052), (0.0, 0.116, 1.678),
+				  m["metal"], bevel=0.003), head)
+
+	hood = hair_cap("Helm_3_cap", m["upper"], (0.0, 0.004, 1.656),
+					(0.115, 0.133, 0.135), seed=24)
+	parent_to(hood, head)
+	for side, sx in (("l", -1.0), ("r", 1.0)):
+		side_panel = ellipsoid("Helm_3_side_%s" % side, 1.0, (sx * 0.086, 0.024, 1.634),
+							   m["upper"], scale=(0.030, 0.078, 0.096),
+							   segments=14, rings=8)
+		parent_to(side_panel, head)
+	parent_to(_band("Helm_3_cowl", [(1.600, 0.126, 0.118, -0.008),
+									(1.520, 0.146, 0.132, -0.018),
+									(1.440, 0.168, 0.148, -0.030)],
+					m["upper"], segments=26, jag=0.022, thickness=0.008, seed=25), head)
+	rim = torus("Helm_3_rim", 0.112, 0.013, (0.0, 0.036, 1.662), m["trim"],
+				rot=(math.radians(90.0), 0.0, 0.0), major_seg=24, minor_seg=6)
+	parent_to(rim, head)
+
+	return root
+
+
+BUILDERS = {
+	"deer": build_deer,
+	"axe_stone": build_axe_stone,
+	"player": build_player,
+}
+for _n, _c in QUAD_RECIPES.items():
+	BUILDERS[_n] = (lambda n=_n, c=_c: build_quadruped(c, n))
+for _n, _c in BIRD_RECIPES.items():
+	BUILDERS[_n] = (lambda n=_n, c=_c: build_bird(c, n))
+for _n, _c in ZOMBIE_VARIANTS.items():
+	BUILDERS[_n] = (lambda c=_c: build_zombie_skinned(c))
+BUILDERS["bat"] = lambda: build_bat(
+	dict(color=(0.22, 0.20, 0.26), body=(0.07, 0.11, 0.09), body_z=0.30, wingspan=0.55), "bat")
+BUILDERS["cave_spider"] = lambda: build_spider(
+	dict(color=(0.26, 0.24, 0.28), eye=(0.85, 0.15, 0.10)), "cave_spider")
+BUILDERS["rock_crab"] = lambda: build_crab(
+	dict(color=(0.36, 0.40, 0.44), body_z=0.20), "rock_crab")
+BUILDERS["abyss_worm"] = lambda: build_worm(
+	dict(color=(0.30, 0.22, 0.36), length=1.30, radius=0.22, arch=0.55), "abyss_worm")
+BUILDERS["doom_eye"] = lambda: build_eye_monster(
+	dict(color=(0.28, 0.12, 0.40), radius=0.55, body_z=1.05, tentacles=7), "doom_eye")
+for _n, (_f, _c) in BUILDING_RECIPES.items():
+	BUILDERS[_n] = (lambda f=_f, c=_c, n=_n: f(c, n))
+for _n, (_f, _c) in OBJECT_RECIPES.items():
+	BUILDERS[_n] = (lambda f=_f, c=_c, n=_n: f(c, n))
+for _n, (_f, _c) in PLANT_RECIPES.items():
+	BUILDERS[_n] = (lambda f=_f, c=_c, n=_n: f(c, n))
+for _n, (_f, _c) in ITEM_RECIPES.items():
+	BUILDERS[_n] = (lambda f=_f, c=_c, n=_n: f(c, n))
+
+
+def count_triangles() -> int:
+	dg = bpy.context.evaluated_depsgraph_get()
+	total = 0
+	for ob in bpy.context.scene.objects:
+		if ob.type != 'MESH':
+			continue
+		ev = ob.evaluated_get(dg)
+		me = ev.to_mesh()
+		me.calc_loop_triangles()
+		total += len(me.loop_triangles)
+		ev.to_mesh_clear()
+	return total
+
+
+def export_glb(path: str) -> None:
+	os.makedirs(os.path.dirname(path), exist_ok=True)
+	bpy.ops.export_scene.gltf(
+		filepath=path,
+		export_format='GLB',
+		export_apply=True,
+		export_yup=True,
+		use_selection=False,
+		export_animations=True,
+		export_animation_mode='ACTIONS',
+		export_force_sampling=True,
+		export_cameras=False,
+		export_lights=False,
+	)
+
+
+CORE_UNITS = "core/assets/models/units"
+FARM_UNITS = "mod/ashsoil.farming/assets/models/units"
+ZOMBIE_UNITS = "mod/ashsoil.zombie/assets/models/units"
+CORE_ITEMS = "core/assets/models/items"
+FARM_ITEMS = "mod/ashsoil.farming/assets/models/items"
+APOC_ITEMS = "mod/ashsoil.farming.apocalypse/assets/models/items"
+ABILITY_ITEMS = "mod/ashsoil.ability/assets/models/items"
+ZOMBIE_ITEMS = "mod/ashsoil.zombie/assets/models/items"
+CORE_BUILDINGS = "core/assets/models/buildings"
+FARM_BUILDINGS = "mod/ashsoil.farming/assets/models/buildings"
+APOC_BUILDINGS = "mod/ashsoil.farming.apocalypse/assets/models/buildings"
+ABILITY_BUILDINGS = "mod/ashsoil.ability/assets/models/buildings"
+ZOMBIE_BUILDINGS = "mod/ashsoil.zombie/assets/models/buildings"
+CORE_OBJECTS = "core/assets/models/objects"
+
+MODEL_HOME = {
+	"deer": [CORE_UNITS],
+	"player": [CORE_UNITS],
+	"axe_stone": [CORE_ITEMS], "axe_wood": [CORE_ITEMS], "sword_wood": [CORE_ITEMS],
+	"spear_wood": [CORE_ITEMS], "fiber": [CORE_ITEMS],
+	"cow": [FARM_UNITS], "pig": [FARM_UNITS], "sheep": [FARM_UNITS], "chicken": [FARM_UNITS],
+	"rabbit": [CORE_UNITS, FARM_UNITS],
+	"boar": [CORE_UNITS], "wolf_mutant": [CORE_UNITS], "mutant_lizard": [CORE_UNITS],
+	"rat_giant": [CORE_UNITS], "abyss_guardian": [CORE_UNITS], "abyss_worm": [CORE_UNITS],
+	"bat": [CORE_UNITS], "bird": [CORE_UNITS], "cave_spider": [CORE_UNITS],
+	"rock_crab": [CORE_UNITS], "doom_eye": [CORE_UNITS],
+	"zombie_normal": [ZOMBIE_UNITS], "zombie_runner": [ZOMBIE_UNITS],
+	"zombie_spitter": [ZOMBIE_UNITS], "zombie_burster": [ZOMBIE_UNITS],
+	"zombie_screamer": [ZOMBIE_UNITS], "zombie_armored": [ZOMBIE_UNITS],
+	"zombie_fatty": [ZOMBIE_UNITS], "zombie_crawler": [ZOMBIE_UNITS],
+	"zombie_player": [ZOMBIE_UNITS], "zombie_alpha": [ZOMBIE_UNITS],
+	"zombie_giant": [ZOMBIE_UNITS],
+	"campfire": [CORE_BUILDINGS], "chest": [CORE_BUILDINGS], "door": [CORE_BUILDINGS],
+	"floor": [CORE_BUILDINGS], "respawn_point": [CORE_BUILDINGS], "stove": [CORE_BUILDINGS],
+	"wall": [CORE_BUILDINGS], "workbench": [CORE_BUILDINGS], "fence_wood": [CORE_BUILDINGS],
+	"barn": [FARM_BUILDINGS], "chicken_coop": [FARM_BUILDINGS], "fence": [FARM_BUILDINGS],
+	"kitchen": [FARM_BUILDINGS], "mill": [FARM_BUILDINGS], "pigsty": [FARM_BUILDINGS],
+	"rabbit_hutch": [FARM_BUILDINGS], "scarecrow": [FARM_BUILDINGS],
+	"sheep_pen": [FARM_BUILDINGS], "silo": [FARM_BUILDINGS], "well": [FARM_BUILDINGS],
+	"defense_wall": [APOC_BUILDINGS], "greenhouse": [APOC_BUILDINGS],
+	"mood_lamp": [APOC_BUILDINGS], "purification_station": [APOC_BUILDINGS],
+	"shelter": [APOC_BUILDINGS],
+	"core_lab": [ABILITY_BUILDINGS], "core_storage": [ABILITY_BUILDINGS],
+	"energy_altar": [ABILITY_BUILDINGS], "scanner": [ABILITY_BUILDINGS],
+	"training_ground": [ABILITY_BUILDINGS],
+	"barbed_wire": [ZOMBIE_BUILDINGS], "barricade": [ZOMBIE_BUILDINGS],
+	"lab_table": [ZOMBIE_BUILDINGS], "spike_trap": [ZOMBIE_BUILDINGS],
+	"turret": [ZOMBIE_BUILDINGS],
+	"tree": [CORE_OBJECTS], "apple_tree": [CORE_OBJECTS], "tree_stump": [CORE_OBJECTS],
+	"chopped_log": [CORE_OBJECTS], "stone_large": [CORE_OBJECTS],
+	"stone_small": [CORE_OBJECTS], "water_stone_small": [CORE_OBJECTS],
+	"raspberry_bush": [CORE_OBJECTS], "fiber_bush": [CORE_OBJECTS],
+	"flower_yellow_small": [CORE_OBJECTS],
+	"sunflower": [CORE_OBJECTS], "mushroom": [CORE_OBJECTS], "poison_mushroom": [CORE_OBJECTS],
+	"blood_vine": [APOC_ITEMS], "crystal_cactus": [APOC_ITEMS], "glow_berry": [APOC_ITEMS],
+	"iron_root": [APOC_ITEMS], "mutant_tomato": [APOC_ITEMS], "radiation_flower": [APOC_ITEMS],
+	"toxic_mushroom": [APOC_ITEMS], "void_grass": [APOC_ITEMS],
+}
+
+CORE_ITEM_STEMS = [
+	"iron_ingot", "coal", "iron_ore", "adamantine_ore", "stone", "wood", "torch", "arrow",
+	"seed",
+	"axe_iron", "axe_adamantite", "pickaxe_stone", "pickaxe_iron", "pickaxe_adamantite",
+	"sword_stone", "sword_iron", "sword_adamantite",
+	"bow_wood", "bow_iron", "bow_adamantite", "weapon_shield_wood", "weapon_shield_iron",
+]
+FARM_ITEM_STEMS = [
+	"cabbage", "cabbage_seed", "carrot", "carrot_seed", "corn", "corn_seed",
+	"potato", "potato_seed", "baked_potato", "pumpkin", "pumpkin_seed", "tomato", "tomato_seed",
+	"wheat", "wheat_seed", "rice", "rice_seed", "rice_grain", "rice_ball",
+	"egg", "milk", "bread", "corn_bread", "fried_egg", "flour",
+	"basic_fertilizer", "advanced_fertilizer", "bone_meal",
+	"raw_beef", "raw_pork", "raw_mutton", "raw_chicken", "raw_rabbit", "roasted_meat",
+	"fish_bass", "fish_carp", "fish_catfish", "fish_golden", "fish_salmon",
+	"carrot_soup", "pumpkin_soup", "tomato_soup", "fish_soup", "meat_stew", "vegetable_salad",
+	"hoe_wood", "hoe_iron", "sickle", "fishing_rod", "bucket", "watering_can",
+	"leather", "rabbit_fur", "wool",
+]
+APOC_ITEM_STEMS = [
+	"blood_vine_fruit", "blood_vine_seed", "crystal_cactus_seed", "glow_berry_seed",
+	"iron_root_seed", "mutant_tomato_seed", "radiation_flower_seed", "void_grass_seed",
+	"mutant_tomato", "iron_root", "mutant_egg", "mutant_milk", "mutant_beef",
+	"mutant_chicken_meat", "mutant_rabbit_meat", "mutant_feast",
+	"apocalypse_stew", "blood_soup", "purified_water", "radiation_tea", "glow_omelette",
+	"night_vision_potion", "toxic_arrow", "toxic_bow", "crystal_sword", "crystal_spike",
+	"radiation_petal", "toxic_gel", "anti_radiation_pill", "chitin", "chitin_armor",
+	"mutant_fertilizer", "void_fiber", "toxic_mushroom_spore", "leather", "rabbit_fur",
+]
+ABILITY_ITEM_STEMS = [
+	"core_fragment", "awakening_booster", "affinity_reset", "skill_reroll",
+	"energy_potion", "greater_energy_potion",
+] + ["%s_%d" % (elem, tier) for elem in ELEMENT_COLORS for tier in range(6)]
+ZOMBIE_ITEM_STEMS = [
+	"bone", "bone_arrow", "bullet", "rifle_ammo", "gunpowder", "serum", "full_cure",
+	"anti_infection_pill", "rotten_flesh", "shell", "venom_gland",
+	"zombie_core", "zombie_essence", "bone_meal",
+	"gun_pistol", "gun_rifle", "gun_shotgun", "gun_smg",
+	"melee_bat", "melee_machete", "melee_chainsaw",
+]
+for _n in CORE_ITEM_STEMS:
+	MODEL_HOME[_n] = [CORE_ITEMS]
+for _n in FARM_ITEM_STEMS:
+	MODEL_HOME[_n] = [FARM_ITEMS]
+for _n in APOC_ITEM_STEMS:
+	MODEL_HOME[_n] = [APOC_ITEMS]
+for _n in ABILITY_ITEM_STEMS:
+	MODEL_HOME[_n] = [ABILITY_ITEMS]
+for _n in ZOMBIE_ITEM_STEMS:
+	MODEL_HOME[_n] = [ZOMBIE_ITEMS]
+MODEL_HOME["leather"] = [FARM_ITEMS, APOC_ITEMS]
+MODEL_HOME["rabbit_fur"] = [FARM_ITEMS, APOC_ITEMS]
+MODEL_HOME["bone_meal"] = [FARM_ITEMS, ZOMBIE_ITEMS]
+
+# 图标输出：模型名 -> 相对项目根的 PNG 目录（assets/textures 下按类别分组）
+ICON_HOME = {
+	"axe_wood": "core/assets/textures/items",
+	"sword_wood": "core/assets/textures/items",
+	"spear_wood": "core/assets/textures/items",
+	"wood": "core/assets/textures/items",
+	"fiber": "core/assets/textures/items",
+	"fence_wood": "core/assets/textures/buildings",
+	"fiber_bush": "core/assets/textures/objects",
+}
+# 图标画面内滚转角度（细长武器斜放更易辨识）
+ICON_ROLL = {
+	"spear_wood": 34.0,
+}
+
+
+def render_icon(path, roll_deg=0.0):
+	"""把当前场景渲染为透明底方形图标：正交 3/4 视角 + 三点面光。"""
+	lo = Vector((1e9, 1e9, 1e9))
+	hi = Vector((-1e9, -1e9, -1e9))
+	found = False
+	for ob in bpy.context.scene.objects:
+		if ob.type != 'MESH':
+			continue
+		for corner in ob.bound_box:
+			p = ob.matrix_world @ Vector(corner)
+			lo.x, lo.y, lo.z = min(lo.x, p.x), min(lo.y, p.y), min(lo.z, p.z)
+			hi.x, hi.y, hi.z = max(hi.x, p.x), max(hi.y, p.y), max(hi.z, p.z)
+			found = True
+	if not found:
+		return False
+	size = hi - lo
+	center = (lo + hi) * 0.5
+	extent = max(size.x, size.y, size.z, 0.2)
+	scene = bpy.context.scene
+	cam_data = bpy.data.cameras.new("IconCam")
+	cam_data.type = 'ORTHO'
+	cam_data.ortho_scale = extent * 1.22
+	cam = bpy.data.objects.new("IconCam", cam_data)
+	scene.collection.objects.link(cam)
+	direction = Vector((0.78, 0.95, 0.62)).normalized()
+	cam.location = center + direction * (extent * 3.0)
+	cam.rotation_mode = 'QUATERNION'
+	cam.rotation_quaternion = (center - cam.location).to_track_quat('-Z', 'Y')
+	if roll_deg != 0.0:
+		cam.rotation_quaternion = cam.rotation_quaternion @ Quaternion(
+			(0.0, 0.0, 1.0), math.radians(roll_deg))
+	scene.camera = cam
+
+	def add_light(light_name, offset, energy, size_mul):
+		data = bpy.data.lights.new(light_name, 'AREA')
+		data.energy = energy
+		data.size = max(extent * size_mul, 0.15)
+		ob = bpy.data.objects.new(light_name, data)
+		scene.collection.objects.link(ob)
+		ob.location = center + Vector(offset) * extent
+		ob.rotation_mode = 'QUATERNION'
+		ob.rotation_quaternion = (center - ob.location).to_track_quat('-Z', 'Y')
+		return ob
+
+	base = max(extent, 0.5)
+	add_light("IconKey", (1.6, 1.9, 2.4), 260.0 * base * base, 1.5)
+	add_light("IconFill", (-2.0, 1.2, 1.0), 90.0 * base * base, 2.0)
+	add_light("IconRim", (-0.4, -2.2, 1.8), 150.0 * base * base, 1.6)
+	world = bpy.data.worlds.new("IconWorld")
+	world.use_nodes = True
+	bg = world.node_tree.nodes.get("Background")
+	if bg is not None:
+		bg.inputs[0].default_value = (0.06, 0.065, 0.07, 1.0)
+		bg.inputs[1].default_value = 0.6
+	scene.world = world
+	scene.render.engine = 'CYCLES'
+	scene.cycles.device = 'CPU'
+	scene.cycles.samples = 32
+	try:
+		scene.cycles.use_denoising = True
+	except Exception:
+		pass
+	scene.render.resolution_x = 256
+	scene.render.resolution_y = 256
+	scene.render.resolution_percentage = 100
+	scene.render.film_transparent = True
+	scene.render.image_settings.file_format = 'PNG'
+	scene.render.image_settings.color_mode = 'RGBA'
+	scene.view_settings.view_transform = 'Standard'
+	try:
+		scene.view_settings.look = 'None'
+	except Exception:
+		pass
+	scene.view_settings.exposure = 0.0
+	scene.render.filepath = path
+	os.makedirs(os.path.dirname(path), exist_ok=True)
+	bpy.ops.render.render(write_still=True)
+	return os.path.isfile(path)
+
+
+def main() -> None:
+	argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+	parser = argparse.ArgumentParser()
+	parser.add_argument("--names", default="all", help="逗号分隔的模型名，或 all")
+	parser.add_argument("--out", default="", help="输出 GLB 目录（单目录模式）")
+	parser.add_argument("--batch-root", default="", help="项目根目录：按 MODEL_HOME 自动写入各命名空间 assets")
+	parser.add_argument("--icons", action="store_true", help="同时渲染 ICON_HOME 中的透明底 PNG 图标")
+	args = parser.parse_args(argv)
+
+	names = list(BUILDERS.keys()) if args.names == "all" else [n.strip() for n in args.names.split(",") if n.strip()]
+	for name in names:
+		if name not in BUILDERS:
+			print("[build_models] 跳过未知模型: %s" % name)
+			continue
+		homes = MODEL_HOME.get(name, [])
+		if args.batch_root and not homes:
+			print("[build_models] 缺少输出映射，跳过: %s" % name)
+			continue
+		reset_scene()
+		bpy.context.view_layer.update()
+		BUILDERS[name]()
+		bpy.context.view_layer.update()
+		uv_unwrap_all()
+		bpy.context.view_layer.update()
+		tris = count_triangles()
+		if args.batch_root:
+			out_dirs = [os.path.join(args.batch_root, h) for h in homes]
+		else:
+			out_dirs = [args.out]
+		for out_dir in out_dirs:
+			out_path = os.path.join(out_dir, name + ".glb")
+			export_glb(out_path)
+			size_kb = os.path.getsize(out_path) / 1024.0
+			print("[build_models] %-18s tris=%6d  size=%7.1fKB -> %s" % (name, tris, size_kb, out_path))
+		if args.icons and args.batch_root and name in ICON_HOME:
+			icon_path = os.path.join(args.batch_root, ICON_HOME[name], name + ".png")
+			if render_icon(icon_path, ICON_ROLL.get(name, 0.0)):
+				print("[build_models] icon -> %s" % icon_path)
+
+
+if __name__ == "__main__":
+	main()

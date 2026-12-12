@@ -20,7 +20,7 @@
 d:\Code\Ashsoil\
 ├── src/                        # 源代码（res:// 等价）
 │   ├── project.godot            # Godot 项目配置 + Autoload 注册
-│   ├── Characters/              # Player3D / NPC3D / CharacterModel / InventoryData
+│   ├── Characters/              # Player3D / NPC3D / CharacterModel / PlayerActionRig / InventoryData
 │   ├── Combat/                  # Projectile3D（3D 弹射物）
 │   ├── Terrain/                 # TerrainWorld / TerrainChunk / WorldProp / BuildingProp / CampfireProp / ItemPickup
 │   ├── Core/
@@ -41,12 +41,15 @@ d:\Code\Ashsoil\
 │   ├── ashsoil.farming/         # 农场扩展
 │   ├── ashsoil.farming.apocalypse/
 │   └── ashsoil.ability/         # 异能系统扩展
-└── doc/                         # 策划案与实现进度文档
+├── doc/                         # 策划案与实现进度文档
+└── tools/blender/               # Blender 无头模型生成与预览管线（build_models.py / render_preview.py）
 ```
 
 > MOD 目录规范（与 `core` 同构）：`manifest.json`（元数据 + `entry_point`）+ `data/<category>/*.json` + `scripts/`（继承 `BaseMod` 的入口与系统脚本）+ `assets/{textures,sounds,models,scenes}` + `i18n/`。旧布局（类别目录直接在 MOD 根下）仍兼容；4 个内置 MOD 已迁移到 `data/` 新布局。
-> 资源路径一律经 `PathResolver.resolve_asset(ns, relative)` 解析（相对 `assets/`，不写死 `res://`）；实体外观字段 `model` 写 3D 资产相对路径（如 `models/items/wood.glb`），运行时统一走 `PathResolver.load_model_for_data(data)`：按数据所属命名空间（含覆盖链追溯）解析，缺失时回退程序化 Low-Poly 网格；可选展示变换 `model_scale` / `model_offset` / `model_rotation`（角度制）在同一入口应用，模型按绝对路径缓存 `PackedScene`。当前 JSON 声明的 `model` 均已生成 Low-Poly GLB（`core/assets/models/` 与各 MOD `assets/models/`）；单位模型由 `ExternalModelRig` 按命名枢轴（`arm_right` / `leg_0..7` / `wing_left`）播放程序化行走/攻击/闪红，玩家仍使用可染色 `CharacterModel`（手部挂点 `hand_right` / `hand_left` 承载装备模型）。UI 图标优先读数据 `icon` 字段（`PathResolver.load_icon_for_data`，相对 `assets/`），缺失回退 `ItemIconView` 程序化绘制。音频经 `PathResolver.load_audio_asset` 加载：`res://assets/audio` 优先，其次 core/MOD 外部 `assets/audio`（`.ogg` → `.wav`）。
+> 资源路径一律经 `PathResolver.resolve_asset(ns, relative)` 解析（相对 `assets/`，不写死 `res://`）；实体外观字段 `model` 写 3D 资产相对路径（如 `models/items/wood.glb`），运行时统一走 `PathResolver.load_model_for_data(data)`：按数据所属命名空间（含覆盖链追溯）解析，缺失时回退程序化 Low-Poly 网格；可选展示变换 `model_scale` / `model_offset` / `model_rotation`（角度制）在同一入口应用，模型按绝对路径缓存 `PackedScene`。当前 JSON 声明的 `model` 均已生成 Low-Poly GLB（`core/assets/models/` 与各 MOD `assets/models/`）；单位模型由 `ExternalModelRig` 驱动——带骨骼动画的 GLB 播放内置 `idle` / `walk` / `attack`，无动画模型按命名枢轴（`arm_right` / `leg_0..7` / `wing_left`）程序化摆动，统一支持闪红/渐隐，玩家使用可染色 `CharacterModel`（加载 `core/assets/models/units/player.glb` 平滑分件低模，手部挂点 `hand_right` / `hand_left` 承载装备模型）。UI 图标优先读数据 `icon` 字段（`PathResolver.load_icon_for_data`，相对 `assets/`），缺失回退 `ItemIconView` 程序化绘制。音频经 `PathResolver.load_audio_asset` 加载：`res://assets/audio` 优先，其次 core/MOD 外部 `assets/audio`（`.ogg` → `.wav`）。
 > 资源分层：3D 模型/贴图优先放 MOD 的 `assets/`，`core/assets/` 仅保留保证可启动的最小资源；MOD 内容文案放 `<mod>/i18n/<lang>.json`，本体 `src/I18n/` 只保留通用 UI/系统文案。
+> 模型制作管线：`tools/blender/build_models.py`（Blender 4.5 无头模式生成 GLB：平滑体块 + 程序化可平铺 albedo/normal 贴图内嵌 GLB + 骨骼/枢轴动画）与 `tools/blender/render_preview.py`（预览渲染对比图）。单位模型优先由 `ExternalModelRig` 播放 GLB 内置 `idle` / `walk` / `attack` 骨骼动画，无动画模型回退按命名枢轴程序化摆动。
+> 批量生成命令：`blender -b --factory-startup -P tools/blender/build_models.py -- --names all --batch-root d:\Code\Ashsoil`（按脚本 `MODEL_HOME` 写入各命名空间 `assets/models/`）；单目录调试用 `--names a,b,c --out <目录>`。写建筑/道具几何时注意 `box(size)` 的 size 轴序是 `(宽,深,高)`，`size.y` 是深度不是高度。
 
 > 注：`resource/`（Stardew 等外部像素美术）与 `core/assets/`（2D 贴图）已随 2D 移除，仅存在于 `legacy-2d` 分支。
 
@@ -61,7 +64,7 @@ d:\Code\Ashsoil\
 | `EventBus` | 全局事件总线（subscribe/emit/unsubscribe） |
 | `DataRegistry` | 数据注册中心（命名空间 + 覆盖链） |
 | `ModAPI` / `ModManager` | MOD 加载与管理 |
-| `SaveSystem` | 多槽位存档 + 世界持久层（1 自动 + 5 手动 + .bak 回退） |
+| `SaveSystem` | 泰拉瑞亚式存档：世界态持久层（地形/时间/实体）+ 人物存档（背包/装备随人物）+ .bak 回退，无独立槽位入口 |
 | `SceneSwitcher` | 场景切换 |
 | `GameManager` | 游戏全局状态（角色/世界/时间/状态机） |
 | `DifficultyManager` | 4 档难度倍率（HP/伤害/移速/生成数/掉落） |
@@ -82,7 +85,7 @@ d:\Code\Ashsoil\
 - **MOD**：namespace = MOD 目录名（如 `ashsoil.zombie`），数据 ID 在文件中也不带前缀
 - **全限定 ID**：`<ns>:<id>`（如 `core:tool.pickaxe.stone`），查询时优先用全限定 ID
 - **覆盖链**：MOD 可注册与本体同 ID 的数据，按加载顺序叠加（`override_chain`），`fields` 指定覆盖字段白名单
-- **33 个数据类别**：见 `core/core.json` 的 `data_categories`
+- **35 个数据类别**：见 `core/core.json` 的 `data_categories`
 
 ### 数据查询 API
 
@@ -106,6 +109,26 @@ DataRegistry.override("items", "core:item.wood", override_data, "ashsoil.zombie"
 - **订阅**：`EventBus.subscribe("event_name", callable)`，回调签名 `(data: Variant) -> void`
 - **触发**：`EventBus.emit("event_name", data)`，data 通常为 Dictionary
 - **取消订阅**：`EventBus.unsubscribe("event_name", callable)`（场景切换/退出时必须清理）
+
+### 玩家持握与动作（poses 类别）
+
+- **数据位置**：`core/data/poses/grips.json`（握持档案）与 `core/data/poses/actions.json`（动作关键帧），JSON 可写数组文件，每条自带 `id`；类别已登记到 `core.json` 的 `data_categories` 与 `ModManager` 兜底清单
+- **grip 档案字段**：`hand`（right/left 决定渲染手与 IK 驱动手）、`rotation`（装备模型角度制欧拉）、`grip_height`（物品原点沿手上移量）、可选待机手位 `idle_r` / `idle_l` 与手部朝向 `idle_rrot` / `idle_lrot`；解析优先级为 物品内联 `grip` > 物品 `grip_id` > 类型/类别映射 > 内置回退
+- **action 字段**：`duration`（秒）+ `keys` 关键帧数组，关键帧 `{t, rhand, lhand, rrot, lrot, event}`——`rhand/lhand` 为模型局部坐标手部目标，`rrot/lrot` 为手部模型空间朝向（缺省=手随前臂），`event` 取值 `hit` / `release` / `consume` / `plant` / `place` / `use`，到达时间由 `PlayerActionRig` 只触发一次，`Player3D` 负责玩法结算
+- **动作映射**：攻击 gun→`gun_fire`、bow→`bow_draw`、pickaxe/hoe/sickle/axe→`chop`、spear→`spear_thrust`、重型→`slash_2h`、空手→`punch`、其余→`slash_1h`；施法 fireball/fire_spear→`cast_charge`、lightning/earth→`cast_raise`、其余→`cast_ground`；食物→`eat`、种子→`plant`、放置→`place`
+- **两段手臂契约**：`CharacterModel` 为肩→肘 0.26 m、肘→手 0.24 m 两段结构，`PlayerActionRig` 用解析二骨 IK 求解肘位并覆盖 `arm_*` / `elbow_*` 旋转（在 `CharacterModel.animate()` 之后调用，后写生效）；新增动作/握持只改 JSON，不改代码
+### 角色外观与服装（customization 类别）
+
+- **数据位置**：`core/data/customization/{hair,face,eyes,brows,nose,mouth,outfit_top,outfit_bottom,outfit_shoes,outfit_head}.json`，数组文件、每条自带 `id`；类别已登记到 `core.json` 与 `ModManager` 兜底清单
+- **条目 schema**：`{id, kind, style, name_key, sleeves?, head_scale?}`（只作样式目录 / UI 名称；具体几何在玩家 GLB 的命名变体网格中，不再写盒/柱/球部件）
+- **模型资源**：`core/assets/models/units/player.glb` 由 `tools/blender/build_models.py` 的 `build_player()` 生成（平滑分件低模）。关节约定 `ArmL/R → ElbowL/R → HandL/R`（0.26 / 0.24 m）、`LegL/R → LegScaleL/R`、`Head`、`HipRoot`；变体网格命名 `<组>_<样式>_<部件>`（组：Face/Hair/Eyes/Brows/Nose/Mouth/Top/Bottom/Shoes/Helm）；材质名固定 `m_skin / m_hair / m_eye / m_sclera / m_mouth / m_upper / m_lower / m_shoe / m_trim / m_metal`，Godot 端按名覆盖 albedo 染色
+- **坐标约定**：模型原点脚底、+Y 向上、正面 -Z；头节点 y=1.66、肩 y=1.40、髋 y=0.92；肩/袖球球心与手臂枢轴重合，抬臂不露接缝
+- **appearance 键**：`hairstyle / face_style / eye_style / brow_style / nose_style / mouth_style / outfit_top / outfit_bottom / outfit_shoes / outfit_head(-1) / height(0.94~1.06) / weight(0.85~1.15)` + 6 色；旧键（`head` 与五色）保留兼容
+- **身高/体型**：身高只改腿长与髋/躯干/头/肩纵向位置，**肩→肘 0.26m、肘→手 0.24m 恒定**（保护 PlayerActionRig 二骨 IK）；体型只缩放躯干/头/四肢网格的 x/z 厚度，不移动肩枢轴
+- **分层**：`appearance` 是创建基线；装备外观写入 `CharacterModel.set_equipment_visuals(overrides)` 覆盖层（颜色 + `outfit_*` 样式），**卸下装备清空覆盖层即恢复创建时默认款**，装备颜色不得写回 `appearance`
+- **装备数据**：20 件防具在 `color` 之外增加 `outfit_style`（对应部位 style）；头部装备同时隐藏发型。`Player3D._apply_equipment_visuals()` 每次从空字典重建完整覆盖（空装备也调用空字典）
+- **渲染开关**：`CharacterModel.customization_enabled` 默认 false（NPC 只显示发型与基础身体，隐藏五官/服装/头盔），玩家与两个角色预览显式开启；变体切换只改网格可见性、颜色只改材质；身高/体型只改变换，不得销毁或改写肩/肘/手/腿关节
+- **兼容**：旧存档缺新键时取默认；样式值读取统一 `int()`（JSON 数字可能是 float）
 
 ## 编码规范
 
@@ -160,6 +183,8 @@ DataRegistry.override("items", "core:item.wood", override_data, "ashsoil.zombie"
 | 游戏主循环 | `src/Scenes/Main3D.gd` | `_ready` / `_build_world_and_player` / `_process` |
 | 地形世界 | `src/Terrain/TerrainWorld.gd` | `create_chunk` / `get_height` / `brush_apply` / `get_save_snapshot` |
 | 玩家控制 | `src/Characters/Player3D.gd` | `_process` / `setup` / `cast_skill_at` / `equip_item` |
+| 玩家持握/动作 | `src/Characters/PlayerActionRig.gd` | `get_grip` / `set_held_items` / `play` / `update`（二骨 IK） |
+| 角色外观/服装 | `src/Characters/CharacterModel.gd` | `set_appearance_all` / `apply_appearance` / `set_equipment_visuals` / `set_customization_enabled` |
 | NPC AI | `src/Characters/NPC3D.gd` | `_process` / `setup` / FSM 五态 |
 | 敌人生成 | `src/Core/Systems/SpawnSystem3D.gd` | 玩家周围地表生成 / 超距回收 |
 | 时间/季节/天气/温度 | `src/Core/Systems/TimeSystem.gd` | `get_game_hour` / `is_daytime` / `get_current_temperature` |
@@ -171,12 +196,19 @@ DataRegistry.override("items", "core:item.wood", override_data, "ashsoil.zombie"
 
 ## 玩家偏好与设计约束
 
-- **美术风格**：Low-Poly 3D（低多边形 + 纯色/顶点色材质，低饱和灰烬色调），第三人称点击移动式操作（方向键转视角，鼠标不锁定）；单位模型 ≤2,000 三角形（详见策划案 §8.8 / V4.0 变更总纲）
+- **美术风格**：Low-Poly 3D（低多边形 + 程序化贴图/纯色材质，低饱和灰烬色调），第三人称 WASD 移动 + 角色始终面朝鼠标（方向键转视角，鼠标不锁定）；单位/物品模型不设单模型硬性面数上限，按观感与运行帧率控制（单屏可见单位总面数建议 ≤30 万，必要时 LOD/合批，详见策划案 §8.8 / V4.0 变更总纲）；模型统一经 `tools/blender/` 无头管线生成，禁止回到方块拼装的像素体风格
 - **UI 规范（正式版观感）**：新 UI 一律走 `UITheme3D` 组件（menu_button/primary_button/ghost_button/danger_button、focus_ring 焦点环、hud_bar、label、form_row、menu_background），禁止裸 `Button.new()` + 硬编码位置；布局用锚点/容器（相对屏幕边缘或居中），进度条/列表/输入框用主题工厂；界面打开时 grab_focus 首个可交互控件（键盘/手柄可操作）；菜单背景统一 `menu_background()`（渐变+余烬+暗角），HUD 信息框用 `hud_panel_style`
+- **建造放置（2026-12-12 定案）**：参考命令与征服 3 / 魔兽争霸 3 的 RTS 手感——点击建造面板条目后面板收起并出现建筑虚影（1m 网格吸附），绿色滤镜=可建造 / 红色=不可建造（水面、坡度>0.9m、与建筑/采集物/单位重叠、压住玩家、超出世界边界）；**左键按下锁定位置并进入旋转，按住移动鼠标绕 Y 轴调朝向，松开确认放置**；**右键 / Esc 取消**；朝向随世界存档持久化。实现入口 `BuildingPlacementPreview` + `Main3D._start_placement / _can_place_at`，合法性判定与占用数据均来自建筑 JSON（`size` 支持 `[w,d]` 与 `{width,height}`）
 - **角色外观**：由模型部件组合 + 材质染色（不写死整体模型）；定制维度 schema 沿用旧版
 - **数据存储**：所有单位/物品/配方数据存 JSON，启动时加载，禁止写死在代码中
 - **数据驱动红线**：任何内容/平衡数据（物品、配方、难度倍率、开局物资、世界散布、阵营关系等）必须存 JSON，禁止在 GDScript 写死
 - **分层职责（2026-12-06 确认）**：`core` 只保留基础逻辑 + 最小启动内容数据 + schema（`data_categories`、类型定义、引擎默认值）；更丰富的内容数据、资源与**特殊事件逻辑**放在各 MOD；其余 MOD 都依赖 `core`；MOD 可按加载顺序对同名 ID 向前覆盖（`override_chain`）。原"不做 core/data 迁出"的旧决策作废，迁移按事件 → 生物 → 其余类别逐步进行
+- **战斗操作（2026-12-08 定案）**：角色**始终面朝鼠标**；左键固定朝角色面前使用当前物品——近战按武器 `attack_range` / `attack_width` 前方矩形区扫击，弓/枪/火球向前弹道并按碰撞体积命中单位；禁止用鼠标点击位置决定攻击目标或技能落点。采集/砍树/挖矿同样由前方武器碰撞结算，掉落物走近自动拾取
+- **两种相机模式操作不同（2026-12-08 定案）**：**第三人称**用方向键微调视角（鼠标不锁定），近战/投射物判定**忽略高度**（只按水平面距离，与 2D 体验一致）；**第一人称**（`V` 切换）改为射击游戏式操作——锁定鼠标、鼠标移动改 yaw/pitch（俯仰 ±83°）、屏幕中心固定准星，攻击沿相机准心做 **3D 判定并考虑高度**，技能落点取准心命中点
+- **按住左键连续攻击（2026-12-09 定案）**：武器/工具按住左键按冷却连续挥击，主动技能冷却+能量满足时自动续放；食物/建造/钓鱼等交互仍为单击一次。**第一人称使用独立视角模型**（`FirstPersonViewModel`）：复用玩家 GLB 的 `ArmL/R → ElbowL/R → HandL/R` 手臂链（含服装袖子/手套，随 appearance 与装备覆盖层同步），只显示手臂、不显示角色本体（避免相机穿入头部/躯干）；武器/元素球挂真实手部挂点；**第一人称动作按同一 `action_id` 映射为视角模型专属手势**（直拳/单手斜挥/双手重挥/过顶劈砍/拉弓/枪械后坐/三种施法/进食饮用/种植/放置），与第三人称关键帧分开，由 `FirstPersonViewModel.play_action` 用 tween 驱动肩肘；第三人称仍显示完整角色模型并播放 `actions.json` 关键帧
+- **选择界面卡片网格（2026-12-09 定案）**：角色/世界选择统一用可滚动卡片网格——角色卡 246×398 圆角竖版（1:1.618 黄金比例、首张为“＋”新建卡），世界卡 420×260 圆角横向大卡；卡面信息用半透明遮罩叠在底部，点击卡片即进入下一级，删除移到卡片右上角「×」；世界卡面必须是**真实游戏截图**（`saves/{world_id}/preview.png`，进入世界 2 秒、手动/自动存档时抓屏更新），禁止使用 2D 像素噪声缩略图；角色卡面用隐藏 SubViewport 实时渲染的正面照
+- **存档机制（2026-12-10 定案）**：取消独立槽位存档与读档入口（主菜单“读取存档”、暂停菜单槽位、F5/F9 快捷键全部移除），改为泰拉瑞亚式——世界态（地形/时间/探索/实体）自动持久化到 `user://worlds/{world_id}/world_live.dat`（每 60 秒 / 地形改动去抖 / 返回主菜单前保存），人物随身进度（背包/装备/天赋/生命/状态/游玩时长）写回 `user://saves/characters/{char_id}.json`，进入任何世界都从角色文件恢复（**背包跟随人物**）；世界文件只记录该角色在此世界的位置与复活点；世界卡片的最后保存时间随自动保存刷新
+- **测试存档隔离**：自动化测试创建角色/世界前必须调用 `SaveSystem.use_test_storage(tag)`，禁止写入 `user://saves` / `user://worlds` 真实存档
 - **夜晚可见性**：无光源处几乎不可见（WorldEnvironment 夜晚环境光压至接近全黑），仅 OmniLight3D 光源（火把/营火）附近可见
 - **难度扩展**：通过模块化架构支持（分离 core 与 MODs）
 - 文案更新：当对话中提出的要求和策划文档不一致时，需要更新策划。

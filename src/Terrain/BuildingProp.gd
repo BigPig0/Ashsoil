@@ -18,6 +18,16 @@ var _material: StandardMaterial3D = null
 var _flash_timer: float = 0.0
 
 
+static func footprint(data: Dictionary) -> Vector2:
+	## 建筑占地尺寸（米）：兼容 size=[w,d] 与 size={width,height} 两种数据写法
+	var s: Variant = data.get("size", [1, 1])
+	if s is Array and (s as Array).size() >= 2:
+		return Vector2(maxf(float(s[0]), 0.5), maxf(float(s[1]), 0.5))
+	if s is Dictionary:
+		return Vector2(maxf(float(s.get("width", 1)), 0.5), maxf(float(s.get("height", 1)), 0.5))
+	return Vector2.ONE
+
+
 func setup(data: Dictionary) -> void:
 	building_data = data
 	hp = float(data.get("hp", 100))
@@ -26,9 +36,9 @@ func setup(data: Dictionary) -> void:
 
 func _ready() -> void:
 	add_to_group("buildings3d")
-	var size: Array = building_data.get("size", [1, 1])
-	var width: float = maxf(float(size[0]) * 0.8, 0.6)
-	var depth: float = maxf(float(size[1]) * 0.8, 0.6)
+	var foot: Vector2 = footprint(building_data)
+	var width: float = maxf(foot.x * 0.8, 0.6)
+	var depth: float = maxf(foot.y * 0.8, 0.6)
 	# 优先加载数据指定的 3D 模型（本体内置或 MOD 资产）；缺失回退 Low-Poly 占位盒体
 	var model: Node3D = PathResolver.load_model_for_data(building_data)
 	if model != null:

@@ -1,0 +1,147 @@
+extends Node3D
+class_name BuildingPlacementPreview
+## 建造放置虚影（参考命令与征服 3 / 魔兽争霸 3 的 RTS 放置手感）
+##
+## 组成：
+## - 建筑模型（数据 model 字段，缺失回退 Low-Poly 盒体）
+## - 模型整体覆盖一层绿/红滤镜（可放置=绿，不可=红）
+## - 地面足迹框（半透明底面 + 四边描边 + 正面朝向标记）
+##
+## 仅为视觉预览：无碰撞体、不加入 buildings3d 组，不阻挡射线/角色。
+
+const COLOR_VALID: Color = Color(0.24, 0.98, 0.34)
+const COLOR_INVALID: Color = Color(0.98, 0.24, 0.16)
+
+var _overlay: StandardMaterial3D = null			## 模型整体滤镜（ADD 混合）
+var _foot_fill: StandardMaterial3D = null		## 足迹底面
+var _foot_edge: StandardMaterial3D = null		## 足迹描边 / 朝向标记
+var _valid: bool = false
+
+
+func setup(data: Dictionary, is_plot: bool = false) -> void:
+	## 按建筑数据创建虚影；is_plot=true 时用耕地薄土层代替模型
+	for child in get_children():
+		child.queue_free()
+	# 模型滤镜（叠加在所有网格之上）
+	_overlay = StandardMaterial3D.new()
+	_overlay.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_overlay.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_overlay.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_overlay.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_overlay.albedo_color = Color(COLOR_INVALID.r, COLOR_INVALID.g, COLOR_INVALID.b, 0.32)
+	if is_plot:
+		var soil: MeshInstance3D = MeshInstance3D.new()
+		var soil_mesh: BoxMesh = BoxMesh.new()
+		soil_mesh.size = Vector3(0.92, 0.10, 0.92)
+		soil.mesh = soil_mesh
+		soil.position = Vector3(0, 0.05, 0)
+		var soil_mat: StandardMaterial3D = StandardMaterial3D.new()
+		soil_mat.albedo_color = Color(0.40, 0.29, 0.18)
+		soil_mat.roughness = 1.0
+		soil.material_override = soil_mat
+		soil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(soil)
+		_apply_overlay(soil)
+	else:
+		var model: Node3D = PathResolver.load_model_for_data(data)
+		if model != null:
+			add_child(model)
+			_disable_shadows(model)
+			_apply_overlay(model)
+		else:
+			var body: MeshInstance3D = MeshInstance3D.new()
+			var box: BoxMesh = BoxMesh.new()
+			var foot: Vector2 = BuildingProp.footprint(data)
+			box.size = Vector3(maxf(foot.x * 0.8, 0.6), 1.4, maxf(foot.y * 0.8, 0.6))
+			body.mesh = box
+			body.position = Vector3(0, 0.7, 0)
+			var mat: StandardMaterial3D = StandardMaterial3D.new()
+			mat.albedo_color = Color(0.62, 0.5, 0.36)
+			mat.roughness = 1.0
+			body.material_override = mat
+			body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(body)
+			_apply_overlay(body)
+	var foot_size: Vector2 = BuildingProp.footprint(data) if not is_plot else Vector2.ONE
+	_build_footprint(foot_size)
+	set_state(false)
+
+
+func _apply_overlay(node: Node) -> void:
+	## 给模型的所有网格挂上整体滤镜
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).material_overlay = _overlay
+	for child in node.get_children():
+		_apply_overlay(child)
+
+
+func _disable_shadows(node: Node) -> void:
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for child in node.get_children():
+		_disable_shadows(child)
+
+
+func _build_footprint(foot: Vector2) -> void:
+	## 地面足迹：半透明面 + 四边描边 + 正面（-Z）朝向标记，避免斜坡 z-fighting 抬高 6cm
+	_foot_fill = StandardMaterial3D.new()
+	_foot_fill.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_foot_fill.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_foot_fill.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_foot_fill.albedo_color = Color(COLOR_INVALID.r, COLOR_INVALID.g, COLOR_INVALID.b, 0.16)
+	_foot_edge = StandardMaterial3D.new()
+	_foot_edge.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_foot_edge.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_foot_edge.albedo_color = Color(COLOR_INVALID.r, COLOR_INVALID.g, COLOR_INVALID.b, 0.9)
+
+	var fill: MeshInstance3D = MeshInstance3D.new()
+	var plane: PlaneMesh = PlaneMesh.new()
+	plane.size = Vector2(maxf(foot.x - 0.06, 0.2), maxf(foot.y - 0.06, 0.2))
+	fill.mesh = plane
+	fill.position = Vector3(0, 0.06, 0)
+	fill.material_override = _foot_fill
+	fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(fill)
+
+	var hx: float = foot.x * 0.5
+	var hz: float = foot.y * 0.5
+	var thickness: float = 0.06
+	_add_edge_strip(Vector3(foot.x, 0.02, thickness), Vector3(0, 0.065, -hz))
+	_add_edge_strip(Vector3(foot.x, 0.02, thickness), Vector3(0, 0.065, hz))
+	_add_edge_strip(Vector3(thickness, 0.02, foot.y), Vector3(-hx, 0.065, 0))
+	_add_edge_strip(Vector3(thickness, 0.02, foot.y), Vector3(hx, 0.065, 0))
+	# 朝向标记（正面 -Z）：一小段亮边，旋转时可直观看出朝向
+	_add_edge_strip(Vector3(minf(foot.x * 0.45, 1.0), 0.03, 0.16), Vector3(0, 0.08, -hz + 0.12))
+
+
+func _add_edge_strip(size: Vector3, pos: Vector3) -> void:
+	var strip: MeshInstance3D = MeshInstance3D.new()
+	var box: BoxMesh = BoxMesh.new()
+	box.size = size
+	strip.mesh = box
+	strip.position = pos
+	strip.material_override = _foot_edge
+	strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(strip)
+
+
+func set_state(valid: bool) -> void:
+	## 更新合法性滤镜（绿=可建造 / 红=不可建造）
+	_valid = valid
+	var c: Color = COLOR_VALID if valid else COLOR_INVALID
+	if _overlay != null:
+		_overlay.albedo_color = Color(c.r, c.g, c.b, 0.42 if valid else 0.40)
+	if _foot_fill != null:
+		_foot_fill.albedo_color = Color(c.r, c.g, c.b, 0.20)
+	if _foot_edge != null:
+		_foot_edge.albedo_color = Color(c.r, c.g, c.b, 0.95)
+
+
+func is_valid() -> bool:
+	return _valid
+
+
+func set_preview(pos: Vector3, yaw: float) -> void:
+	## 摆放位置（地面点）与绕 Y 轴朝向（弧度）
+	global_position = pos
+	rotation = Vector3(0, yaw, 0)
