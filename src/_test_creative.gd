@@ -64,6 +64,51 @@ func _run_checks() -> void:
 		var placed_after: int = get_tree().get_nodes_in_group("buildings3d").size()
 		_check("creative build skips materials", ok and placed_after >= placed_before,
 			"%d→%d" % [placed_before, placed_after])
+	# 调试面板开关：关闭后恢复常规消耗
+	_check("debug panel has creative toggle", _main._creative_check != null)
+	_main._set_creative_mode(false)
+	_check("toggle off clears creative flag", not GameManager.is_creative() and not player.creative_mode)
+	_check("toggle syncs checkbox", _main._creative_check != null and not _main._creative_check.button_pressed)
+	player.add_item("item.wood", 2)
+	var wood_before: int = player.get_item_count("item.wood")
+	var consumed: bool = player.consume_item("item.wood", 1)
+	_check("non-creative consumes item", consumed and player.get_item_count("item.wood") == wood_before - 1,
+		"%d→%d" % [wood_before, player.get_item_count("item.wood")])
+	# 创意模式：手持工具不掉耐久、状态条不衰减、能量回满、物品不消耗
+	_main._set_creative_mode(true)
+	_check("toggle on sets creative flag", GameManager.is_creative() and player.creative_mode)
+	_check("toggle on refills energy", is_equal_approx(player.energy, Player3D.ENERGY_MAX),
+		"energy=%.0f" % player.energy)
+	var tool_data = DataRegistry.get_data("tools", "tool.pickaxe.stone")
+	var tool_item: Dictionary = {}
+	if tool_data is Dictionary:
+		tool_item = (tool_data as Dictionary).duplicate(true)
+		tool_item["id"] = "tool.pickaxe.stone"
+		tool_item["quantity"] = 1
+		tool_item["durability"] = 50
+		player.inv.hotbar[0] = tool_item
+		player.inv.hotbar_index = 0
+		player._consume_durability()
+		_check("creative keeps tool durability", int(tool_item.get("durability", 0)) == 50,
+			"durability=%d" % int(tool_item.get("durability", -1)))
+	var wood_free: int = player.get_item_count("item.wood")
+	_check("creative consume_item is free", player.consume_item("item.wood", 1)
+		and player.get_item_count("item.wood") == wood_free, "%d→%d" % [wood_free, player.get_item_count("item.wood")])
+	_check("creative has_materials always true", player.has_materials([{"id": "item.missing_xyz", "count": 99}]))
+	player.hunger = 40.0
+	player.thirst = 40.0
+	player._update_status(60.0)
+	_check("creative keeps status bars", is_equal_approx(player.hunger, 100.0) and is_equal_approx(player.thirst, 100.0),
+		"hunger=%.0f thirst=%.0f" % [player.hunger, player.thirst])
+	# 关闭后耐久/状态恢复消耗，且受击重新生效
+	_main._set_creative_mode(false)
+	if not tool_item.is_empty():
+		player._consume_durability()
+		_check("non-creative consumes durability", int(tool_item.get("durability", 0)) == 49,
+			"durability=%d" % int(tool_item.get("durability", -1)))
+	player.hunger = 40.0
+	player._update_status(60.0)
+	_check("non-creative drains hunger", player.hunger < 40.0, "hunger=%.1f" % player.hunger)
 	# 非创造模式恢复伤害
 	player.creative_mode = false
 	var hp2: float = player.hp

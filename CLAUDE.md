@@ -206,6 +206,7 @@ DataRegistry.override("items", "core:item.wood", override_data, "ashsoil.zombie"
 - **手持放置物 / 手持种子（2026-12-12 定案）**：物品 JSON 标 `placeable: true`（再加可选 `light_radius`）即视为可放置物，装备在手上时鼠标处显示**该物品的虚影**（与建造同源的 1m 吸附 + 绿/红合法性），左键放置并消耗 1 件，落成对象为 `PlacedItemProp`（模型 + 可选 OmniLight3D + 小碰撞体），随世界实体快照 `placed` 段持久化。手持带 `seed_item` 关联的植物种子时显示**幼苗/树苗虚影**，左键种植：落在空耕地格上则占用该耕地，落在普通地面则新建独立植株（`WorldProp.planted_in_plot=false`）。放置/种植**不要求按住旋转**；打开任意面板/进入建造或地形编辑时虚影自动隐藏
 - **植物分阶段（2026-12-12 定案）**：植物 JSON 用 `stage_defs`（`[{at,name,scale,drops}]`）描述阶段——按进度阈值取当前阶段、按 `scale` 缩放模型、按 `drops` 决定该阶段可收获材料；当前阶段 `drops` 非空即 `can_harvest()`（幼树可出木材，成熟才出种子）。无 `stage_defs` 时回退 `stages` + `harvest` 旧字段（必须成熟才可收）。收获后：耕地作物恢复空耕地，地面种植/树木类直接移除节点。橡树种子闭环：`object.tree.oak` 砍伐必掉 `item.oak_seed`，`plant.tree.oak` 供种植生长
 - **制造/建造去重（2026-12-12 定案）**：制造面板过滤掉产出为建筑（`result.id` 以 `building.` 开头或 `buildings` 类别存在该 id）的配方，建筑统一只在建造面板出现，禁止两处重复
+- **创意模式开关 / 无限资源（2026-12-12 定案）**：`Tab` 调试面板顶部提供「创意模式」开关（`Main3D._set_creative_mode`），开启后同步 `world_meta.creative_mode` + `Player3D.creative_mode`，并即时刷新建造/制作面板置灰与手持虚影；**一切数值不消耗**——物品（制作/建造/放置/播种/烹饪/召唤/鱼饵/箭矢）、工具/防具耐久、技能能量（无视能量不足门槛）、跳跃体力、饱食/饥渴衰减；关闭后恢复常规消耗。任何新增消耗点都必须尊重 `Player3D.creative_mode`（物品与材料走 `Player3D.consume_item/has_materials/consume_materials`），禁止在新系统里绕过该判定
 - **角色外观**：由模型部件组合 + 材质染色（不写死整体模型）；定制维度 schema 沿用旧版
 - **数据存储**：所有单位/物品/配方数据存 JSON，启动时加载，禁止写死在代码中
 - **数据驱动红线**：任何内容/平衡数据（物品、配方、难度倍率、开局物资、世界散布、阵营关系等）必须存 JSON，禁止在 GDScript 写死

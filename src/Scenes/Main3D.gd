@@ -147,6 +147,7 @@ var _status_labels: Dictionary = {}			## status key → Label
 var _hud_buttons: Dictionary = {}			## 按钮名 → Button
 var _build_panel_title: Label = null
 var _edit_panel_title: Label = null
+var _creative_check: CheckButton = null		## 调试面板：创意模式开关
 var _cam_title_label: Label = null
 var _cam_save_btn: Button = null
 var _brush_radius_label: Label = null
@@ -375,6 +376,8 @@ func _refresh_i18n_texts() -> void:
 		_refresh_build_panel()
 	if _edit_panel_title != null:
 		_edit_panel_title.text = I18nManager.t("ui.debug.title")
+	if _creative_check != null:
+		_creative_check.text = I18nManager.t("ui.debug.creative")
 	if _cam_title_label != null:
 		_cam_title_label.text = I18nManager.t("ui.debug.camera")
 	if _cam_save_btn != null:
@@ -2824,6 +2827,16 @@ func _build_edit_panel(canvas: CanvasLayer) -> void:
 	title.add_theme_font_size_override("font_size", 20)
 	vbox.add_child(title)
 
+	# ---- 创意模式开关（无限资源：制作/建造/耐久/状态均不消耗） ----
+	var creative_check: CheckButton = CheckButton.new()
+	_creative_check = creative_check
+	creative_check.name = "CreativeCheck"
+	creative_check.text = I18nManager.t("ui.debug.creative")
+	creative_check.button_pressed = GameManager.is_creative()
+	creative_check.focus_mode = Control.FOCUS_NONE		# 防 Tab 焦点切换吃掉按键
+	creative_check.toggled.connect(_set_creative_mode)
+	vbox.add_child(creative_check)
+
 	# ---- 相机调试区 ----
 	var cam_title: Label = Label.new()
 	cam_title.text = I18nManager.t("ui.debug.camera")
@@ -3755,6 +3768,27 @@ func _set_edit_mode(enabled: bool) -> void:
 		_refresh_hint_text()
 	else:
 		_refresh_hint_text()
+
+
+func _set_creative_mode(enabled: bool) -> void:
+	## 调试面板：创意模式开关——无限资源（制作/建造/放置/施法/耐久/状态均不消耗）
+	if GameManager.current_world_meta is Dictionary:
+		(GameManager.current_world_meta as Dictionary)["creative_mode"] = enabled
+	if player != null:
+		player.set_creative_mode(enabled)
+	if _creative_check != null and _creative_check.button_pressed != enabled:
+		_creative_check.button_pressed = enabled
+	# 面板数值依赖创意标记（材料不足置灰等），打开时立即重算
+	if build_mode:
+		_refresh_build_panel()
+	if crafting_ui != null and crafting_ui.is_open():
+		crafting_ui.refresh()
+	_refresh_held_place_ghost()
+	_show_toast(I18nManager.t("game.creative.enabled" if enabled else "game.creative.disabled"))
+	# 立即写回世界元数据（仅真实世界；测试注入的临时 meta 无 world_id 时跳过）
+	if GameManager.current_world_meta is Dictionary \
+			and str((GameManager.current_world_meta as Dictionary).get("world_id", "")) != "":
+		_touch_world_meta()
 
 
 func _show_move_marker(pos: Vector3, color: Color = Color(0.3, 0.85, 0.4)) -> void:

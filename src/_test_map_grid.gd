@@ -124,6 +124,7 @@ func _run_checks() -> void:
 	var fence: Dictionary = DataRegistry.get_data("buildings", "building.fence_wood")
 	_check("fence has batch_build", bool(fence.get("batch_build", false)), "")
 	GameManager.current_world_meta["creative_mode"] = false
+	player.set_creative_mode(false)		# 同步玩家侧标记（创意模式关闭后材料真实扣除）
 	player.consume_item("item.wood", player.get_item_count("item.wood"))
 	player.add_item("item.wood", 6)		# 每段 3 木材 → 2 段可建
 	var start: Vector2i = _find_flat_start(fence, 5)

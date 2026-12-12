@@ -1411,7 +1411,9 @@ func cast_skill_with_action(skill_item: Dictionary, target_pos: Vector3, target_
 	if _action_rig == null or _action_rig.is_busy():
 		return false
 	var skill_id: String = str(skill_item.get("id", ""))
-	if float(_skill_cooldowns.get(skill_id, 0.0)) > 0.0 or energy < float(skill_item.get("energy_cost", 0)):
+	if float(_skill_cooldowns.get(skill_id, 0.0)) > 0.0:
+		return false
+	if not creative_mode and energy < float(skill_item.get("energy_cost", 0)):
 		return false
 	var animation: String = str(skill_item.get("animation", ""))
 	var action_id: String = "action.cast_ground"
@@ -1672,6 +1674,8 @@ func _update_warmth_buff(delta: float) -> void:
 
 func _consume_durability() -> void:
 	## 工具耐久（§6）：每次挥击 -1，归零损坏移除（耐久存于物品实例；右手装备优先）
+	if creative_mode:
+		return		# 创意模式：工具不掉耐久
 	var source_slot: Dictionary = get_hotbar_selected_item()
 	var hand: Dictionary = equipment.get("right_hand", {})
 	var use_hand: bool = not hand.is_empty() and str(hand.get("id", "")) == str(get_selected_tool().get("id", ""))
@@ -1938,6 +1942,8 @@ func _init_item_durability(item: Dictionary) -> void:
 
 func _damage_armor_durability() -> void:
 	## 受击：随机一件有效防具耐久 -1；归零该部位护甲失效（内容体系 §6.1）
+	if creative_mode:
+		return		# 创意模式：防具不掉耐久
 	var candidates: Array = []
 	for slot in ["head", "body_top", "body_bottom", "shoes"]:
 		var item_v = equipment.get(slot, null)
@@ -2313,6 +2319,12 @@ func restore_equipment(data: Dictionary) -> void:
 
 func _update_status(delta: float) -> void:
 	## 状态衰减：饱食 -0.5/分 / 饥渴 -0.8/分（现实时间）；归零 → 缓慢掉血
+	if creative_mode:
+		# 创意模式：状态条不衰减（切回普通模式从满值继续）
+		hunger = 100.0
+		thirst = 100.0
+		stamina = 100.0
+		return
 	var before: Vector3 = Vector3(hunger, thirst, stamina)
 	hunger = maxf(0.0, hunger - delta * (0.5 / 60.0) * DifficultyManager.get_hunger_drain_mult())
 	thirst = maxf(0.0, thirst - delta * (0.8 / 60.0))
@@ -2322,6 +2334,19 @@ func _update_status(delta: float) -> void:
 		hp_changed.emit(hp, max_hp)
 	if before != Vector3(hunger, thirst, stamina) or randf() < 0.01:
 		status_changed.emit()
+
+
+func set_creative_mode(enabled: bool) -> void:
+	## 调试面板创意模式开关（§12.4）：无限资源 / 无伤害 / 飞行；关闭恢复常规消耗
+	creative_mode = enabled
+	if enabled:
+		energy = ENERGY_MAX
+		hunger = 100.0
+		thirst = 100.0
+		stamina = 100.0
+	hp = maxf(hp, 1.0)
+	energy_changed.emit(energy, ENERGY_MAX)
+	status_changed.emit()
 
 
 func consume_food(item: Dictionary) -> void:
@@ -2356,10 +2381,12 @@ func consume_food(item: Dictionary) -> void:
 
 
 func can_jump() -> bool:
-	return stamina >= 10.0
+	return creative_mode or stamina >= 10.0
 
 
 func _consume_stamina_jump() -> void:
+	if creative_mode:
+		return		# 创意模式：跳跃不耗体力
 	stamina = maxf(0.0, stamina - 10.0)
 	status_changed.emit()
 
@@ -2412,6 +2439,8 @@ func get_selected_tool_slot() -> Dictionary:
 
 
 func consume_item(item_id: String, count: int = 1) -> bool:
+	if creative_mode:
+		return true		# 创意模式：物品不消耗
 	return inv.consume_item(item_id, count)
 
 
@@ -2420,6 +2449,8 @@ func get_item_count(item_id: String) -> int:
 
 
 func has_materials(costs: Array) -> bool:
+	if creative_mode:
+		return true		# 创意模式：制作/建造不校验材料
 	for cost in costs:
 		if get_item_count(str(cost.get("id", ""))) < int(cost.get("count", 1)):
 			return false
@@ -2427,6 +2458,8 @@ func has_materials(costs: Array) -> bool:
 
 
 func consume_materials(costs: Array) -> bool:
+	if creative_mode:
+		return true		# 创意模式：不扣材料
 	if not has_materials(costs):
 		return false
 	for cost in costs:
@@ -2485,12 +2518,13 @@ func cast_skill_at(skill_item: Dictionary, target_pos: Vector3, target_node: Nod
 	var cost: float = float(skill_item.get("energy_cost", 0))
 	if float(_skill_cooldowns.get(skill_id, 0.0)) > 0.0:
 		return false
-	if energy < cost:
-		return false
-	energy -= cost
+	if not creative_mode:
+		if energy < cost:
+			return false
+		energy -= cost
+		energy_changed.emit(energy, ENERGY_MAX)
 	_skill_cooldowns[skill_id] = cd
 	_skill_cooldown_totals[skill_id] = cd
-	energy_changed.emit(energy, ENERGY_MAX)
 	var damage: float = float(skill_item.get("base_damage", 0)) * (1.0 + randf_range(-0.15, 0.15))		# seed ±15%
 	var effects: Array = skill_item.get("effects", [])
 	if _model != null:
