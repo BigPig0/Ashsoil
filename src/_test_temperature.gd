@@ -32,8 +32,8 @@ func _on_mods_loaded(_data = null) -> void:
 	_check("swing from data", is_equal_approx(float((_ts._temperature_cfg.get("season_swing", {}) as Dictionary).get("summer", 0.0)), 10.0),
 		str(_ts._temperature_cfg.get("season_swing", {})))
 
-	# ① 夏季晴天：正午热到中暑阈值以上，凌晨明显凉爽
-	_set_season(TimeSystem.Season.SUMMER)
+	# ① 夏季晴天：正午热到中暑阈值以上，凌晨明显凉爽（取季节中段日期）
+	_set_season(TimeSystem.Season.SUMMER, 5)
 	_ts._current_weather = TimeSystem.Weather.CLEAR
 	_set_hour(14.0)
 	var noon: float = _temp_now()
@@ -44,7 +44,29 @@ func _on_mods_loaded(_data = null) -> void:
 	_check("day-night swing present", noon - night > 15.0, "Δ%.1f°C" % (noon - night))
 	_check("night below heat threshold", night <= 40.0, "%.1f°C" % night)
 
-	# ② 天气差异：晴天 > 多云 > 雨天 > 暴风雨（同一时刻）
+	# ①b 季节内随日期渐变：初夏温和 → 盛夏最热 → 夏末回落
+	_ts._current_weather = TimeSystem.Weather.CLEAR
+	_set_hour(14.0)
+	_set_season(TimeSystem.Season.SUMMER, 1)
+	var early_summer: float = _temp_now()
+	_set_season(TimeSystem.Season.SUMMER, 10)
+	var late_summer: float = _temp_now()
+	_check("early summer noon below heat threshold", early_summer < 40.0, "%.1f°C" % early_summer)
+	_check("summer warms toward mid-season", noon > early_summer, "%.1f vs %.1f" % [noon, early_summer])
+	_check("summer cools after peak", late_summer < noon, "%.1f vs %.1f" % [late_summer, noon])
+	_check("season progress readable", is_equal_approx(_ts.get_season_day_progress(), 1.0),
+		"%.2f" % _ts.get_season_day_progress())
+
+	# ①c 季节交界温度连续（春末日 = 夏首日）
+	_set_season(TimeSystem.Season.SPRING, 10)
+	var spring_end: float = _ts._season_base_temperature("spring")
+	_set_season(TimeSystem.Season.SUMMER, 1)
+	var summer_start: float = _ts._season_base_temperature("summer")
+	_check("season boundary continuous", is_equal_approx(spring_end, summer_start),
+		"spring_end=%.1f summer_start=%.1f" % [spring_end, summer_start])
+
+	# ② 天气差异：晴天 > 多云 > 雨天 > 暴风雨（同一时刻，季节中段）
+	_set_season(TimeSystem.Season.SUMMER, 5)
 	_set_hour(14.0)
 	var by_weather: Dictionary = {}
 	for entry in [[TimeSystem.Weather.CLEAR, "clear"], [TimeSystem.Weather.CLOUDY, "cloudy"],
@@ -59,8 +81,8 @@ func _on_mods_loaded(_data = null) -> void:
 		"%.1f vs %.1f" % [float(by_weather["rain"]), float(by_weather["storm"])])
 	_check("rain drops below heat threshold", float(by_weather["rain"]) < 40.0, "%.1f°C" % float(by_weather["rain"]))
 
-	# ③ 冬季凌晨低于寒冷阈值；雨天夜间比晴天夜间更冷
-	_set_season(TimeSystem.Season.WINTER)
+	# ③ 冬季凌晨低于寒冷阈值；雨天夜间比晴天夜间更冷（季节中段）
+	_set_season(TimeSystem.Season.WINTER, 5)
 	_ts._current_weather = TimeSystem.Weather.CLEAR
 	_set_hour(2.0)
 	var winter_night: float = _temp_now()
@@ -69,10 +91,17 @@ func _on_mods_loaded(_data = null) -> void:
 	_check("winter night below cold threshold", winter_night < 0.0, "%.1f°C" % winter_night)
 	_check("rain night colder than clear night", winter_rain_night < winter_night,
 		"%.1f vs %.1f" % [winter_rain_night, winter_night])
+	# 冬初尚不严寒，深冬才跌破冰点
+	_ts._current_weather = TimeSystem.Weather.CLEAR
+	_set_season(TimeSystem.Season.WINTER, 1)
+	var winter_start_night: float = _temp_now()
+	_check("winter start evening not freezing", winter_start_night > 0.0, "%.1f°C" % winter_start_night)
+	_check("winter deepens with date", winter_night < winter_start_night,
+		"%.1f vs %.1f" % [winter_night, winter_start_night])
 
 	# ④ 温度模式：高温模式夏季正午更热、夜间回落
 	_setup("hot")
-	_set_season(TimeSystem.Season.SUMMER)
+	_set_season(TimeSystem.Season.SUMMER, 5)
 	_ts._current_weather = TimeSystem.Weather.CLEAR
 	_set_hour(14.0)
 	var hot_noon: float = _temp_now()
@@ -82,7 +111,7 @@ func _on_mods_loaded(_data = null) -> void:
 	_check("hot mode night cooler than noon", hot_noon - hot_night > 20.0, "Δ%.1f°C" % (hot_noon - hot_night))
 
 	# ⑤ 平滑跟随：dt>0 时朝目标靠近但不满值
-	_set_season(TimeSystem.Season.SUMMER)
+	_set_season(TimeSystem.Season.SUMMER, 5)
 	_ts._current_weather = TimeSystem.Weather.CLEAR
 	_set_hour(14.0)
 	var target: float = _ts._target_temperature()
@@ -135,9 +164,10 @@ func _setup(mode: String) -> void:
 	})
 
 
-func _set_season(season: int) -> void:
+func _set_season(season: int, day: int = 1) -> void:
 	_ts._season_archive = [{"season": season, "days": 10}]
 	_ts._season_index = 0
+	_ts._season_day = clampi(day, 1, 10)
 	_ts._temperature_ready = false
 	_ts._apply_season_effects()
 

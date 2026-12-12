@@ -85,6 +85,13 @@ var _temperature_ready: bool = false    # 首帧是否已完成温度初始化
 ## §2.5 温度曲线回退默认值（数据缺失时使用；数据见 core/data/worldgen/temperature.json）
 const DEFAULT_TEMPERATURE_CFG: Dictionary = {
 	"season_base": {"spring": 15.0, "summer": 30.0, "autumn": 15.0, "winter": 0.0},
+	# 季节内随日期渐变的基础温度（start → 季节首日；mid → 季节中段可选；end → 季节末日）
+	"season_temp_curve": {
+		"spring": {"start": 8.0, "end": 26.0},
+		"summer": {"start": 26.0, "mid": 32.0, "end": 24.0},
+		"autumn": {"start": 24.0, "end": 8.0},
+		"winter": {"start": 8.0, "mid": -4.0, "end": 8.0},
+	},
 	"season_swing": {"spring": 6.0, "summer": 10.0, "autumn": 6.0, "winter": 5.0},
 	"mode_offset": {"normal": 0.0, "hot": 10.0, "inferno": 20.0, "cold": -10.0, "ice_age": -20.0},
 	"mode_swing_mult": {"normal": 1.0, "hot": 1.2, "inferno": 1.4, "cold": 0.8, "ice_age": 0.6},
@@ -175,10 +182,23 @@ func _load_temperature_cfg() -> void:
 		if val == null:
 			continue
 		if val is Dictionary and _temperature_cfg.get(key) is Dictionary:
-			for sub in (val as Dictionary).keys():
-				(_temperature_cfg[key] as Dictionary)[sub] = float((val as Dictionary)[sub])
+			_merge_numeric_dict(_temperature_cfg[key], val)
 		elif not (val is Dictionary):
 			_temperature_cfg[key] = float(val)
+
+
+func _merge_numeric_dict(target: Dictionary, src: Dictionary) -> void:
+	## 数值字典深合并（支持“季节 → {start/mid/end}”两层结构）
+	for key in src.keys():
+		var val: Variant = src[key]
+		if val is Dictionary:
+			var sub_target: Variant = target.get(key, null)
+			if sub_target is Dictionary:
+				_merge_numeric_dict(sub_target, val)
+			else:
+				target[key] = (val as Dictionary).duplicate(true)
+		else:
+			target[key] = float(val)
 
 func _load_weather_effects() -> void:
 	## 加载天气持续效果配置；缺失字段/天气回退 DEFAULT_WEATHER_EFFECTS
@@ -811,17 +831,15 @@ func _apply_season_effects() -> void:
 
 
 func _target_temperature() -> float:
-	## §2.5 温度曲线目标值 = 季节基础 + 温度模式偏移 + 昼夜摆动 + 天气偏移
+	## §2.5 温度曲线目标值 = 季节基础（随日期渐变）+ 温度模式偏移 + 昼夜摆动 + 天气偏移
 	## 昼夜摆动：余弦曲线，peak_hour 最高、峰后 12h 最低（默认 14:00 最热 / 02:00 最冷）
 	var season_key: String = get_season_name()
 	var mode_key: String = get_temperature_mode_name()
-	var season_base: Dictionary = _temperature_cfg.get("season_base", {})
 	var season_swing: Dictionary = _temperature_cfg.get("season_swing", {})
 	var mode_offset: Dictionary = _temperature_cfg.get("mode_offset", {})
 	var mode_mult: Dictionary = _temperature_cfg.get("mode_swing_mult", {})
 	var weather_offset: Dictionary = _temperature_cfg.get("weather_offset", {})
-	var year_base: float = float(SEASON_BASE_TEMP.get(get_current_season_int(), 15.0))
-	var base: float = float(season_base.get(season_key, year_base))
+	var base: float = _season_base_temperature(season_key)
 	var offset: float = float(mode_offset.get(mode_key, 0.0))
 	var swing: float = float(season_swing.get(season_key, 5.0)) * float(mode_mult.get(mode_key, 1.0))
 	var peak: float = float(_temperature_cfg.get("peak_hour", 14.0))
@@ -831,6 +849,34 @@ func _target_temperature() -> float:
 	var sky: float = lerpf(float(_temperature_cfg.get("weather_night_scale", 0.35)), 1.0, clampf(get_daylight_ratio(), 0.0, 1.0))
 	var weather_delta: float = float(weather_offset.get(get_weather_name(), 0.0)) * sky
 	return base + offset + swing * daily + weather_delta
+
+
+func get_season_day_progress() -> float:
+	## 当前季节内的日期进度（0 = 季节首日，1 = 季节末日）
+	if _season_archive.is_empty():
+		return 0.0
+	var idx: int = clampi(_season_index, 0, _season_archive.size() - 1)
+	var days: int = maxi(int((_season_archive[idx] as Dictionary).get("days", 1)), 1)
+	return clampf(float(_season_day - 1) / float(maxi(days - 1, 1)), 0.0, 1.0)
+
+
+func _season_base_temperature(season_key: String) -> float:
+	## 季节基础温度按日期渐变：start（首日）→ mid（中段，可选）→ end（末日）
+	var curve: Dictionary = _temperature_cfg.get("season_temp_curve", {})
+	var entry: Dictionary = curve.get(season_key, {})
+	if entry.is_empty():
+		var fallback: float = float(SEASON_BASE_TEMP.get(get_current_season_int(), 15.0))
+		return float((_temperature_cfg.get("season_base", {}) as Dictionary).get(season_key, fallback))
+	var fallback_base: float = float(SEASON_BASE_TEMP.get(get_current_season_int(), 15.0))
+	var start_v: float = float(entry.get("start", fallback_base))
+	var end_v: float = float(entry.get("end", start_v))
+	var t: float = get_season_day_progress()
+	if entry.has("mid"):
+		var mid_v: float = float(entry.get("mid", (start_v + end_v) * 0.5))
+		if t < 0.5:
+			return lerpf(start_v, mid_v, t * 2.0)
+		return lerpf(mid_v, end_v, (t - 0.5) * 2.0)
+	return lerpf(start_v, end_v, t)
 
 
 func _update_temperature(delta: float) -> void:
