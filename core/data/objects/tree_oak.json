@@ -11,7 +11,7 @@
       "drops": [
         {"id": "item.wood", "count": 3, "chance": 1.0},
         {"id": "item.wood", "count": 2, "chance": 0.5},
-        {"id": "item.seed", "count": 1, "chance": 0.3}
+        {"id": "item.oak_seed", "count": 1, "chance": 1.0}
       ],
       "transform_to": "object.tree_stump"
     }

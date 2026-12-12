@@ -203,6 +203,9 @@ DataRegistry.override("items", "core:item.wood", override_data, "ashsoil.zombie"
 - **建造放置（2026-12-12 定案）**：参考命令与征服 3 / 魔兽争霸 3 的 RTS 手感——点击建造面板条目后面板收起并出现建筑虚影（1m 网格吸附），绿色滤镜=可建造 / 红色=不可建造（水面、坡度>0.9m、与建筑/采集物/单位重叠、压住玩家、超出世界边界）；**左键按下锁定位置并进入旋转，按住移动鼠标绕 Y 轴调朝向，松开确认放置**；**右键 / Esc 取消**；朝向随世界存档持久化。实现入口 `BuildingPlacementPreview` + `Main3D._start_placement / _can_place_at`，合法性判定与占用数据均来自建筑 JSON（`size` 支持 `[w,d]` 与 `{width,height}`）
 - **地图网格（2026-12-12 定案）**：`MapGrid`（`src/Terrain/MapGrid.gd`）是 1m 网格子系统，逐格属性 `fertility`（肥力）/ `moisture`（湿度）/ `occupant`（建筑占用）。默认值由种子 + 地表类型 + 高度确定性生成；修改走稀疏覆盖 `get_save_snapshot()` 写入 `world_live` 的 `grid` 段；建筑占地用 `Main3D.building_cells_for(pos,data,yaw)`（旋转矩形覆盖格心）统一登记与判定。种植/陷阱/领地等需要格子属性的系统一律走 `MapGrid`，禁止各自维护坐标系
 - **批量建造（2026-12-12 定案）**：建筑 JSON 字段 `batch_build`（木篱笆 `building.fence_wood` 开启）。选中后左键按下=起点，按住拖动在起点与当前格之间铺满虚影，松开批量落成；颜色语义：绿=可建、红=该格地形/占用不允许（只红该格）、灰=地形合法但材料不足（按拖动顺序累计，前面够的仍绿）；落成只生成绿格并一次性扣材料，单次上限 64 格。非批量建筑保持"按住旋转 / 松开落成"
+- **手持放置物 / 手持种子（2026-12-12 定案）**：物品 JSON 标 `placeable: true`（再加可选 `light_radius`）即视为可放置物，装备在手上时鼠标处显示**该物品的虚影**（与建造同源的 1m 吸附 + 绿/红合法性），左键放置并消耗 1 件，落成对象为 `PlacedItemProp`（模型 + 可选 OmniLight3D + 小碰撞体），随世界实体快照 `placed` 段持久化。手持带 `seed_item` 关联的植物种子时显示**幼苗/树苗虚影**，左键种植：落在空耕地格上则占用该耕地，落在普通地面则新建独立植株（`WorldProp.planted_in_plot=false`）。放置/种植**不要求按住旋转**；打开任意面板/进入建造或地形编辑时虚影自动隐藏
+- **植物分阶段（2026-12-12 定案）**：植物 JSON 用 `stage_defs`（`[{at,name,scale,drops}]`）描述阶段——按进度阈值取当前阶段、按 `scale` 缩放模型、按 `drops` 决定该阶段可收获材料；当前阶段 `drops` 非空即 `can_harvest()`（幼树可出木材，成熟才出种子）。无 `stage_defs` 时回退 `stages` + `harvest` 旧字段（必须成熟才可收）。收获后：耕地作物恢复空耕地，地面种植/树木类直接移除节点。橡树种子闭环：`object.tree.oak` 砍伐必掉 `item.oak_seed`，`plant.tree.oak` 供种植生长
+- **制造/建造去重（2026-12-12 定案）**：制造面板过滤掉产出为建筑（`result.id` 以 `building.` 开头或 `buildings` 类别存在该 id）的配方，建筑统一只在建造面板出现，禁止两处重复
 - **角色外观**：由模型部件组合 + 材质染色（不写死整体模型）；定制维度 schema 沿用旧版
 - **数据存储**：所有单位/物品/配方数据存 JSON，启动时加载，禁止写死在代码中
 - **数据驱动红线**：任何内容/平衡数据（物品、配方、难度倍率、开局物资、世界散布、阵营关系等）必须存 JSON，禁止在 GDScript 写死

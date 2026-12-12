@@ -23,8 +23,8 @@ var _valid: bool = false
 var _tint_state: int = Tint.INVALID
 
 
-func setup(data: Dictionary, is_plot: bool = false) -> void:
-	## 按建筑数据创建虚影；is_plot=true 时用耕地薄土层代替模型
+func setup(data: Dictionary, is_plot: bool = false, is_plant: bool = false) -> void:
+	## 按数据创建虚影；is_plot=耕地薄土层，is_plant=植物幼苗/树苗
 	for child in get_children():
 		child.queue_free()
 	# 模型滤镜（叠加在所有网格之上）
@@ -34,7 +34,29 @@ func setup(data: Dictionary, is_plot: bool = false) -> void:
 	_overlay.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_overlay.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_overlay.albedo_color = Color(COLOR_INVALID.r, COLOR_INVALID.g, COLOR_INVALID.b, 0.32)
-	if is_plot:
+	if is_plant:
+		var plant_model_path: String = str(data.get("model", ""))
+		var plant_model: Node3D = PathResolver.load_model_for_data(data) if plant_model_path != "" else null
+		if plant_model != null:
+			plant_model.scale = Vector3.ONE * float(data.get("preview_scale", 0.35))
+			add_child(plant_model)
+			_disable_shadows(plant_model)
+			_apply_overlay(plant_model)
+		else:
+			var sprout: MeshInstance3D = MeshInstance3D.new()
+			var cone: CylinderMesh = CylinderMesh.new()
+			cone.top_radius = 0.02
+			cone.bottom_radius = 0.18
+			cone.height = 0.5
+			sprout.mesh = cone
+			sprout.position = Vector3(0, 0.25, 0)
+			var sprout_mat: StandardMaterial3D = StandardMaterial3D.new()
+			sprout_mat.albedo_color = Color(0.42, 0.72, 0.32)
+			sprout_mat.roughness = 1.0
+			sprout.material_override = sprout_mat
+			add_child(sprout)
+			_apply_overlay(sprout)
+	elif is_plot:
 		var soil: MeshInstance3D = MeshInstance3D.new()
 		var soil_mesh: BoxMesh = BoxMesh.new()
 		soil_mesh.size = Vector3(0.92, 0.10, 0.92)

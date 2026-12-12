@@ -4,6 +4,15 @@
   "category": "crop",
   "growth_time": 60,
   "stages": 4,
+  "stage_defs": [
+    {"at": 0.0, "name": "幼苗", "scale": 0.30, "drops": []},
+    {"at": 0.25, "name": "分蘖", "scale": 0.55, "drops": [{"id": "item.fiber", "count": 1, "chance": 0.6}]},
+    {"at": 0.50, "name": "抽穗", "scale": 0.80, "drops": [{"id": "item.wheat_seed", "count": 1, "chance": 0.4}]},
+    {"at": 0.75, "name": "成熟", "scale": 1.0, "drops": [
+      {"id": "item.wheat", "count": 3, "chance": 1.0},
+      {"id": "item.wheat_seed", "count": 1, "chance": 1.0}
+    ]}
+  ],
   "harvest": [{"id": "item.wheat", "count": 3, "chance": 1.0}],
   "seed_item": "item.wheat_seed",
   "soil_types": ["mud"],

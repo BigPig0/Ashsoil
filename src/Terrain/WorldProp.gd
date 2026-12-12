@@ -23,6 +23,8 @@ var growth_time: float = 60.0
 var growth_progress: float = 0.0
 var is_mature: bool = false
 var is_planted: bool = false
+var planted_in_plot: bool = true		## 是否种在耕地上（false=直接种在地面，收获后移除节点）
+var _stage_index: int = 0
 var _harvested: bool = false		## 可再生采集物（HERB）是否处于采空状态
 
 var _visual: Node3D = null
@@ -47,6 +49,7 @@ func setup_plant(data: Dictionary) -> void:
 	growth_time = float(data.get("growth_time", 60))
 	hp = float(data.get("hp", 10))
 	max_hp = hp
+	_stage_index = 0
 
 
 func _ready() -> void:
@@ -85,16 +88,19 @@ func _physics_process(delta: float) -> void:
 		var weather_growth: float = _time_system.get_weather_plant_growth_mult() if _time_system != null else 1.0
 		var temp_growth: float = _time_system.get_plant_growth_mult() if _time_system != null else 1.0
 		growth_progress += delta * GameManager.game_time_scale * weather_growth * temp_growth
+		var old_stage: int = _stage_index
+		var was_mature: bool = is_mature
 		if growth_progress >= growth_time:
 			is_mature = true
-			_refresh_crop_visual()
+		_stage_index = current_stage()
+		_refresh_crop_visual()
+		if _stage_index != old_stage or is_mature != was_mature:
 			_refresh_label()
-		else:
-			_refresh_crop_visual()
 	if _flash_timer > 0.0:
 		_flash_timer = maxf(_flash_timer - delta, 0.0)
-		_material.emission_enabled = _flash_timer > 0.0
-		_material.emission = Color(0.7, 0.1, 0.1)
+		if _material != null:
+			_material.emission_enabled = _flash_timer > 0.0
+			_material.emission = Color(0.7, 0.1, 0.1)
 
 
 func hit_by_tool(attack_types: Array, damage: float, source: Node, tool_level: int = 0) -> String:
@@ -351,6 +357,38 @@ func _build_herb() -> void:
 
 
 func _build_crop() -> void:
+	## 作物/种植树：有 model 用 Low-Poly 模型，否则程序化幼苗；碰撞与标签单独建立
+	_build_crop_visual()
+	var is_tree: bool = str(plant_data.get("category", "")) == "tree"
+	var col: CollisionShape3D = CollisionShape3D.new()
+	if is_tree:
+		var box: BoxShape3D = BoxShape3D.new()
+		box.size = Vector3(0.7, 1.8, 0.7)
+		col.shape = box
+		col.position = Vector3(0, 0.9, 0)
+	else:
+		var shape: CylinderShape3D = CylinderShape3D.new()
+		shape.radius = 0.4
+		shape.height = 1.0
+		col.shape = shape
+		col.position = Vector3(0, 0.4, 0)
+	add_child(col)
+	_add_label(1.9 if is_tree else 1.0)
+	_refresh_crop_visual()
+	_refresh_label()
+
+
+func _build_crop_visual() -> void:
+	## 植物视觉：数据 model（树木等）优先；否则程序化幼苗
+	var model_path: String = str(plant_data.get("model", ""))
+	if model_path != "":
+		var model: Node3D = PathResolver.load_model_for_data(plant_data)
+		if model != null:
+			_visual = model
+			add_child(model)
+			return
+	_material = StandardMaterial3D.new()
+	_material.roughness = 1.0
 	_material.albedo_color = Color(0.4, 0.7, 0.3)
 	var sprout: MeshInstance3D = MeshInstance3D.new()
 	var cone: CylinderMesh = CylinderMesh.new()
@@ -362,15 +400,6 @@ func _build_crop() -> void:
 	sprout.material_override = _material
 	add_child(sprout)
 	_visual = sprout
-	var col: CollisionShape3D = CollisionShape3D.new()
-	var shape: CylinderShape3D = CylinderShape3D.new()
-	shape.radius = 0.4
-	shape.height = 1.0
-	col.shape = shape
-	col.position = Vector3(0, 0.4, 0)
-	add_child(col)
-	_add_label(1.0)
-	_refresh_label()
 
 
 func _object_color(default_color: Color) -> Color:
@@ -407,13 +436,28 @@ func _refresh_label() -> void:
 		Kind.CROP:
 			if not is_planted:
 				_label.text = I18nManager.t("game.farm.plot_empty")
-			elif is_mature:
-				_label.text = I18nManager.t("game.farm.harvestable", {"name": I18nManager.data_display_name(plant_data, "game.crop")})
+			elif can_harvest():
+				var stage_name: String = current_stage_name()
+				if stage_name != "":
+					_label.text = I18nManager.t("game.farm.harvestable_stage", {
+						"name": I18nManager.data_display_name(plant_data, "game.crop"),
+						"stage": stage_name,
+					})
+				else:
+					_label.text = I18nManager.t("game.farm.harvestable", {"name": I18nManager.data_display_name(plant_data, "game.crop")})
 			else:
-				_label.text = I18nManager.t("game.farm.growth_label", {
-					"name": I18nManager.data_display_name(plant_data, "game.crop"),
-					"percent": int(growth_progress / growth_time * 100.0),
-				})
+				var stage_text: String = current_stage_name()
+				if stage_text != "":
+					_label.text = I18nManager.t("game.farm.growth_stage", {
+						"name": I18nManager.data_display_name(plant_data, "game.crop"),
+						"stage": stage_text,
+						"percent": int(growth_progress / growth_time * 100.0),
+					})
+				else:
+					_label.text = I18nManager.t("game.farm.growth_label", {
+						"name": I18nManager.data_display_name(plant_data, "game.crop"),
+						"percent": int(growth_progress / growth_time * 100.0),
+					})
 		Kind.HERB:
 			_label.text = I18nManager.data_display_name(object_data, "game.content.herb")
 		Kind.CHEST:
@@ -421,12 +465,18 @@ func _refresh_label() -> void:
 
 
 func _refresh_crop_visual() -> void:
-	## 作物生长视觉：随进度放大，成熟结果（黄绿色小球）
+	## 作物生长视觉：按阶段缩放模型/幼苗；程序化作物成熟时结果
 	if _visual == null:
 		return
 	var t: float = clampf(growth_progress / growth_time, 0.0, 1.0)
-	_visual.scale = Vector3.ONE * lerpf(0.4, 1.0, t)
-	if is_mature and _visual.get_child_count() == 0:
+	var scale_value: float = lerpf(0.4, 1.0, t)
+	var defs: Array = plant_data.get("stage_defs", [])
+	if not defs.is_empty():
+		var idx: int = clampi(current_stage(), 0, defs.size() - 1)
+		scale_value = float((defs[idx] as Dictionary).get("scale", scale_value))
+	_visual.scale = Vector3.ONE * scale_value
+	# 程序化作物成熟结果（树木/模型植物不额外挂球）
+	if is_mature and str(plant_data.get("model", "")) == "" and _visual.get_child_count() == 0:
 		var fruit: MeshInstance3D = MeshInstance3D.new()
 		var sphere: SphereMesh = SphereMesh.new()
 		sphere.radius = 0.18
@@ -440,41 +490,78 @@ func _refresh_crop_visual() -> void:
 		_visual.add_child(fruit)
 
 
-func plant_crop(plant: Dictionary) -> void:
-	## 耕地块播种：切换为作物行为（保留耕地碰撞位置）
+func stage_count() -> int:
+	## 阶段数：优先 stage_defs，其次数据 stages，最后 1
+	var defs: Array = plant_data.get("stage_defs", [])
+	if not defs.is_empty():
+		return defs.size()
+	return maxi(1, int(plant_data.get("stages", 1)))
+
+
+func current_stage() -> int:
+	## 当前阶段：按进度与 stage_defs 的 at 阈值；无 stage_defs 时按 stages 均分
+	var defs: Array = plant_data.get("stage_defs", [])
+	var t: float = clampf(growth_progress / maxf(growth_time, 0.001), 0.0, 1.0)
+	if not defs.is_empty():
+		var picked: int = 0
+		for i in defs.size():
+			var at: float = float((defs[i] as Dictionary).get("at", float(i) / float(defs.size())))
+			if t >= at:
+				picked = i
+		return picked
+	return clampi(int(floor(t * float(stage_count()))), 0, stage_count() - 1)
+
+
+func current_stage_name() -> String:
+	var defs: Array = plant_data.get("stage_defs", [])
+	if defs.is_empty():
+		return ""
+	var idx: int = clampi(current_stage(), 0, defs.size() - 1)
+	return str((defs[idx] as Dictionary).get("name", ""))
+
+
+func current_stage_drops() -> Array:
+	var defs: Array = plant_data.get("stage_defs", [])
+	if defs.is_empty():
+		return plant_data.get("harvest", [])
+	var idx: int = clampi(current_stage(), 0, defs.size() - 1)
+	return (defs[idx] as Dictionary).get("drops", [])
+
+
+func can_harvest() -> bool:
+	## 可收获：有阶段掉落则当前阶段非空；否则必须成熟
+	var defs: Array = plant_data.get("stage_defs", [])
+	if not defs.is_empty():
+		return not current_stage_drops().is_empty()
+	return is_mature
+
+
+func plant_crop(plant: Dictionary, in_plot: bool = true) -> void:
+	## 播种：耕地或直接种在地面（in_plot=false 时收获后移除节点）
 	plant_data = plant
 	kind = Kind.CROP
 	is_planted = true
+	planted_in_plot = in_plot
 	growth_time = float(plant.get("growth_time", 60))
 	growth_progress = 0.0
 	is_mature = false
+	_stage_index = 0
 	hp = float(plant.get("hp", 10))
 	max_hp = hp
-	# 移除耕地视觉，重建作物
+	# 移除旧视觉，保留碰撞/标签
 	for child in get_children():
 		if child is CollisionShape3D or child is Label3D:
 			continue
 		child.queue_free()
-	_material = StandardMaterial3D.new()
-	_material.roughness = 1.0
-	_material.albedo_color = Color(0.4, 0.7, 0.3)
-	var sprout: MeshInstance3D = MeshInstance3D.new()
-	var cone: CylinderMesh = CylinderMesh.new()
-	cone.top_radius = 0.02
-	cone.bottom_radius = 0.16
-	cone.height = 0.4
-	sprout.mesh = cone
-	sprout.position = Vector3(0, 0.2, 0)
-	sprout.material_override = _material
-	add_child(sprout)
-	_visual = sprout
+	_visual = null
+	_build_crop_visual()
+	_refresh_crop_visual()
 	_refresh_label()
 
 
 func harvest_crop() -> Array:
-	## 收获成熟作物：返回 drops 表（由调用方发放到背包），作物节点由调用方释放
-	var drops: Array = plant_data.get("harvest", [])
-	drops = drops.duplicate(true)
+	## 收获：返回当前阶段配置的掉落（阶段不同材料不同）
+	var drops: Array = current_stage_drops().duplicate(true)
 	_refresh_label()
 	return drops
 

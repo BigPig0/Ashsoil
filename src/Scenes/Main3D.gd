@@ -96,6 +96,16 @@ var _placement_locked: Vector3 = Vector3.ZERO	## 按下左键时锁定的放置�
 var _placement_valid: bool = false				## 当前位置是否可建造
 var _placement_entry: String = ""
 var _placement_data: Dictionary = {}
+## 手持放置物/种子：选中后出现虚影，左键放置/种植（与建造放置互不影响）
+var _held_place_active: bool = false
+var _held_place_kind: String = ""			# "item" / "seed"
+var _held_place_item: Dictionary = {}
+var _held_place_plant: Dictionary = {}
+var _held_place_ghost: BuildingPlacementPreview = null
+var _held_place_valid: bool = false
+var _held_place_pos: Vector3 = Vector3.ZERO
+var _held_place_target_plot: WorldProp = null
+var _plant_by_seed: Dictionary = {}		# seed_item id → plant data
 ## 批量建造（建筑数据 batch_build=true，如木篱笆）：按住左键拖出一排虚影，松手批量落成
 var _placement_batch: bool = false
 var _batch_anchor: Vector2i = Vector2i.ZERO
@@ -400,6 +410,8 @@ func _refresh_hint_text() -> void:
 		if _placement_batch:
 			place_key = "ui.hud.hint.build_batch"
 		_hint_label.text = I18nManager.t(place_key)
+	elif _held_place_active:
+		_hint_label.text = I18nManager.t("ui.hud.hint.plant_seed" if _held_place_kind == "seed" else "ui.hud.hint.place_item")
 	elif build_mode:
 		if _build_sell_mode:
 			_hint_label.text = I18nManager.t("ui.hud.hint.build_sell")
@@ -496,6 +508,11 @@ func _build_world_and_player() -> void:
 	player.name = "Player3D"
 	add_child(player)
 	player.setup(terrain_world)
+	# 种子 → 植物数据索引（手持种子虚影 + 直接种植）
+	_plant_by_seed.clear()
+	for plant in DataRegistry.get_all("plants"):
+		if plant is Dictionary and str((plant as Dictionary).get("seed_item", "")) != "":
+			_plant_by_seed[str((plant as Dictionary).get("seed_item", ""))] = plant
 	# 同步生成出生点周围 3×3 区块，保证出生地面存在（其余区块由流式加载补全）
 	for dz in range(-1, 2):
 		for dx in range(-1, 2):
@@ -537,6 +554,7 @@ func _build_world_and_player() -> void:
 	player.died.connect(_on_player_died)
 	player.hp_changed.connect(_on_player_hp_changed)
 	player.inventory_changed.connect(func() -> void: _refresh_skill_hud())
+	player.inventory_changed.connect(_refresh_held_place_ghost)
 	_on_player_hp_changed(player.hp, player.max_hp)
 	# 背包 / 制作 UI
 	inventory_ui = InventoryUI3D.new()
@@ -685,6 +703,7 @@ func _build_world_and_player() -> void:
 		portrait_view.refresh_visuals()
 	# 恢复人物背包/快捷栏后刷新快捷栏图标与手持（否则沿用开局技能占位，需切换选择才恢复）
 	player.hotbar_changed.emit(player.inv.hotbar_index)
+	_refresh_held_place_ghost()
 	# 战争迷雾：揭示出生点/读档位置周围（首次进入至少出生区域可见）
 	terrain_world.reveal_around(player.global_position, 64.0)
 	# 地形改动 3s 去抖自动保存世界态（大地图地形纹理同步失效）
@@ -873,7 +892,9 @@ func _build_skill_hud(canvas: CanvasLayer) -> void:
 	_crosshair.name = "Crosshair"
 	_crosshair.visible = false
 	canvas.add_child(_crosshair)
-	player.hotbar_changed.connect(func(_slot: int) -> void: _refresh_skill_hud())
+	player.hotbar_changed.connect(func(_slot: int) -> void:
+		_refresh_skill_hud()
+		_refresh_held_place_ghost())
 	_refresh_skill_hud()
 
 
@@ -884,6 +905,167 @@ func _select_hotbar(index: int) -> void:
 	player.inv.hotbar_index = index
 	player.hotbar_changed.emit(index)
 	_refresh_skill_hud()
+
+
+# ---------- 手持放置物 / 手持种子（虚影 + 左键放置/种植） ----------
+
+func _panels_open() -> bool:
+	if inventory_ui != null and inventory_ui.is_open():
+		return true
+	if crafting_ui != null and crafting_ui.is_open():
+		return true
+	if equipment_ui != null and equipment_ui.is_open():
+		return true
+	if talent_ui != null and talent_ui.is_open():
+		return true
+	if character_ui != null and character_ui.is_open():
+		return true
+	if large_map != null and large_map.is_open():
+		return true
+	if pause_menu != null and pause_menu.is_open():
+		return true
+	return false
+
+
+func _selected_placeable_kind(item: Dictionary) -> String:
+	if item.is_empty():
+		return ""
+	if bool(item.get("placeable", false)):
+		return "item"
+	if _plant_by_seed.has(str(item.get("id", ""))):
+		return "seed"
+	return ""
+
+
+func _refresh_held_place_ghost() -> void:
+	## 手持可放置物品/种子时创建虚影；切换选中/打开面板时刷新
+	if player == null:
+		return
+	var item: Dictionary = player.get_hotbar_selected_item()
+	var kind: String = _selected_placeable_kind(item)
+	var blocked: bool = build_mode or edit_mode or _placement_active or _panels_open()
+	if kind == "" or blocked:
+		_hide_held_place_ghost()
+		return
+	var item_id: String = str(item.get("id", ""))
+	if _held_place_active and _held_place_kind == kind and str(_held_place_item.get("id", "")) == item_id:
+		return
+	_hide_held_place_ghost()
+	_held_place_kind = kind
+	_held_place_item = item
+	_held_place_plant = {}
+	if kind == "seed":
+		_held_place_plant = _plant_by_seed.get(item_id, {})
+		if _held_place_plant.is_empty():
+			_hide_held_place_ghost()
+			return
+	_held_place_ghost = BuildingPlacementPreview.new()
+	_held_place_ghost.name = "HeldPlacementGhost"
+	add_child(_held_place_ghost)
+	if kind == "seed":
+		_held_place_ghost.setup(_held_place_plant, false, true)
+	else:
+		_held_place_ghost.setup(item, false, false)
+	_held_place_active = true
+	_update_held_place_ghost()
+	_refresh_hint_text()
+
+
+func _hide_held_place_ghost() -> void:
+	if _held_place_ghost != null and is_instance_valid(_held_place_ghost):
+		_held_place_ghost.queue_free()
+	_held_place_ghost = null
+	_held_place_active = false
+	_held_place_kind = ""
+	_held_place_item = {}
+	_held_place_plant = {}
+	_held_place_target_plot = null
+	_held_place_valid = false
+	_refresh_hint_text()
+
+
+func _update_held_place_ghost() -> void:
+	## 虚影跟随鼠标并实时绿/红判定
+	if not _held_place_active or _held_place_ghost == null:
+		return
+	if build_mode or edit_mode or _placement_active or _panels_open():
+		_hide_held_place_ghost()
+		return
+	var hit: Dictionary = _mouse_ground_point()
+	if hit.is_empty():
+		return
+	var pos: Vector3 = hit["position"]
+	_held_place_target_plot = null
+	if _held_place_kind == "seed":
+		var plot: WorldProp = _find_plot_near(pos)
+		if plot != null:
+			_held_place_target_plot = plot
+			pos = plot.global_position
+		else:
+			pos = _snap_build_position(pos, _held_place_plant, 0.0)
+		_held_place_valid = _can_plant_at(pos, _held_place_plant, _held_place_target_plot)
+	else:
+		pos = _snap_build_position(pos, _held_place_item, 0.0)
+		_held_place_valid = _can_place_at(pos, _held_place_item, 0.0)
+	_held_place_pos = pos
+	_held_place_ghost.set_preview(pos, 0.0)
+	_held_place_ghost.set_state(_held_place_valid)
+
+
+func _find_plot_near(pos: Vector3) -> WorldProp:
+	for node in get_tree().get_nodes_in_group("world_props"):
+		if node is WorldProp and (node as WorldProp).kind == WorldProp.Kind.PLOT:
+			if (node as WorldProp).global_position.distance_to(pos) < 0.9:
+				return node
+	return null
+
+
+func _can_plant_at(pos: Vector3, plant: Dictionary, plot: WorldProp = null) -> bool:
+	if plot != null:
+		return not plot.is_planted
+	return _can_place_at(pos, plant, 0.0)
+
+
+func _place_held_placeable() -> void:
+	## 左键：放下一件手持物品 / 种下一颗种子
+	if not _held_place_active or player == null:
+		return
+	if not _held_place_valid:
+		_show_toast(I18nManager.t("game.farm.cannot_plant" if _held_place_kind == "seed" else "game.building.invalid_position"))
+		return
+	var creative: bool = GameManager.is_creative()
+	if _held_place_kind == "item":
+		var item_id: String = str(_held_place_item.get("id", ""))
+		if not creative and not player.consume_item(item_id, 1):
+			_show_toast(I18nManager.t("game.item.missing", {"name": I18nManager.data_display_name(_held_place_item, item_id)}))
+			return
+		var prop: PlacedItemProp = PlacedItemProp.new()
+		prop.setup(_held_place_item)
+		add_child(prop)
+		prop.global_position = _held_place_pos
+		_show_toast(I18nManager.t("game.item.placed", {"name": I18nManager.data_display_name(_held_place_item, item_id)}))
+	else:
+		var seed_id: String = str(_held_place_item.get("id", ""))
+		var plot: WorldProp = _held_place_target_plot
+		if plot != null and is_instance_valid(plot) and not plot.is_planted:
+			if not creative and not player.consume_item(seed_id, 1):
+				_show_toast(I18nManager.t("game.item.missing", {"name": I18nManager.data_display_name(_held_place_item, seed_id)}))
+				return
+			plot.plant_crop(_held_place_plant, true)
+			_show_toast(I18nManager.t("game.farm.planted", {"name": I18nManager.data_display_name(_held_place_plant)}))
+		else:
+			if not creative and not player.consume_item(seed_id, 1):
+				_show_toast(I18nManager.t("game.item.missing", {"name": I18nManager.data_display_name(_held_place_item, seed_id)}))
+				return
+			var crop: WorldProp = WorldProp.new()
+			crop.setup_plant(_held_place_plant)
+			crop.is_planted = true
+			crop.planted_in_plot = false
+			add_child(crop)
+			crop.global_position = _held_place_pos
+			_show_toast(I18nManager.t("game.farm.planted", {"name": I18nManager.data_display_name(_held_place_plant)}))
+	_world_live_save_debounce = 3.0
+	_refresh_held_place_ghost()
 
 
 func _refresh_attr_panel() -> void:
@@ -1667,9 +1849,16 @@ func try_plant_seed(plot: WorldProp, seed_item: String) -> bool:
 
 
 func _harvest_crop(prop: WorldProp) -> void:
-	## 收获成熟作物：掉落入包，耕地恢复空置
+	## 收获：发放当前阶段掉落；耕地作物恢复空置，地面种植/树木直接移除
 	var crop_name: String = I18nManager.data_display_name(prop.plant_data, "game.crop")
+	var stage_name: String = prop.current_stage_name()
 	_apply_drops_to_player(prop.harvest_crop())
+	_show_toast(I18nManager.t("game.farm.harvested_stage", {"name": crop_name, "stage": stage_name}))
+	_world_live_save_debounce = 3.0
+	var is_tree: bool = str(prop.plant_data.get("category", "")) == "tree"
+	if not prop.planted_in_plot or is_tree:
+		prop.queue_free()
+		return
 	prop.kind = WorldProp.Kind.PLOT
 	prop.setup_object({"id": "farm.plot", "name": "耕地"}, WorldProp.Kind.PLOT)
 	prop.plant_data = {}
@@ -1682,8 +1871,6 @@ func _harvest_crop(prop: WorldProp) -> void:
 		if child is CollisionShape3D or child is Label3D:
 			continue
 		child.queue_free()
-	_show_toast(I18nManager.t("game.farm.harvested", {"name": crop_name}))
-	_world_live_save_debounce = 3.0
 
 
 func _place_demo_campfires(spawn: Vector3) -> void:
@@ -2226,6 +2413,7 @@ func _set_build_mode(enabled: bool) -> void:
 		if _build_sell_btn != null:
 			_build_sell_btn.button_pressed = false
 		_refresh_hint_text()
+	_refresh_held_place_ghost()
 
 
 # ---------- 建造放置虚影（C&C3 / 魔兽争霸 3 式） ----------
@@ -2923,6 +3111,7 @@ func _on_panel_closed() -> void:
 	if pause_menu != null and pause_menu.is_open():
 		return
 	player.input_enabled = not (edit_mode or build_mode)
+	_refresh_held_place_ghost()
 
 
 func _toggle_large_map() -> void:
@@ -3067,6 +3256,7 @@ func _collect_entities_snapshot() -> Dictionary:
 			"growth": p.growth_progress,
 			"planted": p.is_planted,
 			"mature": p.is_mature,
+			"planted_in_plot": p.planted_in_plot,
 		})
 	var buildings: Array = []
 	for node in get_tree().get_nodes_in_group("buildings3d"):
@@ -3090,7 +3280,16 @@ func _collect_entities_snapshot() -> Dictionary:
 				"lifetime": (node as ItemPickup).lifetime,
 				"age": (node as ItemPickup)._age,
 			})
-	return {"props": props, "buildings": buildings, "pickups": pickups}
+	var placed: Array = []
+	for node in get_tree().get_nodes_in_group("placed_items3d"):
+		if node is PlacedItemProp:
+			var pos: Vector3 = (node as Node3D).global_position
+			placed.append({
+				"item": (node as PlacedItemProp).item_data.duplicate(true),
+				"pos": [pos.x, pos.y, pos.z],
+				"rot": (node as Node3D).rotation.y,
+			})
+	return {"props": props, "buildings": buildings, "pickups": pickups, "placed": placed}
 
 
 func _restore_entities(snapshot: Dictionary) -> bool:
@@ -3100,10 +3299,11 @@ func _restore_entities(snapshot: Dictionary) -> bool:
 	var props: Array = snapshot.get("props", [])
 	var buildings: Array = snapshot.get("buildings", [])
 	var pickups: Array = snapshot.get("pickups", [])
-	if props.is_empty() and buildings.is_empty() and pickups.is_empty():
+	var placed_items: Array = snapshot.get("placed", [])
+	if props.is_empty() and buildings.is_empty() and pickups.is_empty() and placed_items.is_empty():
 		return false
 	# 清空当前程序生成的实体（采集物散布 / 演示篝火），避免与存档重复
-	for group in ["world_props", "buildings3d", "item_pickups"]:
+	for group in ["world_props", "buildings3d", "item_pickups", "placed_items3d"]:
 		for node in get_tree().get_nodes_in_group(group):
 			node.queue_free()
 	if map_grid != null:
@@ -3123,6 +3323,8 @@ func _restore_entities(snapshot: Dictionary) -> bool:
 			p.is_planted = bool(entry.get("planted", true))
 			p.growth_progress = float(entry.get("growth", 0.0))
 			p.is_mature = bool(entry.get("mature", false))
+			p.planted_in_plot = bool(entry.get("planted_in_plot", true))
+			p._stage_index = p.current_stage()
 		else:
 			var data: Dictionary = {}
 			if kind == WorldProp.Kind.PLOT:
@@ -3199,6 +3401,23 @@ func _restore_entities(snapshot: Dictionary) -> bool:
 		pickup._age = float(entry.get("age", 0.0))
 		add_child(pickup)
 		pickup.global_position = world_pos
+		restored += 1
+	for entry in placed_items:
+		if not (entry is Dictionary):
+			continue
+		var item_val: Variant = entry.get("item", {})
+		var item: Dictionary = item_val if item_val is Dictionary else {}
+		var pos: Array = entry.get("pos", [])
+		if item.is_empty() or pos.size() != 3:
+			continue
+		var world_pos: Vector3 = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))
+		if terrain_world.has_bounds() and not terrain_world.is_inside_bounds(world_pos.x, world_pos.z):
+			continue
+		var placed_prop: PlacedItemProp = PlacedItemProp.new()
+		placed_prop.setup(item)
+		add_child(placed_prop)
+		placed_prop.global_position = world_pos
+		placed_prop.rotation.y = float(entry.get("rot", 0.0))
 		restored += 1
 	return restored > 0
 
@@ -3317,6 +3536,16 @@ func _unhandled_input(event: InputEvent) -> void:	## 正常模式左键路由（
 			_update_placement_validity()
 			get_viewport().set_input_as_handled()
 		return
+	# 手持放置物/种子：左键放置（虚影跟随，绿/红）
+	if _held_place_active:
+		if event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
+				and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			if get_viewport().gui_get_hovered_control() == null:
+				_place_held_placeable()
+				get_viewport().set_input_as_handled()
+				return
+		if event is InputEventMouseButton:
+			return
 	# 创造模式：右键地面瞬移（§12.4）
 	if GameManager.is_creative() and _try_creative_teleport(event):
 		return
@@ -3473,7 +3702,7 @@ func _handle_prop_click(prop: WorldProp) -> void:
 			else:
 				_show_toast(I18nManager.t("game.farm.select_seed_first"))
 		WorldProp.Kind.CROP:
-			if prop.is_mature:
+			if prop.can_harvest():
 				_harvest_crop(prop)
 			else:
 				_show_toast(I18nManager.t("game.farm.growing", {
@@ -3610,6 +3839,9 @@ func _process(delta: float) -> void:
 	# 建造虚影：跟随鼠标 + 绿/红合法性实时刷新
 	if _placement_active:
 		_update_placement_ghost()
+	# 手持放置物/种子虚影
+	if _held_place_active:
+		_update_held_place_ghost()
 	if _crosshair != null and player != null:
 		_crosshair.visible = player.is_first_person and player.input_enabled and not pause_menu.is_open()
 	# 按住左键持续攻击：武器/工具连续挥击，主动技能冷却结束自动续放（其余物品仍单击一次）

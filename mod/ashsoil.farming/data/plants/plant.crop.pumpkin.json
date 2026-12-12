@@ -4,6 +4,16 @@
   "category": "crop",
   "growth_time": 120,
   "stages": 5,
+  "stage_defs": [
+    {"at": 0.0, "name": "幼苗", "scale": 0.25, "drops": []},
+    {"at": 0.20, "name": "藤蔓", "scale": 0.45, "drops": [{"id": "item.fiber", "count": 1, "chance": 0.6}]},
+    {"at": 0.40, "name": "开花", "scale": 0.65, "drops": [{"id": "item.pumpkin_seed", "count": 1, "chance": 0.4}]},
+    {"at": 0.60, "name": "幼果", "scale": 0.85, "drops": [{"id": "item.fiber", "count": 2, "chance": 0.8}]},
+    {"at": 0.80, "name": "成熟", "scale": 1.0, "drops": [
+      {"id": "item.pumpkin", "count": 1, "chance": 1.0},
+      {"id": "item.pumpkin_seed", "count": 1, "chance": 1.0}
+    ]}
+  ],
   "harvest": [{"id": "item.pumpkin", "count": 1, "chance": 1.0}],
   "seed_item": "item.pumpkin_seed",
   "soil_types": ["mud"],

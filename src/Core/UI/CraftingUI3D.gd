@@ -128,6 +128,14 @@ func refresh() -> void:
 	for recipe in recipes:
 		if not (recipe is Dictionary) or (recipe as Dictionary).is_empty():
 			continue
+		# 去重：产出建筑的配方由建造面板统一处理，避免制造/建筑重复出现
+		var result_v = (recipe as Dictionary).get("result", {})
+		var result_id: String = str((result_v as Dictionary).get("id", "")) if result_v is Dictionary else ""
+		if result_id.begins_with("building."):
+			continue
+		var building_check = DataRegistry.get_data("buildings", result_id)
+		if building_check is Dictionary and not (building_check as Dictionary).is_empty():
+			continue
 		var recipe_type: String = str((recipe as Dictionary).get("recipe_type", ""))
 		if recipe_type != "" and not available.has(recipe_type):
 			continue
