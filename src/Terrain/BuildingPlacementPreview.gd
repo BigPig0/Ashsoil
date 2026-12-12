@@ -11,11 +11,16 @@ class_name BuildingPlacementPreview
 
 const COLOR_VALID: Color = Color(0.24, 0.98, 0.34)
 const COLOR_INVALID: Color = Color(0.98, 0.24, 0.16)
+const COLOR_UNAFFORDABLE: Color = Color(0.66, 0.68, 0.72)
+
+## 过滤光状态（批量建造：绿色可建 / 红色地形不可建 / 灰色材料不足）
+enum Tint { INVALID = 0, VALID = 1, UNAFFORDABLE = 2 }
 
 var _overlay: StandardMaterial3D = null			## 模型整体滤镜（ADD 混合）
 var _foot_fill: StandardMaterial3D = null		## 足迹底面
 var _foot_edge: StandardMaterial3D = null		## 足迹描边 / 朝向标记
 var _valid: bool = false
+var _tint_state: int = Tint.INVALID
 
 
 func setup(data: Dictionary, is_plot: bool = false) -> void:
@@ -126,15 +131,29 @@ func _add_edge_strip(size: Vector3, pos: Vector3) -> void:
 
 
 func set_state(valid: bool) -> void:
-	## 更新合法性滤镜（绿=可建造 / 红=不可建造）
-	_valid = valid
-	var c: Color = COLOR_VALID if valid else COLOR_INVALID
+	## 兼容入口：true=可建造（绿）/ false=不可建造（红）
+	set_tint(Tint.VALID if valid else Tint.INVALID)
+
+
+func set_tint(state: int) -> void:
+	## 更新过滤光：绿=可建造 / 红=地形不可建 / 灰=材料不足
+	_tint_state = state
+	_valid = state == Tint.VALID
+	var c: Color = COLOR_VALID
+	if state == Tint.INVALID:
+		c = COLOR_INVALID
+	elif state == Tint.UNAFFORDABLE:
+		c = COLOR_UNAFFORDABLE
 	if _overlay != null:
-		_overlay.albedo_color = Color(c.r, c.g, c.b, 0.42 if valid else 0.40)
+		_overlay.albedo_color = Color(c.r, c.g, c.b, 0.42 if state != Tint.UNAFFORDABLE else 0.34)
 	if _foot_fill != null:
-		_foot_fill.albedo_color = Color(c.r, c.g, c.b, 0.20)
+		_foot_fill.albedo_color = Color(c.r, c.g, c.b, 0.20 if state != Tint.UNAFFORDABLE else 0.14)
 	if _foot_edge != null:
-		_foot_edge.albedo_color = Color(c.r, c.g, c.b, 0.95)
+		_foot_edge.albedo_color = Color(c.r, c.g, c.b, 0.95 if state != Tint.UNAFFORDABLE else 0.75)
+
+
+func get_tint() -> int:
+	return _tint_state
 
 
 func is_valid() -> bool:

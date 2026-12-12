@@ -199,6 +199,8 @@ DataRegistry.override("items", "core:item.wood", override_data, "ashsoil.zombie"
 - **美术风格**：Low-Poly 3D（低多边形 + 程序化贴图/纯色材质，低饱和灰烬色调），第三人称 WASD 移动 + 角色始终面朝鼠标（方向键转视角，鼠标不锁定）；单位/物品模型不设单模型硬性面数上限，按观感与运行帧率控制（单屏可见单位总面数建议 ≤30 万，必要时 LOD/合批，详见策划案 §8.8 / V4.0 变更总纲）；模型统一经 `tools/blender/` 无头管线生成，禁止回到方块拼装的像素体风格
 - **UI 规范（正式版观感）**：新 UI 一律走 `UITheme3D` 组件（menu_button/primary_button/ghost_button/danger_button、focus_ring 焦点环、hud_bar、label、form_row、menu_background），禁止裸 `Button.new()` + 硬编码位置；布局用锚点/容器（相对屏幕边缘或居中），进度条/列表/输入框用主题工厂；界面打开时 grab_focus 首个可交互控件（键盘/手柄可操作）；菜单背景统一 `menu_background()`（渐变+余烬+暗角），HUD 信息框用 `hud_panel_style`
 - **建造放置（2026-12-12 定案）**：参考命令与征服 3 / 魔兽争霸 3 的 RTS 手感——点击建造面板条目后面板收起并出现建筑虚影（1m 网格吸附），绿色滤镜=可建造 / 红色=不可建造（水面、坡度>0.9m、与建筑/采集物/单位重叠、压住玩家、超出世界边界）；**左键按下锁定位置并进入旋转，按住移动鼠标绕 Y 轴调朝向，松开确认放置**；**右键 / Esc 取消**；朝向随世界存档持久化。实现入口 `BuildingPlacementPreview` + `Main3D._start_placement / _can_place_at`，合法性判定与占用数据均来自建筑 JSON（`size` 支持 `[w,d]` 与 `{width,height}`）
+- **地图网格（2026-12-12 定案）**：`MapGrid`（`src/Terrain/MapGrid.gd`）是 1m 网格子系统，逐格属性 `fertility`（肥力）/ `moisture`（湿度）/ `occupant`（建筑占用）。默认值由种子 + 地表类型 + 高度确定性生成；修改走稀疏覆盖 `get_save_snapshot()` 写入 `world_live` 的 `grid` 段；建筑占地用 `Main3D.building_cells_for(pos,data,yaw)`（旋转矩形覆盖格心）统一登记与判定。种植/陷阱/领地等需要格子属性的系统一律走 `MapGrid`，禁止各自维护坐标系
+- **批量建造（2026-12-12 定案）**：建筑 JSON 字段 `batch_build`（木篱笆 `building.fence_wood` 开启）。选中后左键按下=起点，按住拖动在起点与当前格之间铺满虚影，松开批量落成；颜色语义：绿=可建、红=该格地形/占用不允许（只红该格）、灰=地形合法但材料不足（按拖动顺序累计，前面够的仍绿）；落成只生成绿格并一次性扣材料，单次上限 64 格。非批量建筑保持"按住旋转 / 松开落成"
 - **角色外观**：由模型部件组合 + 材质染色（不写死整体模型）；定制维度 schema 沿用旧版
 - **数据存储**：所有单位/物品/配方数据存 JSON，启动时加载，禁止写死在代码中
 - **数据驱动红线**：任何内容/平衡数据（物品、配方、难度倍率、开局物资、世界散布、阵营关系等）必须存 JSON，禁止在 GDScript 写死

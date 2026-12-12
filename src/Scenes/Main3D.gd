@@ -18,6 +18,7 @@ const DEATH_DROP_LIFETIME_FALLBACK: float = 600.0	## 死亡掉落包存在时长
 const BUFF_TOOLTIP_REFRESH: float = 0.5			## Buff 图标 tooltip 剩余时间刷新间隔（秒）
 
 var terrain_world: TerrainWorld = null
+var map_grid: MapGrid = null			## 地图网格系统（逐格肥力/湿度/建筑占用）
 var player: Player3D = null
 var sun_light: DirectionalLight3D = null
 var world_environment: WorldEnvironment = null
@@ -87,6 +88,16 @@ var _placement_locked: Vector3 = Vector3.ZERO	## 按下左键时锁定的放置�
 var _placement_valid: bool = false				## 当前位置是否可建造
 var _placement_entry: String = ""
 var _placement_data: Dictionary = {}
+## 批量建造（建筑数据 batch_build=true，如木篱笆）：按住左键拖出一排虚影，松手批量落成
+var _placement_batch: bool = false
+var _batch_anchor: Vector2i = Vector2i.ZERO
+var _batch_end: Vector2i = Vector2i.ZERO
+var _batch_root: Node3D = null
+var _batch_previews: Array = []
+var _batch_cells: Array = []
+var _batch_states: Array = []
+var _batch_yaws: Array = []
+const MAX_BATCH_CELLS: int = 64
 
 ## 背包 / 制作 UI（Phase 5 后期迁移）
 var inventory_ui: InventoryUI3D = null
@@ -376,6 +387,8 @@ func _refresh_hint_text() -> void:
 		_hint_label.text = I18nManager.t(HINT_EDIT)
 	elif _placement_active:
 		var place_key: String = "ui.hud.hint.build_rotate" if _placement_dragging else "ui.hud.hint.build_place"
+		if _placement_batch:
+			place_key = "ui.hud.hint.build_batch"
 		_hint_label.text = I18nManager.t(place_key)
 	elif build_mode:
 		var key: String = HINT_BUILD if _build_selection != "" else "ui.hud.hint.build_select"
@@ -460,6 +473,11 @@ func _build_world_and_player() -> void:
 		terrain_world.world_bounds = Vector2i(int((size_val as Array)[0]), int((size_val as Array)[1]))
 	add_child(terrain_world)
 	_build_water()
+	# 地图网格系统：逐格肥力/湿度/建筑占用（建筑放置、种植、未来的格子属性功能共用）
+	map_grid = MapGrid.new()
+	map_grid.name = "MapGrid"
+	map_grid.setup(terrain_world, world_seed)
+	add_child(map_grid)
 
 	player = Player3D.new()
 	player.name = "Player3D"
@@ -1413,31 +1431,53 @@ func _refund_cooking() -> void:
 
 # ---------- 建造与耕作（Phase 5） ----------
 
-func try_place_building(building: Dictionary, pos: Vector3, yaw: float = 0.0) -> bool:
-	## 数据驱动放置：材料校验 → 扣除 → 实体化（campfire 特例用 CampfireProp）；yaw 为绕 Y 轴朝向
+func _building_costs(building: Dictionary) -> Array:
+	## 建造材料（兼容本体 material_cost 与农场 MOD 的 craft_cost）
 	var costs: Array = building.get("material_cost", [])
 	if costs.is_empty():
-		costs = building.get("craft_cost", [])	## 兼容农场 MOD 的 craft_cost 字段
-	if not GameManager.is_creative():
-		if not player.has_materials(costs):
-			_show_toast(I18nManager.t("game.building.materials_missing", {"costs": _format_costs(costs)}))
-			return false
-	var max_placed: int = int(building.get("max_placed", 99))
-	var placed_count: int = 0
-	for node in get_tree().get_nodes_in_group("buildings3d"):
-		if node is BuildingProp and str((node as BuildingProp).building_data.get("id", "")) == str(building.get("id", "")):
-			placed_count += 1
-	if max_placed > 0 and placed_count >= max_placed:
-		_show_toast(I18nManager.t("game.building.limit", {"max": max_placed}))
-		return false
-	if not GameManager.is_creative():
-		player.consume_materials(costs)
+		costs = building.get("craft_cost", [])
+	return costs
+
+
+func building_cells_for(pos: Vector3, data: Dictionary, yaw: float) -> Array:
+	## 建筑占用的网格单元（按朝向旋转后的矩形覆盖所有"格心落在矩形内"的格子）
+	var foot: Vector2 = BuildingProp.footprint(data)
+	var half_w: float = foot.x * 0.5
+	var half_d: float = foot.y * 0.5
+	var half_ext: Vector2 = _footprint_extents(data, yaw)
+	var cells: Array = []
+	var c: float = cos(yaw)
+	var s: float = sin(yaw)
+	var min_x: int = floori(pos.x - half_ext.x)
+	var max_x: int = floori(pos.x + half_ext.x)
+	var min_z: int = floori(pos.z - half_ext.y)
+	var max_z: int = floori(pos.z + half_ext.y)
+	for gx in range(min_x, max_x + 1):
+		for gz in range(min_z, max_z + 1):
+			var cx: float = float(gx) + 0.5
+			var cz: float = float(gz) + 0.5
+			var dx: float = cx - pos.x
+			var dz: float = cz - pos.z
+			# 旋转到建筑本地坐标判定（-yaw）
+			var lx: float = dx * c + dz * s
+			var lz: float = -dx * s + dz * c
+			if absf(lx) <= half_w + 0.001 and absf(lz) <= half_d + 0.001:
+				cells.append(Vector2i(gx, gz))
+	if cells.is_empty():
+		cells.append(map_grid.world_to_cell(pos) if map_grid != null else Vector2i.ZERO)
+	return cells
+
+
+func _spawn_building_entity(building: Dictionary, pos: Vector3, yaw: float) -> Node3D:
+	## 实体化建筑（不校验材料/上限）：调用方负责消耗与限制；生成后登记网格占用
+	var node: Node3D = null
 	if str(building.get("id", "")) == "building.campfire":
 		var fire: CampfireProp = CampfireProp.new()
 		fire.destroyed.connect(_on_building_destroyed)
 		add_child(fire)
 		fire.global_position = pos
 		fire.rotation.y = yaw
+		node = fire
 	else:
 		var prop: BuildingProp = BuildingProp.new()
 		prop.setup(building)
@@ -1445,6 +1485,27 @@ func try_place_building(building: Dictionary, pos: Vector3, yaw: float = 0.0) ->
 		add_child(prop)
 		prop.global_position = pos
 		prop.rotation.y = yaw
+		node = prop
+	if map_grid != null:
+		map_grid.occupy_cells(building_cells_for(pos, building, yaw), str(building.get("id", "")))
+	return node
+
+
+func try_place_building(building: Dictionary, pos: Vector3, yaw: float = 0.0) -> bool:
+	## 数据驱动放置：材料校验 → 扣除 → 实体化（campfire 特例用 CampfireProp）；yaw 为绕 Y 轴朝向
+	var costs: Array = _building_costs(building)
+	if not GameManager.is_creative():
+		if not player.has_materials(costs):
+			_show_toast(I18nManager.t("game.building.materials_missing", {"costs": _format_costs(costs)}))
+			return false
+	var max_placed: int = int(building.get("max_placed", 99))
+	var placed_count: int = _count_placed_buildings(str(building.get("id", "")))
+	if max_placed > 0 and placed_count >= max_placed:
+		_show_toast(I18nManager.t("game.building.limit", {"max": max_placed}))
+		return false
+	if not GameManager.is_creative():
+		player.consume_materials(costs)
+	_spawn_building_entity(building, pos, yaw)
 	_show_toast(I18nManager.t("game.building.built", {"name": I18nManager.data_display_name(building)}))
 	_world_live_save_debounce = 3.0
 	return true
@@ -1487,6 +1548,8 @@ func _on_building_destroyed(prop: Node3D) -> void:
 		var data: Dictionary = (prop as BuildingProp).building_data
 		salvage = data.get("salvage", [])
 		display_name = I18nManager.data_display_name(data, "game.building.name")
+		if map_grid != null:
+			map_grid.free_cells(building_cells_for(prop.global_position, data, prop.rotation.y))
 		if str(data.get("id", "")) == "building.spawn_point" and player != null \
 				and player.respawn_point.distance_to(prop.global_position) <= 2.0:
 			player.respawn_point = Vector3.ZERO
@@ -1495,6 +1558,8 @@ func _on_building_destroyed(prop: Node3D) -> void:
 		var fire: CampfireProp = prop
 		salvage = fire.building_data.get("salvage", [])
 		display_name = I18nManager.data_display_name(fire.building_data, "game.building.campfire")
+		if map_grid != null:
+			map_grid.free_cells(building_cells_for(prop.global_position, fire.building_data, prop.rotation.y))
 	_apply_drops_to_player(salvage)
 	_show_toast(I18nManager.t("game.building.removed", {"name": display_name}))
 	_world_live_save_debounce = 3.0
@@ -1554,6 +1619,8 @@ func _place_demo_campfires(spawn: Vector3) -> void:
 		fire.name = "Campfire"
 		add_child(fire)
 		fire.global_position = pos
+		if map_grid != null and not fire.building_data.is_empty():
+			map_grid.occupy_cells(building_cells_for(pos, fire.building_data, 0.0), "building.campfire")
 
 
 func _build_water() -> void:
@@ -1873,9 +1940,12 @@ func _build_build_panel(canvas: CanvasLayer) -> void:
 
 
 func _count_placed_buildings(building_id: String) -> int:
+	## 统计同类建筑数量（含篝火特例），用于 max_placed 限制
 	var count: int = 0
 	for node in get_tree().get_nodes_in_group("buildings3d"):
 		if node is BuildingProp and str((node as BuildingProp).building_data.get("id", "")) == building_id:
+			count += 1
+		elif node is CampfireProp and str((node as CampfireProp).building_data.get("id", "")) == building_id:
 			count += 1
 	return count
 
@@ -1979,8 +2049,8 @@ func _set_build_mode(enabled: bool) -> void:
 # ---------- 建造放置虚影（C&C3 / 魔兽争霸 3 式） ----------
 
 func _start_placement(entry: String) -> void:
-	## 选中建筑/耕地：面板收起，鼠标处出现虚影；左键按住旋转、松开确认，右键取消
-	if player == null or terrain_world == null:
+	## 选中建筑/耕地：面板收起，鼠标处出现虚影；左键按住旋转（批量建筑则拖线铺设）、松开确认，右键取消
+	if player == null or terrain_world == null or map_grid == null:
 		return
 	var data: Dictionary = {}
 	if entry == "farm_plot":
@@ -1990,12 +2060,14 @@ func _start_placement(entry: String) -> void:
 		if not (result is Dictionary) or (result as Dictionary).is_empty():
 			return
 		data = result
-	# 复用旧虚影前先清理
+	# 清理旧虚影/批量虚影
 	if _placement_ghost != null and is_instance_valid(_placement_ghost):
 		_placement_ghost.queue_free()
 		_placement_ghost = null
+	_cleanup_batch_previews()
 	_placement_entry = entry
 	_placement_data = data
+	_placement_batch = bool(data.get("batch_build", false))
 	_build_selection = entry
 	_placement_active = true
 	_placement_dragging = false
@@ -2017,7 +2089,7 @@ func _start_placement(entry: String) -> void:
 		_placement_base = Vector3(front.x, terrain_world.get_height(front.x, front.z), front.z)
 	else:
 		_placement_base = hit["position"]
-	_placement_base = _snap_build_position(_placement_base)
+	_placement_base = _snap_build_position(_placement_base, data, _placement_yaw)
 	_placement_ghost.set_preview(_placement_base, _placement_yaw)
 	_update_placement_validity()
 	_refresh_hint_text()
@@ -2036,29 +2108,47 @@ func _mouse_ground_point() -> Dictionary:
 	return terrain_world.raycast_terrain(from, dir, 300.0, player.get_rid())
 
 
-func _snap_build_position(pos: Vector3) -> Vector3:
-	## 吸附到 1m 网格中心（RTS 建造手感；同尺寸建筑可无缝拼接）
-	var x: float = floorf(pos.x) + 0.5
-	var z: float = floorf(pos.z) + 0.5
+func _snap_build_position(pos: Vector3, data: Dictionary = {}, yaw: float = 0.0) -> Vector3:
+	## 吸附网格：按旋转后世界轴向占地范围取奇偶——奇数宽对齐格心（+0.5），偶数宽对齐格线（整数）
+	var ox: float = 0.5
+	var oz: float = 0.5
+	if not data.is_empty():
+		var ext: Vector2 = _footprint_extents(data, yaw) * 2.0
+		if int(round(ext.x)) % 2 == 0:
+			ox = 0.0
+		if int(round(ext.y)) % 2 == 0:
+			oz = 0.0
+	var x: float = floorf(pos.x) + ox
+	var z: float = floorf(pos.z) + oz
 	return Vector3(x, terrain_world.get_height(x, z), z)
 
 
-func _footprint_for_yaw(data: Dictionary, yaw: float) -> Vector2:
-	## 朝向改变后占地的宽深互换（非正方形建筑）
+func _footprint_extents(data: Dictionary, yaw: float) -> Vector2:
+	## 旋转后世界轴向的半宽范围（AABB 半径，米）
 	var foot: Vector2 = BuildingProp.footprint(data)
-	if absf(sin(yaw)) > 0.7:
-		foot = Vector2(foot.y, foot.x)
-	return foot
+	var ca: float = absf(cos(yaw))
+	var sa: float = absf(sin(yaw))
+	return Vector2(ca * foot.x + sa * foot.y, sa * foot.x + ca * foot.y) * 0.5
 
 
 func _update_placement_ghost() -> void:
-	## 每帧：未按下时虚影跟随鼠标；并刷新绿/红合法性
-	if not _placement_active or _placement_ghost == null:
+	## 每帧：未按下时虚影跟随鼠标；批量建造拖动时按网格线铺满虚影
+	if not _placement_active:
 		return
-	if not _placement_dragging:
+	if _placement_dragging and _placement_batch:
 		var hit: Dictionary = _mouse_ground_point()
 		if not hit.is_empty():
-			_placement_base = _snap_build_position(hit["position"])
+			var hover_cell: Vector2i = map_grid.world_to_cell(hit["position"])
+			if hover_cell != _batch_end:
+				_batch_end = hover_cell
+				_refresh_batch_previews()
+		return
+	if _placement_ghost == null:
+		return
+	if not _placement_dragging:
+		var hit2: Dictionary = _mouse_ground_point()
+		if not hit2.is_empty():
+			_placement_base = _snap_build_position(hit2["position"], _placement_data, _placement_yaw)
 			_placement_ghost.set_preview(_placement_base, _placement_yaw)
 	_update_placement_validity()
 
@@ -2072,23 +2162,27 @@ func _update_placement_validity() -> void:
 
 
 func _can_place_at(pos: Vector3, data: Dictionary, yaw: float = 0.0) -> bool:
-	## 可建造判定：世界边界 / 水面 / 地形坡度 / 角色与实体占位 / 建筑重叠
-	if terrain_world == null or player == null:
+	## 可建造判定（走地图网格）：边界 / 水面 / 地形坡度 / 建筑网格占用 / 角色·采集物·单位占位
+	if terrain_world == null or player == null or map_grid == null:
 		return false
-	var foot: Vector2 = _footprint_for_yaw(data, yaw)
-	var half: Vector2 = foot * 0.5
+	var half_ext: Vector2 = _footprint_extents(data, yaw)
+	var ex: float = half_ext.x
+	var ez: float = half_ext.y
 	if terrain_world.has_bounds():
-		if not terrain_world.is_inside_bounds(pos.x - half.x, pos.z - half.y) \
-				or not terrain_world.is_inside_bounds(pos.x + half.x, pos.z + half.y):
+		if not terrain_world.is_inside_bounds(pos.x - ex, pos.z - ez) \
+				or not terrain_world.is_inside_bounds(pos.x + ex, pos.z + ez):
 			return false
-	# 地面高度：不得在水下（水面绘制于 SEA_LEVEL-0.15，地形略高于海面即可建）；四点高差限制（太陡不能建）
-	var h_center: float = terrain_world.get_height(pos.x, pos.z)
-	if h_center < TerrainWorld.SEA_LEVEL - 0.1:
-		return false
-	var h_min: float = h_center
-	var h_max: float = h_center
-	for offset in [Vector2(-half.x, -half.y), Vector2(half.x, -half.y), Vector2(-half.x, half.y), Vector2(half.x, half.y)]:
-		var h: float = terrain_world.get_height(pos.x + offset.x, pos.z + offset.y)
+	# 逐格检查：网格占用 / 水面 / 坡度
+	var cells: Array = building_cells_for(pos, data, yaw)
+	var h_min: float = INF
+	var h_max: float = -INF
+	for cell in cells:
+		if map_grid.is_occupied(cell):
+			return false
+		var wp: Vector2 = map_grid.cell_center_2d(cell)
+		if terrain_world.has_bounds() and not terrain_world.is_inside_bounds(wp.x, wp.y):
+			return false
+		var h: float = terrain_world.get_height(wp.x, wp.y)
 		if h < TerrainWorld.SEA_LEVEL - 0.1:
 			return false
 		h_min = minf(h_min, h)
@@ -2096,36 +2190,142 @@ func _can_place_at(pos: Vector3, data: Dictionary, yaw: float = 0.0) -> bool:
 	if h_max - h_min > 0.9:
 		return false
 	# 不要压住玩家
-	var player_gap: float = maxf(half.x, half.y) + 0.55
-	if Vector2(pos.x - player.global_position.x, pos.z - player.global_position.z).length() < player_gap:
+	if absf(pos.x - player.global_position.x) < ex + 0.55 and absf(pos.z - player.global_position.z) < ez + 0.55:
 		return false
-	# 已有建筑（含朝向占位）
-	half = _footprint_for_yaw(data, yaw) * 0.5
-	for node in get_tree().get_nodes_in_group("buildings3d"):
-		if not (node is BuildingProp):
-			continue
-		var other: BuildingProp = node
-		var other_half: Vector2 = _footprint_for_yaw(other.building_data, other.rotation.y) * 0.5
-		if absf(pos.x - other.global_position.x) < (half.x + other_half.x + 0.10) \
-				and absf(pos.z - other.global_position.z) < (half.y + other_half.y + 0.10):
-			return false
-	# 采集物 / 作物 / 耕地（按半径避让）
-	var prop_gap: float = maxf(half.x, half.y) + 0.55
+	# 采集物 / 作物 / 耕地（按矩形避让）
 	for node in get_tree().get_nodes_in_group("world_props"):
 		if not (node is WorldProp):
 			continue
-		if Vector2(pos.x - (node as WorldProp).global_position.x, pos.z - (node as WorldProp).global_position.z).length() < prop_gap:
+		var wp: Vector3 = (node as WorldProp).global_position
+		if absf(pos.x - wp.x) < ex + 0.45 and absf(pos.z - wp.z) < ez + 0.45:
 			return false
 	# 单位（丧尸 / 动物）不压在放置点
 	for node in get_tree().get_nodes_in_group("npc3d"):
-		if node is Node3D and Vector2(pos.x - (node as Node3D).global_position.x, pos.z - (node as Node3D).global_position.z).length() < maxf(half.x, half.y) + 0.6:
-			return false
+		if node is Node3D:
+			var np: Vector3 = (node as Node3D).global_position
+			if absf(pos.x - np.x) < ex + 0.55 and absf(pos.z - np.z) < ez + 0.55:
+				return false
 	return true
 
 
+# ---------- 批量建造（batch_build=true 的建筑，如木篱笆） ----------
+
+func _ensure_batch_pool(count: int) -> void:
+	## 虚影池：同一建筑模型只实例化一次，按需扩容（最多 MAX_BATCH_CELLS 个）
+	if _batch_root == null:
+		_batch_root = Node3D.new()
+		_batch_root.name = "BuildBatchPreviews"
+		add_child(_batch_root)
+	while _batch_previews.size() < count:
+		var preview: BuildingPlacementPreview = BuildingPlacementPreview.new()
+		preview.visible = false
+		_batch_root.add_child(preview)
+		preview.setup(_placement_data, false)
+		_batch_previews.append(preview)
+
+
+func _hide_batch_previews() -> void:
+	for preview in _batch_previews:
+		if is_instance_valid(preview):
+			(preview as BuildingPlacementPreview).visible = false
+
+
+func _cleanup_batch_previews() -> void:
+	if _batch_root != null and is_instance_valid(_batch_root):
+		_batch_root.queue_free()
+	_batch_root = null
+	_batch_previews.clear()
+	_batch_cells.clear()
+	_batch_states.clear()
+	_batch_yaws.clear()
+	_placement_batch = false
+
+
+func _batch_yaws_for(cells: Array) -> Array:
+	## 每段朝向沿网格线方向：横向 → 0，纵向 → 90°（木篱笆默认沿 X 展开）
+	var yaws: Array = []
+	var last: int = cells.size() - 1
+	for i in cells.size():
+		var prev: Vector2i = cells[maxi(i - 1, 0)]
+		var next: Vector2i = cells[mini(i + 1, last)]
+		var delta: Vector2i = next - prev
+		yaws.append(0.0 if absi(delta.x) >= absi(delta.y) else PI * 0.5)
+	return yaws
+
+
+func _batch_evaluate(cells: Array, yaws: Array) -> Array:
+	## 逐格状态：红=地形/占用不允许，灰=材料不足（按顺序累计），绿=可建
+	var costs: Array = _building_costs(_placement_data)
+	var remaining: Dictionary = {}
+	for cost in costs:
+		var item_id: String = str(cost.get("id", ""))
+		remaining[item_id] = int(remaining.get(item_id, 0)) + player.get_item_count(item_id)
+	var creative: bool = GameManager.is_creative()
+	var states: Array = []
+	for i in cells.size():
+		var center: Vector3 = map_grid.cell_to_world(cells[i])
+		if not _can_place_at(center, _placement_data, float(yaws[i])):
+			states.append(BuildingPlacementPreview.Tint.INVALID)
+			continue
+		var affordable: bool = true
+		if not creative:
+			for cost in costs:
+				var item_id: String = str(cost.get("id", ""))
+				if int(remaining.get(item_id, 0)) < int(cost.get("count", 1)):
+					affordable = false
+					break
+		if not affordable:
+			states.append(BuildingPlacementPreview.Tint.UNAFFORDABLE)
+			continue
+		if not creative:
+			for cost in costs:
+				var item_id: String = str(cost.get("id", ""))
+				remaining[item_id] = int(remaining.get(item_id, 0)) - int(cost.get("count", 1))
+		states.append(BuildingPlacementPreview.Tint.VALID)
+	return states
+
+
+func _refresh_batch_previews() -> void:
+	## 从锚点到鼠标格铺满虚影，并刷新每格的绿/灰/红状态
+	if not _placement_batch or map_grid == null:
+		return
+	var cells: Array = map_grid.line_cells(_batch_anchor, _batch_end, MAX_BATCH_CELLS)
+	var yaws: Array = _batch_yaws_for(cells)
+	var states: Array = _batch_evaluate(cells, yaws)
+	_batch_cells = cells
+	_batch_yaws = yaws
+	_batch_states = states
+	_ensure_batch_pool(cells.size())
+	for i in cells.size():
+		var preview: BuildingPlacementPreview = _batch_previews[i]
+		preview.visible = true
+		preview.set_preview(map_grid.cell_to_world(cells[i]), float(yaws[i]))
+		preview.set_tint(int(states[i]))
+	for i in range(cells.size(), _batch_previews.size()):
+		(_batch_previews[i] as BuildingPlacementPreview).visible = false
+
+
 func _placement_begin_drag() -> void:
-	## 左键按下：位置锁定，进入朝向调整
+	## 左键按下：单建筑锁定位置进入旋转；批量建筑从当前格开始拖线
 	if not _placement_active or _placement_ghost == null:
+		return
+	if _placement_batch:
+		_placement_dragging = true
+		_batch_anchor = map_grid.world_to_cell(_placement_base)
+		_batch_end = _batch_anchor
+		_refresh_batch_previews()
+		if _batch_states.is_empty() or int(_batch_states[0]) != BuildingPlacementPreview.Tint.VALID:
+			_placement_dragging = false
+			_hide_batch_previews()
+			_placement_ghost.visible = true
+			_update_placement_validity()
+			var reason: String = "game.building.invalid_position"
+			if not _batch_states.is_empty() and int(_batch_states[0]) == BuildingPlacementPreview.Tint.UNAFFORDABLE:
+				reason = "game.building.batch_no_materials"
+			_show_toast(I18nManager.t(reason))
+			return
+		_placement_ghost.visible = false
+		_refresh_hint_text()
 		return
 	if not _placement_valid:
 		_show_toast(I18nManager.t("game.building.invalid_position"))
@@ -2138,8 +2338,11 @@ func _placement_begin_drag() -> void:
 
 
 func _placement_confirm() -> void:
-	## 左键松开：确认放置并退出建造模式（若旋转到非法位置则退回跟随状态）
+	## 左键松开：批量建筑一次落成多个；单建筑按当前朝向放置
 	if not _placement_active or not _placement_dragging:
+		return
+	if _placement_batch:
+		_confirm_batch_placement()
 		return
 	var place_pos: Vector3 = _placement_locked
 	var place_yaw: float = _placement_yaw
@@ -2157,11 +2360,71 @@ func _placement_confirm() -> void:
 	_set_build_mode(false)
 
 
+func _confirm_batch_placement() -> void:
+	## 批量落成：只建造绿色格；灰（材料不足）/红（地形不允许）跳过
+	var cells: Array = _batch_cells.duplicate()
+	var yaws: Array = _batch_yaws.duplicate()
+	var states: Array = _batch_states.duplicate()
+	var data: Dictionary = _placement_data
+	var build_indices: Array = []
+	for i in states.size():
+		if int(states[i]) == BuildingPlacementPreview.Tint.VALID:
+			build_indices.append(i)
+	var skipped: int = cells.size() - build_indices.size()
+	# max_placed 上限裁剪
+	var max_placed: int = int(data.get("max_placed", 99))
+	if max_placed > 0:
+		var capacity: int = max_placed - _count_placed_buildings(str(data.get("id", "")))
+		if capacity < 0:
+			capacity = 0
+		if build_indices.size() > capacity:
+			skipped += build_indices.size() - capacity
+			build_indices.resize(capacity)
+	if build_indices.is_empty():
+		_show_toast(I18nManager.t("game.building.batch_none"))
+		_placement_dragging = false
+		_hide_batch_previews()
+		if _placement_ghost != null:
+			_placement_ghost.visible = true
+		_update_placement_ghost()
+		_refresh_hint_text()
+		return
+	# 一次性扣除总材料
+	if not GameManager.is_creative():
+		var costs: Array = _building_costs(data)
+		var totals: Dictionary = {}
+		for idx in build_indices:
+			for cost in costs:
+				var item_id: String = str(cost.get("id", ""))
+				totals[item_id] = int(totals.get(item_id, 0)) + int(cost.get("count", 1))
+		var total_costs: Array = []
+		for item_id in totals.keys():
+			total_costs.append({"id": item_id, "count": int(totals[item_id])})
+		player.consume_materials(total_costs)
+	# 批量生成
+	for idx in build_indices:
+		var center: Vector3 = map_grid.cell_to_world(cells[idx])
+		_spawn_building_entity(data, center, float(yaws[idx]))
+	var display_name: String = I18nManager.data_display_name(data, "game.building.name")
+	if skipped > 0:
+		_show_toast(I18nManager.t("game.building.batch_built_partial", {
+			"count": build_indices.size(), "name": display_name, "skipped": skipped,
+		}))
+	else:
+		_show_toast(I18nManager.t("game.building.batch_built", {
+			"count": build_indices.size(), "name": display_name,
+		}))
+	_world_live_save_debounce = 3.0
+	_finish_placement()
+	_set_build_mode(false)
+
+
 func _finish_placement() -> void:
-	## 结束放置：清理虚影、恢复角色操作（取消 / 确认共用）
+	## 结束放置：清理虚影/批量虚影（取消 / 确认共用）
 	if _placement_ghost != null and is_instance_valid(_placement_ghost):
 		_placement_ghost.queue_free()
 	_placement_ghost = null
+	_cleanup_batch_previews()
 	_placement_active = false
 	_placement_dragging = false
 	_placement_entry = ""
@@ -2492,6 +2755,7 @@ func _save_world_live() -> void:
 		"time": time_system.get_season_archive_snapshot(),
 		"terrain": terrain_world.get_save_snapshot(),
 		"explored": terrain_world.get_explored_snapshot(),
+		"grid": map_grid.get_save_snapshot() if map_grid != null else {},
 		"entities": _collect_entities_snapshot(),
 		"flags": _world_flags.duplicate(true),
 	}
@@ -2539,6 +2803,8 @@ func _load_world_live() -> bool:
 		return false
 	terrain_world.restore_from_snapshot(live.get("terrain", {}))
 	terrain_world.restore_explored_snapshot(live.get("explored", {}))
+	if map_grid != null:
+		map_grid.restore_from_snapshot(live.get("grid", {}))
 	GameManager.game_time = float(live.get("game_time", 0.0))
 	time_system.restore_season_archive(live.get("time", {}))
 	var flags_v = live.get("flags", {})
@@ -2605,6 +2871,8 @@ func _restore_entities(snapshot: Dictionary) -> bool:
 	for group in ["world_props", "buildings3d", "item_pickups"]:
 		for node in get_tree().get_nodes_in_group(group):
 			node.queue_free()
+	if map_grid != null:
+		map_grid.clear_occupancy()
 	var restored: int = 0
 	for entry in props:
 		if not (entry is Dictionary):
@@ -2662,6 +2930,8 @@ func _restore_entities(snapshot: Dictionary) -> bool:
 			fire.hp = clampf(float(entry.get("hp", fire.max_hp)), 1.0, fire.max_hp)
 			fire.global_position = world_pos
 			fire.rotation.y = float(entry.get("rot", 0.0))
+			if map_grid != null and not fire.building_data.is_empty():
+				map_grid.occupy_cells(building_cells_for(world_pos, fire.building_data, fire.rotation.y), "building.campfire")
 			restored += 1
 		else:
 			var result = DataRegistry.get_data("buildings", str(entry.get("id", "")))
@@ -2674,6 +2944,8 @@ func _restore_entities(snapshot: Dictionary) -> bool:
 			add_child(prop)
 			prop.global_position = world_pos
 			prop.rotation.y = float(entry.get("rot", 0.0))
+			if map_grid != null:
+				map_grid.occupy_cells(building_cells_for(world_pos, result, prop.rotation.y), str(result.get("id", "")))
 			restored += 1
 	for entry in pickups:
 		if not (entry is Dictionary):
@@ -2803,7 +3075,7 @@ func _unhandled_input(event: InputEvent) -> void:	## 正常模式左键路由（
 				_show_toast(I18nManager.t("game.building.placement_cancelled"))
 				get_viewport().set_input_as_handled()
 				return
-		elif event is InputEventMouseMotion and _placement_dragging:
+		elif event is InputEventMouseMotion and _placement_dragging and not _placement_batch:
 			_placement_yaw = fposmod(_placement_yaw + (event as InputEventMouseMotion).relative.x * 0.012, TAU)
 			if _placement_ghost != null:
 				_placement_ghost.set_preview(_placement_locked, _placement_yaw)

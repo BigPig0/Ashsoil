@@ -310,6 +310,17 @@ func get_height(wx: float, wz: float) -> float:
 	return lerpf(lerpf(h00, h10, fx), lerpf(h01, h11, fx), fz)
 
 
+func get_paint_index_at(wx: float, wz: float) -> int:
+	## 取世界坐标处的地表类型索引（TerrainWorld.PAINT_TYPES）；区块未加载时按高度推断
+	var chunk_coords: Vector2i = _chunk_coords_at(wx, wz)
+	var chunk: TerrainChunk = get_chunk(chunk_coords)
+	if chunk == null or chunk.paint.is_empty():
+		return default_paint_for_height(get_height(wx, wz))
+	var local_x: int = clampi(int(round(wx - float(chunk_coords.x * CHUNK_SIZE))), 0, TerrainChunk.VERTS - 1)
+	var local_z: int = clampi(int(round(wz - float(chunk_coords.y * CHUNK_SIZE))), 0, TerrainChunk.VERTS - 1)
+	return int(chunk.paint[local_z * TerrainChunk.VERTS + local_x])
+
+
 # ---------- 地形笔刷（编辑面板驱动） ----------
 
 func apply_brush(center: Vector3, mode: String, radius: float, strength: float, paint_type: String = "", delta: float = 0.016) -> void:
