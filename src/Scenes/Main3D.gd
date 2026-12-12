@@ -3851,9 +3851,13 @@ func _process(delta: float) -> void:
 			# §2.4 天气持续效果：移速修正 + 暴风雨镜头震动
 			player.weather_speed_mult = 1.0 + time_system.get_weather_movement_modifier()
 			player.weather_shake = time_system.get_weather_camera_shake()
-			if temp < 0.0:
+			# 色调阈值与体温判定同源（worldgen.environment.default）
+			var env_cfg: Dictionary = player.get_environment_cfg()
+			var cold_threshold: float = float(env_cfg.get("cold_threshold_c", 0.0))
+			var heat_threshold: float = float(env_cfg.get("heat_threshold_c", 40.0))
+			if temp < cold_threshold:
 				_tint_rect.color = Color(0.3, 0.55, 1.0, 0.12)
-			elif temp > 40.0:
+			elif temp > heat_threshold:
 				_tint_rect.color = Color(1.0, 0.45, 0.1, 0.12)
 			else:
 				_tint_rect.color = Color(0, 0, 0, 0)

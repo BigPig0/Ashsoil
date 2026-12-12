@@ -79,6 +79,20 @@ var _weather_effects: Dictionary = {}  # §2.4 天气持续效果（读 weathers
 # ============================================================
 var _temperature_mode: int = TemperatureMode.NORMAL
 var _current_temperature: float = 20.0  # 当前温度值
+var _temperature_cfg: Dictionary = {}   # §2.5 温度曲线配置（worldgen.temperature.default）
+var _temperature_ready: bool = false    # 首帧是否已完成温度初始化
+
+## §2.5 温度曲线回退默认值（数据缺失时使用；数据见 core/data/worldgen/temperature.json）
+const DEFAULT_TEMPERATURE_CFG: Dictionary = {
+	"season_base": {"spring": 15.0, "summer": 30.0, "autumn": 15.0, "winter": 0.0},
+	"season_swing": {"spring": 6.0, "summer": 10.0, "autumn": 6.0, "winter": 5.0},
+	"mode_offset": {"normal": 0.0, "hot": 10.0, "inferno": 20.0, "cold": -10.0, "ice_age": -20.0},
+	"mode_swing_mult": {"normal": 1.0, "hot": 1.2, "inferno": 1.4, "cold": 0.8, "ice_age": 0.6},
+	"weather_offset": {"clear": 3.0, "cloudy": 0.0, "rain": -3.0, "storm": -5.0, "snow": -4.0, "fog": -1.0},
+	"peak_hour": 14.0,          # 一天最高温出现的游戏时刻
+	"weather_night_scale": 0.35, # 天气温度偏移在夜间的保留比例（晴天夜里不该更暖）
+	"smooth_seconds": 8.0,       # 目标温度平滑跟随时间常数（秒）
+}
 
 # ============================================================
 # Base Settings
@@ -146,6 +160,25 @@ const SEASON_BASE_TEMP: Dictionary = {
 func _ready() -> void:
 	add_to_group("time_system")
 	_load_weather_effects()
+	_load_temperature_cfg()
+
+
+func _load_temperature_cfg() -> void:
+	## 加载温度曲线配置（worldgen.temperature.default）；缺失字段回退 DEFAULT_TEMPERATURE_CFG
+	_temperature_cfg = DEFAULT_TEMPERATURE_CFG.duplicate(true)
+	var data = DataRegistry.get_data("worldgen", "worldgen.temperature.default")
+	if not (data is Dictionary):
+		return
+	var src: Dictionary = data
+	for key in DEFAULT_TEMPERATURE_CFG.keys():
+		var val: Variant = src.get(key, null)
+		if val == null:
+			continue
+		if val is Dictionary and _temperature_cfg.get(key) is Dictionary:
+			for sub in (val as Dictionary).keys():
+				(_temperature_cfg[key] as Dictionary)[sub] = float((val as Dictionary)[sub])
+		elif not (val is Dictionary):
+			_temperature_cfg[key] = float(val)
 
 func _load_weather_effects() -> void:
 	## 加载天气持续效果配置；缺失字段/天气回退 DEFAULT_WEATHER_EFFECTS
@@ -167,6 +200,9 @@ func _weather_effect(field: String, fallback: float) -> float:
 	return fallback
 
 func init_from_world_config(config: Dictionary) -> void:
+	if _temperature_cfg.is_empty():
+		_load_temperature_cfg()
+	_temperature_ready = false
 	# 旧字段（兼容）：旧存档可能只有 day_duration/night_duration
 	day_duration = float(config.get("day_duration", 600.0))
 	night_duration = float(config.get("night_duration", 300.0))
@@ -765,13 +801,47 @@ func _apply_season_effects() -> void:
 	_season_day_length_mult = season_day_mult * temp_coeff.get("day", 1.0)
 	_season_night_length_mult = season_night_mult * temp_coeff.get("night", 1.0)
 
-	# 当前温度
-	var base_temp: float = SEASON_BASE_TEMP.get(season, 15.0)
-	_current_temperature = base_temp + temp_coeff.get("temp_offset", 0)
+	# 当前温度：首次初始化直接取曲线值；之后由 _process 平滑跟随（季节切换不硬跳）
+	if not _temperature_ready:
+		_current_temperature = _target_temperature()
 
 	# 确保白天不低于1分钟
 	var min_day: float = 60.0 / day_duration
 	_season_day_length_mult = maxf(_season_day_length_mult, min_day)
+
+
+func _target_temperature() -> float:
+	## §2.5 温度曲线目标值 = 季节基础 + 温度模式偏移 + 昼夜摆动 + 天气偏移
+	## 昼夜摆动：余弦曲线，peak_hour 最高、峰后 12h 最低（默认 14:00 最热 / 02:00 最冷）
+	var season_key: String = get_season_name()
+	var mode_key: String = get_temperature_mode_name()
+	var season_base: Dictionary = _temperature_cfg.get("season_base", {})
+	var season_swing: Dictionary = _temperature_cfg.get("season_swing", {})
+	var mode_offset: Dictionary = _temperature_cfg.get("mode_offset", {})
+	var mode_mult: Dictionary = _temperature_cfg.get("mode_swing_mult", {})
+	var weather_offset: Dictionary = _temperature_cfg.get("weather_offset", {})
+	var year_base: float = float(SEASON_BASE_TEMP.get(get_current_season_int(), 15.0))
+	var base: float = float(season_base.get(season_key, year_base))
+	var offset: float = float(mode_offset.get(mode_key, 0.0))
+	var swing: float = float(season_swing.get(season_key, 5.0)) * float(mode_mult.get(mode_key, 1.0))
+	var peak: float = float(_temperature_cfg.get("peak_hour", 14.0))
+	var hour: float = get_game_hour()
+	var daily: float = cos(TAU * (hour - peak) / 24.0)		# 峰值 +1，谷值 -1
+	# 天气偏移按日照强度缩放：雨天夜里降温幅度小，晴天夜里也不额外加温
+	var sky: float = lerpf(float(_temperature_cfg.get("weather_night_scale", 0.35)), 1.0, clampf(get_daylight_ratio(), 0.0, 1.0))
+	var weather_delta: float = float(weather_offset.get(get_weather_name(), 0.0)) * sky
+	return base + offset + swing * daily + weather_delta
+
+
+func _update_temperature(delta: float) -> void:
+	## 平滑跟随目标温度（天气/昼夜切换不跳变）
+	var target: float = _target_temperature()
+	if delta <= 0.0 or not _temperature_ready:
+		_current_temperature = target
+		_temperature_ready = true
+		return
+	var smooth: float = maxf(float(_temperature_cfg.get("smooth_seconds", 8.0)), 0.1)
+	_current_temperature = lerpf(_current_temperature, target, 1.0 - exp(-delta / smooth))
 
 func _advance_season() -> void:
 	## 推进到下一个季节
@@ -820,7 +890,8 @@ func _process(delta: float) -> void:
 		if _weather_transition >= 30.0:
 			_weather_transition = 30.0
 
-	# 温度更新
+	# 温度更新（季节基础 + 昼夜太阳曲线 + 天气偏移，平滑跟随）
+	_update_temperature(delta)
 	EventBus.emit("temperature_tick", {
 		"temperature_mode": get_temperature_mode_name(),
 		"current_temperature": _current_temperature,

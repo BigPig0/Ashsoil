@@ -207,6 +207,7 @@ DataRegistry.override("items", "core:item.wood", override_data, "ashsoil.zombie"
 - **植物分阶段（2026-12-12 定案）**：植物 JSON 用 `stage_defs`（`[{at,name,scale,drops}]`）描述阶段——按进度阈值取当前阶段、按 `scale` 缩放模型、按 `drops` 决定该阶段可收获材料；当前阶段 `drops` 非空即 `can_harvest()`（幼树可出木材，成熟才出种子）。无 `stage_defs` 时回退 `stages` + `harvest` 旧字段（必须成熟才可收）。收获后：耕地作物恢复空耕地，地面种植/树木类直接移除节点。橡树种子闭环：`object.tree.oak` 砍伐必掉 `item.oak_seed`，`plant.tree.oak` 供种植生长
 - **制造/建造去重（2026-12-12 定案）**：制造面板过滤掉产出为建筑（`result.id` 以 `building.` 开头或 `buildings` 类别存在该 id）的配方，建筑统一只在建造面板出现，禁止两处重复
 - **创意模式开关 / 无限资源（2026-12-12 定案）**：`Tab` 调试面板顶部提供「创意模式」开关（`Main3D._set_creative_mode`），开启后同步 `world_meta.creative_mode` + `Player3D.creative_mode`，并即时刷新建造/制作面板置灰与手持虚影；**一切数值不消耗**——物品（制作/建造/放置/播种/烹饪/召唤/鱼饵/箭矢）、工具/防具耐久、技能能量（无视能量不足门槛）、跳跃体力、饱食/饥渴衰减；关闭后恢复常规消耗。任何新增消耗点都必须尊重 `Player3D.creative_mode`（物品与材料走 `Player3D.consume_item/has_materials/consume_materials`），禁止在新系统里绕过该判定
+- **气温随时间与天气变化（2026-12-12 定案）**：温度 = 季节基础 + 温度模式偏移 + 季节摆幅×昼夜余弦（14:00 峰 / 02:00 谷）+ 天气偏移（晴暖雨冷，夜间按 35% 缩放），`TimeSystem._target_temperature()` 计算、8s 平滑跟随；参数一律在 `core/data/worldgen/temperature.json`（`worldgen.temperature.default`），禁止把温度写成季节常量；HUD/屏幕色调/体温伤害统一读 `get_current_temperature()`，色调阈值读 `worldgen.environment.default` 的 `cold/heat_threshold_c`
 - **角色外观**：由模型部件组合 + 材质染色（不写死整体模型）；定制维度 schema 沿用旧版
 - **数据存储**：所有单位/物品/配方数据存 JSON，启动时加载，禁止写死在代码中
 - **数据驱动红线**：任何内容/平衡数据（物品、配方、难度倍率、开局物资、世界散布、阵营关系等）必须存 JSON，禁止在 GDScript 写死

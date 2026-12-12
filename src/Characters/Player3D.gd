@@ -881,6 +881,11 @@ func _get_environment_cfg() -> Dictionary:
 	return _environment_cfg
 
 
+func get_environment_cfg() -> Dictionary:
+	## 公开只读入口（HUD 色调阈值与体温判定同源，避免两处硬编码）
+	return _get_environment_cfg()
+
+
 func _refresh_environment_debuff(buff_id: String, duration: float) -> void:
 	## 环境负面状态：暴露期间保持，离开环境后到时自然消失（剩余过半才刷新，避免每帧重建）
 	if buff_id.is_empty():

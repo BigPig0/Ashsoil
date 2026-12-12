@@ -1,0 +1,13 @@
+{
+  "id": "worldgen.temperature.default",
+  "name": "温度曲线默认值",
+  "description": "温度 = 季节基础 + 温度模式偏移 + 昼夜太阳曲线 + 天气偏移（MOD 可按同名 ID 覆盖）",
+  "season_base": {"spring": 15.0, "summer": 30.0, "autumn": 15.0, "winter": 0.0},
+  "season_swing": {"spring": 6.0, "summer": 10.0, "autumn": 6.0, "winter": 5.0},
+  "mode_offset": {"normal": 0.0, "hot": 10.0, "inferno": 20.0, "cold": -10.0, "ice_age": -20.0},
+  "mode_swing_mult": {"normal": 1.0, "hot": 1.2, "inferno": 1.4, "cold": 0.8, "ice_age": 0.6},
+  "weather_offset": {"clear": 3.0, "cloudy": 0.0, "rain": -3.0, "storm": -5.0, "snow": -4.0, "fog": -1.0},
+  "peak_hour": 14.0,
+  "weather_night_scale": 0.35,
+  "smooth_seconds": 8.0
+}
