@@ -3,6 +3,7 @@
   "model": "models/items/gun_rifle.glb",
   "name": "步枪",
   "type": "bow",
+  "ammo_kind": "bullet",
   "level": 3,
   "damage": 35,
   "attack_speed": 0.4,
@@ -12,7 +13,9 @@
   "max_durability": -1,
   "reach_min": -1,
   "reach_max": 5,
-  "projectile": null,
+  "attack_range": 30.0,
+  "attack_width": 0.22,
+  "projectile": {"speed": 55.0, "range": 30.0, "radius": 0.22, "color": [1.0, 0.85, 0.4, 1.0]},
   "craft_cost": [
     {"id": "item.iron_ore", "count": 25},
     {"id": "item.adamantine_ore", "count": 5},

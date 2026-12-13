@@ -2,6 +2,7 @@
   "id": "item.bone_arrow",
   "name": "骨箭",
   "type": "ammo",
+  "ammo_kind": "arrow",
   "max_stack": 99,
   "rarity": 0,
   "description": "骨头制作的箭矢，比普通箭矢伤害+3",

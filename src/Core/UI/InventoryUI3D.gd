@@ -379,15 +379,17 @@ func _try_equip_held(slot: String) -> void:
 		notify.emit(I18nManager.t("ui.equipment.wrong_slot"))
 		return
 	var equip_one: Dictionary = _held_item.duplicate(true)
+	var is_ammo: bool = str(_held_item.get("type", "")) == "ammo"
 	var quantity: int = int(equip_one.get("quantity", 1))
-	equip_one["quantity"] = 1
+	if not is_ammo:
+		equip_one["quantity"] = 1
 	if not player.equip_item_direct(equip_one):
 		notify.emit(I18nManager.t("ui.equipment.cannot_equip"))
 		return
-	if quantity > 1:
-		_held_item["quantity"] = quantity - 1
-	else:
+	if is_ammo or quantity <= 1:
 		_held_item = {}
+	else:
+		_held_item["quantity"] = quantity - 1
 	_drag_key = ""
 	_update_ghost()
 	refresh()

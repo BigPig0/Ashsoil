@@ -6,7 +6,7 @@ class_name EquipmentUI3D
 
 signal closed
 
-const SLOT_ORDER: Array[String] = ["head", "body_top", "body_bottom", "shoes", "right_hand", "left_hand"]
+const SLOT_ORDER: Array[String] = ["head", "body_top", "body_bottom", "shoes", "right_hand", "left_hand", "quiver", "magazine"]
 const ACCESSORY_SLOTS: Array[String] = ["accessory_1", "accessory_2", "accessory_3", "accessory_4", "accessory_5"]
 
 var player: Player3D = null
@@ -52,8 +52,8 @@ func _build_ui() -> void:
 	_panel.anchor_bottom = 0.5
 	_panel.offset_left = -380.0
 	_panel.offset_right = -24.0
-	_panel.offset_top = -232.0
-	_panel.offset_bottom = 232.0
+	_panel.offset_top = -292.0
+	_panel.offset_bottom = 292.0
 	add_child(_panel)
 	var vbox: VBoxContainer = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 10)
@@ -173,8 +173,12 @@ func refresh() -> void:
 			btn.tooltip_text = I18nManager.t("ui.equipment.empty")
 		else:
 			var armor_value: int = int(item.get("armor_value", item.get("armor", 0)))
-			btn.tooltip_text = "%s%s" % [
+			var quantity_text: String = ""
+			if str(item.get("type", "")) == "ammo":
+				quantity_text = "  ×%d" % int(item.get("quantity", 1))
+			btn.tooltip_text = "%s%s%s" % [
 				I18nManager.data_display_name(item, str(item.get("id", ""))),
+				quantity_text,
 				("  护甲 +%d" % armor_value) if armor_value > 0 else "",
 			]
 		# 有装备时高亮描边，空槽保持暗淡

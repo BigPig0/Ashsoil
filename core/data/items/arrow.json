@@ -2,6 +2,7 @@
   "id": "item.arrow",
   "name": "木箭",
   "type": "ammo",
+  "ammo_kind": "arrow",
   "max_stack": 99,
   "rarity": 0,
   "description": "弓的基础弹药，伤害加成 +3",

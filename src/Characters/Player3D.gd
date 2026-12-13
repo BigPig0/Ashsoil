@@ -1215,12 +1215,19 @@ func _attack_context_forward() -> Dictionary:
 	var is_ranged: bool = method == "arrow" or method == "bullet" \
 		or tool_id.begins_with("tool.bow.") or tool_id.begins_with("tool.gun.")
 	if is_ranged:
-		# 弓消耗箭矢；枪使用自带弹道，不耗箭
-		if tool_id.begins_with("tool.bow.") and not tool_id.begins_with("tool.gun."):
-			if get_item_count("item.arrow") < 1:
-				return {"ok": false, "reason": I18nManager.t("game.attack.need_arrow"), "cooldown": cooldown}
-			consume_item("item.arrow", 1)
-			ctx["damage"] = damage * (1.0 + get_accessory_bonus("arrow_damage"))
+		# 弓箭/枪械从装备槽消耗弹药：弓用箭筒里的箭、枪用弹夹里的子弹
+		var ammo_kind: String = get_weapon_ammo_kind(tool)
+		if ammo_kind != "":
+			var ammo: Dictionary = get_equipped_ammo(ammo_kind)
+			if not consume_ammo(ammo_kind, 1):
+				return {"ok": false, "reason": I18nManager.t(
+					"game.attack.need_arrow" if ammo_kind == "arrow" else "game.attack.need_bullet"),
+					"cooldown": cooldown}
+			var ammo_bonus: float = float(ammo.get("damage_bonus", 0.0))
+			if ammo_kind == "arrow":
+				ctx["damage"] = (damage + ammo_bonus) * (1.0 + get_accessory_bonus("arrow_damage"))
+			else:
+				ctx["damage"] = damage + ammo_bonus
 		ctx["ranged"] = true
 	return ctx
 
@@ -1617,7 +1624,7 @@ func _attack_context(target: Node3D) -> Dictionary:
 		cooldown = maxf(1.0 / maxf(float(tool.get("attack_speed", 1.0)), 0.1), 0.2)
 	if target is BuildingProp or target is CampfireProp:
 		# 建筑拆除：仅镐类工具（mine 条目），远程武器不可拆
-		if method == "arrow":
+		if get_weapon_ammo_kind(tool) != "":
 			return {"ok": false, "reason": I18nManager.t("game.build.ranged_no_demolish"), "cooldown": cooldown}
 		var can_mine: bool = false
 		for e in entries:
@@ -1629,16 +1636,22 @@ func _attack_context(target: Node3D) -> Dictionary:
 		return {"ok": true, "attack_types": entries, "damage": damage + get_accessory_bonus("mining_power"), "cooldown": cooldown, "method": method, "tool_level": int(tool.get("level", 0))}
 	if target is WorldProp:
 		# 远程武器不能采集物件（对齐 2D：采集需近战工具）
-		if method == "arrow":
+		if get_weapon_ammo_kind(tool) != "":
 			return {"ok": false, "reason": I18nManager.t("game.attack.ranged_no_gather"), "cooldown": cooldown}
 		return {"ok": true, "attack_types": entries, "damage": damage + get_accessory_bonus("mining_power"), "cooldown": cooldown, "method": method, "tool_level": int(tool.get("level", 0))}
 	# 生物目标
-	if method == "arrow":
-		# 弓：消耗箭矢，远程弹射（鹰眼吊坠提升弓箭伤害）
-		if get_item_count("item.arrow") < 1:
-			return {"ok": false, "reason": I18nManager.t("game.attack.need_arrow"), "cooldown": cooldown}
-		consume_item("item.arrow", 1)
-		return {"ok": true, "ranged": true, "damage": damage * (1.0 + get_accessory_bonus("arrow_damage")), "cooldown": cooldown, "method": method, "tool": tool}
+	var ammo_kind: String = get_weapon_ammo_kind(tool)
+	if ammo_kind != "":
+		# 弓箭/枪械：从箭筒/弹夹消耗弹药，远程弹射（鹰眼吊坠提升弓箭伤害）
+		var ammo: Dictionary = get_equipped_ammo(ammo_kind)
+		if not consume_ammo(ammo_kind, 1):
+			return {"ok": false, "reason": I18nManager.t(
+				"game.attack.need_arrow" if ammo_kind == "arrow" else "game.attack.need_bullet"),
+				"cooldown": cooldown}
+		var ranged_damage: float = damage + float(ammo.get("damage_bonus", 0.0))
+		if ammo_kind == "arrow":
+			ranged_damage *= 1.0 + get_accessory_bonus("arrow_damage")
+		return {"ok": true, "ranged": true, "damage": ranged_damage, "cooldown": cooldown, "method": method, "tool": tool}
 	return {"ok": true, "attack_types": entries, "damage": damage, "cooldown": cooldown, "method": method}
 
 
@@ -1864,9 +1877,84 @@ const ARMOR_SLOT_MAP: Dictionary = {
 
 ## 配饰 5 栏（内容体系 §7.1：5 个通用配饰栏，任意配饰可放入；同名配饰只生效一次）
 const ACCESSORY_SLOTS: Array = ["accessory_1", "accessory_2", "accessory_3", "accessory_4", "accessory_5"]
+## 弹药槽（2026-12-13）：箭筒只放箭、弹夹只放子弹；弓/枪从对应槽位消耗
+const AMMO_SLOT_ARROW: String = "quiver"
+const AMMO_SLOT_BULLET: String = "magazine"
+
+
+func ammo_kind_of(item: Dictionary) -> String:
+	## 弹药类别：优先数据 ammo_kind，其次按 ID 推断（箭矢 / 子弹）
+	var declared: String = str(item.get("ammo_kind", ""))
+	if declared != "":
+		return declared
+	if str(item.get("type", "")) != "ammo":
+		return ""
+	var item_id: String = str(item.get("id", ""))
+	if item_id.find("arrow") >= 0:
+		return "arrow"
+	if item_id.find("bullet") >= 0 or item_id.find("ammo") >= 0 or item_id.find("shell") >= 0:
+		return "bullet"
+	return ""
+
+
+func get_weapon_ammo_kind(tool: Dictionary) -> String:
+	## 武器需要的弹药类别：数据 ammo_kind 优先；否则 tool.gun.* → bullet、tool.bow.* → arrow
+	var declared: String = str(tool.get("ammo_kind", ""))
+	if declared != "":
+		return declared
+	var tool_id: String = str(tool.get("id", ""))
+	if tool_id.begins_with("tool.gun."):
+		return "bullet"
+	if tool_id.begins_with("tool.bow."):
+		return "arrow"
+	return ""
+
+
+func get_equipped_ammo(kind: String) -> Dictionary:
+	## 对应弹药槽中的弹药（数量 >0 才算可用）
+	var slot: String = AMMO_SLOT_ARROW if kind == "arrow" else AMMO_SLOT_BULLET
+	var item_v = equipment.get(slot, null)
+	if not (item_v is Dictionary):
+		return {}
+	var item: Dictionary = item_v
+	if item.is_empty() or ammo_kind_of(item) != kind:
+		return {}
+	if int(item.get("quantity", 1)) <= 0:
+		return {}
+	return item
+
+
+func has_ammo(kind: String) -> bool:
+	return not get_equipped_ammo(kind).is_empty()
+
+
+func consume_ammo(kind: String, count: int = 1) -> bool:
+	## 从箭筒/弹夹消耗弹药（创意模式不消耗）；打空后清空槽位
+	if creative_mode:
+		return true
+	var item: Dictionary = get_equipped_ammo(kind)
+	if item.is_empty() or int(item.get("quantity", 1)) < count:
+		return false
+	var slot: String = AMMO_SLOT_ARROW if kind == "arrow" else AMMO_SLOT_BULLET
+	var left: int = int(item.get("quantity", 1)) - count
+	if left > 0:
+		item["quantity"] = left
+	else:
+		equipment.erase(slot)
+	inventory_changed.emit()
+	equipment_changed.emit()
+	return true
 
 func _slot_for_item(item: Dictionary) -> String:
 	var item_type: String = str(item.get("type", ""))
+	# 弹药：箭 → 箭筒；子弹 → 弹夹（两类槽位互不通用）
+	if item_type == "ammo":
+		match ammo_kind_of(item):
+			"arrow":
+				return AMMO_SLOT_ARROW
+			"bullet":
+				return AMMO_SLOT_BULLET
+		return ""
 	# 配饰：放入第一个空配饰栏；5 栏全满时替换第 1 栏（旧配饰回背包）
 	if item_type == "accessory":
 		for slot in ACCESSORY_SLOTS:
@@ -1908,13 +1996,15 @@ func equip_item_direct(item: Dictionary) -> bool:
 
 
 func _equip_into_slot(item: Dictionary, slot: String) -> bool:
+	var is_ammo: bool = str(item.get("type", "")) == "ammo"
 	var equipped: Dictionary = item.duplicate(true)
-	equipped["quantity"] = 1
+	# 弹药槽保留整叠数量（箭筒/弹夹）；其它装备只装 1 件
+	equipped["quantity"] = maxi(int(item.get("quantity", 1)), 1) if is_ammo else 1
 	_init_item_durability(equipped)
 	var previous: Dictionary = equipment.get(slot, {})
 	equipment[slot] = equipped
 	if previous is Dictionary and not (previous as Dictionary).is_empty():
-		add_item(str((previous as Dictionary).get("id", "")), 1)
+		add_item(str((previous as Dictionary).get("id", "")), int((previous as Dictionary).get("quantity", 1)))
 	_recalc_equipment()
 	_apply_equipment_visuals()
 	equipment_changed.emit()
@@ -1925,8 +2015,8 @@ func unequip_slot(slot: String) -> bool:
 	var item: Dictionary = equipment.get(slot, {})
 	if item.is_empty():
 		return false
-	# 卸下武器时先清攻击上下文引用
-	inv.store_item(item, 1)
+	# 卸下武器时先清攻击上下文引用；弹药整叠返还
+	inv.store_item(item, maxi(int(item.get("quantity", 1)), 1))
 	equipment[slot] = null
 	equipment.erase(slot)
 	_recalc_equipment()

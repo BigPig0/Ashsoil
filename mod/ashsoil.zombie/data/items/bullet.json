@@ -2,6 +2,7 @@
   "id": "item.bullet",
   "name": "子弹",
   "type": "ammo",
+  "ammo_kind": "bullet",
   "max_stack": 200,
   "rarity": 0,
   "description": "手枪和冲锋枪的弹药",

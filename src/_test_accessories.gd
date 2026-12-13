@@ -152,6 +152,9 @@ func _run_checks() -> void:
 	_unequip_all(player)
 	player.add_item("tool.bow.iron", 1)
 	player.add_item("item.arrow", 2)
+	var quiver_stack: Dictionary = (DataRegistry.get_item("item.arrow") as Dictionary).duplicate(true)
+	quiver_stack["quantity"] = 2
+	player.equip_item_direct(quiver_stack)
 	player.equip_item((DataRegistry.get_data("tools", "tool.bow.iron") as Dictionary).duplicate(true))
 	var arrow_target: Node3D = Node3D.new()
 	_main.add_child(arrow_target)

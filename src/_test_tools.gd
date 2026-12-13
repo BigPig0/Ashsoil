@@ -118,10 +118,13 @@ func _run_checks() -> void:
 	var expected: float = maxf(1.0, 18.0 - npc.armor)
 	_check("armor reduces damage", absf((hp0 - npc.hp) - expected) < 0.5, "lost=%.0f expected=%.0f armor=%.0f" % [hp0 - npc.hp, expected, npc.armor])
 
-	# ⑥ 弓远程：射箭消耗箭矢 + 弹道命中
+	# ⑥ 弓远程：箭筒里的箭矢被消耗 + 弹道命中
 	_select_slot(_find_bow_slot())
 	player.add_item("item.arrow", 5)
-	var arrows: int = player.get_item_count("item.arrow")
+	var quiver_arrows: Dictionary = (DataRegistry.get_item("item.arrow") as Dictionary).duplicate(true)
+	quiver_arrows["quantity"] = 5
+	player.equip_item_direct(quiver_arrows)
+	var arrows: int = int(player.equipment.get("quiver", {}).get("quantity", 0))
 	var target_npc: NPC3D = NPC3D.new()
 	add_child(target_npc)
 	target_npc.setup(DataRegistry.get_data("enemies", "enemy.zombie.normal"), world, player)
@@ -131,7 +134,9 @@ func _run_checks() -> void:
 	target_npc.global_position = tpos
 	target_npc.aggro_range = 0.1
 	var ctx: Dictionary = player._attack_context(target_npc)
-	_check("bow consumes arrow", bool(ctx.get("ranged", false)) and player.get_item_count("item.arrow") == arrows - 1, "arrow=%d" % player.get_item_count("item.arrow"))
+	_check("bow consumes quiver arrow", bool(ctx.get("ranged", false))
+		and int(player.equipment.get("quiver", {}).get("quantity", 0)) == arrows - 1,
+		"quiver=%d" % int(player.equipment.get("quiver", {}).get("quantity", 0)))
 	player._fire_player_arrow(target_npc, ctx)
 	var arrow_trace: Array = []
 	var arrow_hit: bool = false
