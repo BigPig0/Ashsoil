@@ -204,15 +204,18 @@ func _run_checks() -> void:
 	player.weather_speed_mult = 1.0
 	var base_mult: float = player.get_move_speed_multiplier()
 	player.environment_temperature = -20.0
+	player.body_temperature = 34.0
 	player._apply_temperature_damage(0.1)
 	_main._refresh_buff_icons(0.0)
 	_check("cold debuff applied", player.has_debuff("buff.cold") and _main._buff_icons.has("buff.cold"), str(_main._buff_icons.keys()))
 	_check("cold debuff slows movement", absf(player.get_move_speed_multiplier() - base_mult * 0.9) < 0.001, "%.3f vs %.3f" % [player.get_move_speed_multiplier(), base_mult * 0.9])
 	player.environment_temperature = 60.0
+	player.body_temperature = 39.5
 	player._apply_temperature_damage(0.1)
 	_main._refresh_buff_icons(0.0)
 	_check("heat debuff applied", player.has_debuff("buff.heatstroke") and _main._buff_icons.has("buff.heatstroke"), str(_main._buff_icons.keys()))
 	player.clear_debuffs()
+	player.body_temperature = 37.0
 	# DoT：中毒每秒 -1 生命（buffs JSON effects.hp_regen）
 	var hp_before_tick: float = player.hp
 	player.apply_debuff("buff.poison")

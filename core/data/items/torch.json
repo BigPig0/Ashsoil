@@ -9,5 +9,7 @@
   "sell_value": 1,
   "weight": 0.3,
   "light_radius": 5,
+  "heat_bonus": 5,
+  "heat_radius": 3,
   "placeable": true
 }

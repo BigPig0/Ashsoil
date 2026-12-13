@@ -1,0 +1,27 @@
+{
+  "id": "plant.crop.chili",
+  "name": "辣椒",
+  "category": "crop",
+  "growth_time": 65,
+  "stages": 4,
+  "stage_defs": [
+    {"at": 0.0, "name": "幼苗", "scale": 0.30, "drops": []},
+    {"at": 0.25, "name": "生长期", "scale": 0.55, "drops": [{"id": "item.fiber", "count": 1, "chance": 0.6}]},
+    {"at": 0.50, "name": "开花", "scale": 0.80, "drops": [{"id": "item.chili_seed", "count": 1, "chance": 0.4}]},
+    {"at": 0.75, "name": "成熟", "scale": 1.0, "drops": [
+      {"id": "item.chili", "count": 2, "chance": 1.0},
+      {"id": "item.chili_seed", "count": 1, "chance": 1.0}
+    ]}
+  ],
+  "harvest": [{"id": "item.chili", "count": 2, "chance": 1.0}],
+  "seed_item": "item.chili_seed",
+  "soil_types": ["mud"],
+  "seasons": ["summer"],
+  "temperature": {"min": 15, "max": 40},
+  "needs_water": true,
+  "needs_light": true,
+  "yield_mod": 1.0,
+  "layer": 1,
+  "hp": 10,
+  "can_trample": true
+}

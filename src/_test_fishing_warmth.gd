@@ -80,16 +80,22 @@ func _run_checks() -> void:
 	_check("armor warmth sums to 4", is_equal_approx(_player.get_warmth_bonus(), 4.0), "%.0f" % _player.get_warmth_bonus())
 	_player.consume_food(DataRegistry.get_item("item.warm_tea"))
 	_check("warm tea adds 6 warmth", is_equal_approx(_player.get_warmth_bonus(), 10.0), "%.0f" % _player.get_warmth_bonus())
-	# 保暖抵消寒冷：环境 -5 + 10 = +5 → 不掉血
+	# 保暖抬升体感温度：环境 -5 + 保暖 10 = 5°C；体温模型下掉血改由体温判定
 	_player.hp = 100.0
 	_player.environment_temperature = -5.0
+	_player.fire_warmth = 0.0
+	_player.shelter_ratio = 0.0
+	_check("warmth raises felt temperature", is_equal_approx(_player.get_felt_temperature(), 5.0),
+		"felt=%.1f" % _player.get_felt_temperature())
+	_player.body_temperature = 34.0
 	_player._apply_temperature_damage(1.0)
-	_check("warmth blocks cold damage", is_equal_approx(_player.hp, 100.0), "hp=%.1f" % _player.hp)
-	# 暖茶过期后只剩 4 点 → -1°C 仍掉血，但速率减半需 _warm_tea_timer 生效；这里只验证掉血恢复
+	_check("hypothermia drains hp", _player.hp < 100.0, "hp=%.1f" % _player.hp)
+	# 暖茶过期后体感温度回落 6°C
 	_player._warm_tea_timer = 0.0
 	_player._warm_tea_bonus = 0.0
-	_player._apply_temperature_damage(1.0)
-	_check("cold damages without warm tea cover", _player.hp < 100.0, "hp=%.1f" % _player.hp)
+	_check("felt drops without warm tea", is_equal_approx(_player.get_felt_temperature(), -1.0),
+		"felt=%.1f" % _player.get_felt_temperature())
+	_player.body_temperature = 37.0
 	_player.environment_temperature = 20.0
 	_player.hp = 100.0
 

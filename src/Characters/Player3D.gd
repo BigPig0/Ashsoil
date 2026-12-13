@@ -91,6 +91,9 @@ var combat_system: CombatSystem = null		## 战斗系统（Main3D 注入，走 en
 var _nav_agent: NavigationAgent3D = null
 var terrain_ref: TerrainWorld = null
 var environment_temperature: float = 20.0	## 环境温度（Main3D 每帧注入，§2.5 效果）
+var body_temperature: float = 37.0			## 体温（§2.5 体温模型：由体感温度驱动，中暑/失温按体温判定）
+var fire_warmth: float = 0.0				## 附近火源辐射热（Main3D 每 0.5s 注入，°C）
+var shelter_ratio: float = 0.0				## 遮蔽（室内）比例 0~1（Main3D 每 0.5s 注入，向舒适温度靠拢）
 var _environment_cfg: Dictionary = {}		## 环境负面效果配置（worldgen.environment.default，懒加载缓存）
 var weather_speed_mult: float = 1.0			## 天气移速倍率（Main3D 每帧注入，§2.4）
 var weather_shake: float = 0.0				## 天气镜头震动强度（Main3D 每帧注入，§2.4）
@@ -111,6 +114,11 @@ var _fishing_tool: Dictionary = {}
 var _warm_tea_timer: float = 0.0
 var _warm_tea_duration: float = 0.0		## 本次暖茶总时长（HUD 图标进度展示用）
 var _warm_tea_bonus: float = 0.0
+
+## 食物体温调节临时增益（辣椒升温 / 冰块降温，§2.5 体温模型）
+var _body_temp_buff_offset: float = 0.0
+var _body_temp_buff_timer: float = 0.0
+var _body_temp_buff_duration: float = 0.0
 
 ## 完整背包（Phase 5 后期：从 2D Character.gd 物品语义移植的纯数据层，100 格 + 快捷栏）
 var inv: InventoryData = InventoryData.new()
@@ -497,6 +505,17 @@ func get_active_buffs() -> Array:
 			"duration": _warm_tea_duration,
 			"color": Color(0.95, 0.62, 0.25),
 		})
+	if _body_temp_buff_timer > 0.0:
+		var heating: bool = _body_temp_buff_offset > 0.0
+		result.append({
+			"id": "buff.body_temp_food",
+			"name": I18nManager.t("game.buff.body_temp.name"),
+			"short": I18nManager.t("game.buff.body_temp.short"),
+			"desc": I18nManager.t("game.buff.body_temp.desc", {"value": "%+.1f" % _body_temp_buff_offset}),
+			"remaining": _body_temp_buff_timer,
+			"duration": _body_temp_buff_duration,
+			"color": Color(0.92, 0.42, 0.3) if heating else Color(0.4, 0.72, 0.95),
+		})
 	if _sprint_timer > 0.0 and has_armor_set_effect("sprint_boost"):
 		result.append({
 			"id": "buff.sprint",
@@ -843,6 +862,8 @@ func _physics_process(delta: float) -> void:
 	_update_status(delta)
 	_update_fishing(delta)
 	_update_warmth_buff(delta)
+	_update_body_temp_buff(delta)
+	_update_body_temperature(delta)
 	_apply_temperature_damage(delta)
 	# 程序化动画（§2.19 V4.0）：腿部走路 + 动作层 IK（握持/挥砍/射击/施法/进食）
 	if _model != null:
@@ -853,22 +874,60 @@ func _physics_process(delta: float) -> void:
 
 
 func _apply_temperature_damage(delta: float) -> void:
-	## 环境温度（§2.5 移植）：保暖值抵消寒冷（1 点 = 1°C）；阈值/掉血速率/负面状态读 worldgen.environment.default
-	## 暖茶增益期间寒冷掉血减半（内容体系 §8.1）
+	## §2.5 体温模型：中暑/失温按【体温】判定（体感温度只驱动体温，不直接扣血）
+	## 阈值/掉血速率/负面状态读 worldgen.environment.default；暖茶增益期间寒冷掉血减半
+	if creative_mode:
+		return
 	var cfg: Dictionary = _get_environment_cfg()
-	var effective_temp: float = environment_temperature + get_warmth_bonus()
+	var heat_threshold: float = float(cfg.get("body_temp_heat_threshold_c", 38.5))
+	var cold_threshold: float = float(cfg.get("body_temp_cold_threshold_c", 35.0))
 	var temp_mult: float = DifficultyManager.get_temperature_mult()
 	var debuff_duration: float = float(cfg.get("debuff_duration", 5.0))
-	if effective_temp < float(cfg.get("cold_threshold_c", 0.0)):
+	if body_temperature < cold_threshold:
 		var rate: float = float(cfg.get("cold_damage_per_sec", 0.6)) * temp_mult * (0.5 if _warm_tea_timer > 0.0 else 1.0)
 		hp = maxf(1.0, hp - delta * rate)
 		hp_changed.emit(hp, max_hp)
 		_refresh_environment_debuff(str(cfg.get("cold_debuff", "")), debuff_duration)
-	elif effective_temp > float(cfg.get("heat_threshold_c", 40.0)):
+	elif body_temperature > heat_threshold:
 		var heat_rate: float = float(cfg.get("heat_damage_per_sec", 0.6)) * temp_mult
 		hp = maxf(1.0, hp - delta * heat_rate)
 		hp_changed.emit(hp, max_hp)
 		_refresh_environment_debuff(str(cfg.get("heat_debuff", "")), debuff_duration)
+
+
+func get_felt_temperature() -> float:
+	## 体感温度（°C）：环境 + 服装保暖 − 服装降温 + 火源辐射 + 食物调节，再按遮蔽比例向舒适温度靠拢
+	var cfg: Dictionary = _get_environment_cfg()
+	var comfort: float = float(cfg.get("body_temp_comfort_c", 22.0))
+	var ambient: float = environment_temperature + get_warmth_bonus() - get_cooling_bonus()
+	ambient = lerpf(ambient, comfort, clampf(shelter_ratio, 0.0, 1.0))
+	return ambient + fire_warmth + _body_temp_buff_offset
+
+
+func _update_body_temperature(delta: float) -> void:
+	## 体温向“体感温度决定的平衡值”缓慢靠拢（装备/火源/食物/遮蔽均通过体感温度生效）
+	if creative_mode:
+		body_temperature = 37.0
+		return
+	var cfg: Dictionary = _get_environment_cfg()
+	var normal: float = float(cfg.get("body_temp_normal_c", 37.0))
+	var comfort: float = float(cfg.get("body_temp_comfort_c", 22.0))
+	var sensitivity: float = float(cfg.get("body_temp_sensitivity", 0.1))
+	var max_dev: float = float(cfg.get("body_temp_max_deviation", 4.0))
+	var target: float = normal + clampf((get_felt_temperature() - comfort) * sensitivity, -max_dev, max_dev)
+	var response: float = clampf(float(cfg.get("body_temp_response_per_sec", 0.05)) * delta, 0.0, 1.0)
+	body_temperature = lerpf(body_temperature, target, response)
+	body_temperature = clampf(body_temperature,
+		float(cfg.get("body_temp_min_c", 30.0)), float(cfg.get("body_temp_max_c", 42.0)))
+
+
+func _update_body_temp_buff(delta: float) -> void:
+	## 食物体温调节倒计时（辣椒升温 / 冰块降温）
+	if _body_temp_buff_timer <= 0.0:
+		return
+	_body_temp_buff_timer = maxf(0.0, _body_temp_buff_timer - delta)
+	if _body_temp_buff_timer <= 0.0:
+		_body_temp_buff_offset = 0.0
 
 
 func _get_environment_cfg() -> Dictionary:
@@ -1983,6 +2042,20 @@ func get_warmth_bonus() -> float:
 	return total + get_accessory_bonus("warmth")
 
 
+func get_cooling_bonus() -> float:
+	## 降温值合计（空调服/降温背心等装备 + 配饰）：直接降低体感温度
+	var total: float = 0.0
+	for slot in ["head", "body_top", "body_bottom", "shoes"]:
+		var item_v = equipment.get(slot, null)
+		if not (item_v is Dictionary):
+			continue
+		var item: Dictionary = item_v
+		if item.has("durability") and int(item.get("durability", 0)) <= 0:
+			continue
+		total += float(item.get("cooling", 0))
+	return total + get_accessory_bonus("cooling")
+
+
 func get_repair_options() -> Array:
 	## 制作面板修复区：装备 + 快捷栏 + 背包中耐久未满的工具/防具（内容体系 §4.4）
 	var options: Array = []
@@ -2366,6 +2439,11 @@ func consume_food(item: Dictionary) -> void:
 		_warm_tea_bonus = warmth_gain
 		_warm_tea_duration = float(item.get("warmth_duration", 300.0))
 		_warm_tea_timer = _warm_tea_duration
+	var body_temp_gain: float = float(item.get("body_temp_bonus", 0.0))
+	if not is_zero_approx(body_temp_gain):
+		_body_temp_buff_offset = body_temp_gain
+		_body_temp_buff_duration = float(item.get("body_temp_duration", 90.0))
+		_body_temp_buff_timer = _body_temp_buff_duration
 	hunger = minf(100.0, hunger + hunger_gain)
 	thirst = minf(100.0, thirst + thirst_gain)
 	hp = minf(max_hp, hp + hp_gain)
@@ -2380,6 +2458,8 @@ func consume_food(item: Dictionary) -> void:
 		parts.append(I18nManager.t("game.effect.thirst", {"value": int(thirst_gain)}))
 	if not is_zero_approx(hp_gain):
 		parts.append(I18nManager.t("game.effect.hp", {"value": int(hp_gain)}))
+	if not is_zero_approx(body_temp_gain):
+		parts.append(I18nManager.t("game.effect.body_temp", {"value": "%+.1f" % body_temp_gain}))
 	notify_toast.emit(I18nManager.t("game.food.consumed", {
 		"verb": verb, "name": food_name, "effects": " ".join(parts),
 	}))

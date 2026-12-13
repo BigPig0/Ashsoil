@@ -66,13 +66,17 @@ func _run_checks() -> void:
 	player.consume_food(food)
 	_check("food restores hunger", player.hunger > 90.0, "hunger=%.1f" % player.hunger)
 
-	# ⑥ 温度：严寒掉血（Main3D 注入温度）
+	# ⑥ 温度：严寒掉血（Main3D 注入温度；体温模型下需先处于失温状态）
 	var hp_before: float = player.hp
 	player.environment_temperature = -10.0
+	player.fire_warmth = 0.0
+	player.shelter_ratio = 0.0
+	player.body_temperature = 34.0
 	for i in 300:
 		await get_tree().physics_frame
 	_check("cold temperature drains hp", player.hp < hp_before, "%.0f→%.0f" % [hp_before, player.hp])
 	player.environment_temperature = 20.0
+	player.body_temperature = 37.0
 
 	# ⑦ Boss：alpha 数据（首领体型 + 狂暴）
 	var alpha_data: Dictionary = DataRegistry.get_data("enemies", "enemy.zombie.alpha")

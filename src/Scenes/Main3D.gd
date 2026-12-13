@@ -135,6 +135,7 @@ var _preview_capture_pending: bool = false		## 世界预览截图进行中（防
 var _explore_timer: float = 0.5					## 战争迷雾探索揭示节流（秒）
 var _hotbar_cd_timer: float = 0.0				## 快捷栏冷却阴影刷新节流（秒）
 var _dda_inventory_warn_cd: float = 0.0			## DDA 背包接近满提示冷却（§12.3）
+var _env_modifier_timer: float = 0.0			## 火源/遮蔽体感修正重算间隔（0.5s）
 var _herb_respawn_queue: Array = []				## 可再生采集物重生队列 [{prop, day}]
 var _cooking_recipe: Dictionary = {}				## 篝火烹饪中的配方（空=空闲）
 var _cooking_campfire: CampfireProp = null		## 烹饪所依赖的篝火
@@ -144,6 +145,7 @@ var _world_flags: Dictionary = {}				## 世界级标记（Boss 首杀等，随�
 ## i18n：静态文字控件引用（语言切换时刷新）
 var _energy_title_label: Label = null
 var _status_labels: Dictionary = {}			## status key → Label
+var _body_temp_fill: StyleBoxFlat = null		## 体温条填充色（按低温/正常/发热变色）
 var _hud_buttons: Dictionary = {}			## 按钮名 → Button
 var _build_panel_title: Label = null
 var _edit_panel_title: Label = null
@@ -1130,9 +1132,91 @@ func _refresh_status_bars() -> void:
 	if player == null:
 		return
 	for key in _status_bars.keys():
+		if key == "body":
+			continue		# 体温条由 _refresh_body_temp_bar 单独刷新（含数值/颜色）
 		(_status_bars[key] as ProgressBar).value = {
 			"hunger": player.hunger, "thirst": player.thirst, "stamina": player.stamina,
 		}.get(key, 0.0)
+
+
+func _refresh_body_temp_bar() -> void:
+	## 体温条：数值映射到 bar_min~bar_max，低于失温阈值偏蓝、高于中暑阈值偏橙
+	if player == null or _body_temp_fill == null:
+		return
+	var cfg: Dictionary = player.get_environment_cfg()
+	var bar_min: float = float(cfg.get("body_temp_bar_min_c", 33.0))
+	var bar_max: float = float(cfg.get("body_temp_bar_max_c", 41.0))
+	var cold_threshold: float = float(cfg.get("body_temp_cold_threshold_c", 35.0))
+	var heat_threshold: float = float(cfg.get("body_temp_heat_threshold_c", 38.5))
+	var body: float = player.body_temperature
+	var bar: ProgressBar = _status_bars.get("body", null)
+	if bar != null:
+		bar.value = clampf((body - bar_min) / maxf(bar_max - bar_min, 0.01) * 100.0, 0.0, 100.0)
+	var label: Label = _status_labels.get("body", null)
+	if label != null:
+		label.text = I18nManager.t("ui.hud.body_temp_value", {"temp": "%.1f" % body})
+	if body < cold_threshold:
+		_body_temp_fill.bg_color = Color(0.35, 0.6, 0.95)
+	elif body > heat_threshold:
+		_body_temp_fill.bg_color = Color(0.95, 0.48, 0.22)
+	else:
+		_body_temp_fill.bg_color = Color(0.5, 0.8, 0.55)
+
+
+func _update_environment_modifiers(delta: float) -> void:
+	## 火源辐射热 + 室内遮蔽（0.5s 节流）：建筑/放置物数据字段 heat_bonus/heat_radius、shelter_ratio/shelter_radius
+	if player == null:
+		return
+	_env_modifier_timer -= delta
+	if _env_modifier_timer > 0.0:
+		return
+	_env_modifier_timer = 0.5
+	var ppos: Vector3 = player.global_position
+	var fire: float = 0.0
+	var shelter: float = 0.0
+	for node in get_tree().get_nodes_in_group("buildings3d"):
+		var n3: Node3D = node as Node3D
+		if n3 == null:
+			continue
+		var data: Dictionary = {}
+		if node is BuildingProp:
+			data = (node as BuildingProp).building_data
+		elif node is CampfireProp:
+			data = (node as CampfireProp).building_data
+		if data.is_empty():
+			continue
+		var d2: float = _flat_distance_squared(n3.global_position, ppos)
+		var heat_bonus: float = float(data.get("heat_bonus", 0.0))
+		if heat_bonus > 0.0:
+			var heat_radius: float = maxf(float(data.get("heat_radius", 4.0)), 0.01)
+			var dist: float = sqrt(d2)
+			if dist <= heat_radius:
+				fire = maxf(fire, heat_bonus * (1.0 - dist / heat_radius))
+		var shelter_ratio: float = float(data.get("shelter_ratio", 0.0))
+		if shelter_ratio > 0.0:
+			var sr: float = float(data.get("shelter_radius", 1.0))
+			if d2 <= sr * sr:
+				shelter = maxf(shelter, shelter_ratio)
+	for node in get_tree().get_nodes_in_group("placed_items3d"):
+		var n3: Node3D = node as Node3D
+		if n3 == null or not (node is PlacedItemProp):
+			continue
+		var data: Dictionary = (node as PlacedItemProp).item_data
+		var heat_bonus: float = float(data.get("heat_bonus", 0.0))
+		if heat_bonus <= 0.0:
+			continue
+		var heat_radius: float = maxf(float(data.get("heat_radius", 3.0)), 0.01)
+		var dist: float = sqrt(_flat_distance_squared(n3.global_position, ppos))
+		if dist <= heat_radius:
+			fire = maxf(fire, heat_bonus * (1.0 - dist / heat_radius))
+	player.fire_warmth = fire
+	player.shelter_ratio = shelter
+
+
+func _flat_distance_squared(a: Vector3, b: Vector3) -> float:
+	var dx: float = a.x - b.x
+	var dz: float = a.z - b.z
+	return dx * dx + dz * dz
 
 
 func _refresh_buff_icons(delta: float = 0.0) -> void:
@@ -1987,7 +2071,7 @@ func _build_hud() -> void:
 	# 状态条（§2.11 移植：饱食/饥渴/体力）
 	_status_bars = {}
 	_status_labels = {}
-	var status_defs: Array = [["hunger", "ui.hud.hunger", Color(0.9, 0.6, 0.2)], ["thirst", "ui.hud.thirst", Color(0.3, 0.6, 0.9)], ["stamina", "ui.hud.stamina", Color(0.4, 0.85, 0.4)]]
+	var status_defs: Array = [["hunger", "ui.hud.hunger", Color(0.9, 0.6, 0.2)], ["thirst", "ui.hud.thirst", Color(0.3, 0.6, 0.9)], ["stamina", "ui.hud.stamina", Color(0.4, 0.85, 0.4)], ["body", "ui.hud.body_temp", Color(0.85, 0.62, 0.5)]]
 	for def in status_defs:
 		var row: HBoxContainer = HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
@@ -1998,6 +2082,8 @@ func _build_hud() -> void:
 		_status_labels[def[0]] = slabel
 		var sbar: ProgressBar = UITheme3D.hud_bar(212.0, 8.0, def[2])
 		_status_bars[def[0]] = sbar
+		if str(def[0]) == "body":
+			_body_temp_fill = sbar.get_theme_stylebox("fill") as StyleBoxFlat
 		row.add_child(sbar)
 		status_block.add_child(row)
 
@@ -3851,16 +3937,19 @@ func _process(delta: float) -> void:
 			# §2.4 天气持续效果：移速修正 + 暴风雨镜头震动
 			player.weather_speed_mult = 1.0 + time_system.get_weather_movement_modifier()
 			player.weather_shake = time_system.get_weather_camera_shake()
-			# 色调阈值与体温判定同源（worldgen.environment.default）
+			# 火源/遮蔽体感修正（0.5s 节流）
+			_update_environment_modifiers(delta)
+			# 冷暖色调按【体温】判定（与中暑/失温同源）
 			var env_cfg: Dictionary = player.get_environment_cfg()
-			var cold_threshold: float = float(env_cfg.get("cold_threshold_c", 0.0))
-			var heat_threshold: float = float(env_cfg.get("heat_threshold_c", 40.0))
-			if temp < cold_threshold:
+			var cold_threshold: float = float(env_cfg.get("body_temp_cold_threshold_c", 35.0))
+			var heat_threshold: float = float(env_cfg.get("body_temp_heat_threshold_c", 38.5))
+			if player.body_temperature < cold_threshold:
 				_tint_rect.color = Color(0.3, 0.55, 1.0, 0.12)
-			elif temp > heat_threshold:
+			elif player.body_temperature > heat_threshold:
 				_tint_rect.color = Color(1.0, 0.45, 0.1, 0.12)
 			else:
 				_tint_rect.color = Color(0, 0, 0, 0)
+			_refresh_body_temp_bar()
 	# Boss 阶段切换红色闪光（§12.5）：覆盖温度染色，随时间衰减
 	if _boss_flash_timer > 0.0:
 		_boss_flash_timer = maxf(0.0, _boss_flash_timer - delta)

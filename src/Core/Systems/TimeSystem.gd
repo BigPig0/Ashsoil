@@ -833,7 +833,7 @@ func _apply_season_effects() -> void:
 func _target_temperature() -> float:
 	## §2.5 温度曲线目标值 = 季节基础（随日期渐变）+ 温度模式偏移 + 昼夜摆动 + 天气偏移
 	## 昼夜摆动：余弦曲线，peak_hour 最高、峰后 12h 最低（默认 14:00 最热 / 02:00 最冷）
-	var season_key: String = get_season_name()
+	var season_key: String = get_effective_season_key()
 	var mode_key: String = get_temperature_mode_name()
 	var season_swing: Dictionary = _temperature_cfg.get("season_swing", {})
 	var mode_offset: Dictionary = _temperature_cfg.get("mode_offset", {})
@@ -860,8 +860,19 @@ func get_season_day_progress() -> float:
 	return clampf(float(_season_day - 1) / float(maxi(days - 1, 1)), 0.0, 1.0)
 
 
+func get_effective_season_key() -> String:
+	## §2.5.1 温度模式季节覆盖：烈火地狱视为盛夏、冰河时代视为严冬（只影响温度，不改变季节推进/显示）
+	match _temperature_mode:
+		TemperatureMode.INFERNO:
+			return "summer"
+		TemperatureMode.ICE_AGE:
+			return "winter"
+	return get_season_name()
+
+
 func _season_base_temperature(season_key: String) -> float:
 	## 季节基础温度按日期渐变：start（首日）→ mid（中段，可选）→ end（末日）
+	## 烈火地狱/冰河时代固定取“盛夏中段/严冬中段”（季节覆盖）
 	var curve: Dictionary = _temperature_cfg.get("season_temp_curve", {})
 	var entry: Dictionary = curve.get(season_key, {})
 	if entry.is_empty():
@@ -871,6 +882,8 @@ func _season_base_temperature(season_key: String) -> float:
 	var start_v: float = float(entry.get("start", fallback_base))
 	var end_v: float = float(entry.get("end", start_v))
 	var t: float = get_season_day_progress()
+	if _temperature_mode == TemperatureMode.INFERNO or _temperature_mode == TemperatureMode.ICE_AGE:
+		t = 0.5
 	if entry.has("mid"):
 		var mid_v: float = float(entry.get("mid", (start_v + end_v) * 0.5))
 		if t < 0.5:

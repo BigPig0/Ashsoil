@@ -1,12 +1,29 @@
 {
   "id": "worldgen.environment.default",
   "name": "环境负面效果默认值",
-  "description": "温度阈值/掉血速率/负面状态（MOD 可按同名 ID 覆盖）",
+  "description": "体温模型 / 掉血速率 / 负面状态（MOD 可按同名 ID 覆盖）",
   "cold_threshold_c": 0.0,
   "heat_threshold_c": 40.0,
   "cold_damage_per_sec": 0.6,
   "heat_damage_per_sec": 0.6,
   "cold_debuff": "buff.cold",
   "heat_debuff": "buff.heatstroke",
-  "debuff_duration": 5.0
+  "debuff_duration": 5.0,
+
+  "body_temp_normal_c": 37.0,
+  "body_temp_comfort_c": 22.0,
+  "body_temp_heat_threshold_c": 38.5,
+  "body_temp_cold_threshold_c": 35.0,
+  "body_temp_sensitivity": 0.1,
+  "body_temp_max_deviation": 4.0,
+  "body_temp_response_per_sec": 0.05,
+  "body_temp_min_c": 30.0,
+  "body_temp_max_c": 42.0,
+  "body_temp_bar_min_c": 33.0,
+  "body_temp_bar_max_c": 41.0,
+
+  "fire_heat_default_bonus": 30.0,
+  "fire_heat_default_radius": 4.5,
+  "shelter_default_ratio": 0.65,
+  "shelter_default_radius": 1.1
 }

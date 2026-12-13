@@ -1,0 +1,11 @@
+{
+  "id": "recipe.ice",
+  "name": "冰块",
+  "result": {"id": "item.ice", "count": 2},
+  "materials": [
+    {"id": "item.frost_herb", "count": 2},
+    {"id": "item.fiber", "count": 1}
+  ],
+  "craft_time": 2.0,
+  "recipe_type": "recipe_type.workbench"
+}
