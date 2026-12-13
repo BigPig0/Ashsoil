@@ -6,10 +6,13 @@
   "stages": 3,
   "stage_defs": [
     {"at": 0.0, "name": "幼苗", "scale": 0.30, "drops": []},
-    {"at": 0.33, "name": "生长期", "scale": 0.65, "drops": [{"id": "item.fiber", "count": 1, "chance": 0.5}]},
+    {"at": 0.33, "name": "生长期", "scale": 0.65, "drops": [
+      {"id": "item.fiber", "count": 1, "chance": 0.5},
+      {"id": "item.carrot", "count": 1, "chance": 0.4}
+    ]},
     {"at": 0.66, "name": "成熟", "scale": 1.0, "drops": [
       {"id": "item.carrot", "count": 2, "chance": 1.0},
-      {"id": "item.carrot_seed", "count": 1, "chance": 1.0}
+      {"id": "item.carrot_seed", "chance": 1.0, "count_min": 0, "count_max": 4}
     ]}
   ],
   "harvest": [{"id": "item.carrot", "count": 2, "chance": 1.0}],

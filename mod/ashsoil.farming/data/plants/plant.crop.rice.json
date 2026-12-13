@@ -7,10 +7,10 @@
   "stage_defs": [
     {"at": 0.0, "name": "幼苗", "scale": 0.30, "drops": []},
     {"at": 0.25, "name": "分蘖", "scale": 0.55, "drops": [{"id": "item.fiber", "count": 1, "chance": 0.6}]},
-    {"at": 0.50, "name": "抽穗", "scale": 0.80, "drops": [{"id": "item.rice_seed", "count": 1, "chance": 0.4}]},
+    {"at": 0.50, "name": "抽穗", "scale": 0.80, "drops": [{"id": "item.rice", "count": 1, "chance": 0.4}]},
     {"at": 0.75, "name": "成熟", "scale": 1.0, "drops": [
       {"id": "item.rice", "count": 3, "chance": 1.0},
-      {"id": "item.rice_seed", "count": 1, "chance": 1.0}
+      {"id": "item.rice_seed", "chance": 1.0, "count_min": 0, "count_max": 4}
     ]}
   ],
   "harvest": [{"id": "item.rice", "count": 3, "chance": 1.0}],

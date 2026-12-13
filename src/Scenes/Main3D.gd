@@ -175,6 +175,7 @@ func _ready() -> void:
 	EventBus.subscribe("boss_defeated", _on_boss_defeated)
 	EventBus.subscribe("damage_number", _on_damage_number)
 	EventBus.subscribe("crop_temp_death", _on_crop_temp_death)
+	EventBus.subscribe("day_changed", _on_day_changed_chests)
 	# 语言切换：刷新 HUD / 面板静态文案（世界内容名不受影响）
 	I18nManager.language_changed.connect(_on_language_changed)
 	# ModManager 数据为延迟加载（call_deferred）：等待 mods_loaded 后再建世界与玩家
@@ -1570,6 +1571,110 @@ func _scatter_chests(spawn: Vector3, cfg: Dictionary) -> void:
 	_scatter_small_objects(spawn, cfg, "chests", WorldProp.Kind.CHEST)
 
 
+func _on_day_changed_chests(_data) -> void:
+	## 每天在玩家周边随机补充宝箱（worldgen.scatter.default.daily_chests，受 max_total 总量限制）
+	_spawn_daily_chests()
+
+
+func _count_chests_in_world() -> int:
+	var count: int = 0
+	for node in get_tree().get_nodes_in_group("world_props"):
+		if node is WorldProp and (node as WorldProp).kind == WorldProp.Kind.CHEST:
+			count += 1
+	return count
+
+
+func _spawn_daily_chests() -> void:
+	if terrain_world == null or player == null:
+		return
+	var cfg_v = DataRegistry.get_data("worldgen", "worldgen.scatter.default")
+	if not (cfg_v is Dictionary):
+		return
+	var cfg_v2 = (cfg_v as Dictionary).get("daily_chests", {})
+	if not (cfg_v2 is Dictionary):
+		return
+	var cfg: Dictionary = cfg_v2
+	if not bool(cfg.get("enabled", false)):
+		return
+	var pool_v = cfg.get("pool", [])
+	var pool: Array = pool_v if pool_v is Array else []
+	if pool.is_empty():
+		return
+	var quota: int = int(cfg.get("per_day", 1))
+	var max_total: int = int(cfg.get("max_total", 0))
+	if max_total > 0:
+		quota = mini(quota, maxi(max_total - _count_chests_in_world(), 0))
+	if quota <= 0:
+		return
+	var spawned: int = 0
+	for i in quota:
+		var chest_id: String = _pick_weighted_entry(pool)
+		var data_v = DataRegistry.get_data("objects", chest_id)
+		if not (data_v is Dictionary) or (data_v as Dictionary).is_empty():
+			continue
+		var pos: Vector3 = _find_daily_chest_position(cfg)
+		if pos == Vector3.ZERO:
+			continue
+		var prop: WorldProp = WorldProp.new()
+		prop.setup_object(data_v as Dictionary, WorldProp.Kind.CHEST)
+		prop.prop_destroyed.connect(_on_prop_destroyed)
+		add_child(prop)
+		prop.global_position = pos
+		spawned += 1
+	if spawned > 0:
+		_world_live_save_debounce = 3.0
+
+
+func _pick_weighted_entry(entries: Array) -> String:
+	var total: float = 0.0
+	for entry in entries:
+		if entry is Dictionary:
+			total += maxf(float((entry as Dictionary).get("weight", 1.0)), 0.0)
+	if total <= 0.0:
+		return ""
+	var roll: float = randf() * total
+	var acc: float = 0.0
+	for entry in entries:
+		if not (entry is Dictionary):
+			continue
+		acc += maxf(float((entry as Dictionary).get("weight", 1.0)), 0.0)
+		if roll <= acc:
+			return str((entry as Dictionary).get("id", ""))
+	return ""
+
+
+func _find_daily_chest_position(cfg: Dictionary) -> Vector3:
+	var center: Vector3 = player.global_position
+	var min_dist: float = float(cfg.get("min_dist", 18.0))
+	var max_dist: float = float(cfg.get("max_dist", 65.0))
+	var min_player_dist: float = float(cfg.get("min_player_dist", 12.0))
+	for i in 80:
+		var angle: float = randf() * TAU
+		var dist: float = randf_range(min_dist, max_dist)
+		var x: float = center.x + cos(angle) * dist
+		var z: float = center.z + sin(angle) * dist
+		if terrain_world.has_bounds() and not terrain_world.is_inside_bounds(x, z):
+			continue
+		var y: float = terrain_world.get_height(x, z)
+		if y <= TerrainWorld.SEA_LEVEL + 0.5:
+			continue
+		var pos: Vector3 = Vector3(x, y, z)
+		if _flat_distance_squared(pos, center) < min_player_dist * min_player_dist:
+			continue
+		if _prop_too_close(pos, 2.0):
+			continue
+		return pos
+	return Vector3.ZERO
+
+
+func _prop_too_close(pos: Vector3, radius: float) -> bool:
+	var r2: float = radius * radius
+	for node in get_tree().get_nodes_in_group("world_props"):
+		if node is Node3D and _flat_distance_squared((node as Node3D).global_position, pos) < r2:
+			return true
+	return false
+
+
 func _scatter_small_objects(spawn: Vector3, cfg: Dictionary, key: String, kind: WorldProp.Kind) -> void:
 	var raw_v = cfg.get(key, [])
 	var specs: Array = raw_v if raw_v is Array else []
@@ -1647,7 +1752,7 @@ func _apply_drops_to_player(drops: Array) -> void:
 		var chance: float = clampf(float(drop.get("chance", 1.0)) * drop_mult, 0.0, 1.0)
 		for i in rolls:
 			if randf() <= chance:
-				gain += int(drop.get("count", 1))
+				gain += LootTable.roll_count(drop)
 		if gain <= 0:
 			continue
 		var drop_id: String = str(drop.get("id", ""))

@@ -62,6 +62,24 @@ func _run_checks() -> void:
 			chests.append(prop)
 	_check("chests scattered in world", chests.size() >= 8, str(chests.size()))
 
+	# ②b 每日随机宝箱：每次生成 per_day 个，总数受 max_total 限制
+	var daily_cfg = (wg as Dictionary).get("daily_chests", {}) if wg is Dictionary else {}
+	_check("daily chest config exists", daily_cfg is Dictionary and (daily_cfg as Dictionary).has("per_day")
+		and (daily_cfg as Dictionary).has("max_total"), str(daily_cfg))
+	var per_day: int = int((daily_cfg as Dictionary).get("per_day", 1)) if daily_cfg is Dictionary else 1
+	var max_total: int = int((daily_cfg as Dictionary).get("max_total", 0)) if daily_cfg is Dictionary else 0
+	var before_daily: int = _main._count_chests_in_world()
+	_main._spawn_daily_chests()
+	var after_daily: int = _main._count_chests_in_world()
+	_check("daily spawn adds chests", after_daily > before_daily,
+		"%d→%d (per_day=%d)" % [before_daily, after_daily, per_day])
+	_check("daily spawn respects per_day", after_daily - before_daily <= per_day,
+		"+%d" % (after_daily - before_daily))
+	for i in 30:
+		_main._spawn_daily_chests()
+	_check("daily chest total capped", max_total <= 0 or _main._count_chests_in_world() <= max_total,
+		"%d/%d" % [_main._count_chests_in_world(), max_total])
+
 	# ③ 开启木箱：掉落入包 + 节点释放
 	var wood_chest: WorldProp = null
 	for prop in chests:

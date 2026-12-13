@@ -145,8 +145,9 @@ func _run_checks() -> void:
 		var seeds_before: int = player.get_item_count("item.oak_seed")
 		_main._harvest_crop(tree_crop)
 		await get_tree().process_frame
-		_check("harvest mature tree yields wood+seed", player.get_item_count("item.wood") > wood_before
-			and player.get_item_count("item.oak_seed") > seeds_before, "wood+%d seed+%d" % [player.get_item_count("item.wood") - wood_before, player.get_item_count("item.oak_seed") - seeds_before])
+		var seed_gain: int = player.get_item_count("item.oak_seed") - seeds_before
+		_check("harvest mature tree yields wood + 0-4 seeds", player.get_item_count("item.wood") > wood_before
+			and seed_gain >= 0 and seed_gain <= 4, "wood+%d seed+%d" % [player.get_item_count("item.wood") - wood_before, seed_gain])
 		_check("planted tree removed after harvest", not is_instance_valid(tree_crop) or tree_crop.is_queued_for_deletion(), "")
 
 	print("RESULT: %s (%d fails)" % ["ALL PASS" if _fails == 0 else "HAS FAILS", _fails])
