@@ -1720,7 +1720,13 @@ func _on_prop_destroyed(prop: WorldProp) -> void:
 	if prop.kind == WorldProp.Kind.CROP:
 		return	# 作物走收获流程
 	_world_live_save_debounce = 3.0
-	_apply_drops_to_player(prop.get_drops())
+	var drops: Array = prop.get_drops()
+	if prop.kind == WorldProp.Kind.CHEST:
+		# 宝箱：按 loot 配置现开随机内容（1~5 种，总价值匹配宝箱等级），无配置时回退固定掉落表
+		var rolled: Array = LootTable.roll_chest_loot(prop.object_data)
+		if not rolled.is_empty():
+			drops = rolled
+	_apply_drops_to_player(drops)
 	if prop.kind == WorldProp.Kind.HERB:
 		var respawn_days: int = int(prop.object_data.get("respawn_days", 0))
 		if respawn_days > 0 and time_system != null:

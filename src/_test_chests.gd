@@ -43,6 +43,66 @@ func _run_checks() -> void:
 					drop_bad.append(did)
 	_check("2 chest objects exist", chest_bad.is_empty(), str(chest_bad))
 	_check("chest drops resolve to items", drop_bad.is_empty(), str(drop_bad))
+	# ①b 随机内容配置：1~5 种、总价值预算、种子入池
+	var loot_bad: Array = []
+	var seed_ids: Array = ["item.wheat_seed", "item.carrot_seed", "item.cabbage_seed", "item.corn_seed",
+		"item.potato_seed", "item.pumpkin_seed", "item.rice_seed", "item.tomato_seed", "item.chili_seed", "item.oak_seed"]
+	for cid in chest_ids:
+		var data: Dictionary = DataRegistry.get_data("objects", str(cid))
+		var loot_v = data.get("loot", {})
+		if not (loot_v is Dictionary):
+			loot_bad.append("no-loot:" + str(cid))
+			continue
+		var loot: Dictionary = loot_v
+		if float(loot.get("value_min", 0.0)) <= 0.0 or float(loot.get("value_max", 0.0)) < float(loot.get("value_min", 0.0)):
+			loot_bad.append("bad-value:" + str(cid))
+		if ((loot.get("types_weights", []) as Array).size() < 5):
+			loot_bad.append("types-weights:" + str(cid))
+		var pool_seed: bool = false
+		for entry in loot.get("pool", []):
+			var eid: String = str((entry as Dictionary).get("id", ""))
+			if DataRegistry.get_item(eid) == null and DataRegistry.get_data("tools", eid) == null:
+				loot_bad.append("pool-id:" + eid)
+			if eid in seed_ids:
+				pool_seed = true
+		if not pool_seed:
+			loot_bad.append("no-seed:" + str(cid))
+	_check("chest loot config valid with seeds", loot_bad.is_empty(), str(loot_bad))
+
+	# ①c 随机内容统计：种类 1~5 且 1 种最多、越多越少；总价值接近预算
+	var wood_data: Dictionary = DataRegistry.get_data("objects", "object.chest_wood")
+	var loot_cfg: Dictionary = wood_data.get("loot", {})
+	var type_counts: Dictionary = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
+	var value_bad: int = 0
+	var saw_seed: bool = false
+	var unique_bad: int = 0
+	var samples: int = 3000
+	for i in samples:
+		var rolled: Array = LootTable.roll_chest_loot(wood_data)
+		if rolled.is_empty() or rolled.size() > 5:
+			unique_bad += 1
+			continue
+		type_counts[rolled.size()] = int(type_counts.get(rolled.size(), 0)) + 1
+		var seen: Dictionary = {}
+		var total_value: float = 0.0
+		for entry in rolled:
+			var eid: String = str((entry as Dictionary).get("id", ""))
+			if seen.has(eid):
+				unique_bad += 1
+			seen[eid] = true
+			total_value += LootTable.item_value(eid) * float((entry as Dictionary).get("count", 1))
+			if eid in seed_ids:
+				saw_seed = true
+		var vmin: float = float(loot_cfg.get("value_min", 18.0))
+		var vmax: float = float(loot_cfg.get("value_max", 34.0))
+		if total_value < vmin * 0.5 or total_value > vmax * 1.6:
+			value_bad += 1
+	_check("chest rolls 1-5 unique item types", unique_bad == 0, "bad=%d" % unique_bad)
+	_check("1 type most likely", int(type_counts[1]) > int(type_counts[2])
+		and int(type_counts[2]) > int(type_counts[3]) and int(type_counts[3]) > int(type_counts[5]),
+		str(type_counts))
+	_check("chest value matches budget", value_bad <= samples / 50, "bad=%d/%d" % [value_bad, samples])
+	_check("seeds appear in chest loot", saw_seed, "")
 	var wg = DataRegistry.get_data("worldgen", "worldgen.scatter.default")
 	var chest_specs: Array = (wg as Dictionary).get("chests", []) if wg is Dictionary else []
 	_check("worldgen chest config", chest_specs.size() == 2, str(chest_specs.size()))
