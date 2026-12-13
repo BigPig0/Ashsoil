@@ -31,6 +31,8 @@ var _visual: Node3D = null
 var _material: StandardMaterial3D = null
 var _label: Label3D = null
 var _time_system: TimeSystem = null		## 天气/温度生长倍率来源（§2.4，场景内单例）
+var _temp_status: String = ""			## 作物温度应激状态：""/cold/heat（冻伤/热伤）
+var _plant_cfg: Dictionary = {}			## 植物温度应激配置缓存（worldgen.environment.default）
 var _flash_timer: float = 0.0
 var _last_drops: Array = []
 var _tier_warned: bool = false
@@ -83,24 +85,146 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if kind == Kind.CROP and is_planted and not is_mature:
-		# 生长按游戏时间流速（T 加速也加速生长）× 天气生长倍率（§2.4）× 温度生长倍率（§2.5）
-		var weather_growth: float = _time_system.get_weather_plant_growth_mult() if _time_system != null else 1.0
-		var temp_growth: float = _time_system.get_plant_growth_mult() if _time_system != null else 1.0
-		growth_progress += delta * GameManager.game_time_scale * weather_growth * temp_growth
-		var old_stage: int = _stage_index
-		var was_mature: bool = is_mature
-		if growth_progress >= growth_time:
-			is_mature = true
-		_stage_index = current_stage()
-		_refresh_crop_visual()
-		if _stage_index != old_stage or is_mature != was_mature:
-			_refresh_label()
+	if kind == Kind.CROP and is_planted:
+		# 温度应激先结算（冻伤/热伤 → 掉血，回到耐受区间缓慢恢复）；死亡后转耕地/移除
+		_update_temperature_stress(delta)
+		if hp <= 0.0 or not is_planted:
+			if _flash_timer > 0.0:
+				_flash_timer = maxf(_flash_timer - delta, 0.0)
+			return
+		if not is_mature:
+			# 生长按游戏时间流速（T 加速也加速生长）× 天气生长倍率（§2.4）× 室外温度生长倍率（§2.5）
+			# 受伤作物生长放缓（生命值越低越慢）
+			var weather_growth: float = _time_system.get_weather_plant_growth_mult() if _time_system != null else 1.0
+			var temp_growth: float = get_temperature_growth_mult(_current_outdoor_temperature())
+			var health_factor: float = 0.5 + 0.5 * clampf(hp / maxf(max_hp, 0.001), 0.0, 1.0)
+			growth_progress += delta * GameManager.game_time_scale * weather_growth * temp_growth * health_factor
+			var old_stage: int = _stage_index
+			var was_mature: bool = is_mature
+			if growth_progress >= growth_time:
+				is_mature = true
+			_stage_index = current_stage()
+			_refresh_crop_visual()
+			if _stage_index != old_stage or is_mature != was_mature:
+				_refresh_label()
 	if _flash_timer > 0.0:
 		_flash_timer = maxf(_flash_timer - delta, 0.0)
 		if _material != null:
 			_material.emission_enabled = _flash_timer > 0.0
 			_material.emission = Color(0.7, 0.1, 0.1)
+
+
+# ---------- 植物温度应激（§2.5.6） ----------
+
+func _get_plant_cfg() -> Dictionary:
+	if not _plant_cfg.is_empty():
+		return _plant_cfg
+	var data_v = DataRegistry.get_data("worldgen", "worldgen.environment.default")
+	if data_v is Dictionary and not (data_v as Dictionary).is_empty():
+		_plant_cfg = data_v
+	return _plant_cfg
+
+
+func _current_outdoor_temperature() -> float:
+	## 室外温度（时间系统当前气温；无时间系统/测试环境回退 20°C）
+	return _time_system.get_current_temperature() if _time_system != null else 20.0
+
+
+func get_temp_bounds() -> Dictionary:
+	## 植物温度耐受区间：min/max = 存活界限（之外受伤），growth_min/growth_max = 最适生长区间
+	## 旧数据只有 min/max 时，最适区间取中间 50%
+	var t_v = plant_data.get("temperature", {})
+	var t: Dictionary = t_v if t_v is Dictionary else {}
+	var tmin: float = float(t.get("min", -10.0))
+	var tmax: float = float(t.get("max", 45.0))
+	if tmax <= tmin:
+		tmax = tmin + 1.0
+	var span: float = tmax - tmin
+	var gmin: float = float(t.get("growth_min", tmin + span * 0.25))
+	var gmax: float = float(t.get("growth_max", tmax - span * 0.25))
+	gmin = clampf(gmin, tmin, tmax)
+	gmax = clampf(gmax, tmin, tmax)
+	if gmax <= gmin:
+		gmin = tmin
+		gmax = tmax
+	return {"min": tmin, "max": tmax, "growth_min": gmin, "growth_max": gmax}
+
+
+func get_temperature_growth_mult(temp: float) -> float:
+	## 温度生长倍率：最适区间 1.0；向存活边界线性降到 edge_mult；超出存活界限 0（并开始受伤）
+	var b: Dictionary = get_temp_bounds()
+	var tmin: float = float(b["min"])
+	var tmax: float = float(b["max"])
+	var gmin: float = float(b["growth_min"])
+	var gmax: float = float(b["growth_max"])
+	if temp < tmin or temp > tmax:
+		return 0.0
+	var edge_mult: float = float(_get_plant_cfg().get("plant_growth_edge_mult", 0.2))
+	if temp < gmin:
+		return lerpf(edge_mult, 1.0, inverse_lerp(tmin, gmin, temp))
+	if temp > gmax:
+		return lerpf(1.0, edge_mult, inverse_lerp(gmax, tmax, temp))
+	return 1.0
+
+
+func _update_temperature_stress(delta: float) -> void:
+	## 温度应激（类似角色中暑 Buff）：超出存活界限持续掉 HP，越界越多伤害越高；回到区间缓慢回血
+	if not is_planted:
+		return
+	var cfg: Dictionary = _get_plant_cfg()
+	var temp: float = _current_outdoor_temperature()
+	var b: Dictionary = get_temp_bounds()
+	var full_delta: float = maxf(float(cfg.get("plant_temp_full_damage_delta_c", 8.0)), 0.1)
+	var rate: float = 0.0
+	var status: String = ""
+	if temp < float(b["min"]):
+		rate = float(cfg.get("plant_cold_damage_per_sec", 1.2)) \
+			* (1.0 + clampf((float(b["min"]) - temp) / full_delta, 0.0, 1.0))
+		status = "cold"
+	elif temp > float(b["max"]):
+		rate = float(cfg.get("plant_heat_damage_per_sec", 1.2)) \
+			* (1.0 + clampf((temp - float(b["max"])) / full_delta, 0.0, 1.0))
+		status = "heat"
+	if not status.is_empty():
+		hp = maxf(0.0, hp - rate * delta)
+		if _temp_status != status:
+			_temp_status = status
+			_refresh_label()
+		if hp <= 0.0:
+			_die_from_temperature(status)
+		return
+	if not _temp_status.is_empty():
+		_temp_status = ""
+		_refresh_label()
+	if hp < max_hp:
+		hp = minf(max_hp, hp + float(cfg.get("plant_temp_regen_per_sec", 0.4)) * delta)
+
+
+func _die_from_temperature(cause: String) -> void:
+	## 冻死/热死：耕地作物恢复为空耕地；地面种植/树木直接移除
+	var plant_name: String = I18nManager.data_display_name(plant_data, "game.crop")
+	EventBus.emit("crop_temp_death", {
+		"name": plant_name, "cause": cause, "position": global_position,
+	})
+	_temp_status = ""
+	if not planted_in_plot:
+		queue_free()
+		return
+	# 清空作物视觉/碰撞/标签后重建空耕地
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()
+	_visual = null
+	_label = null
+	_material = StandardMaterial3D.new()
+	_material.roughness = 1.0
+	kind = Kind.PLOT
+	setup_object({"id": "farm.plot", "name": "耕地"}, Kind.PLOT)
+	plant_data = {}
+	is_planted = false
+	is_mature = false
+	growth_progress = 0.0
+	_build_plot()
 
 
 func hit_by_tool(attack_types: Array, damage: float, source: Node, tool_level: int = 0) -> String:
@@ -436,6 +560,11 @@ func _refresh_label() -> void:
 		Kind.CROP:
 			if not is_planted:
 				_label.text = I18nManager.t("game.farm.plot_empty")
+			elif not _temp_status.is_empty():
+				var hp_pct: int = int(roundf(hp / maxf(max_hp, 0.001) * 100.0))
+				_label.text = I18nManager.t(
+					"game.farm.freezing" if _temp_status == "cold" else "game.farm.overheating",
+					{"name": I18nManager.data_display_name(plant_data, "game.crop"), "hp": hp_pct})
 			elif can_harvest():
 				var stage_name: String = current_stage_name()
 				if stage_name != "":

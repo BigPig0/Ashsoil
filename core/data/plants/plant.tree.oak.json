@@ -19,6 +19,7 @@
   "seed_item": "item.oak_seed",
   "model": "models/objects/tree.glb",
   "hp": 30,
+  "temperature": {"min": -20, "max": 48, "growth_min": -10, "growth_max": 34},
   "layer": 2,
   "needs_water": true,
   "needs_light": true,

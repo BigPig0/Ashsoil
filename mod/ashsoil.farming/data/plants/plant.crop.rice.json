@@ -17,7 +17,7 @@
   "seed_item": "item.rice_seed",
   "soil_types": ["mud"],
   "seasons": ["spring", "summer"],
-  "temperature": {"min": 15, "max": 35},
+  "temperature": {"min": 15, "max": 35, "growth_min": 20, "growth_max": 32},
   "needs_water": true,
   "needs_light": true,
   "needs_near_water": true,

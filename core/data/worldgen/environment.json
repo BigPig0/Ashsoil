@@ -27,5 +27,11 @@
   "heat_active_below_c": 30.0,
   "cooling_active_above_c": 26.0,
   "shelter_default_ratio": 0.65,
-  "shelter_default_radius": 1.1
+  "shelter_default_radius": 1.1,
+
+  "plant_growth_edge_mult": 0.2,
+  "plant_cold_damage_per_sec": 1.2,
+  "plant_heat_damage_per_sec": 1.2,
+  "plant_temp_full_damage_delta_c": 8.0,
+  "plant_temp_regen_per_sec": 0.4
 }

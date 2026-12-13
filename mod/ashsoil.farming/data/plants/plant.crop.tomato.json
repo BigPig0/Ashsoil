@@ -17,7 +17,7 @@
   "seed_item": "item.tomato_seed",
   "soil_types": ["mud"],
   "seasons": ["summer"],
-  "temperature": {"min": 15, "max": 40},
+  "temperature": {"min": 15, "max": 40, "growth_min": 20, "growth_max": 34},
   "needs_water": true,
   "needs_light": true,
   "yield_mod": 1.0,

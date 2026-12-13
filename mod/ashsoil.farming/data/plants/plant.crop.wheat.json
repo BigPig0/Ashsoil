@@ -17,7 +17,7 @@
   "seed_item": "item.wheat_seed",
   "soil_types": ["mud"],
   "seasons": ["spring", "summer"],
-  "temperature": {"min": 5, "max": 35},
+  "temperature": {"min": 5, "max": 35, "growth_min": 10, "growth_max": 28},
   "needs_water": true,
   "needs_light": true,
   "yield_mod": 1.0,

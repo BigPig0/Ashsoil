@@ -16,7 +16,7 @@
   "seed_item": "item.carrot_seed",
   "soil_types": ["mud", "sand"],
   "seasons": ["spring", "autumn"],
-  "temperature": {"min": 0, "max": 30},
+  "temperature": {"min": 0, "max": 30, "growth_min": 8, "growth_max": 24},
   "needs_water": true,
   "needs_light": true,
   "yield_mod": 1.0,

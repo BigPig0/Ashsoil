@@ -17,7 +17,7 @@
   "seed_item": "item.potato_seed",
   "soil_types": ["mud"],
   "seasons": ["spring", "autumn"],
-  "temperature": {"min": -5, "max": 30},
+  "temperature": {"min": -5, "max": 30, "growth_min": 5, "growth_max": 22},
   "needs_water": true,
   "needs_light": true,
   "yield_mod": 1.0,

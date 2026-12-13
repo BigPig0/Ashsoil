@@ -18,7 +18,7 @@
   "seed_item": "item.pumpkin_seed",
   "soil_types": ["mud"],
   "seasons": ["autumn"],
-  "temperature": {"min": 10, "max": 35},
+  "temperature": {"min": 10, "max": 35, "growth_min": 16, "growth_max": 30},
   "needs_water": true,
   "needs_light": true,
   "yield_mod": 1.0,

@@ -18,7 +18,7 @@
   "seed_item": "item.corn_seed",
   "soil_types": ["mud"],
   "seasons": ["summer"],
-  "temperature": {"min": 10, "max": 40},
+  "temperature": {"min": 10, "max": 40, "growth_min": 18, "growth_max": 32},
   "needs_water": true,
   "needs_light": true,
   "yield_mod": 1.0,

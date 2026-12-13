@@ -174,6 +174,7 @@ func _ready() -> void:
 	EventBus.subscribe("boss_stage_changed", _on_boss_stage_changed)
 	EventBus.subscribe("boss_defeated", _on_boss_defeated)
 	EventBus.subscribe("damage_number", _on_damage_number)
+	EventBus.subscribe("crop_temp_death", _on_crop_temp_death)
 	# 语言切换：刷新 HUD / 面板静态文案（世界内容名不受影响）
 	I18nManager.language_changed.connect(_on_language_changed)
 	# ModManager 数据为延迟加载（call_deferred）：等待 mods_loaded 后再建世界与玩家
@@ -253,6 +254,17 @@ func _on_boss_defeated(data) -> void:
 	_world_flags["boss_defeated:" + npc_id] = true
 	_show_toast(I18nManager.t("game.boss.defeated", {"name": str((data as Dictionary).get("npc_name", npc_id))}))
 	_save_world_live()
+
+
+func _on_crop_temp_death(data) -> void:
+	## 作物冻死/热死（§2.5.6 植物温度应激）：提示 + 世界态保存（耕地已由 WorldProp 复原）
+	if not (data is Dictionary):
+		return
+	var cause: String = str((data as Dictionary).get("cause", "cold"))
+	var plant_name: String = str((data as Dictionary).get("name", "game.crop"))
+	_show_toast(I18nManager.t("game.farm.frozen_death" if cause == "cold" else "game.farm.heat_death",
+		{"name": plant_name}))
+	_world_live_save_debounce = 3.0
 
 
 func _on_damage_number(data) -> void:
