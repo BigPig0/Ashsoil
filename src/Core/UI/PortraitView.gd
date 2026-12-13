@@ -4,8 +4,8 @@ class_name PortraitView
 ## SubViewport 实时渲染玩家半身像 + 圆形遮罩 + 青铜圆环；外观/装备变化时刷新
 ## 不复制玩家模型节点，只复制 appearance 与装备外观覆盖层，避免影响世界内角色。
 
-const VIEW_SIZE: int = 256
-const PORTRAIT_SIZE: float = 116.0
+const VIEW_SIZE: int = 340
+const PORTRAIT_SIZE: float = 150.0
 const RING_COLOR: Color = Color(0.78, 0.64, 0.36)
 
 var _player: Player3D = null

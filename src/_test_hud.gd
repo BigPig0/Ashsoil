@@ -80,8 +80,19 @@ func _run_checks() -> void:
 	var ring_buttons: Control = _main.get_node_or_null("HUD/PortraitRoot/PortraitButtons") as Control
 	_check("portrait ring buttons", ring_buttons != null and ring_buttons.get_child_count() == 5,
 		"count=%d" % (ring_buttons.get_child_count() if ring_buttons != null else -1))
-	var talent_text: Label = _main.get_node_or_null("HUD/PortraitRoot/TalentText") as Label
-	_check("talent text above portrait", talent_text != null and not talent_text.text.is_empty(), talent_text.text if talent_text != null else "")
+	var talent_list: VBoxContainer = _main.get_node_or_null("HUD/PortraitRoot/TalentListWrap/TalentList") as VBoxContainer
+	_check("talent list above portrait", talent_list != null and talent_list.get_child_count() > 0,
+		"rows=%d" % (talent_list.get_child_count() if talent_list != null else -1))
+	var talent_row_ok: bool = false
+	if talent_list != null and talent_list.get_child_count() > 0:
+		var row0: Node = talent_list.get_child(0)
+		if row0 is Control and row0.get_child_count() > 0:
+			var row_box: Node = row0.get_child(0)
+			talent_row_ok = row_box is VBoxContainer and row_box.get_child_count() >= 2
+	_check("talent row has name + detail text", talent_row_ok, "")
+	_check("portrait enlarged", _main.portrait_view != null
+		and _main.portrait_view.custom_minimum_size.x >= 140.0,
+		"%.0f" % (_main.portrait_view.custom_minimum_size.x if _main.portrait_view != null else 0.0))
 	_check("portrait view created", _main.portrait_view != null, "")
 	_check("equipment slots registered", _main.inventory_ui._equipment_slots.size() >= 6,
 		"slots=%d" % _main.inventory_ui._equipment_slots.size())

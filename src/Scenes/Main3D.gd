@@ -49,7 +49,8 @@ var _hud_canvas: CanvasLayer = null
 var _weather_label: Label = null
 var _event_banner: Label = null		## 事件横幅（兽潮波次提示，§12.2）
 var _attr_panel_label: Label = null
-var _talent_text: Label = null			## 头像上方天赋文字（无背景）
+var _talent_box: VBoxContainer = null		## 头像上方天赋列表（逐条名称 + 小字说明，无背景）
+var _talent_wrap: Control = null			## 天赋列表裁切容器（固定高度，超出裁切）
 var portrait_view: PortraitView = null	## 左下圆形头像
 var _portrait_buttons: Array = []		## 环绕头像的功能按钮
 var _cam_height_label: Label = null
@@ -383,8 +384,8 @@ func _refresh_i18n_texts() -> void:
 	var research_btn: Button = _hud_buttons.get("research", null)
 	if is_instance_valid(research_btn):
 		research_btn.tooltip_text = I18nManager.t("ui.hud.research_tooltip")
-	if _talent_text != null:
-		_talent_text.tooltip_text = I18nManager.t("ui.hud.talent_text_tooltip")
+	if _talent_box != null:
+		_talent_box.tooltip_text = I18nManager.t("ui.hud.talent_text_tooltip")
 	if _build_panel_title != null:
 		_build_panel_title.text = I18nManager.t("ui.building.panel_title")
 	if _build_panel != null and _build_panel.visible:
@@ -1106,24 +1107,69 @@ func _refresh_attr_panel() -> void:
 
 
 func _refresh_talent_text() -> void:
-	## 头像上方天赋文字（无背景）：数量 + 名称（过多截断）
-	if _talent_text == null or player == null:
+	## 头像上方天赋列表：每条天赋一行（名称 + 小字详细说明），点击打开天赋面板
+	if _talent_box == null or player == null:
 		return
-	var names: PackedStringArray = PackedStringArray()
+	for child in _talent_box.get_children():
+		_talent_box.remove_child(child)
+		child.queue_free()
+	var max_rows: int = 3
+	var total: int = player.talents.size()
+	var shown: int = 0
 	for t in player.talents:
-		if t is Dictionary:
-			var talent_data = DataRegistry.get_talent(str((t as Dictionary).get("id", "")))
-			var label: Dictionary = talent_data if talent_data is Dictionary else (t as Dictionary)
-			names.append(I18nManager.data_display_name(label, "?"))
-	var suffix: String = ""
-	if names.size() > 3:
-		suffix = I18nManager.t("ui.hud.talent_more", {"count": names.size() - 3})
-		while names.size() > 3:
-			names.remove_at(names.size() - 1)
-	_talent_text.text = I18nManager.t("ui.hud.talent_text", {
-		"count": player.talents.size(),
-		"names": "、".join(names) + suffix,
-	})
+		if shown >= max_rows:
+			break
+		if not (t is Dictionary):
+			continue
+		var talent_id: String = str((t as Dictionary).get("id", ""))
+		var data = DataRegistry.get_talent(talent_id)
+		var label: Dictionary = data if data is Dictionary else (t as Dictionary)
+		var talent_name: String = I18nManager.data_display_name(label, "?")
+		var desc: String = I18nManager.data_text(label, "description")
+		_talent_box.add_child(_make_talent_row(talent_name, desc))
+		shown += 1
+	if total > shown:
+		var more: Label = UITheme3D.label(I18nManager.t("ui.hud.talent_more", {"count": total - shown}),
+			9, UITheme3D.TEXT_DIM)
+		more.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_talent_box.add_child(more)
+
+
+func _make_talent_row(talent_name: String, desc: String) -> Control:
+	## 单条天赋：名称一行 + 更小的说明一行；整行可点击打开天赋面板
+	var row: Control = Control.new()
+	row.custom_minimum_size = Vector2(300, 32)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box: VBoxContainer = VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.offset_left = 2.0
+	box.offset_right = -2.0
+	box.add_theme_constant_override("separation", -1)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var name_label: Label = UITheme3D.label(talent_name, 12, UITheme3D.ACCENT)
+	name_label.clip_text = true
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	name_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+	name_label.add_theme_constant_override("outline_size", 3)
+	box.add_child(name_label)
+	var desc_label: Label = UITheme3D.label(desc, 10, UITheme3D.TEXT_DIM)
+	desc_label.clip_text = true
+	desc_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	desc_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	desc_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.65))
+	desc_label.add_theme_constant_override("outline_size", 3)
+	box.add_child(desc_label)
+	row.add_child(box)
+	var hit: Button = Button.new()
+	hit.flat = true
+	hit.focus_mode = Control.FOCUS_NONE
+	hit.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hit.tooltip_text = desc
+	hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	hit.pressed.connect(func() -> void: _toggle_panel(talent_ui))
+	row.add_child(hit)
+	return row
 
 
 func _setup_hud_portrait() -> void:
@@ -2274,43 +2320,47 @@ func _build_hud() -> void:
 	_toast_label.add_theme_constant_override("outline_size", 5)
 	canvas.add_child(_toast_label)
 
-	# 左下：圆形头像 + 头像上方天赋文字 + 头像下方属性 + 环绕头像的功能按钮
+	# 左下：圆形头像 + 头像上方天赋列表（逐条名称 + 小字说明）+ 头像下方属性 + 环绕头像的功能按钮
 	var portrait_root: Control = Control.new()
 	portrait_root.name = "PortraitRoot"
 	portrait_root.anchor_top = 1.0
 	portrait_root.anchor_bottom = 1.0
 	portrait_root.offset_left = 0.0
-	portrait_root.offset_right = 300.0
-	portrait_root.offset_top = -420.0
+	portrait_root.offset_right = 330.0
+	portrait_root.offset_top = -480.0
 	portrait_root.offset_bottom = 0.0
 	portrait_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(portrait_root)
 
-	_talent_text = UITheme3D.label("", 13, UITheme3D.ACCENT)
-	_talent_text.name = "TalentText"
-	_talent_text.position = Vector2(16, 4)
-	_talent_text.size = Vector2(268, 22)
-	_talent_text.clip_text = true
-	_talent_text.mouse_filter = Control.MOUSE_FILTER_STOP
-	_talent_text.tooltip_text = I18nManager.t("ui.hud.talent_text_tooltip")
-	_talent_text.gui_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			_toggle_panel(talent_ui))
-	portrait_root.add_child(_talent_text)
+	# 天赋列表：每条天赋独占一行（名称 + 更小的详细说明），无背景；超出高度裁切
+	_talent_wrap = Control.new()
+	_talent_wrap.name = "TalentListWrap"
+	_talent_wrap.position = Vector2(16, 0)
+	_talent_wrap.size = Vector2(310, 132)
+	_talent_wrap.clip_contents = true
+	_talent_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_talent_wrap.tooltip_text = I18nManager.t("ui.hud.talent_text_tooltip")
+	portrait_root.add_child(_talent_wrap)
+	_talent_box = VBoxContainer.new()
+	_talent_box.name = "TalentList"
+	_talent_box.size = Vector2(300, 0)
+	_talent_box.add_theme_constant_override("separation", 2)
+	_talent_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_talent_wrap.add_child(_talent_box)
 
 	var portrait_holder: Control = Control.new()
 	portrait_holder.name = "PortraitHolder"
-	portrait_holder.position = Vector2(16, 96)
-	portrait_holder.size = Vector2(116, 116)
+	portrait_holder.position = Vector2(16, 195)
+	portrait_holder.size = Vector2(150, 150)
 	portrait_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	portrait_root.add_child(portrait_holder)
 
 	var button_layer: Control = Control.new()
 	button_layer.name = "PortraitButtons"
-	button_layer.size = Vector2(300, 260)
+	button_layer.size = Vector2(330, 330)
 	button_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	portrait_root.add_child(button_layer)
-	var portrait_center: Vector2 = Vector2(16 + 58, 96 + 58)
+	var portrait_center: Vector2 = Vector2(16 + 75, 195 + 75)
 	var ring_defs: Array = [
 		{"key": "bag", "label": "包", "shortcut": "B", "tip_key": "ui.hud.inventory_short"},
 		{"key": "build", "label": "建", "shortcut": "N", "tip_key": "ui.hud.build_short"},
@@ -2327,7 +2377,7 @@ func _build_hud() -> void:
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.tooltip_text = "%s (%s)" % [I18nManager.t(str(def["tip_key"])), str(def["shortcut"])]
 		var angle: float = deg_to_rad(float(ring_angles[i]))
-		var radius: float = 96.0
+		var radius: float = 104.0
 		var center: Vector2 = portrait_center + Vector2(cos(angle), sin(angle)) * radius
 		btn.position = center - Vector2(21, 21)
 		match str(def["key"]):
@@ -2354,8 +2404,8 @@ func _build_hud() -> void:
 
 	_attr_panel_label = Label.new()
 	_attr_panel_label.name = "Attrs"
-	_attr_panel_label.position = Vector2(16, 236)
-	_attr_panel_label.size = Vector2(268, 46)
+	_attr_panel_label.position = Vector2(16, 352)
+	_attr_panel_label.size = Vector2(300, 44)
 	_attr_panel_label.add_theme_font_size_override("font_size", 12)
 	_attr_panel_label.add_theme_color_override("font_color", UITheme3D.TEXT_DIM)
 	_attr_panel_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
