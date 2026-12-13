@@ -50,7 +50,7 @@ func _run_checks() -> void:
 		"acc.magnet_glove", "acc.thorn_ring", "acc.night_goggle", "acc.harvest_badge", "acc.eagle_pendant",
 	]
 	var supported_keys: Array = [
-		"move_speed", "mining_power", "knockback", "warmth", "drop_rate",
+		"move_speed", "mining_power", "knockback", "warmth", "temperature_mod", "drop_rate",
 		"max_hp", "pickup_radius", "thorns", "night_vision", "harvest_bonus", "arrow_damage",
 	]
 	# ① 数据完整性：10 件配饰 + 效果键合法

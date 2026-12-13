@@ -104,7 +104,7 @@ func _run_checks() -> void:
 			if not _id_exists(str(armor_data.get("repair_material", ""))):
 				armor_bad.append("repair:" + str(armor_id))
 			total_armor += int(armor_data.get("armor_value", -999))
-			total_warmth += int(armor_data.get("warmth", 0))
+			total_warmth += int(armor_data.get("temperature_mod", 0))
 		if total_armor != int(spec["armor"]):
 			armor_bad.append("%s armor %d!=%d" % [set_key, total_armor, int(spec["armor"])])
 		if total_warmth != int(spec["warmth"]):

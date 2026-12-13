@@ -10,6 +10,6 @@
   "weight": 0.1,
   "model": "models/items/seed.glb",
   "food": {"hunger": 6, "thirst": -4, "hp": 0},
-  "body_temp_bonus": 2.5,
-  "body_temp_duration": 90.0
+  "temperature_mod": 2.5,
+  "temperature_duration": 90
 }

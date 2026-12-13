@@ -12,9 +12,10 @@
   "model": "models/items/iron_ingot.glb",
   "sell_value": 14,
   "weight": 2.5,
-  "warmth": 1,
+  "temperature_mod": 1,
   "durability": 240,
   "max_durability": 240,
   "repair_material": "item.iron_bar",
-  "color": [0.48, 0.5, 0.58]
+  "color": [0.48, 0.5, 0.58],
+  "outfit_style": 3
 }

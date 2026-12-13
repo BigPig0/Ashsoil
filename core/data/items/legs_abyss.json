@@ -10,9 +10,10 @@
   "description": "深渊合金锻造的护腿，护甲 +8，保暖 +2",
   "sell_value": 100,
   "weight": 3.6,
-  "warmth": 2,
+  "temperature_mod": 2,
   "durability": 600,
   "max_durability": 600,
   "repair_material": "item.abyss_alloy",
-  "color": [0.33, 0.18, 0.52]
+  "color": [0.33, 0.18, 0.52],
+  "outfit_style": 2
 }

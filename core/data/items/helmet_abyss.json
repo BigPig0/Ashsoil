@@ -10,9 +10,10 @@
   "description": "深渊合金锻造的头盔，护甲 +8，保暖 +1，隐约泛着紫光",
   "sell_value": 80,
   "weight": 2.4,
-  "warmth": 1,
+  "temperature_mod": 1,
   "durability": 600,
   "max_durability": 600,
   "repair_material": "item.abyss_alloy",
-  "color": [0.4, 0.24, 0.6]
+  "color": [0.4, 0.24, 0.6],
+  "outfit_style": 3
 }

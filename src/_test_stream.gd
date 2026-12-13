@@ -43,10 +43,11 @@ func _run_checks() -> void:
 	var loaded_far: bool = false
 	for i in 600:
 		await get_tree().physics_frame
-		if world.get_chunk(world._chunk_coords_at(far_pos.x, far_pos.z)) != null:
+		if world.get_chunk(world._chunk_coords_at(far_pos.x, far_pos.z)) != null and player.is_on_floor():
 			loaded_far = true
 			break
-	_check("far chunk loads on travel", loaded_far, "pos=%s" % str(far_pos))
+	_check("far chunk loads on travel", world.get_chunk(world._chunk_coords_at(far_pos.x, far_pos.z)) != null,
+		"pos=%s" % str(far_pos))
 	# 该处地表高度有效（非虚空）
 	var far_height: float = world.get_height(far_pos.x, far_pos.z)
 	_check("far terrain height valid", far_height > 1.0 and far_height < 30.0, "h=%.2f" % far_height)

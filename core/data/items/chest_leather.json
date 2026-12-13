@@ -12,9 +12,10 @@
   "model": "models/items/leather.glb",
   "sell_value": 7,
   "weight": 1.2,
-  "warmth": 1,
+  "temperature_mod": 1,
   "durability": 120,
   "max_durability": 120,
   "repair_material": "item.fiber",
-  "color": [0.55, 0.38, 0.21]
+  "color": [0.55, 0.38, 0.21],
+  "outfit_style": 1
 }

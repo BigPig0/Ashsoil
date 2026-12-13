@@ -10,9 +10,10 @@
   "description": "植物纤维编织的护腿，护甲 +1，保暖 +1",
   "sell_value": 2,
   "weight": 0.4,
-  "warmth": 1,
+  "temperature_mod": 1,
   "durability": 60,
   "max_durability": 60,
   "repair_material": "item.fiber",
-  "color": [0.6, 0.54, 0.4]
+  "color": [0.6, 0.54, 0.4],
+  "outfit_style": 1
 }

@@ -24,6 +24,8 @@
 
   "fire_heat_default_bonus": 30.0,
   "fire_heat_default_radius": 4.5,
+  "heat_active_below_c": 30.0,
+  "cooling_active_above_c": 26.0,
   "shelter_default_ratio": 0.65,
   "shelter_default_radius": 1.1
 }

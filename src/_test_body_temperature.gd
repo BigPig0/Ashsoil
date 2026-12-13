@@ -43,9 +43,11 @@ func _run_checks() -> void:
 	var vest = DataRegistry.get_item("item.cooling_vest")
 	_check("chili/ice/vest exist",
 		chili is Dictionary and ice is Dictionary and vest is Dictionary, "")
-	_check("chili warms body", chili is Dictionary and float((chili as Dictionary).get("body_temp_bonus", 0.0)) > 0.0, "")
-	_check("ice cools body", ice is Dictionary and float((ice as Dictionary).get("body_temp_bonus", 0.0)) < 0.0, "")
-	_check("vest has cooling", vest is Dictionary and float((vest as Dictionary).get("cooling", 0.0)) > 0.0, "")
+	_check("chili warms body", chili is Dictionary and float((chili as Dictionary).get("temperature_mod", 0.0)) > 0.0, "")
+	_check("ice cools body", ice is Dictionary and float((ice as Dictionary).get("temperature_mod", 0.0)) < 0.0, "")
+	_check("vest is cooling equipment", vest is Dictionary
+		and float((vest as Dictionary).get("temperature_mod", 0.0)) < 0.0
+		and float((vest as Dictionary).get("active_above_c", 99.0)) < 99.0, "")
 	_check("ice recipe exists", DataRegistry.get_recipe("recipe.ice") is Dictionary, "")
 	_check("vest recipe exists", DataRegistry.get_recipe("recipe.cooling_vest") is Dictionary, "")
 	var chili_plant = DataRegistry.get_data("plants", "plant.crop.chili")
@@ -82,9 +84,15 @@ func _run_checks() -> void:
 		"hp=%.1f" % _player.hp)
 	_player.clear_debuffs()
 
-	# ⑤ 降温背心：同样高温下不再中暑
-	_player.equipment["body_top"] = {"id": "item.cooling_vest", "cooling": 8.0, "durability": 100}
-	_check("cooling bonus aggregated", is_equal_approx(_player.get_cooling_bonus(), 8.0), "%.1f" % _player.get_cooling_bonus())
+	# ⑤ 降温背心（单字段 temperature_mod = -8）：高温生效、凉爽时不生效，且同样高温下不再中暑
+	_player.equipment["body_top"] = {"id": "item.cooling_vest", "temperature_mod": -8.0, "active_above_c": 26.0, "durability": 100}
+	_set_environment(35.0, 0.0, 0.0)
+	_check("cooling active when hot", is_equal_approx(_player.get_temperature_mod(), -8.0),
+		"%.1f" % _player.get_temperature_mod())
+	_set_environment(20.0, 0.0, 0.0)
+	_check("cooling inactive when cool", is_equal_approx(_player.get_temperature_mod(), 0.0),
+		"%.1f" % _player.get_temperature_mod())
+	_set_environment(45.0, 0.0, 0.0)
 	_player.body_temperature = 37.0
 	_sim_body(90.0)
 	_check("cooling vest prevents heatstroke", _player.body_temperature < 38.6, "%.2f" % _player.body_temperature)
@@ -110,6 +118,13 @@ func _run_checks() -> void:
 	_player._apply_temperature_damage(1.0)
 	_check("hypothermia from body temp", _player.has_debuff("buff.cold") and _player.hp < 100.0, "hp=%.1f" % _player.hp)
 	_player.clear_debuffs()
+	# 火源方向性：只补到舒适温度，热天不升温（不会因为靠近篝火反而中暑）
+	_set_environment(10.0, 30.0, 0.0)
+	_check("fire capped at comfort", is_equal_approx(_player.get_felt_temperature(), 22.0),
+		"felt=%.1f" % _player.get_felt_temperature())
+	_set_environment(35.0, 30.0, 0.0)
+	_check("fire does not heat when hot", is_equal_approx(_player.get_felt_temperature(), 35.0),
+		"felt=%.1f" % _player.get_felt_temperature())
 
 	# ⑧ 食物体温调节：辣椒升温 / 冰块降温
 	_set_environment(22.0, 0.0, 0.0)
@@ -132,6 +147,12 @@ func _run_checks() -> void:
 	_main._env_modifier_timer = 0.0
 	_main._update_environment_modifiers(1.0)
 	_check("campfire proximity adds warmth", _player.fire_warmth > 8.0, "%.1f°C" % _player.fire_warmth)
+	# 高温时篝火不再供暖（避免热天靠近篝火反而中暑）
+	_player.environment_temperature = 40.0
+	_main._env_modifier_timer = 0.0
+	_main._update_environment_modifiers(1.0)
+	_check("campfire inactive when hot", is_zero_approx(_player.fire_warmth), "%.1f°C" % _player.fire_warmth)
+	_player.environment_temperature = 22.0
 	fire.queue_free()
 	var floor_prop: BuildingProp = BuildingProp.new()
 	floor_prop.building_data = DataRegistry.get_data("buildings", "building.floor")

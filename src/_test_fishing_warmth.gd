@@ -69,18 +69,15 @@ func _run_checks() -> void:
 		_check("Main3D player exists", false)
 		return
 
-	# ③ 保暖：皮甲 4 件 = 4 点；暖茶 +6 点
+	# ③ 温度修正单字段 temperature_mod（正=保暖 / 负=降温）：皮甲 4 件 = +4；暖茶临时 +6
 	for slot in ["head", "body_top", "body_bottom", "shoes"]:
-		_player.equipment[slot] = {"id": "item.%s_leather" % slot_name(slot), "warmth": 1, "durability": 100}
-	# 部件 warmth 按内容体系皮甲总 4（1/1/1/1 分配）
-	_player.equipment["head"]["warmth"] = 1
-	_player.equipment["body_top"]["warmth"] = 1
-	_player.equipment["body_bottom"]["warmth"] = 1
-	_player.equipment["shoes"]["warmth"] = 1
-	_check("armor warmth sums to 4", is_equal_approx(_player.get_warmth_bonus(), 4.0), "%.0f" % _player.get_warmth_bonus())
+		_player.equipment[slot] = {"id": "item.%s_leather" % slot_name(slot), "temperature_mod": 1, "durability": 100}
+	_check("armor temperature_mod sums to 4", is_equal_approx(_player.get_temperature_mod(), 4.0),
+		"%.0f" % _player.get_temperature_mod())
 	_player.consume_food(DataRegistry.get_item("item.warm_tea"))
-	_check("warm tea adds 6 warmth", is_equal_approx(_player.get_warmth_bonus(), 10.0), "%.0f" % _player.get_warmth_bonus())
-	# 保暖抬升体感温度：环境 -5 + 保暖 10 = 5°C；体温模型下掉血改由体温判定
+	_check("warm tea adds timed +6", is_equal_approx(_player._body_temp_buff_offset, 6.0)
+		and is_equal_approx(_player._body_temp_buff_duration, 300.0), "offset=%.0f" % _player._body_temp_buff_offset)
+	# 保暖抬升体感温度：环境 -5 + 装备 4 + 暖茶 6 = 5°C；体温模型下掉血改由体温判定
 	_player.hp = 100.0
 	_player.environment_temperature = -5.0
 	_player.fire_warmth = 0.0
@@ -93,6 +90,8 @@ func _run_checks() -> void:
 	# 暖茶过期后体感温度回落 6°C
 	_player._warm_tea_timer = 0.0
 	_player._warm_tea_bonus = 0.0
+	_player._body_temp_buff_timer = 0.0
+	_player._body_temp_buff_offset = 0.0
 	_check("felt drops without warm tea", is_equal_approx(_player.get_felt_temperature(), -1.0),
 		"felt=%.1f" % _player.get_felt_temperature())
 	_player.body_temperature = 37.0

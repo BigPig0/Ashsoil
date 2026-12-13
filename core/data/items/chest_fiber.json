@@ -10,9 +10,10 @@
   "description": "植物纤维编织的护胸，护甲 +1，保暖 +1",
   "sell_value": 2,
   "weight": 0.5,
-  "warmth": 1,
+  "temperature_mod": 1,
   "durability": 60,
   "max_durability": 60,
   "repair_material": "item.fiber",
-  "color": [0.62, 0.56, 0.42]
+  "color": [0.62, 0.56, 0.42],
+  "outfit_style": 2
 }

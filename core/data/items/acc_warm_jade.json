@@ -10,6 +10,6 @@
   "sell_value": 30,
   "weight": 0.3,
   "accessory_effects": [
-    {"key": "warmth", "value": 6}
+    {"key": "temperature_mod", "value": 6}
   ]
 }

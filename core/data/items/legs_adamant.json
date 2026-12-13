@@ -10,9 +10,10 @@
   "description": "精金锻造的护腿，护甲 +5，保暖 +1",
   "sell_value": 50,
   "weight": 3.2,
-  "warmth": 1,
+  "temperature_mod": 1,
   "durability": 400,
   "max_durability": 400,
   "repair_material": "item.adamant_bar",
-  "color": [0.48, 0.6, 0.34]
+  "color": [0.48, 0.6, 0.34],
+  "outfit_style": 3
 }

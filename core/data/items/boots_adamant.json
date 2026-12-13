@@ -10,9 +10,10 @@
   "description": "精金锻造的战靴，护甲 +3，保暖 +0",
   "sell_value": 40,
   "weight": 2.4,
-  "warmth": 0,
+  "temperature_mod": 0,
   "durability": 400,
   "max_durability": 400,
   "repair_material": "item.adamant_bar",
-  "color": [0.44, 0.56, 0.32]
+  "color": [0.44, 0.56, 0.32],
+  "outfit_style": 1
 }

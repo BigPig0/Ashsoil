@@ -1172,6 +1172,7 @@ func _update_environment_modifiers(delta: float) -> void:
 		return
 	_env_modifier_timer = 0.5
 	var ppos: Vector3 = player.global_position
+	var heat_gate: float = float(player.get_environment_cfg().get("heat_active_below_c", 30.0))
 	var fire: float = 0.0
 	var shelter: float = 0.0
 	for node in get_tree().get_nodes_in_group("buildings3d"):
@@ -1187,7 +1188,8 @@ func _update_environment_modifiers(delta: float) -> void:
 			continue
 		var d2: float = _flat_distance_squared(n3.global_position, ppos)
 		var heat_bonus: float = float(data.get("heat_bonus", 0.0))
-		if heat_bonus > 0.0:
+		# 火源只在低温时供暖（active_below_c）：热天靠近篝火不再升温
+		if heat_bonus > 0.0 and player.environment_temperature < float(data.get("active_below_c", heat_gate)):
 			var heat_radius: float = maxf(float(data.get("heat_radius", 4.0)), 0.01)
 			var dist: float = sqrt(d2)
 			if dist <= heat_radius:
@@ -1203,7 +1205,7 @@ func _update_environment_modifiers(delta: float) -> void:
 			continue
 		var data: Dictionary = (node as PlacedItemProp).item_data
 		var heat_bonus: float = float(data.get("heat_bonus", 0.0))
-		if heat_bonus <= 0.0:
+		if heat_bonus <= 0.0 or player.environment_temperature >= float(data.get("active_below_c", heat_gate)):
 			continue
 		var heat_radius: float = maxf(float(data.get("heat_radius", 3.0)), 0.01)
 		var dist: float = sqrt(_flat_distance_squared(n3.global_position, ppos))

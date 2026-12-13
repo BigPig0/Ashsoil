@@ -16,6 +16,7 @@
   "light_radius": 6,
   "heat_bonus": 30,
   "heat_radius": 4.5,
+  "active_below_c": 30,
   "storage_slots": 0,
   "requires_ground": "any",
   "blocks_movement": true,

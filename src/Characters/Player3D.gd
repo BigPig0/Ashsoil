@@ -896,12 +896,16 @@ func _apply_temperature_damage(delta: float) -> void:
 
 
 func get_felt_temperature() -> float:
-	## 体感温度（°C）：环境 + 服装保暖 − 服装降温 + 火源辐射 + 食物调节，再按遮蔽比例向舒适温度靠拢
+	## 体感温度（°C）：环境 + 服装/配饰温度修正（正=保暖 / 负=降温）+ 火源辐射 + 食物调节
+	## 遮蔽（室内）按比例向舒适温度靠拢；火源只在偏冷时供暖，且最多补到舒适温度
 	var cfg: Dictionary = _get_environment_cfg()
 	var comfort: float = float(cfg.get("body_temp_comfort_c", 22.0))
-	var ambient: float = environment_temperature + get_warmth_bonus() - get_cooling_bonus()
+	var ambient: float = environment_temperature + get_temperature_mod()
 	ambient = lerpf(ambient, comfort, clampf(shelter_ratio, 0.0, 1.0))
-	return ambient + fire_warmth + _body_temp_buff_offset
+	var fire: float = 0.0
+	if fire_warmth > 0.0 and ambient < comfort:
+		fire = minf(fire_warmth, comfort - ambient)
+	return ambient + fire + _body_temp_buff_offset
 
 
 func _update_body_temperature(delta: float) -> void:
@@ -2026,8 +2030,11 @@ func _damage_armor_durability() -> void:
 	equipment_changed.emit()
 
 
-func get_warmth_bonus() -> float:
-	## 保暖值合计（内容体系 §6.2：防具 + 配饰暖玉佩；接入温度系统的查询接口）
+func get_temperature_mod() -> float:
+	## 体感温度修正：单字段 `temperature_mod`（正=保暖 / 负=降温），装备 + 配饰
+	## 负值装备只在高温时生效（active_above_c，缺省 cooling_active_above_c），避免冬天越穿越冷
+	var cfg: Dictionary = _get_environment_cfg()
+	var cooling_gate: float = float(cfg.get("cooling_active_above_c", 26.0))
 	var total: float = 0.0
 	for slot in ["head", "body_top", "body_bottom", "shoes"]:
 		var item_v = equipment.get(slot, null)
@@ -2036,24 +2043,32 @@ func get_warmth_bonus() -> float:
 		var item: Dictionary = item_v
 		if item.has("durability") and int(item.get("durability", 0)) <= 0:
 			continue
-		total += float(item.get("warmth", 0))
-	if _warm_tea_timer > 0.0:
-		total += _warm_tea_bonus
-	return total + get_accessory_bonus("warmth")
+		var mod: float = _item_temperature_mod(item)
+		if mod < 0.0 and environment_temperature <= float(item.get("active_above_c", cooling_gate)):
+			mod = 0.0
+		total += mod
+	var acc: float = get_accessory_bonus("temperature_mod") \
+		+ get_accessory_bonus("warmth") - get_accessory_bonus("cooling")
+	if acc < 0.0 and environment_temperature <= cooling_gate:
+		acc = 0.0
+	return total + acc
+
+
+func _item_temperature_mod(item: Dictionary) -> float:
+	## 单字段读取 + 旧存档/旧 MOD 兼容（warmth 正 / cooling 负）
+	if item.has("temperature_mod"):
+		return float(item.get("temperature_mod", 0.0))
+	return float(item.get("warmth", 0.0)) - float(item.get("cooling", 0.0))
+
+
+func get_warmth_bonus() -> float:
+	## 兼容查询：保暖部分（正温度修正）
+	return maxf(0.0, get_temperature_mod())
 
 
 func get_cooling_bonus() -> float:
-	## 降温值合计（空调服/降温背心等装备 + 配饰）：直接降低体感温度
-	var total: float = 0.0
-	for slot in ["head", "body_top", "body_bottom", "shoes"]:
-		var item_v = equipment.get(slot, null)
-		if not (item_v is Dictionary):
-			continue
-		var item: Dictionary = item_v
-		if item.has("durability") and int(item.get("durability", 0)) <= 0:
-			continue
-		total += float(item.get("cooling", 0))
-	return total + get_accessory_bonus("cooling")
+	## 兼容查询：降温部分（负温度修正的绝对值，已受高温门槛约束）
+	return maxf(0.0, -get_temperature_mod())
 
 
 func get_repair_options() -> Array:
@@ -2434,16 +2449,23 @@ func consume_food(item: Dictionary) -> void:
 	var hunger_gain: float = float(food.get("hunger", 30.0))
 	var thirst_gain: float = float(food.get("thirst", 15.0))
 	var hp_gain: float = float(food.get("hp", 5.0))
-	var warmth_gain: float = float(item.get("warmth_bonus", 0.0))
-	if warmth_gain > 0.0:
-		_warm_tea_bonus = warmth_gain
-		_warm_tea_duration = float(item.get("warmth_duration", 300.0))
-		_warm_tea_timer = _warm_tea_duration
-	var body_temp_gain: float = float(item.get("body_temp_bonus", 0.0))
-	if not is_zero_approx(body_temp_gain):
-		_body_temp_buff_offset = body_temp_gain
-		_body_temp_buff_duration = float(item.get("body_temp_duration", 90.0))
+	var temp_mod: float = 0.0
+	if item.has("temperature_mod"):
+		temp_mod = float(item.get("temperature_mod", 0.0))
+	elif item.has("body_temp_bonus"):
+		temp_mod = float(item.get("body_temp_bonus", 0.0))
+	elif item.has("warmth_bonus"):
+		temp_mod = float(item.get("warmth_bonus", 0.0))
+	if not is_zero_approx(temp_mod):
+		_body_temp_buff_offset = temp_mod
+		_body_temp_buff_duration = float(item.get("temperature_duration",
+			item.get("body_temp_duration", item.get("warmth_duration", 90.0))))
 		_body_temp_buff_timer = _body_temp_buff_duration
+		# 暖茶等保温饮品：额外获得“寒冷掉血减半”（旧字段 warmth_bonus 自动兼容）
+		if bool(item.get("cold_damage_halved", false)) or item.has("warmth_bonus"):
+			_warm_tea_bonus = temp_mod
+			_warm_tea_duration = _body_temp_buff_duration
+			_warm_tea_timer = _body_temp_buff_duration
 	hunger = minf(100.0, hunger + hunger_gain)
 	thirst = minf(100.0, thirst + thirst_gain)
 	hp = minf(max_hp, hp + hp_gain)
@@ -2458,8 +2480,8 @@ func consume_food(item: Dictionary) -> void:
 		parts.append(I18nManager.t("game.effect.thirst", {"value": int(thirst_gain)}))
 	if not is_zero_approx(hp_gain):
 		parts.append(I18nManager.t("game.effect.hp", {"value": int(hp_gain)}))
-	if not is_zero_approx(body_temp_gain):
-		parts.append(I18nManager.t("game.effect.body_temp", {"value": "%+.1f" % body_temp_gain}))
+	if not is_zero_approx(temp_mod):
+		parts.append(I18nManager.t("game.effect.body_temp", {"value": "%+.1f" % temp_mod}))
 	notify_toast.emit(I18nManager.t("game.food.consumed", {
 		"verb": verb, "name": food_name, "effects": " ".join(parts),
 	}))

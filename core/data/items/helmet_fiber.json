@@ -10,9 +10,10 @@
   "description": "植物纤维编织的头巾，护甲 +0，保暖 +0",
   "sell_value": 1,
   "weight": 0.2,
-  "warmth": 0,
+  "temperature_mod": 0,
   "durability": 60,
   "max_durability": 60,
   "repair_material": "item.fiber",
-  "color": [0.68, 0.62, 0.48]
+  "color": [0.68, 0.62, 0.48],
+  "outfit_style": 0
 }

@@ -10,9 +10,10 @@
   "description": "深渊合金锻造的战靴，护甲 +5，保暖 +1",
   "sell_value": 80,
   "weight": 2.8,
-  "warmth": 1,
+  "temperature_mod": 1,
   "durability": 600,
   "max_durability": 600,
   "repair_material": "item.abyss_alloy",
-  "color": [0.3, 0.16, 0.48]
+  "color": [0.3, 0.16, 0.48],
+  "outfit_style": 1
 }

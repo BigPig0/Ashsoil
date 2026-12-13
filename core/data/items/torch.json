@@ -11,5 +11,6 @@
   "light_radius": 5,
   "heat_bonus": 5,
   "heat_radius": 3,
+  "active_below_c": 30,
   "placeable": true
 }
