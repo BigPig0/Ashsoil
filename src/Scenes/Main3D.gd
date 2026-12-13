@@ -536,7 +536,7 @@ func _build_world_and_player() -> void:
 	for dz in range(-1, 2):
 		for dx in range(-1, 2):
 			terrain_world.create_chunk(Vector2i(dx, dz))
-	var spawn: Vector3 = Vector3(16.5, 0, 16.5)
+	var spawn: Vector3 = _find_dry_spawn(Vector3(16.5, 0, 16.5))
 	spawn.y = terrain_world.get_height(spawn.x, spawn.z) + 0.2
 	player.global_position = spawn
 	player.velocity = Vector3.ZERO
@@ -2129,6 +2129,25 @@ func _harvest_crop(prop: WorldProp) -> void:
 		if child is CollisionShape3D or child is Label3D:
 			continue
 		child.queue_free()
+
+
+func _find_dry_spawn(origin: Vector3) -> Vector3:
+	## 出生点避水：从默认点向外找海拔高于海平面 +0.8m 的干燥地面（避免一出生就在水里游泳）
+	if terrain_world == null:
+		return origin
+	var target_h: float = TerrainWorld.SEA_LEVEL + 0.8
+	if terrain_world.get_height(origin.x, origin.z) >= target_h:
+		return origin
+	for radius in range(4, 97, 4):
+		for step in 12:
+			var angle: float = TAU * float(step) / 12.0
+			var x: float = origin.x + cos(angle) * float(radius)
+			var z: float = origin.z + sin(angle) * float(radius)
+			if terrain_world.has_bounds() and not terrain_world.is_inside_bounds(x, z):
+				continue
+			if terrain_world.get_height(x, z) >= target_h:
+				return Vector3(x, 0, z)
+	return origin
 
 
 func _place_demo_campfires(spawn: Vector3) -> void:

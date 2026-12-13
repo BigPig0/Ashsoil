@@ -130,6 +130,10 @@ const ENERGY_REGEN: float = 6.0
 ## 套装效果（内容体系 §6.3：同一套装 4 件全部装备时激活被动，脱任一件即失效）
 const SPRINT_DOUBLE_TAP_WINDOW: float = 0.35	## 双击方向判定窗口（秒）
 const SPRINT_ACTIONS: Array = ["move_up", "move_down", "move_left", "move_right"]
+var is_swimming: bool = false					## 游泳状态（脚下水深 ≥ swim_depth_m）
+var is_crouching: bool = false					## 下蹲状态（Alt 在地面按住）
+var _water_depth: float = 0.0					## 脚下水深（海平面 - 地表高度）
+var _crouch_blend: float = 0.0					## 下蹲过渡（0 站立 → 1 全蹲）
 var is_night: bool = false						## 夜晚标记（Main3D 每帧注入，深渊套装视界用）
 var _active_set_buff: Dictionary = {}			## 当前激活的套装 buff 数据（buffs JSON）
 var _debuffs: Dictionary = {}					## 当前负面状态 id → 实例（通用容器，供敌人/环境效果接入）
@@ -241,12 +245,12 @@ func _update_camera_rig() -> void:
 		# 第一人称平滑跟随：消除 60Hz 物理步进与地形贴合的微抖动（第三人称由死区滚动吸收）
 		var dt: float = clampf(get_process_delta_time(), 0.0, 0.1)
 		_cam_anchor = _cam_anchor.lerp(global_position, clampf(45.0 * dt, 0.0, 1.0))
-	_cam_pivot.global_position = _cam_anchor + Vector3(0, 1.5, 0)
+	_cam_pivot.global_position = _cam_anchor + Vector3(0, 1.5 - 0.35 * _crouch_blend, 0)
 	_cam_pivot.rotation = Vector3(_cam_pitch, _cam_yaw, 0.0)
 	if is_first_person or _camera == null:
 		return
 	_apply_camera_deadzone()
-	_cam_pivot.global_position = _cam_anchor + Vector3(0, 1.5, 0)
+	_cam_pivot.global_position = _cam_anchor + Vector3(0, 1.5 - 0.35 * _crouch_blend, 0)
 	_cam_pivot.rotation = Vector3(_cam_pitch, _cam_yaw, 0.0)
 
 
@@ -366,7 +370,7 @@ func _apply_camera_mode() -> void:
 		_cam_pitch = 0.0
 		_cam_anchor = global_position
 		_cam_anchor_ready = true
-		_camera.position = Vector3(0, EYE_HEIGHT - 1.5, 0.0)
+		_camera.position = Vector3(0, EYE_HEIGHT - 1.5 - 0.35 * _crouch_blend, 0.0)
 		if _model != null:
 			_model.visible = false
 	else:
@@ -677,6 +681,11 @@ func get_move_speed_multiplier() -> float:
 		if effects_v is Dictionary:
 			debuff_speed += float((effects_v as Dictionary).get("speed_mod", 0.0)) * maxi(int((inst as Dictionary).get("stacks", 1)), 1)
 	multiplier *= clampf(1.0 + debuff_speed, 0.1, 3.0)
+	var move_cfg: Dictionary = _get_environment_cfg()
+	if is_crouching:
+		multiplier *= float(move_cfg.get("crouch_speed_mult", 0.5))
+	if is_swimming:
+		multiplier *= float(move_cfg.get("swim_speed_mult", 0.6))
 	return multiplier * (1.0 + get_accessory_bonus("move_speed")) * weather_speed_mult
 
 
@@ -811,18 +820,25 @@ func _physics_process(delta: float) -> void:
 		rotation.y = _cam_yaw
 	elif input_enabled and _attack_target == null and mouse_facing_enabled:
 		_face_mouse()
-	if creative_mode:
-		# 创造模式飞行：空格上升 / Shift 下降 / 松开悬停（§12.4）
+	_update_water_and_crouch(delta)
+	var ascend_held: bool = Input.is_action_pressed("jump") or Input.is_key_pressed(KEY_SPACE)
+	var descend_held: bool = Input.is_action_pressed("descend") or Input.is_key_pressed(KEY_ALT)
+	if is_swimming:
+		_handle_swim_vertical(delta, ascend_held, descend_held)
+	elif creative_mode:
+		# 创造模式飞行：空格上升 / Alt 下降 / 地面按 Alt 下蹲 / 松开悬停（§12.4）
 		var fly_speed: float = 6.0
-		if Input.is_key_pressed(KEY_SPACE):
+		if is_crouching:
+			velocity.y = 0.0
+		elif ascend_held:
 			velocity.y = fly_speed
-		elif Input.is_key_pressed(KEY_SHIFT):
+		elif descend_held:
 			velocity.y = -fly_speed
 		else:
 			velocity.y = move_toward(velocity.y, 0.0, GRAVITY * delta)
 	elif not is_on_floor():
 		velocity.y -= GRAVITY * delta
-	elif input_enabled and Input.is_action_just_pressed("jump") and can_jump():
+	elif input_enabled and Input.is_action_just_pressed("jump") and can_jump() and not is_crouching:
 		velocity.y = JUMP_VELOCITY
 		_consume_stamina_jump()
 	_handle_combat(delta)
@@ -833,6 +849,14 @@ func _physics_process(delta: float) -> void:
 	if not _handle_attack_move(delta):
 		_handle_click_move(delta)
 	move_and_slide()
+	# 游泳/行走体力消耗（游泳远大于走路；站立/游泳外静止时由 _update_status 回复）
+	if not creative_mode:
+		var move_cfg: Dictionary = _get_environment_cfg()
+		var horizontal_speed: float = Vector2(velocity.x, velocity.z).length()
+		if is_swimming:
+			stamina = maxf(0.0, stamina - float(move_cfg.get("swim_stamina_per_sec", 5.0)) * delta)
+		elif is_on_floor() and horizontal_speed > 0.3:
+			stamina = maxf(0.0, stamina - float(move_cfg.get("walk_stamina_per_sec", 0.5)) * delta)
 	# 世界边界：角色不可走出创建世界时圈定的范围（防界外无地形坠入虚空）
 	if terrain_ref != null and terrain_ref.has_bounds():
 		var clamped: Vector3 = terrain_ref.clamp_to_bounds(global_position, 0.6)
@@ -867,10 +891,47 @@ func _physics_process(delta: float) -> void:
 	_apply_temperature_damage(delta)
 	# 程序化动画（§2.19 V4.0）：腿部走路 + 动作层 IK（握持/挥砍/射击/施法/进食）
 	if _model != null:
-		_model.animate(delta, Vector2(velocity.x, velocity.z).length(), false)
+		_model.animate(delta, Vector2(velocity.x, velocity.z).length(), false, is_swimming, is_crouching)
 		if _action_rig != null:
 			_action_rig.update(delta, Vector2(velocity.x, velocity.z).length())
 	_update_hand_fire(delta)
+
+
+# ---------- 游泳 / 下蹲（2026-12-13） ----------
+
+func _update_water_and_crouch(delta: float) -> void:
+	## 水深达到配置阈值（默认 0.9m ≈ 半人高）进入游泳；Alt 在地面按下 = 下蹲
+	var cfg: Dictionary = _get_environment_cfg()
+	if terrain_ref != null:
+		_water_depth = maxf(TerrainWorld.SEA_LEVEL - terrain_ref.get_height(global_position.x, global_position.z), 0.0)
+	else:
+		_water_depth = 0.0
+	var swim_depth: float = float(cfg.get("swim_depth_m", 0.9))
+	var near_surface: bool = global_position.y <= TerrainWorld.SEA_LEVEL + 0.25
+	is_swimming = (not creative_mode) and _water_depth >= swim_depth and near_surface
+	var descend_held: bool = Input.is_action_pressed("descend") or Input.is_key_pressed(KEY_ALT)
+	is_crouching = descend_held and is_on_floor() and not is_swimming
+	_crouch_blend = move_toward(_crouch_blend, 1.0 if is_crouching else 0.0, delta * 6.0)
+
+
+func _handle_swim_vertical(delta: float, ascend: bool, descend: bool) -> void:
+	## 游泳：空格上浮 / Alt 下沉 / 松开缓慢浮向水面；不穿地、不飞出水面过高
+	var cfg: Dictionary = _get_environment_cfg()
+	var vertical_speed: float = float(cfg.get("swim_vertical_speed", 3.0))
+	var body_offset: float = float(cfg.get("swim_body_offset_m", 0.75))
+	var target_y: float = TerrainWorld.SEA_LEVEL - body_offset
+	if ascend:
+		velocity.y = vertical_speed
+	elif descend:
+		velocity.y = -vertical_speed
+	else:
+		velocity.y = clampf((target_y - global_position.y) * 2.0, -vertical_speed, vertical_speed)
+	if global_position.y >= TerrainWorld.SEA_LEVEL + 0.05 and velocity.y > 0.0:
+		velocity.y = 0.0
+	if terrain_ref != null:
+		var floor_y: float = terrain_ref.get_height(global_position.x, global_position.z) + 0.1
+		if global_position.y <= floor_y and velocity.y < 0.0:
+			velocity.y = 0.0
 
 
 func _apply_temperature_damage(delta: float) -> void:
@@ -2511,7 +2572,9 @@ func _update_status(delta: float) -> void:
 	var before: Vector3 = Vector3(hunger, thirst, stamina)
 	hunger = maxf(0.0, hunger - delta * (0.5 / 60.0) * DifficultyManager.get_hunger_drain_mult())
 	thirst = maxf(0.0, thirst - delta * (0.8 / 60.0))
-	stamina = minf(100.0, stamina + delta * 12.0)		# 体力快速回复
+	var moving_now: bool = Vector2(velocity.x, velocity.z).length() > 0.3
+	if not is_swimming and not moving_now:
+		stamina = minf(100.0, stamina + delta * 12.0)		# 静止/站立时快速回复（游泳与移动时由物理帧扣体力）
 	if hunger <= 0.0 or thirst <= 0.0:
 		hp = maxf(1.0, hp - delta * 0.8)		# 饿/渴不掉到死（保留 1 HP，死亡交由战斗）
 		hp_changed.emit(hp, max_hp)

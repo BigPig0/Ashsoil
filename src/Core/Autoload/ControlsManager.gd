@@ -14,10 +14,10 @@ const SECTION := "controls"
 ## 可重绑定动作分组（UI 展示顺序与名称）
 ## name 为中文回退名，name_key 为翻译键（界面优先取翻译）
 const ACTION_GROUPS: Array = [
-	{"name": "移动", "name_key": "controls.group.movement", "actions": ["move_up", "move_down", "move_left", "move_right", "jump"]},
+	{"name": "移动", "name_key": "controls.group.movement", "actions": ["move_up", "move_down", "move_left", "move_right", "jump", "descend"]},
 	{"name": "战斗与交互", "name_key": "controls.group.combat", "actions": ["attack", "interact", "interact_key", "drop", "delete"]},
 	{"name": "界面", "name_key": "controls.group.interface", "actions": ["inventory", "craft", "map", "pause", "toggle_edit", "toggle_view", "reset_view", "toggle_talents", "toggle_character"]},
-	{"name": "系统", "name_key": "controls.group.system", "actions": ["quicksave", "quickload", "time_speed_toggle"]},
+	{"name": "系统", "name_key": "controls.group.system", "actions": ["time_speed_toggle"]},
 	{"name": "快捷栏", "name_key": "controls.group.hotbar", "actions": [
 		"hotbar_0", "hotbar_1", "hotbar_2", "hotbar_3", "hotbar_4",
 		"hotbar_5", "hotbar_6", "hotbar_7", "hotbar_8", "hotbar_9",
@@ -32,6 +32,7 @@ const ACTION_LABELS: Dictionary = {
 	"move_left": "向左移动",
 	"move_right": "向右移动",
 	"jump": "跳跃",
+	"descend": "下蹲 / 下潜",
 	"attack": "攻击 / 采集",
 	"interact": "交互",
 	"interact_key": "交互（键盘）",
@@ -46,8 +47,6 @@ const ACTION_LABELS: Dictionary = {
 	"reset_view": "视角复位",
 	"toggle_talents": "天赋面板",
 	"toggle_character": "角色面板",
-	"quicksave": "快速存档",
-	"quickload": "快速读档",
 	"time_speed_toggle": "时间流速切换",
 	"hotbar_0": "快捷栏 1",
 	"hotbar_1": "快捷栏 2",

@@ -33,5 +33,13 @@
   "plant_cold_damage_per_sec": 1.2,
   "plant_heat_damage_per_sec": 1.2,
   "plant_temp_full_damage_delta_c": 8.0,
-  "plant_temp_regen_per_sec": 0.4
+  "plant_temp_regen_per_sec": 0.4,
+
+  "swim_depth_m": 0.9,
+  "swim_speed_mult": 0.6,
+  "swim_vertical_speed": 3.0,
+  "swim_body_offset_m": 0.75,
+  "swim_stamina_per_sec": 5.0,
+  "walk_stamina_per_sec": 0.5,
+  "crouch_speed_mult": 0.5
 }

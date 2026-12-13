@@ -1,0 +1,157 @@
+extends Node
+## 游泳 / 下蹲回归：水深阈值、空格上浮 / Alt 下沉、游泳体力消耗、Alt 下蹲（普通+创意）
+
+var _main: Main3D = null
+var _player: Player3D = null
+var _fails: int = 0
+
+
+func _check(name: String, ok: bool, detail: String = "") -> void:
+	if ok:
+		print("PASS  %s %s" % [name, detail])
+	else:
+		_fails += 1
+		print("FAIL  %s %s" % [name, detail])
+
+
+func _ready() -> void:
+	EventBus.subscribe("mods_loaded", _on_mods_loaded)
+
+
+func _on_mods_loaded(_data = null) -> void:
+	for i in 3:
+		await get_tree().process_frame
+	await _run_checks()
+	print("RESULT swim_crouch fails=%d" % _fails)
+	get_tree().quit(1 if _fails > 0 else 0)
+
+
+func _find_deep_water(center: Vector3, min_depth: float) -> Vector3:
+	for i in 800:
+		var p: Vector3 = center + Vector3(randf_range(-120, 120), 0, randf_range(-120, 120))
+		if not _main.terrain_world.is_inside_bounds(p.x, p.z):
+			continue
+		var h: float = _main.terrain_world.get_height(p.x, p.z)
+		if TerrainWorld.SEA_LEVEL - h >= min_depth:
+			return Vector3(p.x, TerrainWorld.SEA_LEVEL - 0.5, p.z)
+	return Vector3.ZERO
+
+
+func _find_land(center: Vector3) -> Vector3:
+	for i in 800:
+		var p: Vector3 = center + Vector3(randf_range(-60, 60), 0, randf_range(-60, 60))
+		if not _main.terrain_world.is_inside_bounds(p.x, p.z):
+			continue
+		var h: float = _main.terrain_world.get_height(p.x, p.z)
+		if h > TerrainWorld.SEA_LEVEL + 1.5:
+			return Vector3(p.x, h + 0.1, p.z)
+	return Vector3.ZERO
+
+
+func _run_checks() -> void:
+	var cfg = DataRegistry.get_data("worldgen", "worldgen.environment.default")
+	_check("swim config loaded", cfg is Dictionary and (cfg as Dictionary).has("swim_depth_m")
+		and (cfg as Dictionary).has("swim_stamina_per_sec"), "")
+	_check("descend input action exists", InputMap.has_action("descend"), "")
+
+	_main = Main3D.new()
+	add_child(_main)
+	for i in 10:
+		await get_tree().process_frame
+	_player = _main.player
+	if _player == null:
+		_check("player exists", false)
+		return
+
+	# ① 进入深水 → 游泳（半人高阈值 0.9m）
+	var water: Vector3 = _find_deep_water(_player.global_position, 1.2)
+	if water == Vector3.ZERO:
+		_check("deep water found", false)
+		return
+	_player.global_position = water
+	_player.velocity = Vector3.ZERO
+	for i in 30:
+		await get_tree().physics_frame
+	_check("deep water triggers swimming", _player.is_swimming,
+		"depth=%.1f y=%.1f" % [_player._water_depth, _player.global_position.y])
+	_check("swim pose applied", _player._model != null and _player._model._torso_mesh != null
+		and _player._model._torso_mesh.rotation.x < -0.2,
+		"torso=%.2f" % (_player._model._torso_mesh.rotation.x if _player._model != null and _player._model._torso_mesh != null else 0.0))
+	var float_y: float = _player.global_position.y
+	_check("buoyancy keeps body near surface", float_y > TerrainWorld.SEA_LEVEL - 1.2,
+		"y=%.2f" % float_y)
+
+	# ② 空格上浮 / Alt 下沉
+	Input.action_press("jump")
+	for i in 20:
+		await get_tree().physics_frame
+	Input.action_release("jump")
+	var up_y: float = _player.global_position.y
+	_check("space ascends in water", up_y > float_y, "%.2f→%.2f" % [float_y, up_y])
+	Input.action_press("descend")
+	for i in 20:
+		await get_tree().physics_frame
+	Input.action_release("descend")
+	var down_y: float = _player.global_position.y
+	_check("alt dives in water", down_y < up_y, "%.2f→%.2f" % [up_y, down_y])
+
+	# ③ 游泳体力消耗 > 走路
+	_player.stamina = 100.0
+	for i in 60:
+		await get_tree().physics_frame
+	var swim_stamina: float = _player.stamina
+	var land: Vector3 = _find_land(_player.global_position)
+	_player.global_position = land
+	_player.velocity = Vector3.ZERO
+	for i in 20:
+		await get_tree().physics_frame
+	_check("land stops swimming", not _player.is_swimming, "depth=%.1f" % _player._water_depth)
+	_player.stamina = 100.0
+	Input.action_press("move_up")
+	for i in 60:
+		await get_tree().physics_frame
+	Input.action_release("move_up")
+	var walk_stamina: float = _player.stamina
+	_check("swim drains more stamina than walking", swim_stamina < walk_stamina,
+		"swim=%.1f walk=%.1f" % [swim_stamina, walk_stamina])
+
+	# ④ Alt 在地面 = 下蹲（普通模式）
+	var land2: Vector3 = _find_land(_player.global_position)
+	_player.global_position = land2
+	_player.velocity = Vector3.ZERO
+	for i in 15:
+		await get_tree().physics_frame
+	var base_speed: float = _player.get_move_speed_multiplier()
+	Input.action_press("descend")
+	for i in 30:
+		await get_tree().physics_frame
+	_check("alt crouches on ground", _player.is_crouching, "")
+	var crouch_speed: float = _player.get_move_speed_multiplier()
+	_check("crouch slows movement", crouch_speed < base_speed * 0.7,
+		"%.2f vs %.2f" % [crouch_speed, base_speed])
+	_check("crouch lowers model", _player._model != null and _player._model.scale.y < 0.95,
+		"scale=%.2f" % (_player._model.scale.y if _player._model != null else 0.0))
+	Input.action_release("descend")
+	for i in 30:
+		await get_tree().physics_frame
+	_check("release alt stands up", not _player.is_crouching
+		and _player._model.scale.y > 0.95, "scale=%.2f" % (_player._model.scale.y if _player._model != null else 0.0))
+
+	# ⑤ 创意模式：空中 Alt 下降，落地后 Alt 下蹲
+	_player.set_creative_mode(true)
+	_player.global_position = land2 + Vector3(0, 6.0, 0)
+	_player.velocity = Vector3.ZERO
+	for i in 10:
+		await get_tree().physics_frame
+	var air_y: float = _player.global_position.y
+	Input.action_press("descend")
+	for i in 40:
+		await get_tree().physics_frame
+	var landed_y: float = _player.global_position.y
+	_check("creative alt descends", landed_y < air_y, "%.2f→%.2f" % [air_y, landed_y])
+	for i in 30:
+		await get_tree().physics_frame
+	Input.action_release("descend")
+	_check("creative lands and crouches", _player.is_on_floor() and _player.is_crouching,
+		"floor=%s crouch=%s" % [_player.is_on_floor(), _player.is_crouching])
+	_player.set_creative_mode(false)
