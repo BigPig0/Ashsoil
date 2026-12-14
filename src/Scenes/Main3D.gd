@@ -150,6 +150,15 @@ var _body_temp_fill: StyleBoxFlat = null		## 体温条填充色（按低温/正�
 var _fishing_panel: PanelContainer = null		## 钓鱼进度条面板
 var _fishing_bar: ProgressBar = null
 var _fishing_label: Label = null
+var _cursor_layer: CanvasLayer = null			## 自绘鼠标图标层（隐藏系统光标）
+var _cursor_icon: CursorIcon = null
+var _os_cursor_hidden: bool = false
+var _cursor_probe_timer: float = 0.0
+var _outline_orange: ShaderMaterial = null		## 资源高亮轮廓（橙）
+var _outline_red: ShaderMaterial = null			## 敌对单位高亮轮廓（红）
+var _outline_target: Node3D = null
+var _outline_color_kind: String = ""
+var _outline_meshes: Array = []
 var _hud_buttons: Dictionary = {}			## 按钮名 → Button
 var _build_panel_title: Label = null
 var _edit_panel_title: Label = null
@@ -169,6 +178,7 @@ func _ready() -> void:
 	_build_time_system()
 	_build_environment()
 	_build_hud()
+	_build_cursor()
 	_build_fx_root()
 	_load_camera_config()
 	# 事件公告（内容体系 §12.2）
@@ -208,6 +218,12 @@ func _exit_tree() -> void:
 	I18nManager.language_changed.disconnect(_on_language_changed)
 	if not DataRegistry.is_ready():
 		EventBus.unsubscribe("mods_loaded", _on_mods_loaded)
+	# 自绘鼠标/目标轮廓清理
+	if _os_cursor_hidden:
+		_os_cursor_hidden = false
+		if DisplayServer.get_name() != "headless":
+			Input.set_custom_mouse_cursor(null)
+	_clear_target_highlight()
 
 
 func _on_event_started(data) -> void:
@@ -1241,6 +1257,158 @@ func _refresh_body_temp_bar() -> void:
 		_body_temp_fill.bg_color = Color(0.95, 0.48, 0.22)
 	else:
 		_body_temp_fill.bg_color = Color(0.5, 0.8, 0.55)
+
+
+func _build_cursor() -> void:
+	## 自绘鼠标图标层（隐藏系统光标）：手/斧/镐/鱼钩/剑/准星随手持物变化
+	_cursor_layer = CanvasLayer.new()
+	_cursor_layer.name = "CursorLayer"
+	_cursor_layer.layer = 100
+	add_child(_cursor_layer)
+	_cursor_icon = CursorIcon.new()
+	_cursor_icon.name = "Cursor"
+	_cursor_icon.visible = false
+	_cursor_layer.add_child(_cursor_icon)
+	_build_outline_materials()
+
+
+func _build_outline_materials() -> void:
+	var shader: Shader = Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode unshaded, cull_back, depth_draw_never, blend_add;
+uniform vec4 outline_color : source_color = vec4(1.0, 0.55, 0.1, 1.0);
+void fragment() {
+	float rim = 1.0 - clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0);
+	ALBEDO = outline_color.rgb * 1.6;
+	ALPHA = smoothstep(0.35, 0.9, rim) * outline_color.a;
+}
+"""
+	_outline_orange = ShaderMaterial.new()
+	_outline_orange.shader = shader
+	_outline_orange.set_shader_parameter("outline_color", Color(1.0, 0.55, 0.12, 0.95))
+	_outline_orange.render_priority = 2
+	_outline_red = ShaderMaterial.new()
+	_outline_red.shader = shader
+	_outline_red.set_shader_parameter("outline_color", Color(1.0, 0.18, 0.12, 0.95))
+	_outline_red.render_priority = 2
+
+
+func _set_os_cursor_hidden(hidden: bool) -> void:
+	if _os_cursor_hidden == hidden:
+		return
+	_os_cursor_hidden = hidden
+	if DisplayServer.get_name() == "headless":
+		return
+	if hidden:
+		var img: Image = Image.create(2, 2, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0, 0, 0, 0))
+		Input.set_custom_mouse_cursor(ImageTexture.create_from_image(img), Input.CURSOR_ARROW, Vector2.ZERO)
+	else:
+		Input.set_custom_mouse_cursor(null)
+
+
+func _update_cursor(delta: float) -> void:
+	## 游戏内自绘鼠标：按手持物换图标，位置限制在角色攻击半径圆内；悬停资源/敌对单位显示轮廓
+	if _cursor_icon == null or player == null:
+		return
+	var ui_mode: bool = player.is_first_person or build_mode or edit_mode or _panels_open() \
+		or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if ui_mode:
+		_set_os_cursor_hidden(false)
+		_cursor_icon.visible = false
+		_clear_target_highlight()
+		return
+	_set_os_cursor_hidden(true)
+	_cursor_icon.visible = true
+	_cursor_icon.set_kind(player.get_selected_cursor_kind())
+	var mouse_pos: Vector2 = get_viewport().get_mouse_position()
+	var camera: Camera3D = player.get_camera()
+	var hit: Dictionary = _mouse_ground_point()
+	if camera == null or hit.is_empty():
+		_cursor_icon.position = mouse_pos - Vector2(CursorIcon.ICON_SIZE, CursorIcon.ICON_SIZE) * 0.5
+		_clear_target_highlight()
+		return
+	var target_pos: Vector3 = hit["position"]
+	var max_range: float = player.get_selected_attack_range()
+	var clamped: Vector3 = get_clamped_cursor_world(target_pos, max_range)
+	var screen: Vector2 = camera.unproject_position(clamped + Vector3(0, 0.18, 0))
+	_cursor_icon.position = screen - Vector2(CursorIcon.ICON_SIZE, CursorIcon.ICON_SIZE) * 0.5
+	# 目标轮廓探测（0.08s 节流）
+	_cursor_probe_timer -= delta
+	if _cursor_probe_timer > 0.0:
+		return
+	_cursor_probe_timer = 0.08
+	var from: Vector3 = camera.project_ray_origin(screen)
+	var dir3: Vector3 = camera.project_ray_normal(screen)
+	var ray: Dictionary = terrain_world.raycast_terrain(from, dir3, 200.0, player.get_rid())
+	_update_target_highlight(ray.get("collider", null))
+
+
+func get_clamped_cursor_world(target_pos: Vector3, max_range: float) -> Vector3:
+	## 世界坐标限制在角色水平攻击半径内（贴地）；用于鼠标图标不超出攻击距离
+	if player == null:
+		return target_pos
+	var flat: Vector3 = Vector3(target_pos.x - player.global_position.x, 0.0,
+		target_pos.z - player.global_position.z)
+	var dist: float = flat.length()
+	if dist <= max_range or dist <= 0.001:
+		return target_pos
+	var dir: Vector3 = flat / dist
+	var clamped: Vector3 = player.global_position + dir * max_range
+	if terrain_world != null:
+		clamped.y = terrain_world.get_height(clamped.x, clamped.z) + 0.05
+	return clamped
+
+
+func get_highlight_kind(collider: Object) -> String:
+	## 目标轮廓分类：资源（橙） / 敌对单位（红） / 其它（无）
+	if collider is WorldProp:
+		var prop: WorldProp = collider
+		if prop.kind in [WorldProp.Kind.TREE, WorldProp.Kind.ROCK, WorldProp.Kind.HERB,
+				WorldProp.Kind.STUMP, WorldProp.Kind.CROP, WorldProp.Kind.CHEST]:
+			return "resource"
+	elif collider is NPC3D:
+		var npc: NPC3D = collider
+		if npc.behavior == "hostile" or npc.is_boss:
+			return "hostile"
+	return ""
+
+
+func _update_target_highlight(collider: Object) -> void:
+	var kind: String = get_highlight_kind(collider)
+	if kind == "":
+		_clear_target_highlight()
+		return
+	_apply_target_highlight(collider as Node3D, kind)
+
+
+func _apply_target_highlight(target: Node3D, kind: String) -> void:
+	if target == null:
+		_clear_target_highlight()
+		return
+	if _outline_target == target and _outline_color_kind == kind:
+		return
+	_clear_target_highlight()
+	var mat: ShaderMaterial = _outline_orange if kind == "resource" else _outline_red
+	if mat == null:
+		return
+	for node in target.find_children("*", "MeshInstance3D", true, false):
+		var mesh: MeshInstance3D = node as MeshInstance3D
+		_outline_meshes.append({"mesh": mesh, "prev": mesh.material_overlay})
+		mesh.material_overlay = mat
+	_outline_target = target
+	_outline_color_kind = kind
+
+
+func _clear_target_highlight() -> void:
+	for entry in _outline_meshes:
+		var mesh = entry.get("mesh", null)
+		if mesh != null and is_instance_valid(mesh):
+			(mesh as MeshInstance3D).material_overlay = entry.get("prev", null)
+	_outline_meshes.clear()
+	_outline_target = null
+	_outline_color_kind = ""
 
 
 func _update_environment_modifiers(delta: float) -> void:
@@ -4211,6 +4379,7 @@ func _process(delta: float) -> void:
 		_update_held_place_ghost()
 	if _crosshair != null and player != null:
 		_crosshair.visible = player.is_first_person and player.input_enabled and not pause_menu.is_open()
+	_update_cursor(delta)
 	# 按住左键持续攻击：武器/工具连续挥击，主动技能冷却结束自动续放（其余物品仍单击一次）
 	if player != null and player.input_enabled and not edit_mode and Input.is_action_pressed("attack"):
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or get_viewport().gui_get_hovered_control() == null:

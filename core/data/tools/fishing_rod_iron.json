@@ -3,6 +3,7 @@
   "name": "铁钓竿",
   "type": "fishing_rod",
   "model": "models/items/fishing_rod.glb",
+  "cursor_range": 10,
   "category": "tool",
   "level": 2,
   "damage": 2,

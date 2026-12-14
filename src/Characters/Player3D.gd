@@ -2789,6 +2789,54 @@ func get_selected_tool() -> Dictionary:
 	return {}
 
 
+func get_selected_cursor_kind() -> String:
+	## 鼠标图标类型：手/斧/镐/鱼钩/剑/准星（数据可用 cursor_icon 覆盖）
+	var item: Dictionary = get_hotbar_selected_item()
+	if item.is_empty():
+		return "hand"
+	var declared: String = str(item.get("cursor_icon", ""))
+	if declared != "":
+		return declared
+	var item_id: String = str(item.get("id", ""))
+	var item_type: String = str(item.get("type", ""))
+	var tool: Dictionary = get_selected_tool()
+	if item_id.begins_with("tool.fishing_rod.") or item_id.begins_with("tool.rod.") \
+			or item_type == "fishing_rod" or item_type == "rod":
+		return "hook"
+	if item_id.begins_with("tool.pickaxe.") or item_type == "pickaxe":
+		return "pickaxe"
+	if item_id.begins_with("tool.axe.") or item_id.begins_with("tool.battleaxe.") \
+			or item_type == "axe" or item_type == "battleaxe":
+		return "axe"
+	if item_id.begins_with("tool.bow.") or item_id.begins_with("tool.gun.") \
+			or item_type == "bow" or item_type == "gun" or str(tool.get("ammo_kind", "")) != "":
+		return "crosshair"
+	if not tool.is_empty() or item_type in ["sword", "spear", "warhammer", "tool", "weapon"]:
+		return "sword"
+	return "hand"
+
+
+func get_selected_attack_range() -> float:
+	## 鼠标图标可达半径：cursor_range > 武器 attack_range / reach_max；空手用近战距离
+	var item: Dictionary = get_hotbar_selected_item()
+	if item.is_empty():
+		return ATTACK_RANGE
+	if item.has("cursor_range"):
+		return maxf(float(item.get("cursor_range", ATTACK_RANGE)), 0.5)
+	var tool: Dictionary = get_selected_tool()
+	if not tool.is_empty():
+		if tool.has("cursor_range"):
+			return maxf(float(tool.get("cursor_range", ATTACK_RANGE)), 0.5)
+		var atk: float = float(tool.get("attack_range", 0.0))
+		if atk <= 0.0:
+			atk = float(tool.get("reach_max", 0.0))
+		if atk > 0.0:
+			return maxf(atk, 0.5)
+	if bool(item.get("placeable", false)):
+		return 4.0
+	return ATTACK_RANGE
+
+
 func get_selected_tool_slot() -> Dictionary:
 	return get_hotbar_selected_item()
 
