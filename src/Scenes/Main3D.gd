@@ -1314,7 +1314,8 @@ func _update_cursor(delta: float) -> void:
 		return
 	var ui_mode: bool = player.is_first_person or build_mode or edit_mode or _panels_open() \
 		or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED \
-		or get_viewport().gui_get_hovered_control() != null
+		or get_viewport().gui_get_hovered_control() != null \
+		or player._fishing_state != Player3D.FISHING_IDLE
 	if ui_mode:
 		# 面板/建造/编辑或鼠标悬停 HUD（快捷栏/头像按钮/小地图等）：恢复真实鼠标
 		_set_os_cursor_hidden(false)

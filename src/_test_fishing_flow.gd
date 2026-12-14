@@ -86,6 +86,14 @@ func _run_checks() -> void:
 		str(_player._fishing_state))
 	_check("fishing state signal", _last_state == Player3D.FISHING_WAIT, str(_last_state))
 	_check("hud fishing panel visible", _main._fishing_panel != null and _main._fishing_panel.visible, "")
+	_check("fishing visual bobber/line created", _player._fishing_visual != null
+		and _player._fishing_visual.visible
+		and _player._fishing_visual.get_node_or_null("Bobber") != null
+		and _player._fishing_visual.get_node_or_null("FishingLine") != null, "")
+	_check("fishing rod tip resolvable", _player.get_fishing_rod_tip() != _player.global_position, "")
+	_main._update_cursor(0.1)
+	_check("cursor restored to real pointer while fishing", not _main._cursor_icon.visible
+		and not _main._os_cursor_hidden, "icon=%s hidden=%s" % [_main._cursor_icon.visible, _main._os_cursor_hidden])
 	_player._update_fishing(1.0)
 	_check("progress bar advances", _progress_seen > 0.0
 		and _main._fishing_bar.value > 0.0, "progress=%.2f bar=%.1f" % [_progress_seen, _main._fishing_bar.value])
@@ -101,3 +109,5 @@ func _run_checks() -> void:
 	_check("hud fishing panel hidden", _main._fishing_panel != null and not _main._fishing_panel.visible, "")
 	_check("cancel resets progress", is_zero_approx(_main._fishing_bar.value),
 		"%.1f" % _main._fishing_bar.value)
+	_check("cancel hides bobber/line", _player._fishing_visual != null
+		and not _player._fishing_visual.visible, "")

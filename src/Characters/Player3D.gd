@@ -113,6 +113,7 @@ var _fishing_hook_window: float = 0.8
 var _fishing_wait_total: float = 0.0		## 本次甩竿总等待时间（进度条分母）
 var _fishing_progress: float = 0.0			## 钓鱼进度 0~1（HUD 进度条）
 var _fishing_tool: Dictionary = {}
+var _fishing_visual: FishingVisual = null	## 鱼漂 + 鱼线表现
 
 ## 暖茶保暖增益（内容体系 §8.1：保温 5min，寒冷消耗 -50%）
 var _warm_tea_timer: float = 0.0
@@ -718,8 +719,7 @@ func set_night(night: bool) -> void:
 func move_to(world_pos: Vector3) -> void:
 	## 设置移动目标（鼠标点击地面驱动）；y 取地面查询由 Main3D 命中点提供
 	if _fishing_state != FISHING_IDLE:
-		_fishing_state = FISHING_IDLE
-		notify_toast.emit(I18nManager.t("game.fishing.reel_move"))
+		cancel_fishing("game.fishing.reel_move")
 	_move_target = Vector3(world_pos.x, world_pos.y, world_pos.z)
 	_has_move_target = true
 
@@ -822,7 +822,8 @@ func _physics_process(delta: float) -> void:
 	_attack_timer = maxf(0.0, _attack_timer - delta)
 	if is_first_person:
 		rotation.y = _cam_yaw
-	elif input_enabled and _attack_target == null and mouse_facing_enabled:
+	elif input_enabled and _attack_target == null and mouse_facing_enabled \
+			and _fishing_state == FISHING_IDLE:
 		_face_mouse()
 	_update_water_and_crouch(delta)
 	if _fishing_state != FISHING_IDLE and input_enabled:
@@ -1034,8 +1035,7 @@ func take_damage(amount: float, source: Node = null) -> void:
 	if creative_mode:
 		return
 	if _fishing_state != FISHING_IDLE:
-		_fishing_state = FISHING_IDLE
-		notify_toast.emit(I18nManager.t("game.fishing.hit_interrupt"))
+		cancel_fishing("game.fishing.hit_interrupt")
 	var final_amount: float = amount * (0.5 if _shield_timer > 0.0 else 1.0)
 	# 铁甲套装「铁壁」：受击后 1s 内的下一次伤害 -20%（触发本次不享受，连续受击刷新窗口）
 	if _guard_timer > 0.0 and has_armor_set_effect("guard"):
@@ -1777,6 +1777,9 @@ func try_fishing_click(world_pos: Vector3) -> bool:
 	velocity.x = 0.0
 	velocity.z = 0.0
 	_has_move_target = false
+	_ensure_fishing_visual()
+	if _fishing_visual != null:
+		_fishing_visual.begin(Vector3(world_pos.x, TerrainWorld.SEA_LEVEL - 0.05, world_pos.z))
 	_play_fishing_action("action.fish_cast")
 	fishing_state_changed.emit(_fishing_state)
 	fishing_progress_changed.emit(0.0)
@@ -1798,9 +1801,40 @@ func cancel_fishing(reason_key: String = "game.fishing.cancel_move") -> void:
 	_fishing_state = FISHING_IDLE
 	_fishing_timer = 0.0
 	_fishing_progress = 0.0
+	_stop_fishing_visual()
 	fishing_state_changed.emit(_fishing_state)
 	fishing_progress_changed.emit(0.0)
 	notify_toast.emit(I18nManager.t(reason_key))
+
+
+func _ensure_fishing_visual() -> void:
+	if _fishing_visual != null and is_instance_valid(_fishing_visual):
+		return
+	_fishing_visual = FishingVisual.new()
+	_fishing_visual.name = "FishingVisual"
+	add_child(_fishing_visual)
+	_fishing_visual.setup(self)
+
+
+func _stop_fishing_visual() -> void:
+	if _fishing_visual != null and is_instance_valid(_fishing_visual):
+		_fishing_visual.stop()
+
+
+func get_fishing_rod_tip() -> Vector3:
+	## 鱼竿前端世界坐标：优先手持临时模型（快捷栏选中），其次右手装备模型
+	var pivot: Node3D = null
+	if _held_temp != null and is_instance_valid(_held_temp):
+		pivot = _held_temp
+	elif _held_right != null and is_instance_valid(_held_right):
+		pivot = _held_right
+	if pivot != null:
+		for child in pivot.get_children():
+			if child is Node3D:
+				return (child as Node3D).to_global(Vector3(0, 1.05, 0))
+	if _model != null and _model.hand_right != null:
+		return _model.hand_right.global_position + get_aim_direction() * 0.5
+	return global_position + Vector3(0, 1.4, 0)
 
 
 func _update_fishing(delta: float) -> void:
@@ -1831,6 +1865,7 @@ func _catch_fish(fishing: Dictionary) -> void:
 		_consume_durability()
 		_fishing_state = FISHING_IDLE
 		_fishing_progress = 0.0
+		_stop_fishing_visual()
 		fishing_state_changed.emit(_fishing_state)
 		fishing_progress_changed.emit(0.0)
 		return
@@ -1838,6 +1873,7 @@ func _catch_fish(fishing: Dictionary) -> void:
 	if picked.is_empty():
 		_fishing_state = FISHING_IDLE
 		_fishing_progress = 0.0
+		_stop_fishing_visual()
 		fishing_state_changed.emit(_fishing_state)
 		fishing_progress_changed.emit(0.0)
 		return
@@ -1851,6 +1887,7 @@ func _catch_fish(fishing: Dictionary) -> void:
 	_consume_durability()
 	_fishing_state = FISHING_IDLE
 	_fishing_progress = 0.0
+	_stop_fishing_visual()
 	fishing_state_changed.emit(_fishing_state)
 	fishing_progress_changed.emit(0.0)
 
