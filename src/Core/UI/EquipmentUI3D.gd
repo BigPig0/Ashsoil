@@ -13,6 +13,7 @@ var player: Player3D = null
 var _panel: PanelContainer = null
 var _slot_buttons: Dictionary = {}
 var _slot_labels: Dictionary = {}
+var _slot_counts: Dictionary = {}
 var _title_label: Label = null
 var _acc_title: Label = null
 var _hint_label: Label = null
@@ -117,6 +118,17 @@ func _make_slot(slot: String, small: bool = false) -> Control:
 	icon.size = Vector2(side - 12, side - 12)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	btn.add_child(icon)
+	var count_label: Label = UITheme3D.label("", 11, Color(1, 1, 1))
+	count_label.name = "Count"
+	count_label.position = Vector2(side - 34, side - 20)
+	count_label.size = Vector2(28, 16)
+	count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	count_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	count_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	count_label.add_theme_constant_override("outline_size", 3)
+	count_label.visible = false
+	btn.add_child(count_label)
+	_slot_counts[slot] = count_label
 	var label: Label = UITheme3D.label(_slot_name(slot), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_slot_labels[slot] = label
@@ -169,6 +181,14 @@ func refresh() -> void:
 			else:
 				icon.set_item(item)
 				icon.visible = true
+		var count_label: Label = _slot_counts.get(slot, null)
+		if count_label != null:
+			var qty: int = int(item.get("quantity", 1)) if not item.is_empty() else 0
+			if not item.is_empty() and (str(item.get("type", "")) == "ammo" or qty > 1):
+				count_label.text = str(qty)
+				count_label.visible = true
+			else:
+				count_label.visible = false
 		if item.is_empty():
 			btn.tooltip_text = I18nManager.t("ui.equipment.empty")
 		else:

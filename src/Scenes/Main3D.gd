@@ -1313,24 +1313,31 @@ func _update_cursor(delta: float) -> void:
 	if _cursor_icon == null or player == null:
 		return
 	var ui_mode: bool = player.is_first_person or build_mode or edit_mode or _panels_open() \
-		or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+		or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED \
+		or get_viewport().gui_get_hovered_control() != null
 	if ui_mode:
+		# 面板/建造/编辑或鼠标悬停 HUD（快捷栏/头像按钮/小地图等）：恢复真实鼠标
 		_set_os_cursor_hidden(false)
 		_cursor_icon.visible = false
 		_clear_target_highlight()
 		return
-	_set_os_cursor_hidden(true)
 	_cursor_icon.visible = true
 	_cursor_icon.set_kind(player.get_selected_cursor_kind())
 	var mouse_pos: Vector2 = get_viewport().get_mouse_position()
 	var camera: Camera3D = player.get_camera()
 	var hit: Dictionary = _mouse_ground_point()
 	if camera == null or hit.is_empty():
+		_set_os_cursor_hidden(false)
 		_cursor_icon.position = mouse_pos - Vector2(CursorIcon.ICON_SIZE, CursorIcon.ICON_SIZE) * 0.5
 		_clear_target_highlight()
 		return
 	var target_pos: Vector3 = hit["position"]
 	var max_range: float = player.get_selected_attack_range()
+	var flat: Vector3 = Vector3(target_pos.x - player.global_position.x, 0.0,
+		target_pos.z - player.global_position.z)
+	var out_of_range: bool = flat.length() > max_range + 0.01
+	# 鼠标超出攻击距离：保留真实鼠标指针，图标停在攻击圆边缘
+	_set_os_cursor_hidden(not out_of_range)
 	var clamped: Vector3 = get_clamped_cursor_world(target_pos, max_range)
 	var screen: Vector2 = camera.unproject_position(clamped + Vector3(0, 0.18, 0))
 	_cursor_icon.position = screen - Vector2(CursorIcon.ICON_SIZE, CursorIcon.ICON_SIZE) * 0.5

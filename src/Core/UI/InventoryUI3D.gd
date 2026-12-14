@@ -34,7 +34,10 @@ var _equipment_slots: Dictionary = {}	# 装备槽：slot → Button（由 Equipm
 var _tab_buttons: Dictionary = {}
 var _current_tab: String = "all"
 var _held_item: Dictionary = {}
-var _drag_key: String = ""		# 本次拖拽起点 "grid:5" / "hotbar:2"
+var _drag_key: String = ""		# 本次拖拽起点 "grid:5" / "hotbar:2" / "equip:quiver"
+var _equip_drag_slot: String = ""	# 装备槽按下待拖拽（未移动=点击卸下）
+var _equip_drag_start: Vector2 = Vector2.ZERO
+var _equip_drag_active: bool = false
 var _ghost: Panel = null
 var _ghost_icon: ItemIconView = null
 var _ghost_qty: Label = null
@@ -266,8 +269,21 @@ func _matches_tab(item: Dictionary) -> bool:
 # ---------- 全局拖拽（背包格 + 底部快捷栏统一处理） ----------
 
 func _input(event: InputEvent) -> void:
-	## 面板打开时统一接管鼠标：按下拾起 / 松开放下（含拖到底部快捷栏）
+	## 面板打开时统一接管鼠标：按下拾起 / 松开放下（含拖到底部快捷栏/装备槽）
 	if not visible or player == null:
+		return
+	if event is InputEventMouseMotion:
+		# 装备槽按下后移动超过阈值 → 开始拖拽（取到手上）
+		if not _equip_drag_slot.is_empty() and not _equip_drag_active:
+			var mm: InputEventMouseMotion = event
+			if mm.position.distance_to(_equip_drag_start) >= 6.0:
+				var picked: Dictionary = player.take_equipment_item(_equip_drag_slot)
+				if not picked.is_empty():
+					_held_item = picked
+					_drag_key = "equip:" + _equip_drag_slot
+					_equip_drag_active = true
+					_update_ghost()
+					refresh()
 		return
 	if not (event is InputEventMouseButton):
 		return
@@ -279,9 +295,12 @@ func _input(event: InputEvent) -> void:
 			if str(target.get("kind", "")) == "equipment":
 				var equip_slot: String = str(target.get("slot", ""))
 				if _held_item.is_empty():
-					# 空手点击装备槽：卸下返还背包
-					player.unequip_slot(equip_slot)
-					refresh()
+					# 空手按装备槽：先记录，松开未拖动=卸下到背包，拖动=拖到背包/其它槽
+					var equipped_v = player.equipment.get(equip_slot, null)
+					if equipped_v is Dictionary and not (equipped_v as Dictionary).is_empty():
+						_equip_drag_slot = equip_slot
+						_equip_drag_start = pos
+						_equip_drag_active = false
 				else:
 					_try_equip_held(equip_slot)
 				get_viewport().set_input_as_handled()
@@ -298,6 +317,17 @@ func _input(event: InputEvent) -> void:
 			_press_slot(int(target["index"]), bool(target["hotbar"]))
 			get_viewport().set_input_as_handled()
 		else:
+			# 装备槽：未拖动（单击）→ 卸下；拖动中 → 走正常放置流程
+			if not _equip_drag_slot.is_empty():
+				var pending_slot: String = _equip_drag_slot
+				var was_active: bool = _equip_drag_active
+				_equip_drag_slot = ""
+				_equip_drag_active = false
+				if not was_active:
+					player.unequip_slot(pending_slot)
+					refresh()
+					get_viewport().set_input_as_handled()
+					return
 			if _held_item.is_empty():
 				_drag_key = ""
 				return
@@ -305,7 +335,7 @@ func _input(event: InputEvent) -> void:
 			if target.is_empty():
 				return
 			if str(target.get("kind", "")) == "equipment":
-				# 从背包拖动装备到装备槽：松开时生效
+				# 从背包/装备槽拖动到装备槽：松开时生效
 				_try_equip_held(str(target.get("slot", "")))
 				get_viewport().set_input_as_handled()
 				_drag_key = ""
@@ -378,6 +408,21 @@ func _try_equip_held(slot: String) -> void:
 	if target_slot != slot:
 		notify.emit(I18nManager.t("ui.equipment.wrong_slot"))
 		return
+	# 同 ID 可堆叠物品（如箭矢进箭筒、子弹进弹夹）：优先合并，超出上限留在手上
+	var equipped_v = player.equipment.get(slot, null)
+	if equipped_v is Dictionary and not (equipped_v as Dictionary).is_empty() \
+			and str((equipped_v as Dictionary).get("id", "")) == str(_held_item.get("id", "")):
+		var merged: int = player.merge_into_equipment(slot, _held_item)
+		if merged > 0:
+			_held_item["quantity"] = int(_held_item.get("quantity", 1)) - merged
+			if int(_held_item.get("quantity", 0)) <= 0:
+				_held_item = {}
+			_drag_key = ""
+			_update_ghost()
+			refresh()
+			return
+		if str(_held_item.get("type", "")) == "ammo":
+			return		# 弹药槽已满：不交换不清空
 	var equip_one: Dictionary = _held_item.duplicate(true)
 	var is_ammo: bool = str(_held_item.get("type", "")) == "ammo"
 	var quantity: int = int(equip_one.get("quantity", 1))
@@ -443,7 +488,7 @@ func _on_cell_right(slot: int, from_hotbar: bool) -> void:
 			_drag_key = _slot_key(slot, from_hotbar)
 	elif cell_item is Dictionary and str(cell_item.get("id", "")) == str(_held_item.get("id", "")):
 		# 同物：手上放回 1 个（受堆叠上限约束）
-		var max_stack: int = int(cell_item.get("max_stack", 99))
+		var max_stack: int = player.inv.get_max_stack(cell_item)
 		if int(cell_item.get("quantity", 1)) < max_stack:
 			cell_item["quantity"] = int(cell_item.get("quantity", 1)) + 1
 			_held_item["quantity"] = int(_held_item.get("quantity", 1)) - 1
@@ -482,7 +527,7 @@ func _return_held_to_storage() -> void:
 		return
 	if not _drag_key.is_empty():
 		var parts: PackedStringArray = _drag_key.split(":")
-		if parts.size() == 2:
+		if parts.size() == 2 and parts[0] in ["grid", "hotbar"]:
 			var idx: int = int(parts[1])
 			var arr: Array = player.inv.hotbar if parts[0] == "hotbar" else player.inv.inventory
 			if idx >= 0 and idx < arr.size() and arr[idx] == null:
@@ -512,6 +557,8 @@ func open() -> void:
 
 func close() -> void:
 	## 关闭时持物放回（防物品丢失）
+	_equip_drag_slot = ""
+	_equip_drag_active = false
 	_return_held_to_storage()
 	refresh()
 	visible = false

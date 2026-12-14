@@ -2181,6 +2181,39 @@ func unequip_slot(slot: String) -> bool:
 	return true
 
 
+func take_equipment_item(slot: String) -> Dictionary:
+	## 从装备槽取下物品（不放入背包，供 UI 拖拽到背包/其它槽位）
+	var item_v = equipment.get(slot, null)
+	if not (item_v is Dictionary) or (item_v as Dictionary).is_empty():
+		return {}
+	var item: Dictionary = item_v
+	equipment[slot] = null
+	equipment.erase(slot)
+	_recalc_equipment()
+	_apply_equipment_visuals()
+	equipment_changed.emit()
+	return item
+
+
+func merge_into_equipment(slot: String, item: Dictionary) -> int:
+	## 把手上的同 ID 可堆叠物品并入装备槽（如箭矢/子弹），返回实际并入数量
+	var existing_v = equipment.get(slot, null)
+	if not (existing_v is Dictionary) or (existing_v as Dictionary).is_empty():
+		return 0
+	var existing: Dictionary = existing_v
+	if str(existing.get("id", "")) != str(item.get("id", "")):
+		return 0
+	var max_stack: int = inv.get_max_stack(item)
+	var current: int = int(existing.get("quantity", 1))
+	var move: int = mini(max_stack - current, int(item.get("quantity", 1)))
+	if move <= 0:
+		return 0
+	existing["quantity"] = current + move
+	inventory_changed.emit()
+	equipment_changed.emit()
+	return move
+
+
 func _recalc_equipment() -> void:
 	## 装备加成：护甲 = 天赋护甲 + 装备护甲累加（防具耐久归零时护甲失效，保留可修复）
 	var bonus: Dictionary = get_talent_stat_bonus()

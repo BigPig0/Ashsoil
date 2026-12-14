@@ -117,10 +117,36 @@ func pickup_slot(slot: int, from_hotbar: bool = false) -> Dictionary:
 	return item
 
 
+func get_max_stack(item: Dictionary) -> int:
+	## 堆叠上限：物品实例字段优先，其次数据表 max_stack，默认 99
+	if item.has("max_stack"):
+		return maxi(int(item.get("max_stack", 99)), 1)
+	var item_id: String = str(item.get("id", ""))
+	var data_v = DataRegistry.get_item(item_id)
+	if data_v is Dictionary and (data_v as Dictionary).has("max_stack"):
+		return maxi(int((data_v as Dictionary).get("max_stack", 99)), 1)
+	return 99
+
+
 func place_slot(item: Dictionary, slot: int, to_hotbar: bool = false) -> Dictionary:
-	## 放入指定槽（被占则交换），返回换下来的物品（无则 {}）
+	## 放入指定槽：同 ID 可堆叠则合并（目标补满、剩余留在手上）；否则交换
 	var arr: Array = hotbar if to_hotbar else inventory
 	if slot < 0 or slot >= arr.size() or item.is_empty():
+		return item
+	var existing = arr[slot]
+	if existing is Dictionary and not (existing as Dictionary).is_empty() \
+			and str((existing as Dictionary).get("id", "")) == str(item.get("id", "")):
+		var max_stack: int = get_max_stack(item)
+		var current: int = int((existing as Dictionary).get("quantity", 1))
+		var space: int = max_stack - current
+		if space > 0:
+			var move: int = mini(space, int(item.get("quantity", 1)))
+			(existing as Dictionary)["quantity"] = current + move
+			item["quantity"] = int(item.get("quantity", 1)) - move
+			changed()
+			if int(item.get("quantity", 0)) <= 0:
+				return {}
+			return item
 		return item
 	var previous = arr[slot]
 	arr[slot] = item.duplicate(true)
@@ -142,10 +168,32 @@ func swap_slots(a: int, b: int, a_hotbar: bool = false, b_hotbar: bool = false) 
 # ---------- 整理（对齐 2D 方案C：分类优先级 + 名称 unicode 序，压缩回填前段） ----------
 
 func sort_inventory() -> void:
-	var items: Array = []
+	## 整理：先合并同 ID 可堆叠物品（目标补满，溢出留到后续槽），再按分类优先级排序
+	var merged: Array = []
 	for slot in inventory:
-		if slot is Dictionary:
-			items.append(slot)
+		if not (slot is Dictionary):
+			continue
+		var item: Dictionary = slot
+		var consumed: bool = false
+		if int(item.get("quantity", 1)) > 1 or get_max_stack(item) > 1:
+			for existing in merged:
+				if str((existing as Dictionary).get("id", "")) != str(item.get("id", "")):
+					continue
+				var max_stack: int = get_max_stack(existing as Dictionary)
+				var current: int = int((existing as Dictionary).get("quantity", 1))
+				if current >= max_stack:
+					continue
+				var move: int = mini(max_stack - current, int(item.get("quantity", 1)))
+				if move <= 0:
+					continue
+				(existing as Dictionary)["quantity"] = current + move
+				item["quantity"] = int(item.get("quantity", 1)) - move
+				if int(item.get("quantity", 0)) <= 0:
+					consumed = true
+					break
+		if not consumed:
+			merged.append(item)
+	var items: Array = merged
 	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		var ca: int = CATEGORY_ORDER.get(String(a.get("category", "")), 9)
 		var cb: int = CATEGORY_ORDER.get(String(b.get("category", "")), 9)
