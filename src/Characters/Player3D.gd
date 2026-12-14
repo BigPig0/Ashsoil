@@ -1757,7 +1757,7 @@ func try_fishing_click(world_pos: Vector3) -> bool:
 		return false	# 陆地：不消费点击，交给移动
 	_fishing_tool = tool_v
 	_fishing_state = FISHING_WAIT
-	_fishing_timer = randf_range(float(fishing.get("bite_min", 8.0)), float(fishing.get("bite_max", 16.0)))
+	_fishing_timer = get_fishing_wait_time(fishing)
 	_fishing_hook_window = float(fishing.get("hook_window", 0.8))
 	notify_toast.emit(I18nManager.t("game.fishing.cast"))
 	return true
@@ -1778,30 +1778,70 @@ func _update_fishing(delta: float) -> void:
 
 
 func _catch_fish(fishing: Dictionary) -> void:
-	## 按 pool 权重抽鱼；成功扣 1 点钓竿耐久
-	var pool: Array = fishing.get("pool", [])
+	## 起竿结算：成功率 → 鱼/宝箱池按权重抽取；成功扣 1 耐久（失败也磨损 1 点）
+	var result: Dictionary = roll_fishing_result(fishing)
+	if not bool(result.get("success", false)):
+		notify_toast.emit(I18nManager.t("game.fishing.failed"))
+		_consume_durability()
+		_fishing_state = FISHING_IDLE
+		return
+	var picked: String = str(result.get("id", ""))
+	if picked.is_empty():
+		_fishing_state = FISHING_IDLE
+		return
+	add_item(picked, 1)
+	var item_v = DataRegistry.get_item(picked)
+	var item_name: String = I18nManager.data_display_name(item_v, picked) if item_v is Dictionary else picked
+	if str(result.get("kind", "fish")) == "treasure":
+		notify_toast.emit(I18nManager.t("game.fishing.treasure", {"name": item_name}))
+	else:
+		notify_toast.emit(I18nManager.t("game.fishing.caught", {"name": item_name}))
+	_consume_durability()
+	_fishing_state = FISHING_IDLE
+
+
+func roll_fishing_result(fishing: Dictionary) -> Dictionary:
+	## 钓鱼结算（无副作用，便于测试）：
+	## success_chance 决定起竿是否成功；treasure_chance 决定走宝箱池还是鱼池；
+	## fish_pool / treasure_pool 每项 weight 为占比（视觉上“每种鱼/物品的比例”）
+	if randf() > clampf(float(fishing.get("success_chance", 1.0)), 0.0, 1.0):
+		return {"success": false, "kind": "", "id": ""}
+	var is_treasure: bool = randf() < clampf(float(fishing.get("treasure_chance", 0.0)), 0.0, 1.0)
+	var pool: Array = []
+	if is_treasure:
+		var pool_v = fishing.get("treasure_pool", [])
+		pool = pool_v if pool_v is Array else []
+	if pool.is_empty():
+		is_treasure = false
+		var fish_v = fishing.get("fish_pool", fishing.get("pool", []))
+		pool = fish_v if fish_v is Array else []
+	var picked: String = _roll_fishing_pool(pool)
+	return {"success": true, "kind": "treasure" if is_treasure else "fish", "id": picked}
+
+
+func _roll_fishing_pool(pool: Array) -> String:
+	## 按 weight 权重抽 1 项；空池/全 0 返回空串
 	var total: float = 0.0
 	for entry in pool:
 		if entry is Dictionary:
-			total += float((entry as Dictionary).get("weight", 1.0))
-	var picked: String = ""
+			total += maxf(float((entry as Dictionary).get("weight", 1.0)), 0.0)
+	if total <= 0.0:
+		return ""
 	var roll: float = randf() * total
 	for entry in pool:
 		if not (entry is Dictionary):
 			continue
-		roll -= float((entry as Dictionary).get("weight", 1.0))
+		roll -= maxf(float((entry as Dictionary).get("weight", 1.0)), 0.0)
 		if roll <= 0.0:
-			picked = str((entry as Dictionary).get("id", ""))
-			break
-	if picked.is_empty() and not pool.is_empty() and pool[0] is Dictionary:
-		picked = str((pool[0] as Dictionary).get("id", ""))
-	if not picked.is_empty():
-		add_item(picked, 1)
-		var item_v = DataRegistry.get_item(picked)
-		var item_name: String = I18nManager.data_display_name(item_v, picked) if item_v is Dictionary else picked
-		notify_toast.emit(I18nManager.t("game.fishing.caught", {"name": item_name}))
-		_consume_durability()
-	_fishing_state = FISHING_IDLE
+			return str((entry as Dictionary).get("id", ""))
+	return ""
+
+
+func get_fishing_wait_time(fishing: Dictionary) -> float:
+	## 单次甩竿等待时间（秒）：bite_min~bite_max 随机
+	var t_min: float = float(fishing.get("bite_min", 8.0))
+	var t_max: float = float(fishing.get("bite_max", t_min))
+	return randf_range(minf(t_min, t_max), maxf(t_min, t_max))
 
 
 func _update_warmth_buff(delta: float) -> void:

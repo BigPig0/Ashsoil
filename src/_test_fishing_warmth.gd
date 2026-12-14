@@ -98,8 +98,8 @@ func _run_checks() -> void:
 	_player.environment_temperature = 20.0
 	_player.hp = 100.0
 
-	# ④ 钓鱼：木钓竿 → 甩竿 → 咬钩 → 起竿
-	_player.inv.hotbar[0] = {"id": "tool.rod.wood", "quantity": 1, "durability": 80}
+	# ④ 钓鱼：木钓竿 → 甩竿 → 咬钩 → 起竿（成功率 55%，最多重试 20 次）
+	_player.inv.hotbar[0] = {"id": "tool.fishing_rod.wood", "quantity": 1, "durability": 80}
 	_player.inv.hotbar_index = 0
 	var water: Vector3 = _find_water(_player.global_position)
 	if water == Vector3.ZERO:
@@ -107,14 +107,23 @@ func _run_checks() -> void:
 	else:
 		var started: bool = _player.try_fishing_click(water)
 		_check("cast fishing rod at water", started and _player._fishing_state == Player3D.FISHING_WAIT, str(_player._fishing_state))
-		_player._fishing_timer = 0.0
-		_player._update_fishing(0.016)
-		_check("fish bites into hook window", _player._fishing_state == Player3D.FISHING_HOOKED, str(_player._fishing_state))
-		_player.try_fishing_click(water)
-		_check("reel in catches fish", _player.get_item_count("item.fish_small") >= 1 and _player._fishing_state == Player3D.FISHING_IDLE,
+		var caught: bool = false
+		for attempt in 20:
+			if _player._fishing_state == Player3D.FISHING_IDLE:
+				_player.try_fishing_click(water)
+			_player._fishing_timer = 0.0
+			_player._update_fishing(0.016)
+			if _player._fishing_state != Player3D.FISHING_HOOKED:
+				continue
+			_player.try_fishing_click(water)
+			if _player.get_item_count("item.fish_small") >= 1:
+				caught = true
+				break
+		_check("reel in catches fish", caught and _player._fishing_state == Player3D.FISHING_IDLE,
 			"fish=%d state=%d" % [_player.get_item_count("item.fish_small"), _player._fishing_state])
 		var rod_slot: Dictionary = _player.get_hotbar_selected_item()
-		_check("fishing consumes rod durability", int(rod_slot.get("durability", 80)) == 79, str(rod_slot.get("durability", 80)))
+		_check("fishing consumes rod durability", int(rod_slot.get("durability", 80)) < 80,
+			str(rod_slot.get("durability", 80)))
 	# 陆地点击不消费（交给移动）
 	var land: Vector3 = _find_land(_player.global_position)
 	var land_ok: bool = _player.try_fishing_click(land)

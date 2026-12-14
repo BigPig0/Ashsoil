@@ -776,6 +776,8 @@
 	"game.fishing.cast": "Cast the line, waiting for a bite...",
 	"game.fishing.hooked": "! A bite! (click within {seconds}s to reel in)",
 	"game.fishing.escaped": "The fish got away...",
+	"game.fishing.failed": "Reel failed: the fish got off the hook.",
+	"game.fishing.treasure": "Fished up {name}!",
 	"game.fishing.caught": "Caught {name}!",
 	"game.attack.no_tool": "Cannot gather with bare hands — equip a tool (see B inventory)",
 	"game.attack.ranged_no_gather": "Ranged weapons cannot gather — switch to a melee tool",

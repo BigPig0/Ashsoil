@@ -18,11 +18,21 @@
     {"id": "item.fiber", "count": 2}
   ],
   "fishing": {
+    "success_chance": 0.55,
     "bite_min": 8.0,
     "bite_max": 16.0,
     "hook_window": 0.8,
-    "pool": [
+    "treasure_chance": 0.02,
+    "fish_pool": [
       {"id": "item.fish_small", "weight": 100}
+    ],
+    "treasure_pool": [
+      {"id": "item.bandage", "weight": 25},
+      {"id": "item.arrow", "weight": 25},
+      {"id": "item.leather", "weight": 20},
+      {"id": "item.coal", "weight": 15},
+      {"id": "item.iron_bar", "weight": 10},
+      {"id": "acc.lucky_coin", "weight": 2}
     ]
   }
 }

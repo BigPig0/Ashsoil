@@ -776,6 +776,8 @@
 	"game.fishing.cast": "甩竿，等待鱼儿咬钩…",
 	"game.fishing.hooked": "！咬钩了（{seconds} 秒内点击起竿）",
 	"game.fishing.escaped": "鱼跑了…",
+	"game.fishing.failed": "起竿失败：鱼脱钩了。",
+	"game.fishing.treasure": "钓上了 {name}！",
 	"game.fishing.caught": "钓到了 {name}！",
 	"game.attack.no_tool": "空手无法采集，请装备工具（B 背包查看）",
 	"game.attack.ranged_no_gather": "远程武器无法采集，请切换近战工具",

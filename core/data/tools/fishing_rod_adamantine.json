@@ -12,5 +12,27 @@
   "craft_cost": [
     {"id": "item.adamant_bar", "count": 4},
     {"id": "item.fiber", "count": 2}
-  ]
+  ],
+  "fishing": {
+    "success_chance": 0.85,
+    "bite_min": 3.0,
+    "bite_max": 8.0,
+    "hook_window": 1.0,
+    "treasure_chance": 0.10,
+    "fish_pool": [
+      {"id": "item.fish_small", "weight": 25},
+      {"id": "item.fish_big", "weight": 40},
+      {"id": "item.fish_deep", "weight": 35}
+    ],
+    "treasure_pool": [
+      {"id": "item.bandage", "weight": 15},
+      {"id": "item.arrow_abyss", "weight": 20},
+      {"id": "item.iron_bar", "weight": 15},
+      {"id": "item.adamant_bar", "weight": 10},
+      {"id": "item.abyss_crystal", "weight": 5},
+      {"id": "acc.eagle_pendant", "weight": 4},
+      {"id": "acc.night_goggle", "weight": 4},
+      {"id": "acc.lucky_coin", "weight": 3}
+    ]
+  }
 }
