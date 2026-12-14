@@ -32,6 +32,8 @@ signal view_mode_changed(is_first_person: bool)
 signal hp_changed(hp: float, max_hp: float)
 signal died
 signal inventory_changed
+signal fishing_state_changed(state: int)
+signal fishing_progress_changed(progress: float)
 
 ## 战斗（Phase 3）：点击敌人 → 走近自动近战攻击
 const ATTACK_RANGE: float = 2.1
@@ -108,6 +110,8 @@ const FISHING_HOOKED: int = 2
 var _fishing_state: int = FISHING_IDLE
 var _fishing_timer: float = 0.0
 var _fishing_hook_window: float = 0.8
+var _fishing_wait_total: float = 0.0		## 本次甩竿总等待时间（进度条分母）
+var _fishing_progress: float = 0.0			## 钓鱼进度 0~1（HUD 进度条）
 var _fishing_tool: Dictionary = {}
 
 ## 暖茶保暖增益（内容体系 §8.1：保温 5min，寒冷消耗 -50%）
@@ -821,6 +825,11 @@ func _physics_process(delta: float) -> void:
 	elif input_enabled and _attack_target == null and mouse_facing_enabled:
 		_face_mouse()
 	_update_water_and_crouch(delta)
+	if _fishing_state != FISHING_IDLE and input_enabled:
+		# 钓鱼中任何移动/跳跃输入都视为中断（甩竿动作锁定期间也要检测）
+		if Input.get_vector("move_left", "move_right", "move_up", "move_down") != Vector2.ZERO \
+				or Input.is_action_just_pressed("jump"):
+			cancel_fishing("game.fishing.cancel_move")
 	var ascend_held: bool = Input.is_action_pressed("jump") or Input.is_key_pressed(KEY_SPACE)
 	var descend_held: bool = Input.is_action_pressed("descend") or Input.is_key_pressed(KEY_ALT)
 	if is_swimming:
@@ -1243,6 +1252,8 @@ func attack_forward() -> bool:
 
 func _attack_context_forward() -> Dictionary:
 	## 无目标攻击上下文：从选中工具读取 攻击频率/距离/宽度/远程参数
+	if _fishing_state != FISHING_IDLE:
+		cancel_fishing("game.fishing.cancel_move")
 	var tool: Dictionary = get_selected_tool()
 	if tool.is_empty():
 		# 空手：短距离挥拳；同时可采集灌木/草药（harvest），无法砍树/挖矿/拆建筑
@@ -1655,6 +1666,8 @@ func _on_hotbar_changed(_index: int) -> void:
 
 func _attack_context(target: Node3D) -> Dictionary:
 	## 攻击上下文：从选中工具取 attack_types 条目（V4.0 移植 §2.7 工具系统）
+	if _fishing_state != FISHING_IDLE:
+		cancel_fishing("game.fishing.cancel_move")
 	var tool: Dictionary = get_selected_tool()
 	if tool.is_empty():
 		# 空手：可采草/灌木（harvest），无法砍树/挖矿/拆建筑
@@ -1747,8 +1760,7 @@ func try_fishing_click(world_pos: Vector3) -> bool:
 	var fishing: Dictionary = (tool_v as Dictionary).get("fishing")
 	# 等待/咬钩阶段的点击 = 收竿/起竿（不要求仍在水面）
 	if _fishing_state == FISHING_WAIT:
-		_fishing_state = FISHING_IDLE
-		notify_toast.emit(I18nManager.t("game.fishing.reel"))
+		cancel_fishing("game.fishing.reel")
 		return true
 	if _fishing_state == FISHING_HOOKED:
 		_catch_fish(fishing)
@@ -1757,24 +1769,58 @@ func try_fishing_click(world_pos: Vector3) -> bool:
 		return false	# 陆地：不消费点击，交给移动
 	_fishing_tool = tool_v
 	_fishing_state = FISHING_WAIT
-	_fishing_timer = get_fishing_wait_time(fishing)
+	_fishing_wait_total = get_fishing_wait_time(fishing)
+	_fishing_timer = _fishing_wait_total
 	_fishing_hook_window = float(fishing.get("hook_window", 0.8))
+	_fishing_progress = 0.0
+	# 甩竿后角色定住（移动/跳跃/攻击会中断并判失败）
+	velocity.x = 0.0
+	velocity.z = 0.0
+	_has_move_target = false
+	_play_fishing_action("action.fish_cast")
+	fishing_state_changed.emit(_fishing_state)
+	fishing_progress_changed.emit(0.0)
 	notify_toast.emit(I18nManager.t("game.fishing.cast"))
 	return true
+
+
+func _play_fishing_action(action_id: String) -> void:
+	if _action_rig != null:
+		_action_rig.play(action_id)
+	if is_first_person and _fp_view != null:
+		_fp_view.play_action(action_id)
+
+
+func cancel_fishing(reason_key: String = "game.fishing.cancel_move") -> void:
+	## 中断钓鱼（移动/跳跃/攻击/手动收竿）：判定本次失败并隐藏进度条
+	if _fishing_state == FISHING_IDLE:
+		return
+	_fishing_state = FISHING_IDLE
+	_fishing_timer = 0.0
+	_fishing_progress = 0.0
+	fishing_state_changed.emit(_fishing_state)
+	fishing_progress_changed.emit(0.0)
+	notify_toast.emit(I18nManager.t(reason_key))
 
 
 func _update_fishing(delta: float) -> void:
 	if _fishing_state == FISHING_WAIT:
 		_fishing_timer -= delta
+		_fishing_progress = clampf(1.0 - _fishing_timer / maxf(_fishing_wait_total, 0.001), 0.0, 1.0)
+		fishing_progress_changed.emit(_fishing_progress)
 		if _fishing_timer <= 0.0:
 			_fishing_state = FISHING_HOOKED
 			_fishing_timer = _fishing_hook_window
+			_fishing_progress = 1.0
+			fishing_state_changed.emit(_fishing_state)
+			fishing_progress_changed.emit(1.0)
+			_play_fishing_action("action.fish_reel")
 			notify_toast.emit(I18nManager.t("game.fishing.hooked", {"seconds": "%.1f" % _fishing_hook_window}))
 	elif _fishing_state == FISHING_HOOKED:
 		_fishing_timer -= delta
+		fishing_progress_changed.emit(clampf(_fishing_timer / maxf(_fishing_hook_window, 0.001), 0.0, 1.0))
 		if _fishing_timer <= 0.0:
-			_fishing_state = FISHING_IDLE
-			notify_toast.emit(I18nManager.t("game.fishing.escaped"))
+			cancel_fishing("game.fishing.escaped")
 
 
 func _catch_fish(fishing: Dictionary) -> void:
@@ -1784,10 +1830,16 @@ func _catch_fish(fishing: Dictionary) -> void:
 		notify_toast.emit(I18nManager.t("game.fishing.failed"))
 		_consume_durability()
 		_fishing_state = FISHING_IDLE
+		_fishing_progress = 0.0
+		fishing_state_changed.emit(_fishing_state)
+		fishing_progress_changed.emit(0.0)
 		return
 	var picked: String = str(result.get("id", ""))
 	if picked.is_empty():
 		_fishing_state = FISHING_IDLE
+		_fishing_progress = 0.0
+		fishing_state_changed.emit(_fishing_state)
+		fishing_progress_changed.emit(0.0)
 		return
 	add_item(picked, 1)
 	var item_v = DataRegistry.get_item(picked)
@@ -1798,6 +1850,9 @@ func _catch_fish(fishing: Dictionary) -> void:
 		notify_toast.emit(I18nManager.t("game.fishing.caught", {"name": item_name}))
 	_consume_durability()
 	_fishing_state = FISHING_IDLE
+	_fishing_progress = 0.0
+	fishing_state_changed.emit(_fishing_state)
+	fishing_progress_changed.emit(0.0)
 
 
 func roll_fishing_result(fishing: Dictionary) -> Dictionary:
@@ -3061,6 +3116,9 @@ func _handle_click_move(_delta: float) -> void:
 	var input_dir: Vector2 = Vector2.ZERO
 	if input_enabled:
 		input_dir = Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	# 钓鱼中移动 = 中断本次钓鱼（判定失败）
+	if input_dir != Vector2.ZERO and _fishing_state != FISHING_IDLE:
+		cancel_fishing("game.fishing.cancel_move")
 	var flat_velocity: Vector2 = Vector2.ZERO
 	if input_dir != Vector2.ZERO:
 		var speed: float = WALK_SPEED * get_move_speed_multiplier()

@@ -2,6 +2,7 @@
   "id": "tool.fishing_rod.iron",
   "name": "铁钓竿",
   "type": "fishing_rod",
+  "model": "models/items/fishing_rod.glb",
   "category": "tool",
   "level": 2,
   "damage": 2,

@@ -2,6 +2,7 @@
   "id": "tool.rod.adamant",
   "name": "精金钓竿",
   "type": "fishing_rod",
+  "model": "models/items/fishing_rod.glb",
   "category": "tool",
   "level": 3,
   "damage": 3,

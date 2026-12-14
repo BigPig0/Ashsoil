@@ -2,6 +2,7 @@
   "id": "tool.rod.wood",
   "name": "木钓竿",
   "type": "fishing_rod",
+  "model": "models/items/fishing_rod.glb",
   "category": "tool",
   "level": 1,
   "damage": 1,

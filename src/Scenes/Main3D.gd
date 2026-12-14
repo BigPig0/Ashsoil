@@ -147,6 +147,9 @@ var _world_flags: Dictionary = {}				## 世界级标记（Boss 首杀等，随�
 var _energy_title_label: Label = null
 var _status_labels: Dictionary = {}			## status key → Label
 var _body_temp_fill: StyleBoxFlat = null		## 体温条填充色（按低温/正常/发热变色）
+var _fishing_panel: PanelContainer = null		## 钓鱼进度条面板
+var _fishing_bar: ProgressBar = null
+var _fishing_label: Label = null
 var _hud_buttons: Dictionary = {}			## 按钮名 → Button
 var _build_panel_title: Label = null
 var _edit_panel_title: Label = null
@@ -527,6 +530,8 @@ func _build_world_and_player() -> void:
 	player.name = "Player3D"
 	add_child(player)
 	player.setup(terrain_world)
+	player.fishing_state_changed.connect(_on_fishing_state_changed)
+	player.fishing_progress_changed.connect(_on_fishing_progress_changed)
 	# 种子 → 植物数据索引（手持种子虚影 + 直接种植）
 	_plant_by_seed.clear()
 	for plant in DataRegistry.get_all("plants"):
@@ -1196,6 +1201,22 @@ func _refresh_status_bars() -> void:
 		(_status_bars[key] as ProgressBar).value = {
 			"hunger": player.hunger, "thirst": player.thirst, "stamina": player.stamina,
 		}.get(key, 0.0)
+
+
+func _on_fishing_state_changed(state: int) -> void:
+	## 钓鱼状态 → 底部进度条显隐/文案（0=空闲，1=等待，2=咬钩窗口）
+	if _fishing_panel == null:
+		return
+	var active: bool = state != Player3D.FISHING_IDLE
+	_fishing_panel.visible = active
+	if active and _fishing_label != null:
+		_fishing_label.text = I18nManager.t(
+			"ui.hud.fishing_hooked" if state == Player3D.FISHING_HOOKED else "ui.hud.fishing_wait")
+
+
+func _on_fishing_progress_changed(progress: float) -> void:
+	if _fishing_bar != null:
+		_fishing_bar.value = clampf(progress, 0.0, 1.0) * 100.0
 
 
 func _refresh_body_temp_bar() -> void:
@@ -2338,6 +2359,31 @@ func _build_hud() -> void:
 	_toast_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
 	_toast_label.add_theme_constant_override("outline_size", 5)
 	canvas.add_child(_toast_label)
+
+	# 底部居中：钓鱼进度条（甩竿等待 / 咬钩窗口；移动会中断并隐藏）
+	_fishing_panel = PanelContainer.new()
+	_fishing_panel.name = "FishingPanel"
+	_fishing_panel.add_theme_stylebox_override("panel", UITheme3D.hud_panel_style(0.7))
+	_fishing_panel.anchor_left = 0.5
+	_fishing_panel.anchor_right = 0.5
+	_fishing_panel.anchor_top = 1.0
+	_fishing_panel.anchor_bottom = 1.0
+	_fishing_panel.offset_left = -170.0
+	_fishing_panel.offset_right = 170.0
+	_fishing_panel.offset_top = -252.0
+	_fishing_panel.offset_bottom = -198.0
+	_fishing_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_fishing_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_fishing_panel.visible = false
+	canvas.add_child(_fishing_panel)
+	var fishing_box: VBoxContainer = VBoxContainer.new()
+	fishing_box.add_theme_constant_override("separation", 4)
+	_fishing_panel.add_child(fishing_box)
+	_fishing_label = UITheme3D.label(I18nManager.t("ui.hud.fishing_wait"), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
+	_fishing_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	fishing_box.add_child(_fishing_label)
+	_fishing_bar = UITheme3D.hud_bar(300.0, 10.0, Color(0.35, 0.72, 0.95))
+	fishing_box.add_child(_fishing_bar)
 
 	# 左下：圆形头像 + 头像上方天赋列表（逐条名称 + 小字说明）+ 头像下方属性 + 环绕头像的功能按钮
 	var portrait_root: Control = Control.new()
