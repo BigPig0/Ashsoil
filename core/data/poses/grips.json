@@ -1,0 +1,77 @@
+[
+  {
+    "id": "grip.melee",
+    "hand": "right",
+    "rotation": [-90, 0, 0],
+    "grip_height": 0.22,
+    "idle_r": [0.27, 0.96, -0.10],
+    "idle_rrot": [80, 0, 0]
+  },
+  {
+    "id": "grip.pickaxe",
+    "hand": "right",
+    "rotation": [-90, 0, 0],
+    "grip_height": 0.22,
+    "idle_r": [0.27, 0.95, -0.12]
+  },
+  {
+    "id": "grip.hoe",
+    "hand": "right",
+    "rotation": [-90, 0, 0],
+    "grip_height": 0.22,
+    "idle_r": [0.27, 0.96, -0.14]
+  },
+  {
+    "id": "grip.bow",
+    "hand": "left",
+    "rotation": [0, 0, 0],
+    "grip_height": 0.34,
+    "idle_l": [-0.26, 0.97, -0.10],
+    "idle_lrot": [0, 0, 0]
+  },
+  {
+    "id": "grip.gun",
+    "hand": "right",
+    "rotation": [-90, 0, 0],
+    "grip_height": 0.12,
+    "idle_r": [0.28, 1.00, -0.10],
+    "idle_l": [-0.22, 0.95, -0.04],
+    "idle_rrot": [0, 0, 0]
+  },
+  {
+    "id": "grip.shield",
+    "hand": "left",
+    "rotation": [0, 0, 0],
+    "grip_height": 0.22,
+    "idle_l": [-0.28, 1.16, -0.14],
+    "idle_lrot": [0, 0, 0]
+  },
+  {
+    "id": "grip.rod",
+    "hand": "right",
+    "rotation": [-70, 0, 0],
+    "grip_height": 0.18,
+    "idle_r": [0.28, 1.00, -0.18]
+  },
+  {
+    "id": "grip.torch",
+    "hand": "right",
+    "rotation": [0, 0, 0],
+    "grip_height": 0.10,
+    "idle_r": [0.26, 1.02, -0.12]
+  },
+  {
+    "id": "grip.food",
+    "hand": "left",
+    "rotation": [0, 0, 0],
+    "grip_height": 0.05,
+    "idle_l": [-0.24, 1.00, -0.14]
+  },
+  {
+    "id": "grip.seed",
+    "hand": "left",
+    "rotation": [0, 0, 0],
+    "grip_height": 0.06,
+    "idle_l": [-0.24, 0.98, -0.14]
+  }
+]

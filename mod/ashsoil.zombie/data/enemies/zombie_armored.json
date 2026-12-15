@@ -3,6 +3,7 @@
   "model": "models/units/zombie_armored.glb",
   "name": "装甲丧尸",
   "race": "race.zombie",
+  "sunlight_damage": 100,
   "hp": 200,
   "damage": 15,
   "armor": 20,

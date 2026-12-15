@@ -59,6 +59,22 @@ func _run_checks() -> void:
 	_check("stone axe model loads", axe_model != null)
 	if axe_model != null:
 		axe_model.free()
+	# 首夜木制资产：7 个条目均声明 icon 与 model（背包图标 + 手持/世界/建筑模型）
+	var wood_asset_ids: Array = [
+		["items", "item.wood"], ["items", "item.fiber"],
+		["tools", "tool.axe.wood"], ["tools", "tool.sword.wood"], ["tools", "tool.spear.wood"],
+		["buildings", "building.fence_wood"], ["objects", "object.fiber_bush"],
+	]
+	for pair in wood_asset_ids:
+		var asset_data = DataRegistry.get_data(str(pair[0]), str(pair[1]))
+		_check("%s icon loads" % str(pair[1]),
+			asset_data is Dictionary and PathResolver.load_icon_for_data(asset_data) != null)
+		var asset_model: Node3D = null
+		if asset_data is Dictionary:
+			asset_model = PathResolver.load_model_for_data(asset_data)
+		_check("%s model loads" % str(pair[1]), asset_model != null)
+		if asset_model != null:
+			asset_model.free()
 	# 单位模型：丧尸 JSON 已回填 model，且模型含实际网格
 	var zombie_data = DataRegistry.get_data("enemies", "enemy.zombie.normal")
 	var zombie_model: Node3D = null

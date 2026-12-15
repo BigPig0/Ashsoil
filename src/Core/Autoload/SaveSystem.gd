@@ -1,41 +1,30 @@
 extends Node
-## 存档系统
+## 存档系统（泰拉瑞亚式：地图与人物各自持久化，无独立槽位/读档入口）
 ## 实现策划案 §11 存档系统
 ##
-## 目录结构（多槽位版本，§11.2/§11.3）:
+## 目录结构:
 ##   user://saves/
 ##   ├─ characters/
-##   │   └─ {char_id}.json                # 角色存档（含外观）
+##   │   └─ {char_id}.json                # 人物存档（外观 + 背包/装备/天赋/生命等随身进度）
 ##   └─ {world_id}/
-##       ├─ meta.json                      # 世界元信息（种子/难度/创建时间）
+##       ├─ meta.json                      # 世界元信息（种子/难度/创建时间/最后游玩）
 ##       ├─ mods.json                      # 启用 MOD 列表
-##       ├─ slot_0/                        # 自动存档槽（每游戏日黎明覆盖）
-##       │   ├─ player.dat                 # 玩家数据
-##       │   ├─ player.dat.bak             # 上次保存的备份（§11.2 .bak 备份策略）
-##       │   ├─ world.dat                  # 世界运行时数据
-##       │   ├─ world.dat.bak               # 上次保存的备份
-##       │   ├─ slot_meta.json            # 槽位元信息（save_time/game_day/play_time）
-##       │   └─ slot_meta.json.bak          # 上次保存的备份
-##       ├─ slot_1/ ~ slot_5/              # 手动存档槽 ×5
-##       │   └─ (同 slot_0 结构)
-##       └─ slot_0.bak/                    # （旧目录备份，新版本改用文件级 .bak）
+##       └─ preview.png                    # 世界卡片截图（随自动保存刷新）
+##   user://worlds/{world_id}/
+##       ├─ world_live.dat                 # 世界持久层（地形/时间/探索/实体，与角色无关）
+##       └─ characters/{char_id}.dat       # 角色在该世界的位置/复活点
 ##
-## .bak 备份策略（§11.2）：
-##   每次写入新文件前，把旧文件重命名为 .bak（覆盖旧 .bak）
-##   读取时主文件解析失败 → 自动回退到 .bak，避免存档损坏丢失进度
+## 自动保存：进入世界 2 秒抓取预览；每 60 秒自动保存世界态 + 人物态；返回主菜单前保存
 ##
-## 旧存档兼容（world_dir/player.dat 直接放在根目录）：
-##   首次访问时自动迁移到 slot_0/ 子目录
+## .bak 备份策略：
+##   写入世界/人物态前保留旧文件为 .bak，读取失败时自动回退，避免存档损坏丢失进度
 
 # ============================================================
 # Constants
 # ============================================================
-const SAVE_ROOT: String = "user://saves"
-const CHARACTERS_DIR: String = "user://saves/characters"
-const MAX_SLOTS: int = 6            # slot 0=自动，slot 1~5=手动
-const AUTO_SLOT: int = 0           # 自动存档槽位
-const MANUAL_SLOT_START: int = 1   # 手动存档起始槽位
-const MANUAL_SLOT_END: int = 5     # 手动存档结束槽位
+## 存档根目录（运行时可切换到测试目录，避免自动化测试污染真实存档）
+var SAVE_ROOT: String = "user://saves"
+var CHARACTERS_DIR: String = "user://saves/characters"
 const BAK_SUFFIX: String = ".bak"  # 备份文件后缀
 
 # ============================================================
@@ -47,6 +36,34 @@ func _ready() -> void:
 func _ensure_directories() -> void:
 	DirAccess.make_dir_recursive_absolute(SAVE_ROOT)
 	DirAccess.make_dir_recursive_absolute(CHARACTERS_DIR)
+
+## 自动化测试专用：把存档写入独立目录并清空，避免污染玩家真实角色/世界列表
+func use_test_storage(tag: String = "default") -> void:
+	SAVE_ROOT = "user://test_saves_%s" % tag
+	CHARACTERS_DIR = SAVE_ROOT + "/characters"
+	WORLDS_LIVE_DIR = "user://test_worlds_%s" % tag
+	_delete_dir_recursive(SAVE_ROOT)
+	_delete_dir_recursive(WORLDS_LIVE_DIR)
+	_ensure_directories()
+
+func _delete_dir_recursive(path: String) -> void:
+	## 递归删除目录（含子目录/文件）；不存在时静默返回
+	if not DirAccess.dir_exists_absolute(path):
+		return
+	var dir: DirAccess = DirAccess.open(path)
+	if dir == null:
+		return
+	dir.list_dir_begin()
+	var name: String = dir.get_next()
+	while not name.is_empty():
+		var child: String = path + "/" + name
+		if dir.current_is_dir():
+			_delete_dir_recursive(child)
+		else:
+			DirAccess.remove_absolute(child)
+		name = dir.get_next()
+	dir.list_dir_end()
+	DirAccess.remove_absolute(path)
 
 # ============================================================
 # Character Save/Load
@@ -142,6 +159,29 @@ func load_world_mods(world_id: String) -> Array:
 	var data: Dictionary = _read_json(path)
 	return data.get("mods", [])
 
+const PREVIEW_FILE: String = "preview.png"
+
+func save_world_preview(world_id: String, image: Image) -> bool:
+	## 世界预览截图（自动存档时更新，随世界目录一起删除）
+	if world_id.is_empty() or image == null:
+		return false
+	var world_dir: String = "%s/%s" % [SAVE_ROOT, world_id]
+	DirAccess.make_dir_recursive_absolute(world_dir)
+	var path: String = "%s/%s" % [world_dir, PREVIEW_FILE]
+	return image.save_png(path) == OK
+
+func load_world_preview(world_id: String) -> ImageTexture:
+	## 读取世界预览截图；不存在返回 null（UI 显示占位）
+	if world_id.is_empty():
+		return null
+	var path: String = "%s/%s/%s" % [SAVE_ROOT, world_id, PREVIEW_FILE]
+	if not FileAccess.file_exists(path):
+		return null
+	var image: Image = Image.load_from_file(path)
+	if image == null or image.is_empty():
+		return null
+	return ImageTexture.create_from_image(image)
+
 func list_worlds() -> Array[Dictionary]:
 	## 列出所有已保存世界（元数据）
 	var result: Array[Dictionary] = []
@@ -165,219 +205,27 @@ func delete_world(world_id: String) -> bool:
 	var world_dir: String = "%s/%s" % [SAVE_ROOT, world_id]
 	if not DirAccess.dir_exists_absolute(world_dir):
 		return false
-	# 递归删除
-	var err: int = DirAccess.remove_absolute(world_dir)
-	if err != OK:
-		# 尝试逐个删除文件
-		var dir: DirAccess = DirAccess.open(world_dir)
-		if dir:
-			dir.list_dir_begin()
-			var f: String = dir.get_next()
-			while not f.is_empty():
-				if not dir.current_is_dir():
-					dir.remove(f)
-				f = dir.get_next()
-			DirAccess.remove_absolute(world_dir)
-	return true
+	# 递归删除（含旧版槽位残留与 .bak），再清理世界持久层
+	_delete_dir_recursive(world_dir)
+	var live_dir: String = "%s/%s" % [WORLDS_LIVE_DIR, world_id]
+	_delete_dir_recursive(live_dir)
+	return not DirAccess.dir_exists_absolute(world_dir)
 
 func generate_world_id() -> String:
 	## 生成唯一世界 ID
 	return "world_" + _random_hash(6)
 
 # ============================================================
-# Player Data Save/Load (per world, slot-aware)
+# Character Runtime Save（泰拉瑞亚式：背包/装备/天赋跟随人物）
 # ============================================================
-## 旧 API（向后兼容）：等价于 slot 0（自动存档槽）
-func save_player_data(world_id: String, player_data: Dictionary) -> bool:
-	return save_player_data_slot(world_id, AUTO_SLOT, player_data)
-
-func load_player_data(world_id: String) -> Dictionary:
-	return load_player_data_slot(world_id, AUTO_SLOT)
-
-# ============================================================
-# World State Save/Load (运行时世界数据：tiles / objects / spawn_point 等)
-# ============================================================
-## 旧 API（向后兼容）：等价于 slot 0
-func save_world_state(world_id: String, world_data: Dictionary) -> bool:
-	return save_world_state_slot(world_id, AUTO_SLOT, world_data)
-
-func load_world_state(world_id: String) -> Dictionary:
-	return load_world_state_slot(world_id, AUTO_SLOT)
-
-func has_world_save(world_id: String) -> bool:
-	return has_save_slot(world_id, AUTO_SLOT)
-
-# ============================================================
-# Multi-Slot Save API (§11.2/§11.3)
-# ============================================================
-## 槽位目录路径：user://saves/{world_id}/slot_{n}/
-func get_slot_dir(world_id: String, slot: int) -> String:
-	return "%s/%s/slot_%d" % [SAVE_ROOT, world_id, slot]
-
-## 槽位元信息路径
-func _get_slot_meta_path(world_id: String, slot: int) -> String:
-	return "%s/slot_meta.json" % get_slot_dir(world_id, slot)
-
-## 玩家数据路径
-func _get_slot_player_path(world_id: String, slot: int) -> String:
-	return "%s/player.dat" % get_slot_dir(world_id, slot)
-
-## 世界数据路径
-func _get_slot_world_path(world_id: String, slot: int) -> String:
-	return "%s/world.dat" % get_slot_dir(world_id, slot)
-
-func save_player_data_slot(world_id: String, slot: int, player_data: Dictionary) -> bool:
-	var slot_dir: String = get_slot_dir(world_id, slot)
-	DirAccess.make_dir_recursive_absolute(slot_dir)
-	var path: String = _get_slot_player_path(world_id, slot)
-	_backup_before_write(path)  # §11.2 .bak 备份
-	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		push_error("SaveSystem: 无法写入 %s" % path)
+func save_character_runtime(char_id: String, runtime: Dictionary) -> bool:
+	## 把运行时进度（背包/装备/天赋/生命/状态/游玩时长）合并写回角色存档，
+	## 使角色跨世界携带自身物品与成长（世界文件只保留位置/复活点）。
+	var data: Dictionary = load_character(char_id)
+	if data.is_empty():
 		return false
-	file.store_string(JSON.stringify(player_data, "\t"))
-	file.close()
-	return true
-
-func load_player_data_slot(world_id: String, slot: int) -> Dictionary:
-	# 兼容旧存档：slot 0 若新路径不存在但旧路径（world_dir/player.dat）存在，读取旧路径
-	var new_path: String = _get_slot_player_path(world_id, slot)
-	if FileAccess.file_exists(new_path):
-		return _read_json_with_bak_fallback(new_path)
-	if slot == AUTO_SLOT:
-		var legacy_path: String = "%s/%s/player.dat" % [SAVE_ROOT, world_id]
-		if FileAccess.file_exists(legacy_path):
-			return _read_json_with_bak_fallback(legacy_path)
-	return {}
-
-func save_world_state_slot(world_id: String, slot: int, world_data: Dictionary) -> bool:
-	var slot_dir: String = get_slot_dir(world_id, slot)
-	DirAccess.make_dir_recursive_absolute(slot_dir)
-	var path: String = _get_slot_world_path(world_id, slot)
-	_backup_before_write(path)  # §11.2 .bak 备份
-	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		push_error("SaveSystem: 无法写入 %s" % path)
-		return false
-	file.store_string(JSON.stringify(world_data, "\t"))
-	file.close()
-	return true
-
-func load_world_state_slot(world_id: String, slot: int) -> Dictionary:
-	var new_path: String = _get_slot_world_path(world_id, slot)
-	if FileAccess.file_exists(new_path):
-		return _read_json_with_bak_fallback(new_path)
-	# 兼容旧存档
-	if slot == AUTO_SLOT:
-		var legacy_path: String = "%s/%s/world.dat" % [SAVE_ROOT, world_id]
-		if FileAccess.file_exists(legacy_path):
-			return _read_json_with_bak_fallback(legacy_path)
-	return {}
-
-func has_save_slot(world_id: String, slot: int) -> bool:
-	# 新路径存在
-	if FileAccess.file_exists(_get_slot_player_path(world_id, slot)) and \
-	   FileAccess.file_exists(_get_slot_world_path(world_id, slot)):
-		return true
-	# 旧路径兼容（仅 slot 0）
-	if slot == AUTO_SLOT:
-		var world_dir: String = "%s/%s" % [SAVE_ROOT, world_id]
-		return FileAccess.file_exists("%s/player.dat" % world_dir) and \
-			   FileAccess.file_exists("%s/world.dat" % world_dir)
-	return false
-
-## 保存槽位元信息（save_time / game_day / play_time / is_auto）
-func save_slot_meta(world_id: String, slot: int, meta: Dictionary) -> bool:
-	var slot_dir: String = get_slot_dir(world_id, slot)
-	DirAccess.make_dir_recursive_absolute(slot_dir)
-	var path: String = _get_slot_meta_path(world_id, slot)
-	_backup_before_write(path)  # §11.2 .bak 备份
-	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		return false
-	var data: Dictionary = meta.duplicate(true)
-	data["slot"] = slot
-	data["is_auto"] = (slot == AUTO_SLOT)
-	file.store_string(JSON.stringify(data, "\t"))
-	file.close()
-	return true
-
-func load_slot_meta(world_id: String, slot: int) -> Dictionary:
-	var path: String = _get_slot_meta_path(world_id, slot)
-	if not FileAccess.file_exists(path):
-		# 旧存档无 slot_meta，返回最小元信息（从 world_meta 推断由调用方处理）
-		if has_save_slot(world_id, slot):
-			return {"slot": slot, "is_auto": (slot == AUTO_SLOT), "save_time": 0, "game_day": 1, "play_time": 0.0}
-		return {}
-	return _read_json_with_bak_fallback(path)
-
-## 列出指定世界的所有已占用槽位（含元信息）
-## 返回 [{ slot, is_auto, save_time, game_day, play_time, world_id, world_meta }]
-func list_save_slots(world_id: String) -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	var world_meta: Dictionary = load_world_meta(world_id)
-	for slot in range(MAX_SLOTS):
-		if not has_save_slot(world_id, slot):
-			continue
-		var meta: Dictionary = load_slot_meta(world_id, slot)
-		# 旧存档无 save_time，用 player.dat 的修改时间回退
-		var save_time: int = int(meta.get("save_time", 0))
-		if save_time == 0:
-			var ts: int = FileAccess.get_modified_time(_get_slot_player_path(world_id, slot))
-			if ts == 0 and slot == AUTO_SLOT:
-				ts = FileAccess.get_modified_time("%s/%s/player.dat" % [SAVE_ROOT, world_id])
-			meta["save_time"] = ts
-		meta["world_id"] = world_id
-		meta["world_meta"] = world_meta
-		result.append(meta)
-	# 按 save_time 倒序（最新在前）
-	result.sort_custom(func(a, b): return int(a.get("save_time", 0)) > int(b.get("save_time", 0)))
-	return result
-
-## 列出所有世界的所有槽位（用于主菜单"加载存档"）
-func list_all_save_slots() -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	var worlds: Array[Dictionary] = list_worlds()
-	for world_meta in worlds:
-		var world_id: String = String(world_meta.get("world_id", ""))
-		if world_id.is_empty():
-			continue
-		var slots: Array[Dictionary] = list_save_slots(world_id)
-		for slot_meta in slots:
-			result.append(slot_meta)
-	return result
-
-## 删除指定槽位存档（不删除 world_meta / mods.json）
-func delete_save_slot(world_id: String, slot: int) -> bool:
-	var slot_dir: String = get_slot_dir(world_id, slot)
-	if not DirAccess.dir_exists_absolute(slot_dir):
-		# 旧路径兼容：slot 0 旧结构删除 player.dat + world.dat
-		if slot == AUTO_SLOT:
-			var world_dir: String = "%s/%s" % [SAVE_ROOT, world_id]
-			DirAccess.remove_absolute("%s/player.dat" % world_dir)
-			DirAccess.remove_absolute("%s/world.dat" % world_dir)
-			return true
-		return false
-	var err: int = DirAccess.remove_absolute(slot_dir)
-	if err != OK:
-		# 逐个删除文件
-		var dir: DirAccess = DirAccess.open(slot_dir)
-		if dir:
-			dir.list_dir_begin()
-			var f: String = dir.get_next()
-			while not f.is_empty():
-				if not dir.current_is_dir():
-					dir.remove(f)
-				f = dir.get_next()
-			DirAccess.remove_absolute(slot_dir)
-	return true
-
-## 获取指定世界最近修改的槽位号（-1 表示无存档）
-func get_latest_slot(world_id: String) -> int:
-	var slots: Array[Dictionary] = list_save_slots(world_id)
-	if slots.is_empty():
-		return -1
-	return int(slots[0].get("slot", -1))
+	data.merge(runtime, true)
+	return save_character(data)
 
 # ============================================================
 # Utilities
@@ -400,7 +248,7 @@ func _read_json(path: String) -> Dictionary:
 # ============================================================
 # 世界持久层（V4.0 泰拉瑞亚式：世界态与角色态分离，跨会话保持修改）
 # ============================================================
-const WORLDS_LIVE_DIR: String = "user://worlds"
+var WORLDS_LIVE_DIR: String = "user://worlds"
 
 func save_world_live(world_id: String, data: Dictionary) -> bool:
 	## 世界态持久化：地形编辑 + 游戏时间 + 季节档案（与角色无关）

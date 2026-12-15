@@ -8,8 +8,9 @@ class_name MainMenu
 ##                                          → 新建角色 → [角色创建] → 确认 → [角色选择]
 ##                                              → [世界选择] → 新建世界 → [世界创建] → 确认 → [世界选择]
 ##                                                          → 选中并进入游戏 → GameManager.enter_game
-##   [显示主页] → 加载存档 → [槽位选择] → 加载存档并进入游戏
 ##   [显示主页] → 设置 / MOD 管理
+##
+## 存档为泰拉瑞亚式自动保存：进入世界后世界态与人物态随游玩自动持久化，无独立读档入口。
 ##
 ## GameManager.enter_game 触发后，SceneSwitcher 切换到 Main.tscn
 
@@ -22,7 +23,6 @@ var _character_creation: CharacterCreationUI3D
 var _world_selection: WorldSelectionUI
 var _world_creation: WorldCreationUI3D
 var _settings_panel: SettingsPanel
-var _load_save_ui: SaveSlotsUI  # 加载存档界面（槽位选择）
 var _mods_panel: ModsPanel  # §2.15.11 MOD 管理界面
 
 # ============================================================
@@ -99,7 +99,6 @@ func _build_home_panel() -> void:
 	_home_panel.add_child(button_container)
 
 	var first_btn: Button = _add_menu_button(button_container, I18nManager.t("ui.main_menu.play"), _on_singleplayer_pressed, true)
-	_add_menu_button(button_container, I18nManager.t("ui.main_menu.load"), _on_load_save_pressed, false)
 	_add_menu_button(button_container, I18nManager.t("ui.main_menu.settings"), _on_settings_pressed, false)
 	_add_menu_button(button_container, I18nManager.t("ui.main_menu.mods"), _on_mods_pressed, false)
 	var quit_btn: Button = _add_menu_button(button_container, I18nManager.t("ui.main_menu.quit"), _on_quit_pressed, false)
@@ -184,13 +183,6 @@ func _create_sub_uis() -> void:
 	_settings_panel.back_pressed.connect(_show_home)
 	add_child(_settings_panel)
 
-	# 加载存档面板（SaveSlotsUI 加载模式）
-	_load_save_ui = SaveSlotsUI.new()
-	_load_save_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_load_save_ui.back_pressed.connect(_show_home)
-	_load_save_ui.load_requested.connect(_on_load_save_slot_selected)
-	add_child(_load_save_ui)
-
 	# §2.15.11 MOD 管理面板
 	_mods_panel = ModsPanel.new()
 	_mods_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -217,8 +209,6 @@ func _hide_all_panels() -> void:
 		_world_creation.visible = false
 	if _settings_panel:
 		_settings_panel.visible = false
-	if _load_save_ui:
-		_load_save_ui.visible = false
 	if _mods_panel:
 		_mods_panel.visible = false
 
@@ -272,45 +262,6 @@ func _show_world_creation() -> void:
 # ============================================================
 func _on_singleplayer_pressed() -> void:
 	_show_character_selection()
-
-func _on_load_save_pressed() -> void:
-	## 显示加载存档面板（槽位选择，加载模式）
-	_hide_all_panels()
-	_load_save_ui.show_for_load()
-
-func _on_load_save_slot_selected(world_id: String, slot: int) -> void:
-	## 玩家在加载存档 UI 中选定一个槽位
-	## 1. 加载世界元数据 + 玩家+世界快照到 GameManager.current_save_data
-	## 2. 设置当前角色（从角色数据 last_played_world 推断）
-	## 3. 切换到 Main.tscn，由 Main 读取 current_save_data 应用存档
-	var world_meta: Dictionary = SaveSystem.load_world_meta(world_id)
-	if world_meta.is_empty():
-		push_error("[MainMenu] 无法加载世界 %s 元数据" % world_id)
-		return
-	# 选择该世界：写入 GameManager.current_world_meta
-	GameManager.select_world(world_meta)
-	# 通过角色数据 last_played_world 推断关联角色（若无则用空角色，Main.tscn 走默认）
-	var char_data: Dictionary = _find_character_for_world(world_id)
-	if not char_data.is_empty():
-		GameManager.select_character(char_data)
-	# 调用 load_game 把 player.dat + world.dat 读入 current_save_data
-	var ok: bool = GameManager.load_game(slot)
-	if not ok:
-		push_error("[MainMenu] 加载槽位 %d 失败" % slot)
-		return
-	# 进入游戏（V4.0：读档 → 3D 世界读取 3D 自动存档；旧 2D 存档格式已废弃，无需迁移）
-	GameManager.enter_game(GameManager.current_character, GameManager.current_world_meta)
-	GameManager.load_3d_quicksave = true
-	SceneSwitcher.change_scene_to_file("res://Scenes/Main3D.tscn")
-
-## 查找与该世界最近关联的角色（遍历角色数据 last_played_world 匹配）
-func _find_character_for_world(world_id: String) -> Dictionary:
-	for entry in SaveSystem.list_characters():
-		if String(entry.get("last_played_world", "")) == world_id:
-			var char_id: String = String(entry.get("char_id", ""))
-			if not char_id.is_empty():
-				return SaveSystem.load_character(char_id)
-	return {}
 
 func _on_settings_pressed() -> void:
 	## 显示设置面板

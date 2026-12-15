@@ -2,6 +2,8 @@
   "id": "item.fiber",
   "name": "植物纤维",
   "type": "material",
+  "model": "models/items/fiber.glb",
+  "icon": "textures/items/fiber.png",
   "description": "从草地上采集的植物纤维，可用于制作绳索和布料。",
   "rarity": 0,
   "max_stack": 99,

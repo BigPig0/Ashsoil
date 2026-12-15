@@ -13,6 +13,7 @@ func _check(name: String, ok: bool, detail: String = "") -> void:
 
 
 func _ready() -> void:
+	SaveSystem.use_test_storage("creation3d")
 	EventBus.subscribe("mods_loaded", _on_mods_loaded)
 
 
@@ -27,12 +28,23 @@ func _run_checks() -> void:
 	creation.open()
 	await get_tree().process_frame
 	_check("creation 3d preview exists", creation._preview_model != null and creation._preview_subviewport != null, "")
-	_check("creation controls", creation._name_input != null and creation._style_option != null and creation._color_buttons.size() == 5, "colors=%d" % creation._color_buttons.size())
+	_check("creation controls", creation._name_input != null and creation._style_tiles.has("hair") and creation._color_buttons.size() == 6, "colors=%d" % creation._color_buttons.size())
+	_check("creation customization controls", creation._height_slider != null and creation._weight_slider != null
+		and creation._style_tiles.has("face") and creation._style_tiles.has("eyes")
+		and creation._style_tiles.has("outfit_top") and creation._style_tiles.has("outfit_shoes"),
+		"styles=%d" % creation._style_tiles.size())
+	_check("creation facial 20 styles", creation._style_tiles.has("face") and creation._style_tiles["face"].size() == 20
+		and creation._style_tiles["eyes"].size() == 20 and creation._style_tiles["brows"].size() == 20
+		and creation._style_tiles["nose"].size() == 20 and creation._style_tiles["mouth"].size() == 20,
+		"face=%d" % creation._style_tiles.get("face", {}).size())
+	_check("creation hair/torso styles", creation._style_tiles.has("hair") and creation._style_tiles["hair"].size() == 20
+		and creation._style_tiles.has("torso") and creation._style_tiles["torso"].size() == 5,
+		"hair=%d torso=%d" % [creation._style_tiles.get("hair", {}).size(), creation._style_tiles.get("torso", {}).size()])
 	_check("innate offers rolled", creation._offers.size() >= 4, "offers=%d" % creation._offers.size())
 
 	# ② 操作：设置姓名/外观/属性/先天 → 确认 → 数据签名正确
 	creation._name_input.text = "3D旅人"
-	creation._style_option.selected = 3
+	creation._select_style("hair", 3, false)
 	# 外观经颜色选择器读取（预览模型同步由回调驱动）
 	creation._color_buttons["skin_color"].color = Color(0.3, 0.6, 0.9)
 	creation._preview_model.set_appearance_all({"hairstyle": 3, "skin_color": Color(0.3, 0.6, 0.9)})
@@ -54,6 +66,8 @@ func _run_checks() -> void:
 		var skills: Array = confirmed_data[3]
 		_check("appearance html colors", str(appearance.get("skin_color", "")).begins_with("#"), str(appearance.get("skin_color")))
 		_check("hairstyle stored", int(appearance.get("hairstyle", -1)) == 3, "")
+		_check("customization stored", appearance.has("face_style") and appearance.has("outfit_top")
+			and appearance.has("height") and appearance.has("weight"), str(appearance))
 		_check("name correct", char_name == "3D旅人", char_name)
 		_check("attributes correct", int(attributes.get("strength", 0)) == 12 and int(attributes.get("speed", 0)) == 8, str(attributes))
 		_check("innate in skills", skills.size() == 1 and str(skills[0].get("category", "")) != "", str(skills))

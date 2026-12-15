@@ -15,6 +15,7 @@
   "damage": 5,
   "armor": 1,
   "aggro_range": 11.0,
+  "day_aggro_range": 3.0,
   "spawn_conditions": {"band": "surface", "time": "any", "min_dist": 20.0, "max_dist": 38.0},
   "flee_range": 0.0,
   "flee_speed_mult": 1.0,

@@ -3,6 +3,7 @@
   "model": "models/units/zombie_giant.glb",
   "name": "巨型丧尸",
   "race": "race.boss",
+  "sunlight_damage": 400,
   "hp": 800,
   "damage": 35,
   "armor": 15,

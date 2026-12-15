@@ -1,18 +1,63 @@
 extends CanvasLayer
 class_name CharacterCreationUI3D
-## 3D 原生角色创建（V4.0）：SubViewport 实时 3D 预览 + 外观定制 + 属性点数池 + 先天候选
+## 3D 原生角色创建（V4.0）：SubViewport 实时 3D 预览 + 捏脸/服装定制 + 属性点数池 + 先天候选
 ##
-## 确认数据 = 游戏实际使用数据：appearance（#RRGGBB + 样式）→ CharacterModel；attributes → 属性；skills（先天）→ 开局发放
-## 信号签名与 2D 版一致（MainMenu 直接换类复用）
+## 确认数据 = 游戏实际使用数据：appearance（颜色 + 样式索引 + 身高/体型）→ CharacterModel；
+## attributes → 属性；skills（先天）→ 开局发放。样式选项由 DataRegistry 的 customization 类别驱动。
+## 布局：每个分类 = 标题 + 图标平铺网格（点击选中），颜色选择分散进对应分类，肤色单独一行。
 
 signal confirmed(appearance: Dictionary, char_name: String, attributes: Dictionary, skills: Array)
 signal cancelled
 
 const HAIRSTYLE_NAME_KEYS: Array[String] = [
 	"ui.char_create.hair.none", "ui.char_create.hair.short", "ui.char_create.hair.medium",
-	"ui.char_create.hair.long", "ui.char_create.hair.fluffy",
+	"ui.char_create.hair.long", "ui.char_create.hair.fluffy", "ui.char_create.hair.ponytail",
+	"ui.char_create.hair.undercut", "ui.char_create.hair.slick", "ui.char_create.hair.mullet",
+	"ui.char_create.hair.crop", "ui.char_create.hair.longstraight", "ui.char_create.hair.twintails",
+	"ui.char_create.hair.bun", "ui.char_create.hair.bob", "ui.char_create.hair.sidepony",
+	"ui.char_create.hair.wavy", "ui.char_create.hair.highpony", "ui.char_create.hair.bangsbob",
+	"ui.char_create.hair.braid", "ui.char_create.hair.curly",
 ]
-const HAIRSTYLE_NAMES: Array[String] = ["光头", "短发", "中发", "长发", "蓬松"]
+## 定制 kind → appearance 键
+const STYLE_APPEARANCE_KEYS: Dictionary = {
+	"torso": "torso_style",
+	"hair": "hairstyle",
+	"face": "face_style",
+	"eyes": "eye_style",
+	"brows": "brow_style",
+	"nose": "nose_style",
+	"mouth": "mouth_style",
+	"outfit_top": "outfit_top",
+	"outfit_bottom": "outfit_bottom",
+	"outfit_shoes": "outfit_shoes",
+}
+## 定制 kind → 表单标签 i18n 键
+const STYLE_LABEL_KEYS: Dictionary = {
+	"torso": "ui.char_create.torso",
+	"hair": "ui.char_create.hairstyle",
+	"face": "ui.char_create.face",
+	"eyes": "ui.char_create.eyes",
+	"brows": "ui.char_create.brows",
+	"nose": "ui.char_create.nose",
+	"mouth": "ui.char_create.mouth",
+	"outfit_top": "ui.char_create.outfit_top",
+	"outfit_bottom": "ui.char_create.outfit_bottom",
+	"outfit_shoes": "ui.char_create.outfit_shoes",
+}
+## 定制 kind → 分类内颜色键（空 = 该分类无颜色）
+const STYLE_COLOR_KEYS: Dictionary = {
+	"hair": "hair_color",
+	"eyes": "eye_color",
+	"outfit_top": "upper_color",
+	"outfit_bottom": "lower_color",
+	"outfit_shoes": "shoe_color",
+}
+const COLOR_NAME_KEYS: Dictionary = {
+	"skin_color": "ui.char_create.color.skin", "hair_color": "ui.char_create.color.hair",
+	"eye_color": "ui.char_create.color.eye",
+	"upper_color": "ui.char_create.color.upper", "lower_color": "ui.char_create.color.lower",
+	"shoe_color": "ui.char_create.color.shoes",
+}
 ## 属性显示名（创建页三项：力量/敏捷/速度）
 const ATTR_NAME_KEYS: Dictionary = {
 	"strength": "ui.char_create.attr.strength",
@@ -21,15 +66,33 @@ const ATTR_NAME_KEYS: Dictionary = {
 }
 const DEFAULT_COLORS: Dictionary = {
 	"skin_color": Color(0.95, 0.75, 0.65), "hair_color": Color(0.15, 0.1, 0.05),
+	"eye_color": Color(0.55, 0.68, 0.85),
 	"upper_color": Color(0.3, 0.4, 0.6), "lower_color": Color(0.2, 0.2, 0.3),
 	"shoe_color": Color(0.1, 0.1, 0.1),
 }
+const TILE_SIZE: Vector2 = Vector2(62, 62)
 
 var _preview_model: CharacterModel = null
+var _preview_pivot: Node3D = null		## 拖动旋转用枢轴（默认正面）
+var _preview_dragging: bool = false
 var _preview_subviewport: SubViewport = null
 var _name_input: LineEdit = null
-var _style_option: OptionButton = null
-var _color_buttons: Dictionary = {}		## color key → ColorPickerButton
+var _style_sections: Dictionary = {}		## kind → 分类容器
+var _style_header_labels: Dictionary = {}	## kind → 分类标题 Label
+var _style_selected_labels: Dictionary = {}	## kind → 当前选中样式名 Label
+var _style_tiles: Dictionary = {}			## kind → { style:int → Button }
+var _style_tile_icons: Dictionary = {}		## kind → Array[Control]（换色重绘）
+var _style_tile_labels: Dictionary = {}		## kind → Array[Label]（语言切换刷新）
+var _style_name_keys: Dictionary = {}		## kind → [i18n key...]
+var _style_values: Dictionary = {}			## kind → [style int...]
+var _style_entries: Dictionary = {}			## kind → { style:int → 数据条目 }
+var _selected_style: Dictionary = {}		## kind → 当前 style int
+var _syncing_styles: bool = false
+var _color_buttons: Dictionary = {}			## color key → ColorPickerButton
+var _height_slider: HSlider = null
+var _weight_slider: HSlider = null
+var _height_value_label: Label = null
+var _weight_value_label: Label = null
 var _attr_labels: Dictionary = {}
 var _attributes: Dictionary = {"strength": 8, "agility": 8, "speed": 8}
 var _offers: Array = []
@@ -40,10 +103,12 @@ var _selected_innate: Dictionary = {}
 var _title_label: Label = null
 var _subtitle_label: Label = null
 var _name_row: HBoxContainer = null
-var _hairstyle_row: HBoxContainer = null
-var _dye_label: Label = null
+var _skin_label: Label = null
+var _height_row: HBoxContainer = null
+var _weight_row: HBoxContainer = null
 var _attr_title_label: Label = null
 var _attr_rand_btn: Button = null
+var _appearance_rand_btn: Button = null
 var _attr_name_labels: Dictionary = {}
 var _innate_title_label: Label = null
 var _cancel_btn: Button = null
@@ -71,12 +136,13 @@ func _ready() -> void:
 	_build_preview(root)
 	_build_controls(root)
 	_build_bottom(root)
+	_apply_all_to_preview()
 	visible = false
 	I18nManager.language_changed.connect(_on_language_changed)
 
 
 func _on_language_changed(_lang: String) -> void:
-	## 语言切换：刷新静态控件文案（保留姓名/发型/染色/属性/先天选择）
+	## 语言切换：刷新静态控件文案（保留姓名/样式/染色/体型/属性/先天选择）
 	if _title_label != null:
 		_title_label.text = I18nManager.t("ui.char_create.title")
 	if _subtitle_label != null:
@@ -85,21 +151,30 @@ func _on_language_changed(_lang: String) -> void:
 		_name_input.placeholder_text = I18nManager.t("ui.char_create.name_placeholder")
 	if _name_row != null:
 		(_name_row.get_child(0) as Label).text = I18nManager.t("ui.char_create.name")
-	if _hairstyle_row != null:
-		(_hairstyle_row.get_child(0) as Label).text = I18nManager.t("ui.char_create.hairstyle")
-	if _style_option != null:
-		for i in HAIRSTYLE_NAME_KEYS.size():
-			if i < _style_option.item_count:
-				_style_option.set_item_text(i, I18nManager.t(HAIRSTYLE_NAME_KEYS[i]))
-	if _dye_label != null:
-		_dye_label.text = I18nManager.t("ui.char_create.dye")
-	var color_keys: Dictionary = {
-		"skin_color": "ui.char_create.color.skin", "hair_color": "ui.char_create.color.hair",
-		"upper_color": "ui.char_create.color.upper", "lower_color": "ui.char_create.color.lower",
-		"shoe_color": "ui.char_create.color.shoes",
-	}
+	for kind in _style_sections:
+		var header_label: Label = _style_header_labels.get(kind, null)
+		if header_label != null:
+			header_label.text = I18nManager.t(String(STYLE_LABEL_KEYS.get(kind, "")))
+		var labels: Array = _style_tile_labels.get(kind, [])
+		var values: Array = _style_values.get(kind, [])
+		var keys: Array = _style_name_keys.get(kind, [])
+		for i in mini(labels.size(), mini(values.size(), keys.size())):
+			var text: String = I18nManager.t(str(keys[i]))
+			(labels[i] as Label).text = text
+			var tile: Button = _style_tiles.get(kind, {}).get(int(values[i]), null)
+			if tile != null:
+				tile.tooltip_text = text
+		_refresh_selected_label(kind)
+	if _skin_label != null:
+		_skin_label.text = I18nManager.t("ui.char_create.color.skin")
+	if _height_row != null:
+		(_height_row.get_child(0) as Label).text = I18nManager.t("ui.char_create.height")
+	if _weight_row != null:
+		(_weight_row.get_child(0) as Label).text = I18nManager.t("ui.char_create.weight")
 	for key in _color_buttons:
-		(_color_buttons[key] as ColorPickerButton).tooltip_text = I18nManager.t(String(color_keys.get(key, "")))
+		(_color_buttons[key] as ColorPickerButton).tooltip_text = I18nManager.t(String(COLOR_NAME_KEYS.get(key, "")))
+	if _appearance_rand_btn != null:
+		_appearance_rand_btn.text = I18nManager.t("ui.char_create.random_appearance")
 	if _attr_title_label != null:
 		_attr_title_label.text = I18nManager.t("ui.char_create.attr_title")
 	if _attr_rand_btn != null:
@@ -127,6 +202,10 @@ func _build_preview(root: Control) -> void:
 	var container: SubViewportContainer = SubViewportContainer.new()
 	container.custom_minimum_size = Vector2(430, 640)
 	container.size = Vector2(430, 640)
+	# 鼠标拖动旋转预览（默认正面，不再自动旋转）
+	container.mouse_filter = Control.MOUSE_FILTER_STOP
+	container.mouse_default_cursor_shape = Control.CURSOR_DRAG
+	container.gui_input.connect(_on_preview_gui_input)
 	frame.add_child(container)
 	_preview_subviewport = SubViewport.new()
 	_preview_subviewport.size = Vector2(420, 620)
@@ -135,16 +214,20 @@ func _build_preview(root: Control) -> void:
 	# 预览场景：角色模型 + 相机 + 光
 	var world: Node3D = Node3D.new()
 	_preview_subviewport.add_child(world)
+	_preview_pivot = Node3D.new()
+	_preview_pivot.name = "PreviewPivot"
+	world.add_child(_preview_pivot)
 	_preview_model = CharacterModel.new()
-	world.add_child(_preview_model)
+	_preview_pivot.add_child(_preview_model)
+	_preview_model.set_customization_enabled(true)
 	var light: DirectionalLight3D = DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-50, 30, 0)
 	light.light_energy = 1.1
 	world.add_child(light)
 	var cam: Camera3D = Camera3D.new()
-	cam.position = Vector3(0, 1.3, 2.6)
 	cam.fov = 45
-	cam.look_at_from_position(Vector3(0, 1.4, 2.4), Vector3(0, 1.0, 0))
+	# 模型正面为 -Z：相机放在 -Z 侧看到正脸
+	cam.look_at_from_position(Vector3(0, 1.42, -2.5), Vector3(0, 1.02, 0))
 	world.add_child(cam)
 	var env: WorldEnvironment = WorldEnvironment.new()
 	var e: Environment = Environment.new()
@@ -155,30 +238,38 @@ func _build_preview(root: Control) -> void:
 	e.ambient_light_energy = 0.7
 	env.environment = e
 	world.add_child(env)
-	# 缓慢自转展示
-	var spin: Timer = Timer.new()
-	spin.wait_time = 0.05
-	spin.timeout.connect(func() -> void:
-		if _preview_model != null:
-			_preview_model.rotation.y += 0.02)
-	_preview_subviewport.add_child(spin)
-	spin.start()
+
+
+func _on_preview_gui_input(event: InputEvent) -> void:
+	## 按住左键拖动 → 水平旋转预览；松手停止（默认正面朝向）
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_preview_dragging = event.pressed
+		if _preview_pivot != null:
+			_preview_pivot.rotation.y = fmod(_preview_pivot.rotation.y, TAU)
+	elif event is InputEventMouseMotion and _preview_dragging and _preview_pivot != null:
+		_preview_pivot.rotation.y += event.relative.x * 0.012
 
 
 # ---------- 控件 ----------
 
 func _build_controls(root: Control) -> void:
-	# 右侧表单画框（竖排容器布局，所有行由 form_row 统一节奏）
+	# 右侧表单画框（滚动容器，容纳捏脸/服装/属性/先天全部行）
 	var frame: PanelContainer = PanelContainer.new()
 	frame.name = "FormFrame"
 	frame.add_theme_stylebox_override("panel", UITheme3D.panel_style())
 	frame.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	frame.position = Vector2(915, 100)
 	root.add_child(frame)
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(600, 820)
+	scroll.size = Vector2(600, 820)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	frame.add_child(scroll)
 	var form: VBoxContainer = VBoxContainer.new()
 	form.custom_minimum_size = Vector2(560, 0)
+	form.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	form.add_theme_constant_override("separation", 10)
-	frame.add_child(form)
+	scroll.add_child(form)
 
 	# 姓名
 	_name_input = LineEdit.new()
@@ -192,38 +283,36 @@ func _build_controls(root: Control) -> void:
 	name_rand.pressed.connect(_randomize_name)
 	name_row.add_child(name_rand)
 	form.add_child(name_row)
-	# 发型
-	_style_option = OptionButton.new()
-	for style_key in HAIRSTYLE_NAME_KEYS:
-		_style_option.add_item(I18nManager.t(style_key))
-	_style_option.selected = 1
-	_style_option.item_selected.connect(func(idx: int) -> void:
-		_preview_model.set_appearance_all({"hairstyle": idx}))
-	UITheme3D.apply_option_button(_style_option, Vector2(160, 34))
-	var hairstyle_row: HBoxContainer = UITheme3D.form_row(I18nManager.t("ui.char_create.hairstyle"), _style_option)
-	_hairstyle_row = hairstyle_row
-	form.add_child(hairstyle_row)
-	# 五色染色
-	var color_name_keys: Dictionary = {
-		"skin_color": "ui.char_create.color.skin", "hair_color": "ui.char_create.color.hair",
-		"upper_color": "ui.char_create.color.upper", "lower_color": "ui.char_create.color.lower",
-		"shoe_color": "ui.char_create.color.shoes",
-	}
-	var color_row: HBoxContainer = HBoxContainer.new()
-	color_row.add_theme_constant_override("separation", 14)
-	_dye_label = _make_form_label(I18nManager.t("ui.char_create.dye"), 96.0)
-	color_row.add_child(_dye_label)
-	for key in color_name_keys.keys():
-		var picker: ColorPickerButton = ColorPickerButton.new()
-		picker.custom_minimum_size = Vector2(52, 34)
-		picker.size = Vector2(52, 34)
-		picker.color = DEFAULT_COLORS[key]
-		picker.color_changed.connect(func(c: Color) -> void:
-			_preview_model.set_appearance_all({key: c}))
-		picker.tooltip_text = I18nManager.t(String(color_name_keys[key]))
-		color_row.add_child(picker)
-		_color_buttons[key] = picker
-	form.add_child(color_row)
+	# 身高 / 体型（有限调整）
+	_height_row = _build_slider_row(form, "ui.char_create.height", "height", 0.94, 1.06, 0.01, 1.0)
+	_weight_row = _build_slider_row(form, "ui.char_create.weight", "weight", 0.85, 1.15, 0.01, 1.0)
+	# 肤色单独一行（其余颜色分散进各自分类）
+	var skin_row: HBoxContainer = HBoxContainer.new()
+	skin_row.add_theme_constant_override("separation", 12)
+	_skin_label = _make_form_label(I18nManager.t("ui.char_create.color.skin"), 96.0)
+	skin_row.add_child(_skin_label)
+	skin_row.add_child(_make_color_picker("skin_color"))
+	form.add_child(skin_row)
+	form.add_child(_make_form_divider())
+	# 捏脸：躯干 + 发型 + 五官（图标平铺）
+	for kind in ["torso", "hair", "face", "eyes", "brows", "nose", "mouth"]:
+		_build_kind_section(form, kind)
+	form.add_child(_make_form_divider())
+	# 默认服装：上衣 / 裤子 / 鞋子（含各自颜色）
+	for kind in ["outfit_top", "outfit_bottom", "outfit_shoes"]:
+		_build_kind_section(form, kind)
+	form.add_child(_make_form_divider())
+	# 随机外观
+	var rand_row: HBoxContainer = HBoxContainer.new()
+	rand_row.add_theme_constant_override("separation", 12)
+	var rand_spacer: Control = Control.new()
+	rand_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rand_row.add_child(rand_spacer)
+	_appearance_rand_btn = UITheme3D.ghost_button(I18nManager.t("ui.char_create.random_appearance"), Vector2(150, 32))
+	_appearance_rand_btn.focus_mode = Control.FOCUS_NONE
+	_appearance_rand_btn.pressed.connect(_randomize_appearance_all)
+	rand_row.add_child(_appearance_rand_btn)
+	form.add_child(rand_row)
 	form.add_child(_make_form_divider())
 	# 属性（点数池，B2 语义移植）
 	var attr_header: HBoxContainer = HBoxContainer.new()
@@ -267,6 +356,241 @@ func _build_controls(root: Control) -> void:
 		_offer_buttons[i] = btn
 
 
+func _make_color_picker(key: String) -> ColorPickerButton:
+	var picker: ColorPickerButton = ColorPickerButton.new()
+	picker.custom_minimum_size = Vector2(52, 30)
+	picker.size = Vector2(52, 30)
+	picker.color = DEFAULT_COLORS.get(key, Color.WHITE)
+	picker.tooltip_text = I18nManager.t(String(COLOR_NAME_KEYS.get(key, "")))
+	picker.color_changed.connect(func(c: Color) -> void:
+		if _preview_model != null:
+			_preview_model.set_appearance_all({key: c})
+		_style_icon_redraw_all())
+	_color_buttons[key] = picker
+	return picker
+
+
+func _build_kind_section(form: VBoxContainer, kind: String) -> void:
+	_load_style_data(kind)
+	var section: VBoxContainer = VBoxContainer.new()
+	section.add_theme_constant_override("separation", 4)
+	# 分类标题行：名称 + 当前选中名 + 颜色选择
+	var header: HBoxContainer = HBoxContainer.new()
+	header.add_theme_constant_override("separation", 10)
+	var title: Label = UITheme3D.label(I18nManager.t(String(STYLE_LABEL_KEYS.get(kind, ""))), UITheme3D.FONT_BODY, UITheme3D.ACCENT)
+	header.add_child(title)
+	_style_header_labels[kind] = title
+	var selected_label: Label = UITheme3D.label("", UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
+	header.add_child(selected_label)
+	_style_selected_labels[kind] = selected_label
+	var spacer: Control = Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(spacer)
+	var color_key: String = String(STYLE_COLOR_KEYS.get(kind, ""))
+	if not color_key.is_empty():
+		header.add_child(UITheme3D.label(I18nManager.t(String(COLOR_NAME_KEYS.get(color_key, ""))), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM))
+		header.add_child(_make_color_picker(color_key))
+	section.add_child(header)
+	# 图标平铺（HFlowContainer：按可用宽度自动换行，不限制列数）
+	var grid: HFlowContainer = HFlowContainer.new()
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	section.add_child(grid)
+	var group: ButtonGroup = ButtonGroup.new()
+	var values: Array = _style_values[kind]
+	var keys: Array = _style_name_keys[kind]
+	var tiles: Dictionary = {}
+	var icons: Array = []
+	var labels: Array = []
+	for i in values.size():
+		var style_value: int = int(values[i])
+		var name_key: String = str(keys[i])
+		var tile: Button = _make_style_tile(group, kind, style_value, name_key)
+		grid.add_child(tile)
+		tiles[style_value] = tile
+		icons.append(tile.get_node("Icon"))
+		labels.append(tile.get_node("Name"))
+	_style_tiles[kind] = tiles
+	_style_tile_icons[kind] = icons
+	_style_tile_labels[kind] = labels
+	form.add_child(section)
+	_style_sections[kind] = section
+	# 默认样式：发型=1（短发），其余=0
+	var default_style: int = 1 if kind == "hair" else 0
+	_select_style(kind, default_style, false)
+
+
+func _make_style_tile(group: ButtonGroup, kind: String, style_value: int, name_key: String) -> Button:
+	var btn: Button = Button.new()
+	btn.name = "Style_%s_%d" % [kind, style_value]
+	btn.custom_minimum_size = TILE_SIZE
+	btn.size = TILE_SIZE
+	btn.toggle_mode = true
+	btn.button_group = group
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.text = ""
+	btn.tooltip_text = I18nManager.t(name_key)
+	btn.add_theme_stylebox_override("normal", UITheme3D.slot_style(false))
+	btn.add_theme_stylebox_override("hover", UITheme3D.slot_style(false, true))
+	btn.add_theme_stylebox_override("pressed", UITheme3D.slot_style(true))
+	btn.add_theme_stylebox_override("hover_pressed", UITheme3D.slot_style(true, true))
+	btn.add_theme_stylebox_override("disabled", UITheme3D.slot_style(false))
+	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	# 图标（程序化绘制）
+	var icon: Control = Control.new()
+	icon.name = "Icon"
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	icon.offset_left = 2.0
+	icon.offset_top = 2.0
+	icon.offset_right = -2.0
+	icon.offset_bottom = -14.0
+	icon.draw.connect(_draw_style_icon.bind(icon, kind, style_value))
+	icon.resized.connect(icon.queue_redraw)
+	btn.add_child(icon)
+	# 名称（小字，底部）
+	var label: Label = Label.new()
+	label.name = "Name"
+	label.text = I18nManager.t(name_key)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 9)
+	label.add_theme_color_override("font_color", UITheme3D.TEXT_DIM)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	label.offset_top = -13.0
+	label.offset_bottom = 0.0
+	btn.add_child(label)
+	btn.pressed.connect(_on_style_tile_pressed.bind(kind, style_value))
+	return btn
+
+
+func _on_style_tile_pressed(kind: String, style_value: int) -> void:
+	if _syncing_styles:
+		return
+	_apply_style(kind, style_value)
+
+
+func _select_style(kind: String, style_value: int, update_preview: bool = true) -> void:
+	## 程序化选中某样式（默认值/随机/测试）；同步按钮选中态
+	var tiles: Dictionary = _style_tiles.get(kind, {})
+	if not tiles.has(style_value):
+		return
+	_syncing_styles = true
+	(tiles[style_value] as Button).button_pressed = true
+	_syncing_styles = false
+	_selected_style[kind] = style_value
+	_refresh_selected_label(kind)
+	if update_preview and _preview_model != null:
+		_preview_model.set_appearance_all({String(STYLE_APPEARANCE_KEYS.get(kind, kind)): style_value})
+
+
+func _apply_style(kind: String, style_value: int) -> void:
+	_selected_style[kind] = style_value
+	_refresh_selected_label(kind)
+	if _preview_model != null:
+		_preview_model.set_appearance_all({String(STYLE_APPEARANCE_KEYS.get(kind, kind)): style_value})
+
+
+func _refresh_selected_label(kind: String) -> void:
+	var label: Label = _style_selected_labels.get(kind, null)
+	if label == null:
+		return
+	label.text = _style_display_name(kind, int(_selected_style.get(kind, 0)))
+
+
+func _style_display_name(kind: String, style_value: int) -> String:
+	var values: Array = _style_values.get(kind, [])
+	var keys: Array = _style_name_keys.get(kind, [])
+	var idx: int = values.find(style_value)
+	if idx >= 0 and idx < keys.size():
+		return I18nManager.t(str(keys[idx]))
+	return str(style_value)
+
+
+func _style_entry(kind: String, style_value: int) -> Dictionary:
+	var map: Dictionary = _style_entries.get(kind, {})
+	var entry_v: Variant = map.get(style_value, {})
+	return entry_v if entry_v is Dictionary else {}
+
+
+func _load_style_data(kind: String) -> void:
+	var name_keys: Array = []
+	var values: Array = []
+	var entries: Dictionary = {}
+	for entry_v in DataRegistry.get_all("customization"):
+		if not (entry_v is Dictionary):
+			continue
+		var entry: Dictionary = entry_v
+		if str(entry.get("kind", "")) != kind:
+			continue
+		var style_value: int = int(entry.get("style", 0))
+		name_keys.append(str(entry.get("name_key", "")))
+		values.append(style_value)
+		entries[style_value] = entry
+	if name_keys.is_empty():
+		if kind == "hair":
+			for i in HAIRSTYLE_NAME_KEYS.size():
+				name_keys.append(HAIRSTYLE_NAME_KEYS[i])
+				values.append(i)
+		else:
+			name_keys.append("ui.char_create." + kind + ".standard")
+			values.append(0)
+	# 按 style 升序（数据加载顺序可能跨文件）
+	var order: Array = []
+	for i in values.size():
+		order.append(i)
+	order.sort_custom(func(a, b) -> bool: return int(values[a]) < int(values[b]))
+	var sorted_keys: Array = []
+	var sorted_values: Array = []
+	for i in order:
+		sorted_keys.append(name_keys[i])
+		sorted_values.append(values[i])
+	_style_name_keys[kind] = sorted_keys
+	_style_values[kind] = sorted_values
+	_style_entries[kind] = entries
+
+
+func _apply_all_to_preview() -> void:
+	if _preview_model == null:
+		return
+	var delta: Dictionary = {}
+	for kind in _selected_style:
+		delta[String(STYLE_APPEARANCE_KEYS.get(kind, kind))] = int(_selected_style[kind])
+	for key in _color_buttons:
+		delta[key] = (_color_buttons[key] as ColorPickerButton).color
+	if _height_slider != null:
+		delta["height"] = float(_height_slider.value)
+	if _weight_slider != null:
+		delta["weight"] = float(_weight_slider.value)
+	_preview_model.set_appearance_all(delta)
+
+
+func _build_slider_row(form: VBoxContainer, label_key: String, appearance_key: String, min_value: float, max_value: float, step: float, default_value: float) -> HBoxContainer:
+	var slider: HSlider = HSlider.new()
+	slider.min_value = min_value
+	slider.max_value = max_value
+	slider.step = step
+	slider.value = default_value
+	UITheme3D.apply_h_slider(slider, Vector2(220, 26))
+	var value_label: Label = UITheme3D.label("%d%%" % int(round(default_value * 100.0)), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
+	value_label.custom_minimum_size = Vector2(54, 0)
+	var row: HBoxContainer = UITheme3D.form_row(I18nManager.t(label_key), slider)
+	row.add_child(value_label)
+	slider.value_changed.connect(func(v: float) -> void:
+		value_label.text = "%d%%" % int(round(v * 100.0))
+		if _preview_model != null:
+			_preview_model.set_appearance_all({appearance_key: v}))
+	if appearance_key == "height":
+		_height_slider = slider
+		_height_value_label = value_label
+	else:
+		_weight_slider = slider
+		_weight_value_label = value_label
+	form.add_child(row)
+	return row
+
+
 func _make_form_label(text: String, width: float) -> Label:
 	var l: Label = UITheme3D.label(text, UITheme3D.FONT_BODY, UITheme3D.TEXT_DIM)
 	l.custom_minimum_size = Vector2(width, 0)
@@ -305,6 +629,265 @@ func _build_bottom(root: Control) -> void:
 	confirm.focus_mode = Control.FOCUS_NONE
 	confirm.pressed.connect(_on_confirm)
 	bar.add_child(confirm)
+
+
+# ---------- 图标平铺绘制（程序化） ----------
+
+func _swatch(key: String, fallback: Color) -> Color:
+	var picker_v: Variant = _color_buttons.get(key, null)
+	if picker_v is ColorPickerButton:
+		return (picker_v as ColorPickerButton).color
+	return fallback
+
+
+func _style_icon_redraw_all() -> void:
+	for kind in _style_tile_icons:
+		for icon_v in _style_tile_icons[kind]:
+			if icon_v is Control:
+				(icon_v as Control).queue_redraw()
+
+
+func _draw_ellipse(ci: Control, center: Vector2, radii: Vector2, color: Color, rot: float = 0.0) -> void:
+	ci.draw_set_transform(center, rot, radii)
+	ci.draw_circle(Vector2.ZERO, 1.0, color, true, -1.0, true)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_style_icon(ci: Control, kind: String, style_value: int) -> void:
+	var icon_size: Vector2 = ci.size
+	if icon_size.x <= 2.0 or icon_size.y <= 2.0:
+		return
+	var center: Vector2 = Vector2(icon_size.x * 0.5, icon_size.y * 0.52)
+	var skin: Color = _swatch("skin_color", DEFAULT_COLORS["skin_color"])
+	var hair: Color = _swatch("hair_color", DEFAULT_COLORS["hair_color"])
+	var eye: Color = _swatch("eye_color", DEFAULT_COLORS["eye_color"])
+	var upper: Color = _swatch("upper_color", DEFAULT_COLORS["upper_color"])
+	var lower: Color = _swatch("lower_color", DEFAULT_COLORS["lower_color"])
+	var shoe: Color = _swatch("shoe_color", DEFAULT_COLORS["shoe_color"])
+	match kind:
+		"torso":
+			_draw_torso_icon(ci, center, style_value, skin)
+		"hair":
+			_draw_hair_icon(ci, center, style_value, skin, hair)
+		"face":
+			_draw_face_icon(ci, center, style_value, skin, hair)
+		"eyes":
+			_draw_eyes_icon(ci, center, style_value, eye)
+		"brows":
+			_draw_brows_icon(ci, center, style_value, hair)
+		"nose":
+			_draw_nose_icon(ci, center, style_value, skin)
+		"mouth":
+			_draw_mouth_icon(ci, center, style_value, Color(0.70, 0.34, 0.30))
+		"outfit_top":
+			_draw_top_icon(ci, center, style_value, upper)
+		"outfit_bottom":
+			_draw_bottom_icon(ci, center, style_value, lower)
+		"outfit_shoes":
+			_draw_shoes_icon(ci, center, style_value, shoe)
+
+
+func _draw_torso_icon(ci: Control, c: Vector2, style_value: int, skin: Color) -> void:
+	## 躯干形状：按 body_scale 画不同宽窄的肩/腰轮廓
+	var entry: Dictionary = _style_entry("torso", style_value)
+	var bs: Array = entry.get("body_scale", [1.0, 1.0])
+	var w: float = 12.0 * float(bs[0])
+	var sh: float = 9.0 * float(bs[0])
+	ci.draw_circle(c + Vector2(0, -12), 4.2, skin)
+	ci.draw_colored_polygon(PackedVector2Array([
+		c + Vector2(-sh, -8.0), c + Vector2(sh, -8.0),
+		c + Vector2(w, 4.0), c + Vector2(w * 0.82, 13.0),
+		c + Vector2(-w * 0.82, 13.0), c + Vector2(-w, 4.0),
+	]), skin)
+	ci.draw_line(c + Vector2(-w * 0.9, 4.0), c + Vector2(w * 0.9, 4.0), skin.darkened(0.15), 1.0, true)
+
+
+func _draw_hair_icon(ci: Control, c: Vector2, style_value: int, skin: Color, hair: Color) -> void:
+	# 头 + 发型轮廓（0 光头；1-9 短/中发；10-19 长/束发）
+	_draw_ellipse(ci, c + Vector2(0, 2), Vector2(11.0, 13.0), skin)
+	if style_value == 0:
+		return
+	_draw_ellipse(ci, c + Vector2(0, -6), Vector2(11.5, 8.0), hair)
+	match style_value:
+		4, 19:
+			for i in 4:
+				var ang: float = -0.9 + i * 0.6
+				_draw_ellipse(ci, c + Vector2(cos(ang) * 10.0, -7.0 + sin(ang) * 4.0), Vector2(3.6, 3.6), hair)
+		5:
+			_draw_ellipse(ci, c + Vector2(0, 9), Vector2(3.4, 7.0), hair)
+		8:
+			_draw_ellipse(ci, c + Vector2(0, 6), Vector2(4.2, 7.5), hair)
+		11:
+			_draw_ellipse(ci, c + Vector2(-8, 6), Vector2(3.0, 8.0), hair)
+			_draw_ellipse(ci, c + Vector2(8, 6), Vector2(3.0, 8.0), hair)
+		12:
+			_draw_ellipse(ci, c + Vector2(0, -15), Vector2(4.6, 4.2), hair)
+		14:
+			_draw_ellipse(ci, c + Vector2(8, 6), Vector2(3.0, 8.0), hair)
+		16:
+			_draw_ellipse(ci, c + Vector2(0, -14), Vector2(3.2, 2.6), hair)
+			_draw_ellipse(ci, c + Vector2(0, 9), Vector2(2.6, 6.5), hair)
+		17:
+			for i in 5:
+				_draw_ellipse(ci, c + Vector2(-8.0 + i * 4.0, -8.0), Vector2(2.0, 2.6), hair.darkened(0.12))
+		_:
+			pass
+	# 长/中发侧发
+	if style_value in [2, 3, 10, 13, 15, 18]:
+		_draw_ellipse(ci, c + Vector2(-11, 4), Vector2(3.2, 8.0), hair)
+		_draw_ellipse(ci, c + Vector2(11, 4), Vector2(3.2, 8.0), hair)
+	if style_value in [10, 15, 18]:
+		_draw_ellipse(ci, c + Vector2(-10, 11), Vector2(2.4, 5.0), hair)
+		_draw_ellipse(ci, c + Vector2(10, 11), Vector2(2.4, 5.0), hair)
+	if style_value == 18:
+		for i in 3:
+			_draw_ellipse(ci, c + Vector2(0, 9 + i * 4), Vector2(2.8 - i * 0.4, 2.4), hair)
+	# 6/7 向后梳的顶发纹理
+	if style_value == 6 or style_value == 7:
+		for i in 3:
+			ci.draw_line(c + Vector2(-7.0 + i * 7.0, -9.0), c + Vector2(-5.0 + i * 7.0, 2.0), hair.darkened(0.16), 1.1, true)
+	# 9 碎盖短刘海
+	if style_value == 9:
+		for i in 4:
+			ci.draw_line(c + Vector2(-7.5 + i * 5.0, -4.0), c + Vector2(-8.5 + i * 5.0, 1.0), hair.darkened(0.16), 1.2, true)
+	# 刘海压边
+	ci.draw_line(c + Vector2(-8, -2), c + Vector2(8, -2), hair.darkened(0.18), 1.2, true)
+
+
+func _draw_face_icon(ci: Control, c: Vector2, style_value: int, skin: Color, hair: Color) -> void:
+	var entry: Dictionary = _style_entry("face", style_value)
+	var hs: Array = entry.get("head_scale", [1.0, 1.0, 1.0])
+	var w: float = 12.0 * float(hs[0])
+	var h: float = 15.0 * float(hs[1])
+	# 头型 + 下颌宽度提示
+	_draw_ellipse(ci, c, Vector2(w, h), skin)
+	var jaw: float = 1.0
+	if style_value < 10:
+		jaw = 0.82 + 0.05 * (style_value % 5)
+	else:
+		jaw = 0.62 + 0.04 * (style_value % 5)
+	ci.draw_colored_polygon(PackedVector2Array([
+		c + Vector2(-w * 0.72, h * 0.28),
+		c + Vector2(w * 0.72, h * 0.28),
+		c + Vector2(w * jaw, h * 0.78),
+		c + Vector2(-w * jaw, h * 0.78),
+	]), skin)
+	# 发际/眼/嘴示意
+	_draw_ellipse(ci, c + Vector2(0, -h * 0.72), Vector2(w * 0.98, h * 0.38), hair)
+	ci.draw_circle(c + Vector2(-w * 0.36, -h * 0.05), 1.1, Color(0.13, 0.12, 0.11))
+	ci.draw_circle(c + Vector2(w * 0.36, -h * 0.05), 1.1, Color(0.13, 0.12, 0.11))
+	ci.draw_line(c + Vector2(-w * 0.22, h * 0.42), c + Vector2(w * 0.22, h * 0.42), Color(0.42, 0.22, 0.20), 1.1, true)
+
+
+func _draw_eyes_icon(ci: Control, c: Vector2, style_value: int, eye: Color) -> void:
+	var i: int = style_value % 10
+	var feminine: bool = style_value >= 10
+	var ew: float = 4.6 + float(i % 3) * 0.6
+	var eh: float = (2.6 + float(i % 4) * 0.45) if feminine else (1.4 + float(i % 3) * 0.35)
+	var tilt: float = deg_to_rad(-6.0 + float(i) * 1.4)
+	for sx in [-1.0, 1.0]:
+		var ec: Vector2 = c + Vector2(sx * 5.6, 0.0)
+		_draw_ellipse(ci, ec, Vector2(ew, eh), Color(0.95, 0.95, 0.93), tilt * sx)
+		ci.draw_circle(ec, maxf(eh * 0.72, 1.2), eye)
+		ci.draw_circle(ec, maxf(eh * 0.34, 0.7), Color(0.05, 0.05, 0.06))
+		# 上眼睑
+		ci.draw_line(ec + Vector2(-ew, -eh * 0.9), ec + Vector2(ew, -eh * 1.1), Color(0.18, 0.16, 0.15), 1.0, true)
+
+
+func _draw_brows_icon(ci: Control, c: Vector2, style_value: int, hair: Color) -> void:
+	var i: int = style_value % 10
+	var feminine: bool = style_value >= 10
+	var thick: float = (3.0 - float(i % 4) * 0.35) if not feminine else (1.9 - float(i % 3) * 0.2)
+	var lift: float = 0.8 + float(i % 5) * 0.55
+	for sx in [-1.0, 1.0]:
+		var inner: Vector2 = c + Vector2(sx * 2.2, 2.0)
+		var outer: Vector2 = c + Vector2(sx * 8.8, -lift)
+		ci.draw_line(inner, outer, hair, maxf(thick, 1.0), true)
+		if feminine:
+			ci.draw_circle(inner.lerp(outer, 0.62) + Vector2(0, -0.7), maxf(thick * 0.62, 0.8), hair)
+
+
+func _draw_nose_icon(ci: Control, c: Vector2, style_value: int, skin: Color) -> void:
+	var i: int = style_value % 10
+	var feminine: bool = style_value >= 10
+	var w: float = (2.6 + float(i % 4) * 0.8) if not feminine else (2.0 + float(i % 3) * 0.6)
+	var h: float = 6.0 + float(i % 5) * 0.9
+	var ink: Color = skin.darkened(0.20)
+	ci.draw_line(c + Vector2(-0.6, -h * 0.55), c + Vector2(1.8, h * 0.1), ink, 1.4, true)
+	_draw_ellipse(ci, c + Vector2(0.0, h * 0.34), Vector2(w, w * 0.58), skin.darkened(0.08))
+	ci.draw_circle(c + Vector2(-w * 0.62, h * 0.42), 0.8, ink)
+	ci.draw_circle(c + Vector2(w * 0.62, h * 0.42), 0.8, ink)
+
+
+func _draw_mouth_icon(ci: Control, c: Vector2, style_value: int, lip: Color) -> void:
+	var i: int = style_value % 10
+	var feminine: bool = style_value >= 10
+	var w: float = 4.2 + float(i % 5) * 1.1
+	var h: float = (1.1 + float(i % 3) * 0.45) if not feminine else (1.9 + float(i % 4) * 0.5)
+	_draw_ellipse(ci, c, Vector2(w, h), lip)
+	var curve: float = -0.9 + float(i % 3) * 0.9
+	if absf(curve) > 0.1:
+		for sx in [-1.0, 1.0]:
+			ci.draw_circle(c + Vector2(sx * w, curve), 0.9, lip)
+	# 唇缝
+	ci.draw_line(c + Vector2(-w * 0.8, 0.0), c + Vector2(w * 0.8, 0.0), lip.darkened(0.35), 1.0, true)
+
+
+func _draw_top_icon(ci: Control, c: Vector2, style_value: int, upper: Color) -> void:
+	var half_top: float = 7.0
+	var half_bottom: float = 9.0
+	if style_value == 2:
+		half_top = 5.0
+		half_bottom = 7.0
+	var pts: PackedVector2Array = PackedVector2Array([
+		c + Vector2(-half_top, -10.0), c + Vector2(half_top, -10.0),
+		c + Vector2(half_bottom, 10.0), c + Vector2(-half_bottom, 10.0),
+	])
+	ci.draw_colored_polygon(pts, upper)
+	# 领口
+	ci.draw_line(c + Vector2(-3.0, -10.0), c + Vector2(0.0, -6.0), upper.darkened(0.25), 1.2, true)
+	ci.draw_line(c + Vector2(3.0, -10.0), c + Vector2(0.0, -6.0), upper.darkened(0.25), 1.2, true)
+	if style_value != 2:
+		# 袖子
+		var sleeve_len: float = 6.0 if style_value != 2 else 0.0
+		ci.draw_rect(Rect2(c + Vector2(-half_top - 4.0, -10.0), Vector2(4.0, sleeve_len)), upper.darkened(0.08))
+		ci.draw_rect(Rect2(c + Vector2(half_top, -10.0), Vector2(4.0, sleeve_len)), upper.darkened(0.08))
+	if style_value == 1 or style_value == 3:
+		ci.draw_line(c + Vector2(0.0, -9.0), c + Vector2(0.0, 9.0), upper.darkened(0.22), 1.0, true)
+
+
+func _draw_bottom_icon(ci: Control, c: Vector2, style_value: int, lower: Color) -> void:
+	if style_value == 2:
+		# 裙裤：梯形裙摆
+		ci.draw_colored_polygon(PackedVector2Array([
+			c + Vector2(-7.0, -8.0), c + Vector2(7.0, -8.0),
+			c + Vector2(10.0, 9.0), c + Vector2(-10.0, 9.0),
+		]), lower)
+		ci.draw_line(c + Vector2(-7.5, 2.0), c + Vector2(7.5, 2.0), lower.darkened(0.2), 1.0, true)
+		return
+	var leg_w: float = 5.0 if style_value != 1 else 6.0
+	var leg_h: float = 17.0 if style_value != 1 else 10.0
+	ci.draw_rect(Rect2(c + Vector2(-leg_w - 1.0, -9.0), Vector2(leg_w, leg_h)), lower)
+	ci.draw_rect(Rect2(c + Vector2(1.0, -9.0), Vector2(leg_w, leg_h)), lower)
+	if style_value == 3:
+		# 工装口袋
+		ci.draw_rect(Rect2(c + Vector2(-leg_w - 1.0, 1.0), Vector2(3.0, 3.0)), lower.darkened(0.25))
+		ci.draw_rect(Rect2(c + Vector2(1.0, 1.0), Vector2(3.0, 3.0)), lower.darkened(0.25))
+
+
+func _draw_shoes_icon(ci: Control, c: Vector2, style_value: int, shoe: Color) -> void:
+	var boot: bool = style_value == 1 or style_value == 2
+	var h: float = 12.0 if boot else 6.0
+	for sx in [-1.0, 1.0]:
+		var ox: float = sx * 5.0
+		ci.draw_rect(Rect2(c + Vector2(ox - 4.0, 4.0 - h), Vector2(8.0, h)), shoe)
+		# 鞋头
+		ci.draw_rect(Rect2(c + Vector2(ox - 5.0, 4.0), Vector2(10.0, 3.0)), shoe.darkened(0.12))
+	if style_value == 2:
+		ci.draw_line(c + Vector2(-9.0, 1.0), c + Vector2(9.0, 1.0), Color(0.75, 0.75, 0.78), 1.2, true)
+	if style_value == 3:
+		for sx in [-1.0, 1.0]:
+			ci.draw_line(c + Vector2(sx * 5.0 - 4.0, -2.0), c + Vector2(sx * 5.0 + 4.0, 0.0), shoe.lightened(0.25), 1.0, true)
 
 
 # ---------- 随机 ----------
@@ -352,11 +935,31 @@ func _on_innate_pressed(index: int) -> void:
 
 
 func _randomize_appearance_all() -> void:
-	_style_option.selected = randi() % HAIRSTYLE_NAMES.size()
-	_preview_model.set_appearance_all({"hairstyle": _style_option.selected})
-	for key in _color_buttons.keys():
+	## 随机外观：图标平铺随机选中 + 6 色 + 身高/体型，并同步预览
+	var delta: Dictionary = {}
+	for kind in _style_tiles:
+		var tiles: Dictionary = _style_tiles[kind]
+		var style_values: Array = tiles.keys()
+		if style_values.is_empty():
+			continue
+		var picked: int = int(style_values[randi() % style_values.size()])
+		_select_style(kind, picked, false)
+		delta[String(STYLE_APPEARANCE_KEYS.get(kind, kind))] = picked
+	for key in _color_buttons:
 		var picker: ColorPickerButton = _color_buttons[key]
 		picker.color = Color(randf(), randf(), randf()).lightened(0.2)
+		delta[key] = picker.color
+	var height_value: float = randf_range(0.94, 1.06)
+	var weight_value: float = randf_range(0.85, 1.15)
+	if _height_slider != null:
+		_height_slider.value = height_value
+		delta["height"] = height_value
+	if _weight_slider != null:
+		_weight_slider.value = weight_value
+		delta["weight"] = weight_value
+	if _preview_model != null:
+		_preview_model.set_appearance_all(delta)
+	_style_icon_redraw_all()
 
 
 # ---------- 确认 ----------
@@ -365,11 +968,16 @@ func _on_confirm() -> void:
 	var char_name: String = _name_input.text.strip_edges()
 	if char_name.is_empty():
 		char_name = _randomize_name()
-	# 生成随机外观（外观随机按钮在外观区，确认时兜底）
-	# appearance：颜色 #RRGGBB（兼容 2D 存档与 3D 导入）+ 样式 int
-	var appearance: Dictionary = {"hairstyle": _style_option.selected}
-	for key in _color_buttons.keys():
+	# appearance：颜色 #RRGGBB（兼容 2D 存档与 3D 导入）+ 样式 int + 身高/体型 float
+	var appearance: Dictionary = {}
+	for kind in _selected_style:
+		appearance[String(STYLE_APPEARANCE_KEYS.get(kind, kind))] = int(_selected_style[kind])
+	for key in _color_buttons:
 		appearance[key] = "#" + (_color_buttons[key] as ColorPickerButton).color.to_html(false)
+	if _height_slider != null:
+		appearance["height"] = float(_height_slider.value)
+	if _weight_slider != null:
+		appearance["weight"] = float(_weight_slider.value)
 	var skills: Array = []
 	if not _selected_innate.is_empty():
 		skills.append(_selected_innate)
@@ -378,5 +986,8 @@ func _on_confirm() -> void:
 
 func open() -> void:
 	visible = true
+	if _preview_pivot != null:
+		_preview_pivot.rotation.y = 0.0
+	_preview_dragging = false
 	_randomize_attributes()
 	_randomize_name()

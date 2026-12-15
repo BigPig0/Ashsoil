@@ -12,6 +12,8 @@
   "max_durability": 180,
   "reach_min": 1,
   "reach_max": 3,
+  "attack_range": 1.5,
+  "attack_width": 0.9,
   "craft_cost": [
     {"id": "item.iron_ore", "count": 10},
     {"id": "item.wood", "count": 3}

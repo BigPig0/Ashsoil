@@ -12,6 +12,8 @@
   "max_durability": 300,
   "reach_min": 1,
   "reach_max": 2,
+  "attack_range": 1.7,
+  "attack_width": 0.95,
   "craft_cost": [
     {"id": "item.adamantine_ore", "count": 8},
     {"id": "item.iron_ore", "count": 15},

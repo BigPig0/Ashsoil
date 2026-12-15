@@ -115,5 +115,31 @@ func _run_checks() -> void:
 		var in_view: bool = rect.position.x >= 0 and rect.position.y >= 0 and rect.end.x <= viewport_size.x and rect.end.y <= viewport_size.y
 		_check("hotbar within viewport", in_view, str(rect))
 
+	# ⑦ 按住左键持续攻击：选中剑后按住（不松开）→ 冷却结束后自动再次挥击
+	player.inv.hotbar[0] = {"id": "tool.sword.iron", "quantity": 1, "durability": 180}
+	player.inv.hotbar_index = 0
+	player.hotbar_changed.emit(0)
+	player.mouse_facing_enabled = false
+	player.clear_target()
+	# 隐藏 HUD，避免鼠标悬停在 HUD 控件上阻止连续攻击（与真实第一人称/无悬停条件等价）
+	var hud_hidden: bool = false
+	if _main._hud_canvas != null:
+		_main._hud_canvas.visible = false
+		hud_hidden = true
+	await get_tree().process_frame
+	var swings: int = 0
+	var prev_timer: float = player._attack_timer
+	Input.action_press("attack")
+	for i in 240:
+		await get_tree().physics_frame
+		var t: float = player._attack_timer
+		if t > prev_timer + 0.1:
+			swings += 1
+		prev_timer = t
+	Input.action_release("attack")
+	if hud_hidden:
+		_main._hud_canvas.visible = true
+	_check("hold left button auto attacks", swings >= 3, "swings=%d" % swings)
+
 	print("RESULT: %s (%d fails)" % ["ALL PASS" if _fails == 0 else "HAS FAILS", _fails])
 	get_tree().quit(0 if _fails == 0 else 1)

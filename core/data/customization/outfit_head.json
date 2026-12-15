@@ -1,0 +1,26 @@
+[
+  {
+    "id": "custom.head.cloth_cap",
+    "kind": "outfit_head",
+    "style": 0,
+    "name_key": "ui.char_create.head.cloth_cap"
+  },
+  {
+    "id": "custom.head.leather_cap",
+    "kind": "outfit_head",
+    "style": 1,
+    "name_key": "ui.char_create.head.leather_cap"
+  },
+  {
+    "id": "custom.head.iron_helm",
+    "kind": "outfit_head",
+    "style": 2,
+    "name_key": "ui.char_create.head.iron_helm"
+  },
+  {
+    "id": "custom.head.hood",
+    "kind": "outfit_head",
+    "style": 3,
+    "name_key": "ui.char_create.head.hood"
+  }
+]

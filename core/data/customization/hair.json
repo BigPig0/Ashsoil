@@ -1,0 +1,122 @@
+[
+  {
+    "id": "custom.hair.none",
+    "kind": "hair",
+    "style": 0,
+    "name_key": "ui.char_create.hair.none"
+  },
+  {
+    "id": "custom.hair.short",
+    "kind": "hair",
+    "style": 1,
+    "name_key": "ui.char_create.hair.short"
+  },
+  {
+    "id": "custom.hair.medium",
+    "kind": "hair",
+    "style": 2,
+    "name_key": "ui.char_create.hair.medium"
+  },
+  {
+    "id": "custom.hair.long",
+    "kind": "hair",
+    "style": 3,
+    "name_key": "ui.char_create.hair.long"
+  },
+  {
+    "id": "custom.hair.fluffy",
+    "kind": "hair",
+    "style": 4,
+    "name_key": "ui.char_create.hair.fluffy"
+  },
+  {
+    "id": "custom.hair.ponytail",
+    "kind": "hair",
+    "style": 5,
+    "name_key": "ui.char_create.hair.ponytail"
+  },
+  {
+    "id": "custom.hair.undercut",
+    "kind": "hair",
+    "style": 6,
+    "name_key": "ui.char_create.hair.undercut"
+  },
+  {
+    "id": "custom.hair.slick",
+    "kind": "hair",
+    "style": 7,
+    "name_key": "ui.char_create.hair.slick"
+  },
+  {
+    "id": "custom.hair.mullet",
+    "kind": "hair",
+    "style": 8,
+    "name_key": "ui.char_create.hair.mullet"
+  },
+  {
+    "id": "custom.hair.crop",
+    "kind": "hair",
+    "style": 9,
+    "name_key": "ui.char_create.hair.crop"
+  },
+  {
+    "id": "custom.hair.longstraight",
+    "kind": "hair",
+    "style": 10,
+    "name_key": "ui.char_create.hair.longstraight"
+  },
+  {
+    "id": "custom.hair.twintails",
+    "kind": "hair",
+    "style": 11,
+    "name_key": "ui.char_create.hair.twintails"
+  },
+  {
+    "id": "custom.hair.bun",
+    "kind": "hair",
+    "style": 12,
+    "name_key": "ui.char_create.hair.bun"
+  },
+  {
+    "id": "custom.hair.bob",
+    "kind": "hair",
+    "style": 13,
+    "name_key": "ui.char_create.hair.bob"
+  },
+  {
+    "id": "custom.hair.sidepony",
+    "kind": "hair",
+    "style": 14,
+    "name_key": "ui.char_create.hair.sidepony"
+  },
+  {
+    "id": "custom.hair.wavy",
+    "kind": "hair",
+    "style": 15,
+    "name_key": "ui.char_create.hair.wavy"
+  },
+  {
+    "id": "custom.hair.highpony",
+    "kind": "hair",
+    "style": 16,
+    "name_key": "ui.char_create.hair.highpony"
+  },
+  {
+    "id": "custom.hair.bangsbob",
+    "kind": "hair",
+    "style": 17,
+    "name_key": "ui.char_create.hair.bangsbob"
+  },
+  {
+    "id": "custom.hair.braid",
+    "kind": "hair",
+    "style": 18,
+    "name_key": "ui.char_create.hair.braid"
+  },
+  {
+    "id": "custom.hair.curly",
+    "kind": "hair",
+    "style": 19,
+    "name_key": "ui.char_create.hair.curly"
+  }
+]

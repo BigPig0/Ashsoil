@@ -3,6 +3,7 @@
   "model": "models/units/zombie_runner.glb",
   "name": "奔跑者",
   "race": "race.zombie",
+  "sunlight_damage": 15,
   "hp": 30,
   "damage": 8,
   "armor": 0,

@@ -20,6 +20,13 @@ var point_target: Vector3 = Vector3.ZERO
 var aoe: float = 0.0
 var mesh_shape: String = "sphere"		## sphere / cone / bolt（按技能视觉原型）
 
+## 朝前飞行模式（V4.0 左键固定朝前）：按碰撞体积命中单位，射程耗尽后消失/爆炸
+var forward_mode: bool = false
+var max_distance: float = 12.0
+var hit_radius: float = 0.3
+var ignore_height: bool = true		## 第三人称：只按水平距离判定（2D 手感）；第一人称：按 3D 距离考虑高度
+var _traveled: float = 0.0
+
 var _source: Node3D = null
 var _target: Node3D = null
 var _direction: Vector3 = Vector3.FORWARD
@@ -35,6 +42,21 @@ func setup(source: Node3D, target: Node3D, p_damage: float, p_speed: float, p_li
 	speed = p_speed
 	lifetime = p_lifetime
 	color = p_color
+
+
+func setup_forward(source: Node3D, p_damage: float, p_speed: float, p_max_distance: float,
+		p_radius: float, p_color: Color, p_direction: Vector3) -> void:
+	## 朝前弹道：从手部沿朝向飞行 max_distance，碰撞半径 p_radius
+	_source = source
+	damage = p_damage
+	speed = maxf(p_speed, 1.0)
+	max_distance = maxf(p_max_distance, 1.0)
+	hit_radius = maxf(p_radius, 0.1)
+	color = p_color
+	_direction = p_direction.normalized()
+	forward_mode = true
+	lifetime = max_distance / speed + 0.5
+
 
 
 func _ready() -> void:
@@ -65,14 +87,17 @@ func _ready() -> void:
 			mesh.mesh = sphere
 	mesh.material_override = mat
 	add_child(mesh)
-	# 初始方向：指向目标胸口（全 3D 向量，含高低差补偿）
-	if _target != null and is_instance_valid(_target):
+	# 初始方向：点目标/追踪模式指向目标胸口；朝前模式沿用 setup_forward 的方向
+	if not forward_mode and _target != null and is_instance_valid(_target):
 		var aim: Vector3 = (_target.global_position + Vector3(0, 0.9, 0)) - global_position
 		if aim.length() > 0.01:
 			_direction = aim.normalized()
 
 
 func _physics_process(delta: float) -> void:
+	if forward_mode:
+		_process_forward(delta)
+		return
 	global_position += _direction * speed * delta
 	_life_left -= delta
 	if _life_left <= 0.0:
@@ -92,6 +117,67 @@ func _physics_process(delta: float) -> void:
 		if dist <= HIT_RADIUS and global_position.distance_to(_source.global_position if _source != null else global_position) > 0.6:
 			_hit()
 			return
+
+
+func _process_forward(delta: float) -> void:
+	## 朝前弹道：按线段扫掠检测单位碰撞，命中即结算；射程耗尽后按 aoe 爆炸或消失
+	var prev: Vector3 = global_position
+	var step: Vector3 = _direction * speed * delta
+	global_position = prev + step
+	_traveled += step.length()
+	var seg_len_sq: float = maxf(step.length_squared(), 0.0001)
+	# 离开发射者 0.45m 后才开始判定，避免起手自伤
+	if _traveled > 0.45:
+		for node in get_tree().get_nodes_in_group("npc3d"):
+			if not (node is NPC3D) or node == _source:
+				continue
+			var npc: NPC3D = node as NPC3D
+			if npc.is_dead():
+				continue
+			var center: Vector3 = npc.global_position + Vector3(0, 0.9, 0)
+			var t: float = clampf((center - prev).dot(step) / seg_len_sq, 0.0, 1.0)
+			var closest: Vector3 = prev + step * t
+			var hdx: float = closest.x - center.x
+			var hdz: float = closest.z - center.z
+			var horiz: float = sqrt(hdx * hdx + hdz * hdz)
+			var hit_ok: bool = false
+			if ignore_height:
+				# 第三人称：忽略高度，水平距离命中即可（与 2D 体验一致）
+				hit_ok = horiz <= hit_radius + 0.45
+			else:
+				# 第一人称：把单位当作竖直胶囊（脚上 0.2m ~ 1.75m），命中身体任意高度都算命中
+				var axis_y: float = clampf(closest.y, npc.global_position.y + 0.2, npc.global_position.y + 1.75)
+				var ddx: float = closest.x - npc.global_position.x
+				var ddz: float = closest.z - npc.global_position.z
+				var ddy: float = closest.y - axis_y
+				var tolerance: float = hit_radius + 0.45
+				hit_ok = ddx * ddx + ddz * ddz + ddy * ddy <= tolerance * tolerance
+			if hit_ok:
+				# aoe 弹体：直接在命中点爆炸（范围内单位统一结算）
+				if aoe > 0.0:
+					point_target = global_position
+					_explode_at_point()
+				else:
+					_hit_target(npc)
+				return
+	if _traveled >= max_distance:
+		if aoe > 0.0:
+			point_target = global_position
+			_explode_at_point()
+		else:
+			queue_free()
+
+
+func _hit_target(target: NPC3D) -> void:
+	if target == null or not is_instance_valid(target):
+		queue_free()
+		return
+	if combat_system_ref() != null:
+		combat_system_ref().deal_damage(_source, target, int(damage))
+	elif target.has_method("take_damage"):
+		target.take_damage(damage, _source)
+	_try_apply_buff(target)
+	queue_free()
 
 
 func _explode_at_point() -> void:

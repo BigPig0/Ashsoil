@@ -1,0 +1,142 @@
+[
+  {
+    "id": "custom.face.standard",
+    "kind": "face",
+    "style": 0,
+    "name_key": "ui.char_create.face.standard",
+    "head_scale": [1.0, 1.0, 1.0]
+  },
+  {
+    "id": "custom.face.square",
+    "kind": "face",
+    "style": 1,
+    "name_key": "ui.char_create.face.square",
+    "head_scale": [1.05, 0.98, 1.01]
+  },
+  {
+    "id": "custom.face.broad",
+    "kind": "face",
+    "style": 2,
+    "name_key": "ui.char_create.face.broad",
+    "head_scale": [1.07, 0.97, 1.0]
+  },
+  {
+    "id": "custom.face.strong",
+    "kind": "face",
+    "style": 3,
+    "name_key": "ui.char_create.face.strong",
+    "head_scale": [1.06, 0.99, 1.03]
+  },
+  {
+    "id": "custom.face.lean",
+    "kind": "face",
+    "style": 4,
+    "name_key": "ui.char_create.face.lean",
+    "head_scale": [0.95, 1.03, 1.01]
+  },
+  {
+    "id": "custom.face.long",
+    "kind": "face",
+    "style": 5,
+    "name_key": "ui.char_create.face.long",
+    "head_scale": [0.96, 1.05, 1.02]
+  },
+  {
+    "id": "custom.face.rugged",
+    "kind": "face",
+    "style": 6,
+    "name_key": "ui.char_create.face.rugged",
+    "head_scale": [1.03, 0.99, 1.0]
+  },
+  {
+    "id": "custom.face.browridge",
+    "kind": "face",
+    "style": 7,
+    "name_key": "ui.char_create.face.browridge",
+    "head_scale": [1.02, 1.0, 1.01]
+  },
+  {
+    "id": "custom.face.narrow",
+    "kind": "face",
+    "style": 8,
+    "name_key": "ui.char_create.face.narrow",
+    "head_scale": [0.94, 1.02, 1.01]
+  },
+  {
+    "id": "custom.face.weathered",
+    "kind": "face",
+    "style": 9,
+    "name_key": "ui.char_create.face.weathered",
+    "head_scale": [1.01, 1.0, 1.02]
+  },
+  {
+    "id": "custom.face.egg",
+    "kind": "face",
+    "style": 10,
+    "name_key": "ui.char_create.face.egg",
+    "head_scale": [0.99, 1.0, 1.0]
+  },
+  {
+    "id": "custom.face.heart",
+    "kind": "face",
+    "style": 11,
+    "name_key": "ui.char_create.face.heart",
+    "head_scale": [1.03, 0.98, 0.99]
+  },
+  {
+    "id": "custom.face.slender",
+    "kind": "face",
+    "style": 12,
+    "name_key": "ui.char_create.face.slender",
+    "head_scale": [0.94, 1.02, 1.02]
+  },
+  {
+    "id": "custom.face.round",
+    "kind": "face",
+    "style": 13,
+    "name_key": "ui.char_create.face.round",
+    "head_scale": [1.02, 0.97, 0.99]
+  },
+  {
+    "id": "custom.face.oval",
+    "kind": "face",
+    "style": 14,
+    "name_key": "ui.char_create.face.oval",
+    "head_scale": [0.97, 1.04, 1.03]
+  },
+  {
+    "id": "custom.face.small",
+    "kind": "face",
+    "style": 15,
+    "name_key": "ui.char_create.face.small",
+    "head_scale": [0.95, 0.96, 0.98]
+  },
+  {
+    "id": "custom.face.valiant",
+    "kind": "face",
+    "style": 16,
+    "name_key": "ui.char_create.face.valiant",
+    "head_scale": [1.0, 1.0, 1.0]
+  },
+  {
+    "id": "custom.face.gentle",
+    "kind": "face",
+    "style": 17,
+    "name_key": "ui.char_create.face.gentle",
+    "head_scale": [1.03, 0.98, 1.0]
+  },
+  {
+    "id": "custom.face.delicate",
+    "kind": "face",
+    "style": 18,
+    "name_key": "ui.char_create.face.delicate",
+    "head_scale": [0.93, 1.02, 1.01]
+  },
+  {
+    "id": "custom.face.widecheek",
+    "kind": "face",
+    "style": 19,
+    "name_key": "ui.char_create.face.widecheek",
+    "head_scale": [1.06, 0.98, 1.01]
+  }
+]

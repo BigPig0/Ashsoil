@@ -17,6 +17,7 @@ func _check(name: String, ok: bool, detail: String = "") -> void:
 
 
 func _ready() -> void:
+	SaveSystem.use_test_storage("persist")
 	EventBus.subscribe("mods_loaded", _on_mods_loaded)
 
 
@@ -143,6 +144,21 @@ func _on_mods_loaded(_data = null) -> void:
 	temp_drop._age = 0.0
 	await get_tree().create_timer(0.2).timeout
 	_check("pickup expires after lifetime", not is_instance_valid(temp_drop) or temp_drop.is_queued_for_deletion(), "")
+
+	# ⑦ 删除世界/角色：递归删除后不再留下存档项（用户反馈：删除后重进又出现）
+	if is_instance_valid(main_a2):
+		main_a2.queue_free()
+	if is_instance_valid(main_b):
+		main_b.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var world_dir: String = SaveSystem.SAVE_ROOT + "/" + _world_id
+	var world_deleted: bool = SaveSystem.delete_world(_world_id)
+	_check("delete world removes dir recursively", world_deleted and not DirAccess.dir_exists_absolute(world_dir), world_dir)
+	var char_a_path: String = SaveSystem.CHARACTERS_DIR + "/" + _char_a + ".json"
+	var char_b_path: String = SaveSystem.CHARACTERS_DIR + "/" + _char_b + ".json"
+	var char_deleted: bool = SaveSystem.delete_character(_char_a) and SaveSystem.delete_character(_char_b)
+	_check("delete characters removes files", char_deleted and not FileAccess.file_exists(char_a_path) and not FileAccess.file_exists(char_b_path), "")
 
 	print("RESULT: %s (%d fails)" % ["ALL PASS" if _fails == 0 else "HAS FAILS", _fails])
 	get_tree().quit(0 if _fails == 0 else 1)

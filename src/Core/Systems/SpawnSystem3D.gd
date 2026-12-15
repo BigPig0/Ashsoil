@@ -43,6 +43,7 @@ var _event_active: bool = false
 var _event_wave: int = 0
 var _event_wave_timer: float = 0.0
 var _last_event_day: int = -99
+var _fired_once_events: Dictionary = {}	## once 事件已触发记录（event_id → true）
 var _elite_rule: Dictionary = {}		## 精英变体规则（creatures/elite_rule）
 var _ecology_pool: Array[Dictionary] = []	## 生态分层生物（spawn_conditions.band 非空）
 var _ecology_cfg: Dictionary = {}		## 地貌带阈值与配额（worldgen/ecology）
@@ -249,6 +250,7 @@ func _spawn_creature_at(data: Dictionary, pos: Vector3, loot_mult: float = 1.0) 
 	var npc: NPC3D = NPC3D.new()
 	npc.name = "Animal" if bool(data.get("wild", false)) else "EventEnemy"
 	npc.setup(data, terrain_world, player)
+	npc.time_system = time_system
 	# DDA 动态难度（§12.3）：连续死亡/未死亡微调敌人强度（野生动物与 Boss 不受影响）
 	if not bool(data.get("wild", false)) and not bool(data.get("is_boss", false)):
 		var dda_strength: float = DifficultyManager.get_dda_strength_mult()
@@ -269,14 +271,20 @@ func _spawn_creature_at(data: Dictionary, pos: Vector3, loot_mult: float = 1.0) 
 
 
 func _update_event(delta: float) -> void:
-	## 事件调度（内容体系 §12.2）：夜晚按触发条件从事件池选事件；波次推进；黎明结束
+	## 事件调度（内容体系 §12.2）：按 trigger.time 区分白天/夜晚事件；夜晚事件黎明结束，白天事件入夜结束
 	if _event_pool.is_empty():
 		_refresh_event_data()
 	if _event_pool.is_empty():
 		return
+	var is_day: bool = time_system == null or time_system.is_daytime()
 	if _event_active:
-		if time_system != null and time_system.is_daytime():
+		var duration: String = str(_active_event.get("duration", "night"))
+		var should_end: bool = (duration == "day" and not is_day) \
+			or (duration != "day" and is_day)
+		if should_end:
 			_end_event()
+			return
+		if int(_active_event.get("waves", 3)) <= 0:
 			return
 		_event_wave_timer -= delta
 		if _event_wave < int(_active_event.get("waves", 3)) and _event_wave_timer <= 0.0:
@@ -284,9 +292,9 @@ func _update_event(delta: float) -> void:
 			_event_wave += 1
 			_event_wave_timer = float(_active_event.get("wave_interval", 20.0))
 		return
-	if time_system == null or time_system.is_daytime():
+	if time_system == null:
 		return
-	var candidate: Dictionary = _pick_event()
+	var candidate: Dictionary = _pick_event(true, is_day)
 	if candidate.is_empty():
 		return
 	if randf() < float(_chance_per_second(candidate)) * delta:
@@ -300,8 +308,8 @@ func _chance_per_second(ev: Dictionary) -> float:
 	return float(trigger.get("chance_per_second", 0.003))
 
 
-func _pick_event() -> Dictionary:
-	## 按触发条件筛选可触发事件（day_min / interval_min），weight 加权随机选一
+func _pick_event(filter_time: bool = false, is_day: bool = false) -> Dictionary:
+	## 按触发条件筛选可触发事件（day_min / day_max / interval_min / once / time），weight 加权随机选一
 	var day: int = time_system.get_day() if time_system != null else 0
 	var candidates: Array[Dictionary] = []
 	for ev in _event_pool:
@@ -311,7 +319,15 @@ func _pick_event() -> Dictionary:
 		var trigger: Dictionary = trigger_v if trigger_v is Dictionary else {}
 		if day < int(trigger.get("day_min", 0)):
 			continue
+		var day_max: int = int(trigger.get("day_max", -1))
+		if day_max >= 0 and day > day_max:
+			continue
 		if day - _last_event_day < int(trigger.get("interval_min", 4)):
+			continue
+		if bool(trigger.get("once", false)) \
+				and _fired_once_events.has(str(ev.get("id", ""))):
+			continue
+		if filter_time and not _event_time_allows(trigger, is_day):
 			continue
 		candidates.append(ev)
 	if candidates.is_empty():
@@ -327,10 +343,22 @@ func _pick_event() -> Dictionary:
 	return candidates[0]
 
 
+func _event_time_allows(trigger: Dictionary, is_day: bool) -> bool:
+	## 事件时段过滤：time = day/night/any（缺省 night，兼容旧 night_only）
+	if bool(trigger.get("night_only", false)) and is_day:
+		return false
+	var t: String = str(trigger.get("time", "night"))
+	if t == "day":
+		return is_day
+	if t == "night":
+		return not is_day
+	return true
+
+
 func _start_event(data: Dictionary = {}) -> void:
 	## 启动事件（§12.2）：发 event_started（announce + buff 载荷）；空参时按触发条件自选
 	if data.is_empty():
-		data = _pick_event()
+		data = _pick_event(true, time_system != null and time_system.is_daytime())
 	if data.is_empty():
 		return
 	_active_event = data
@@ -338,6 +366,10 @@ func _start_event(data: Dictionary = {}) -> void:
 	_event_wave = 0
 	_event_wave_timer = 1.0
 	_last_event_day = time_system.get_day() if time_system != null else 0
+	var trigger_v = data.get("trigger", {})
+	var trigger: Dictionary = trigger_v if trigger_v is Dictionary else {}
+	if bool(trigger.get("once", false)):
+		_fired_once_events[str(data.get("id", ""))] = true
 	EventBus.emit("event_started", {
 		"event_id": str(data.get("id", "event.unknown")),
 		"name": I18nManager.data_display_name(data, "game.event.name"),
@@ -443,6 +475,7 @@ func _try_spawn_enemy() -> void:
 	var npc: NPC3D = NPC3D.new()
 	npc.name = "NPC3D"
 	npc.setup(enemy_data, terrain_world, player)
+	npc.time_system = time_system
 	npc.combat_system = combat_system
 	npc.use_navigation()
 	npc_root.add_child(npc)

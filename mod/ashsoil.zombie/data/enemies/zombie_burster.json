@@ -3,6 +3,7 @@
   "model": "models/units/zombie_burster.glb",
   "name": "自爆丧尸",
   "race": "race.zombie",
+  "sunlight_damage": 13,
   "hp": 25,
   "damage": 5,
   "armor": 0,

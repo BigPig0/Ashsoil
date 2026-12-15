@@ -35,8 +35,11 @@ func _run_checks() -> void:
 	print("DBG fb_data=", fb_data)
 	var fireball: Dictionary = player.get_hotbar_selected_item()
 	_check("fireball in hotbar slot 0", player.is_active_skill_item(fireball), str(fireball.get("id")))
+	_check("fireball orb shown in hand", player._hand_fire != null, "")
 
-	# ② 火球 AoE：3m 外自爆者（25HP），点击其位置 → 弹射命中爆炸带走
+	# ② 火球 AoE：4m 外自爆者（25HP），朝其方向发射，弹射命中爆炸带走
+	player.mouse_facing_enabled = false
+	player.rotation.y = -PI / 2.0		# 面朝 +X（火球朝前发射，不再跟随点击点）
 	var data_result = DataRegistry.get_data("enemies", "enemy.zombie.burster")
 	var npc_a: NPC3D = NPC3D.new()
 	add_child(npc_a)
@@ -45,9 +48,19 @@ func _run_checks() -> void:
 	var target_pos: Vector3 = player.global_position + Vector3(4, 0, 0)
 	target_pos.y = world.get_height(target_pos.x, target_pos.z)
 	npc_a.global_position = target_pos
-	# 把自爆者钉在原地（避免它自爆/近战干扰断言）
+	# 把自爆者钉在原地（避免游荡/自爆/近战干扰弹道断言）
 	npc_a.state = NPC3D.AIState.IDLE
 	npc_a.aggro_range = 0.1
+	npc_a.set_process(false)
+	npc_a.set_physics_process(false)
+	# 隔离：关闭刷怪并清掉场上其他单位（朝前弹道会被路径上的其他丧尸拦截，导致断言不稳定）
+	if _main.spawn_system != null:
+		_main.spawn_system.set_process(false)
+		_main.spawn_system.set_physics_process(false)
+	for node in get_tree().get_nodes_in_group("npc3d"):
+		if node != npc_a:
+			node.queue_free()
+	await get_tree().physics_frame
 	await get_tree().physics_frame
 	var cast_ok: bool = player.cast_skill_at(fireball, target_pos, npc_a)
 	_check("cast fireball accepted", cast_ok, "energy=%.0f" % player.energy)
@@ -103,8 +116,12 @@ func _run_checks() -> void:
 	pos_b.y = world.get_height(pos_b.x, pos_b.z)
 	npc_b.global_position = pos_b
 	npc_b.aggro_range = 0.1
+	npc_b.state = NPC3D.AIState.IDLE
+	npc_b.set_process(false)
+	npc_b.set_physics_process(false)
 	var npc_b_hp_before: float = npc_b.hp
 	player.energy = Player3D.ENERGY_MAX
+	player.rotation.y = atan2(-3.0, -2.0)	# 面朝冰锥目标（+X,+Z）
 	player.cast_skill_at(lightning, pos_b, npc_b)
 	_check("lightning strike damages target", npc_b.hp < npc_b_hp_before, "%.0f→%.0f" % [npc_b_hp_before, npc_b.hp])
 	await get_tree().process_frame

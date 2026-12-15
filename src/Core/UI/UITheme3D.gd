@@ -37,6 +37,22 @@ static func panel_style() -> StyleBoxFlat:
 	return s
 
 
+static func card_style(hover: bool = false) -> StyleBoxFlat:
+	## 选择界面角色/世界卡片：大圆角 + 青铜边 + 投影（悬停亮金描边）
+	var s: StyleBoxFlat = StyleBoxFlat.new()
+	s.bg_color = Color(0.085, 0.09, 0.108, 0.98)
+	s.border_color = BORDER_SELECTED if hover else BORDER_DIM
+	s.set_border_width_all(2 if hover else 1)
+	s.set_corner_radius_all(14)
+	s.content_margin_left = 0.0
+	s.content_margin_right = 0.0
+	s.content_margin_top = 0.0
+	s.content_margin_bottom = 0.0
+	s.shadow_color = Color(0, 0, 0, 0.5)
+	s.shadow_size = 10
+	return s
+
+
 static func hotbar_bar_style() -> StyleBoxFlat:
 	## 快捷栏底条：比格子更暗的半透明托底
 	var s: StyleBoxFlat = StyleBoxFlat.new()
@@ -457,6 +473,15 @@ static func apply_option_button(opt: OptionButton, min_size: Vector2 = Vector2(2
 
 static func apply_spin_box(spin: SpinBox, min_size: Vector2 = Vector2(200, 34)) -> void:
 	apply_line_edit(spin.get_line_edit(), min_size)
+
+
+static func apply_h_slider(slider: HSlider, min_size: Vector2 = Vector2(220, 26)) -> void:
+	## 横向滑块（捏脸身高/体型等有限调整）
+	slider.custom_minimum_size = min_size
+	slider.size = min_size
+	slider.focus_mode = Control.FOCUS_ALL
+	slider.add_theme_color_override("grabber_area", ACCENT)
+	slider.add_theme_color_override("grabber_area_highlight", ACCENT)
 
 
 static func style_item_list(list: ItemList) -> void:

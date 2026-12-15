@@ -11,6 +11,6 @@
     "ores", "biomes", "status_attrs", "enemies", "creatures", "abilities",
     "skills", "talents", "cores", "buffs", "plants", "weathers", "seasons",
     "character_parts", "ui_assets", "skeleton", "blocks",
-    "difficulties", "loadouts", "worldgen", "events"
+    "difficulties", "loadouts", "worldgen", "events", "poses", "customization"
   ]
 }

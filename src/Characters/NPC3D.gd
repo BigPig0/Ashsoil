@@ -27,6 +27,14 @@ var hp: float = 50.0
 var move_speed: float = 1.5
 var damage: float = 10.0
 var aggro_range: float = 12.0
+## 昼夜与仇恨（V4.0 首日生存）：SpawnSystem3D 注入 time_system；白天主动攻击距离缩短，
+## 受击拉仇恨后恢复完整追击距离；sunlight_damage > 0 的丧尸白天暴露在天空下持续掉血
+var time_system: TimeSystem = null
+var day_aggro_range: float = -1.0		## 白天主动攻击距离（<0 = 沿用 aggro_range，数据字段 day_aggro_range）
+var hate_duration: float = 15.0			## 受击仇恨持续时间（秒，数据字段 hate_duration）
+var _hate_timer: float = 0.0
+var _sunlight_damage: float = 0.0		## 日照伤害/秒（数据字段 sunlight_damage；0 = 不惧阳光）
+var _sun_tick: float = 0.0
 
 var state: AIState = AIState.IDLE
 var player_ref: Player3D = null
@@ -96,6 +104,9 @@ func setup(data: Dictionary, world: TerrainWorld, p_player: Player3D) -> void:
 	damage = float(data.get("damage", 10))
 	armor = float(data.get("armor", 0))
 	aggro_range = float(data.get("aggro_range", 12))
+	day_aggro_range = float(data.get("day_aggro_range", -1.0))
+	hate_duration = maxf(0.0, float(data.get("hate_duration", 15.0)))
+	_sunlight_damage = maxf(0.0, float(data.get("sunlight_damage", 0.0)))
 	behavior = str(data.get("behavior", "hostile"))
 	is_animal = bool(data.get("wild", false)) or behavior != "hostile"
 	flee_range = float(data.get("flee_range", 0.0))
@@ -291,6 +302,10 @@ func _physics_process(delta: float) -> void:
 		_arena_initialized = true
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
+	_update_hate(delta)
+	_update_sunlight(delta)
+	if state == AIState.DEAD:
+		return
 	_run_fsm(delta)
 	if is_boss:
 		_update_boss_skills(delta)
@@ -321,6 +336,62 @@ func _enforce_world_bounds() -> void:
 		queue_free()
 
 
+func _is_daytime() -> bool:
+	## 昼夜判定：仅由 SpawnSystem3D 注入 time_system 后生效（独立测试的 NPC 不受影响）
+	return time_system != null and time_system.is_daytime()
+
+
+func _update_hate(delta: float) -> void:
+	## 仇恨计时：受击后 hate_duration 秒内保持追击；到期清除激怒状态
+	if _hate_timer <= 0.0:
+		return
+	_hate_timer = maxf(_hate_timer - delta, 0.0)
+	if _hate_timer <= 0.0:
+		_provoked = false
+
+
+func _effective_aggro_range() -> float:
+	## 主动警戒距离：白天未拉仇恨时使用 day_aggro_range（数据驱动）；仇恨/夜晚用完整 aggro_range
+	if _is_daytime() and day_aggro_range >= 0.0 and _hate_timer <= 0.0:
+		return day_aggro_range
+	return aggro_range
+
+
+func _chase_break_range() -> float:
+	## 脱战距离：白天被激怒后仍按完整 aggro_range 计算，避免刚打一下就脱战
+	return maxf(aggro_range, _effective_aggro_range()) * 1.8
+
+
+func _update_sunlight(delta: float) -> void:
+	## 白天日照伤害：sunlight_damage > 0 的敌人（丧尸）暴露在天空下持续掉血直至死亡
+	if state == AIState.DEAD or _sunlight_damage <= 0.0 or not _is_daytime():
+		_sun_tick = 0.0
+		return
+	_sun_tick -= delta
+	if _sun_tick > 0.0:
+		return
+	_sun_tick = 0.5
+	if not _is_exposed_to_sky():
+		return
+	hp = maxf(0.0, hp - _sunlight_damage * 0.5)
+	if _visual != null and _visual.has_method("play_flash"):
+		_visual.play_flash()
+	_refresh_label()
+	if hp <= 0.0:
+		_die()
+
+
+func _is_exposed_to_sky() -> bool:
+	## 头顶射线遮挡检测：命中建筑/树木等实体视为阴影，不结算阳光伤害
+	if get_world_3d() == null:
+		return true
+	var from: Vector3 = global_position + Vector3(0, 1.5, 0)
+	var exclude: Array[RID] = [get_rid()]
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+		from, from + Vector3(0, 12.0, 0), 1, exclude)
+	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+
 func _run_fsm(delta: float) -> void:
 	var player_valid: bool = player_ref != null and is_instance_valid(player_ref) and player_ref.hp > 0.0
 	var to_player: Vector3 = Vector3.ZERO
@@ -349,7 +420,7 @@ func _run_fsm(delta: float) -> void:
 					flat = _steer_toward(to_w.normalized(), delta)
 			# 发现玩家：敌对主动追击；中立被激怒后追击；被动/胆小逃跑
 			if player_valid:
-				if behavior == "hostile" and dist < aggro_range:
+				if behavior == "hostile" and dist < _effective_aggro_range():
 					state = AIState.CHASE
 				elif behavior == "neutral" and _provoked and dist < aggro_range * 2.0:
 					state = AIState.CHASE
@@ -377,8 +448,9 @@ func _run_fsm(delta: float) -> void:
 				flat = Vector2.ZERO
 			elif dist < ATTACK_RANGE:
 				state = AIState.ATTACK
-			elif dist > aggro_range * 1.8:
+			elif dist > _chase_break_range():
 				_provoked = false
+				_hate_timer = 0.0
 				state = AIState.IDLE
 			else:
 				# 远程型：保持中距离喷射（2~5.5m），过近则后撤
@@ -500,14 +572,20 @@ func take_damage(amount: float, source: Node = null) -> void:
 	if _visual != null and _visual.has_method("play_flash"):
 		_visual.play_flash()
 	_refresh_label()
-	# 受击反应：被动/胆小动物逃跑；中立/敌对反击
+	# 受击反应：被动/胆小动物逃跑；中立/敌对反击（受击即拉仇恨，白天也会持续追击）
 	if source is Player3D:
 		player_ref = source
+		_hate_timer = hate_duration
 		if behavior == "passive" or behavior == "skittish":
 			state = AIState.FLEE
 		else:
 			_provoked = true
 			state = AIState.CHASE
+		EventBus.emit("npc_aggro", {
+			"npc_id": npc_id,
+			"position": global_position,
+			"reason": "damaged",
+		})
 	# 击退
 	var dir: Vector3 = (global_position - source.global_position) if source != null and source is Node3D else Vector3.FORWARD
 	dir.y = 0.0
@@ -637,6 +715,7 @@ func _summon_minions(creature_id: String, count: int) -> void:
 		var npc: NPC3D = NPC3D.new()
 		npc.name = "Minion"
 		npc.setup(data, _terrain_world, player_ref)
+		npc.time_system = time_system
 		npc.combat_system = combat_system
 		npc.use_navigation()
 		parent_node.add_child(npc)

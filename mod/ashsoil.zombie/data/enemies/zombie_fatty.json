@@ -3,6 +3,7 @@
   "model": "models/units/zombie_fatty.glb",
   "name": "胖子丧尸",
   "race": "race.zombie",
+  "sunlight_damage": 75,
   "hp": 150,
   "damage": 20,
   "armor": 5,
@@ -15,7 +16,7 @@
     {"id": "item.gunpowder", "count": 1, "chance": 0.2}
   ],
   "spawn": {
-    "time": "any",
+    "time": "night",
     "light_max": 5,
     "seasons": ["spring", "summer", "autumn", "winter"],
     "temperature": {"min": -20, "max": 40},

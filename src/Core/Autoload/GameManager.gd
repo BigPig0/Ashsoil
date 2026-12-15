@@ -10,7 +10,6 @@ signal game_state_changed(old_state: String, new_state: String)
 signal world_created(world_data: Dictionary)
 signal world_loaded(save_data: Dictionary)
 signal enter_game_requested(character: Dictionary, world_meta: Dictionary)
-signal auto_save_completed(slot: int, success: bool)  # 自动存档完成（含失败）
 
 # ============================================================
 # Enums
@@ -272,104 +271,8 @@ func is_daytime() -> bool:
 # ============================================================
 # Public API - Save/Load (§11.2 存档系统)
 # ============================================================
-func save_game(slot: int = 0) -> bool:
-	## 保存当前游戏进度到指定槽位
-	## §11.2 存档策略：slot 0=自动存档，slot 1~5=手动存档
-	## 1. 收集玩家运行时数据 → slot_{n}/player.dat
-	## 2. 收集世界运行时数据 → slot_{n}/world.dat
-	## 3. 写入槽位元信息 → slot_{n}/slot_meta.json
-	## 4. 更新世界元数据（last_played_at / play_time / game_day）→ meta.json
-	## 返回是否全部成功
-	var world_id: String = String(current_world_meta.get("world_id", ""))
-	if world_id.is_empty():
-		push_error("GameManager.save_game: 当前无活跃世界")
-		return false
-	if slot < 0 or slot >= SaveSystem.MAX_SLOTS:
-		push_error("GameManager.save_game: 槽位号 %d 越界（0~%d）" % [slot, SaveSystem.MAX_SLOTS - 1])
-		return false
-
-	# 1. 收集玩家数据
-	var player: Node = _find_player()
-	var player_data: Dictionary = {}
-	if player and player.has_method("get_save_data"):
-		player_data = player.get_save_data()
-	# 写入游戏时间，便于加载后恢复时间系统
-	player_data["game_time"] = game_time
-
-	# 2. 收集世界运行时数据
-	var world_node: Node = get_node_or_null("/root/Main/World")
-	var world_data_snapshot: Dictionary = {}
-	if world_node and world_node.has_method("get_world_data_snapshot"):
-		world_data_snapshot = world_node.get_world_data_snapshot()
-	# §5 玩家进度曲线状态保存到世界数据（世界级状态，不随玩家死亡重置）
-	world_data_snapshot["progression"] = ProgressionManager.get_progression_snapshot()
-	# §2.3.7 季节档案保存到世界数据（季节模式 + 序列 + 当前位置）
-	var time_sys: Node = get_node_or_null("/root/Main/TimeSystem")
-	if time_sys and time_sys.has_method("get_season_archive_snapshot"):
-		world_data_snapshot["season_archive"] = time_sys.get_season_archive_snapshot()
-
-	# 3. 更新世界元数据
-	var meta: Dictionary = current_world_meta.duplicate(true)
-	var prev_play_time: float = float(meta.get("play_time", 0.0))
-	var now: int = Time.get_unix_time_from_system()
-	meta["last_played_at"] = now
-	meta["play_time"] = prev_play_time + game_time
-	meta["game_day"] = get_game_day()
-	meta["save_slot"] = slot
-
-	# 4. 槽位元信息（独立于世界元数据，记录该槽位的保存时刻）
-	var slot_meta: Dictionary = {
-		"save_time": now,
-		"game_day": get_game_day(),
-		"play_time": prev_play_time + game_time,
-		"player_health": int(player_data.get("current_health", 0)),
-		"player_position": player_data.get("position", [0, 0])
-	}
-
-	# 5. 写入文件（任意一步失败则整体失败）
-	var ok1: bool = SaveSystem.save_player_data_slot(world_id, slot, player_data)
-	var ok2: bool = SaveSystem.save_world_state_slot(world_id, slot, world_data_snapshot)
-	var ok3: bool = SaveSystem.save_slot_meta(world_id, slot, slot_meta)
-	var ok4: bool = SaveSystem.save_world_meta(world_id, meta)
-	if ok1 and ok2 and ok3 and ok4:
-		current_world_meta = meta
-		EventBus.emit("game_saved", {"world_id": world_id, "slot": slot})
-		return true
-	push_error("GameManager.save_game: 存档失败 player=%s world=%s slot_meta=%s meta=%s" % [ok1, ok2, ok3, ok4])
-	return false
-
-func load_game(slot: int = 0) -> bool:
-	## 加载指定槽位存档
-	## 流程：从主菜单"加载存档"调用 → 读取 player.dat + world.dat → 缓存到 current_save_data
-	## Main.tscn 在初始化时消费 current_save_data 应用到玩家与世界
-	var world_id: String = String(current_world_meta.get("world_id", ""))
-	if world_id.is_empty():
-		push_error("GameManager.load_game: 当前无活跃世界")
-		return false
-	if not SaveSystem.has_save_slot(world_id, slot):
-		push_error("GameManager.load_game: 世界 %s 槽位 %d 无存档" % [world_id, slot])
-		return false
-	var player_data: Dictionary = SaveSystem.load_player_data_slot(world_id, slot)
-	var world_state: Dictionary = SaveSystem.load_world_state_slot(world_id, slot)
-	if player_data.is_empty() or world_state.is_empty():
-		push_error("GameManager.load_game: 存档数据不完整")
-		return false
-	# 恢复时间
-	game_time = float(player_data.get("game_time", 0.0))
-	# 缓存到 current_save_data，Main.tscn 初始化时消费
-	current_save_data = {
-		"player": player_data,
-		"world": world_state,
-		"slot": slot
-	}
-	EventBus.emit("game_loaded", {"world_id": world_id, "slot": slot})
-	return true
-
-# 加载存档时缓存的玩家+世界快照，Main 在初始化时消费后清空
-var current_save_data: Dictionary = {}
-
-## V4.0：主菜单读档 → Main3D 场景读取 3D 自动存档（旧 2D 存档格式已废弃）
-var load_3d_quicksave: bool = false
+## 泰拉瑞亚式存档：世界态由 Main3D 自动保存，人物随身进度写回角色存档，
+## 不再提供独立槽位存/读档入口（主菜单"加载存档"已移除）。
 
 func _find_player() -> Node:
 	## 通过 group 查找 Player 节点（reparent 后路径不固定）
@@ -382,25 +285,8 @@ func _find_player() -> Node:
 # Lifecycle
 # ============================================================
 func _ready() -> void:
-	## 监听 TimeSystem 的"日期变化"事件，触发每日自动存档
-	## 策划案 §11.2：每游戏日黎明自动覆盖 slot 0
-	EventBus.subscribe("day_changed", _on_day_changed)
-
-## 每游戏日黎明触发自动存档（slot 0 = AUTO_SLOT）
-func _on_day_changed(_data: Variant) -> void:
-	## 仅在 PLAYING 状态触发，避免主菜单/暂停时误存
-	if current_state != GameState.PLAYING:
-		return
-	if is_paused:
-		return
-	var world_id: String = String(current_world_meta.get("world_id", ""))
-	if world_id.is_empty():
-		return
-	print("[GameManager] 触发每日自动存档（day=%d）" % get_game_day())
-	var ok: bool = save_game(SaveSystem.AUTO_SLOT)
-	if not ok:
-		push_error("[GameManager] 每日自动存档失败")
-	auto_save_completed.emit(SaveSystem.AUTO_SLOT, ok)
+	## 自动保存由 Main3D 负责（60 秒定时 + 返回主菜单前），此处不再挂钩槽位存档
+	pass
 
 # ============================================================
 # Process

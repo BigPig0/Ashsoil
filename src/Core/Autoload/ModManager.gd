@@ -65,7 +65,7 @@ const _FALLBACK_DATA_CATEGORIES := [
 	"ores", "biomes", "status_attrs", "enemies", "creatures", "abilities",
 	"skills", "talents", "cores", "buffs", "plants", "weathers", "seasons",
 	"character_parts", "ui_assets", "skeleton", "blocks",
-	"difficulties", "loadouts", "worldgen"
+	"difficulties", "loadouts", "worldgen", "poses", "customization"
 ]
 
 # ============================================================

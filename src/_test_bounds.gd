@@ -15,6 +15,7 @@ func _check(name: String, ok: bool, detail: String = "") -> void:
 
 
 func _ready() -> void:
+	SaveSystem.use_test_storage("bounds")
 	EventBus.subscribe("mods_loaded", _on_mods_loaded)
 
 

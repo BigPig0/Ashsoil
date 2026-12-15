@@ -20,6 +20,10 @@ var _anim_time: float = 0.0
 var _attack_timer: float = 0.0
 var _flash_timer: float = 0.0
 var _arms_forward: bool = false
+var _anim_player: AnimationPlayer = null
+var _anim_names: Dictionary = {}
+var _anim_current: String = ""
+var _attack_pending: bool = false
 
 
 func setup(model: Node3D) -> void:
@@ -40,7 +44,36 @@ func setup(model: Node3D) -> void:
 		_wings.append(wing_l)
 	if wing_r != null:
 		_wings.append(wing_r)
+	# 带骨骼动画的 GLB（idle/walk/attack）：走 AnimationPlayer，不再用节点枢轴
+	_anim_player = _find_animation_player(_model)
+	if _anim_player != null:
+		for anim_name in _anim_player.get_animation_list():
+			_anim_names[String(anim_name)] = true
 	_collect_materials(_model)
+
+
+func _find_animation_player(node: Node) -> AnimationPlayer:
+	if node is AnimationPlayer:
+		return node as AnimationPlayer
+	for child in node.get_children():
+		var found: AnimationPlayer = _find_animation_player(child)
+		if found != null:
+			return found
+	return null
+
+
+func _has_anim(anim_name: String) -> bool:
+	return _anim_player != null and _anim_names.has(anim_name)
+
+
+func _play_anim(anim_name: String, speed: float = 1.0, restart: bool = false) -> void:
+	if not _has_anim(anim_name):
+		return
+	_anim_player.speed_scale = speed
+	if _anim_current == anim_name and not restart:
+		return
+	_anim_current = anim_name
+	_anim_player.play(anim_name, 0.15)
 
 
 func _find(node_name: String) -> Node3D:
@@ -73,6 +106,17 @@ func animate(delta: float, moving_speed: float, attacking: bool = false) -> void
 	_anim_time += delta * clampf(moving_speed / 4.3, 0.0, 1.6)
 	_attack_timer = maxf(_attack_timer - delta, 0.0)
 	_flash_timer = maxf(_flash_timer - delta, 0.0)
+	# 带骨骼动画的 GLB：attack / walk / idle 直接驱动 AnimationPlayer
+	if _anim_player != null and not _anim_names.is_empty():
+		if _attack_timer > 0.0:
+			_play_anim("attack", 2.0, _attack_pending)
+			_attack_pending = false
+		elif speed_factor > 0.05 and _has_anim("walk"):
+			_play_anim("walk", maxf(0.55, speed_factor * 1.5))
+		elif _has_anim("idle"):
+			_play_anim("idle", 1.0)
+		_apply_flash()
+		return
 	var swing: float = sin(_anim_time * 6.0) * speed_factor * 0.6
 	if _leg_left != null:
 		_leg_left.rotation.x = swing
@@ -117,6 +161,7 @@ func _apply_flash() -> void:
 
 func play_attack() -> void:
 	_attack_timer = 0.35
+	_attack_pending = true
 
 
 func play_flash() -> void:

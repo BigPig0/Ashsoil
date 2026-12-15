@@ -3,6 +3,7 @@
   "model": "models/units/zombie_alpha.glb",
   "name": "精英丧尸",
   "race": "race.zombie",
+  "sunlight_damage": 150,
   "hp": 300,
   "damage": 25,
   "armor": 10,
@@ -16,7 +17,7 @@
     {"id": "item.zombie_core", "count": 1, "chance": 0.1}
   ],
   "spawn": {
-    "time": "any",
+    "time": "night",
     "seasons": ["spring", "summer", "autumn", "winter"],
     "temperature": {"min": -30, "max": 50}
   },

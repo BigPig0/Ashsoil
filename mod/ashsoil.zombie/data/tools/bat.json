@@ -12,6 +12,8 @@
   "max_durability": 120,
   "reach_min": 1,
   "reach_max": 3,
+  "attack_range": 1.7,
+  "attack_width": 1.0,
   "craft_cost": [
     {"id": "item.wood", "count": 8}
   ]

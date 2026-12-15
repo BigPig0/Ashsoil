@@ -3,6 +3,7 @@
   "model": "models/units/zombie_screamer.glb",
   "name": "尖叫者",
   "race": "race.zombie",
+  "sunlight_damage": 30,
   "hp": 60,
   "damage": 6,
   "armor": 0,

@@ -52,6 +52,14 @@ func _run_checks() -> void:
 		if not (data is Dictionary) or bool((data as Dictionary).get("wild", false)):
 			bad_creature.append(cid)
 	_check("event spawn table uses hostile creatures", bad_creature.is_empty(), str(bad_creature))
+	# 第一夜营地事件：仅第 1 天白天触发一次（V4.0 首日生存引导）
+	var prep = DataRegistry.get_data("events", "event.first_night_prep")
+	_check("first night prep event exists", prep is Dictionary)
+	if prep is Dictionary:
+		var prep_trigger: Dictionary = (prep as Dictionary).get("trigger", {})
+		_check("prep triggers on day 1 daytime once",
+			int(prep_trigger.get("day_min", 0)) == 1 and int(prep_trigger.get("day_max", -1)) == 1
+			and str(prep_trigger.get("time", "")) == "day" and bool(prep_trigger.get("once", false)))
 
 	# ② 实例化主场景（关闭自动生成，手动驱动事件）
 	_main = Main3D.new()
@@ -69,6 +77,13 @@ func _run_checks() -> void:
 	var cycle: float = GameManager.get_cycle_duration_seconds()
 	GameManager.game_time = 1.0 * cycle + 60.0		# D2
 	_check("event not pickable before day_min", _main.spawn_system._pick_event().is_empty())
+	GameManager.game_time = 0.5 * cycle				# D1 白天
+	# 主场景在首帧可能已自动触发一次性引导事件，清空触发记录后单独验证可抽取性
+	_main.spawn_system._fired_once_events.clear()
+	_main.spawn_system._last_event_day = -99
+	var prep_pick: Dictionary = _main.spawn_system._pick_event(true, true)
+	_check("first night prep pickable on day 1", str(prep_pick.get("id", "")) == "event.first_night_prep",
+		str(prep_pick.get("id", "")))
 	GameManager.game_time = 5.0 * cycle + 60.0		# D6
 	_check("event pickable at day 6", not _main.spawn_system._pick_event().is_empty())
 
@@ -120,8 +135,11 @@ func _run_checks() -> void:
 		merged is Dictionary and not bool((merged as Dictionary).get("enabled", true)))
 	_main.spawn_system._event_pool.clear()
 	_main.spawn_system._refresh_event_data()
-	_check("disabled event excluded from pool", _main.spawn_system._event_pool.is_empty(),
-		str(_main.spawn_system._event_pool.size()))
+	var remaining_ids: Array = []
+	for ev in _main.spawn_system._event_pool:
+		remaining_ids.append(str((ev as Dictionary).get("id", "")))
+	_check("disabled event excluded from pool", not remaining_ids.has("event.beast_tide"), str(remaining_ids))
+	_check("other events remain in pool", remaining_ids.has("event.first_night_prep"), str(remaining_ids))
 	_cleanup_mod(mod_root)
 
 

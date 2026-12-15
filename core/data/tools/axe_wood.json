@@ -1,6 +1,8 @@
 {
   "id": "tool.axe.wood",
   "name": "木斧",
+  "model": "models/items/axe_wood.glb",
+  "icon": "textures/items/axe_wood.png",
   "type": "axe",
   "category": "tool",
   "weapon_length": 22,
@@ -12,6 +14,8 @@
   "mining_power": 2,
   "reach_min": -2,
   "reach_max": 1,
+  "attack_range": 1.7,
+  "attack_width": 1.0,
   "attack_types": [
     {"method": "melee", "attack_type": "chop", "damage_type": "physical", "power": 4, "range": 64, "cooldown": 0.9},
     {"method": "melee", "attack_type": "attack", "damage_type": "physical", "power": 4, "range": 80, "cooldown": 0.85, "knockback": 1.2}
