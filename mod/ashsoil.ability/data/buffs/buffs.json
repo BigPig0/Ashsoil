@@ -1,0 +1,122 @@
+[
+  {
+    "id": "buff.ability_power",
+    "name": "异能增强",
+    "type": "positive",
+    "duration": 30,
+    "effects": {
+      "hp_regen": 0,
+      "speed_mod": 0,
+      "damage_mod": 0.3,
+      "defense_mod": 0
+    },
+    "stackable": false,
+    "max_stacks": 1,
+    "tick_interval": 1.0
+  },
+  {
+    "id": "buff.berserk",
+    "name": "狂化",
+    "type": "positive",
+    "duration": 8,
+    "effects": {
+      "hp_regen": 0,
+      "speed_mod": 0.3,
+      "damage_mod": 0.5,
+      "defense_mod": -0.3
+    },
+    "stackable": false,
+    "max_stacks": 1,
+    "tick_interval": 1.0
+  },
+  {
+    "id": "buff.burning",
+    "name": "灼烧",
+    "type": "negative",
+    "duration": 5,
+    "effects": {
+      "hp_regen": -5,
+      "speed_mod": 0,
+      "damage_mod": 0,
+      "defense_mod": 0
+    },
+    "stackable": false,
+    "max_stacks": 1,
+    "tick_interval": 1.0
+  },
+  {
+    "id": "buff.energy_regen",
+    "name": "能量恢复",
+    "type": "positive",
+    "duration": 30,
+    "effects": {
+      "hp_regen": 0,
+      "speed_mod": 0,
+      "damage_mod": 0,
+      "defense_mod": 0
+    },
+    "stackable": false,
+    "max_stacks": 1,
+    "tick_interval": 1.0
+  },
+  {
+    "id": "buff.frozen",
+    "name": "冻结",
+    "type": "negative",
+    "duration": 3,
+    "effects": {
+      "hp_regen": 0,
+      "speed_mod": -1,
+      "damage_mod": 0,
+      "defense_mod": 0
+    },
+    "stackable": false,
+    "max_stacks": 1,
+    "tick_interval": 1.0
+  },
+  {
+    "id": "buff.invisible",
+    "name": "隐身",
+    "type": "positive",
+    "duration": 5,
+    "effects": {
+      "hp_regen": 0,
+      "speed_mod": 0,
+      "damage_mod": 0,
+      "defense_mod": 0
+    },
+    "stackable": false,
+    "max_stacks": 1,
+    "tick_interval": 1.0
+  },
+  {
+    "id": "buff.mind_controlled",
+    "name": "被控制",
+    "type": "neutral",
+    "duration": 5,
+    "effects": {
+      "hp_regen": 0,
+      "speed_mod": 0,
+      "damage_mod": 0,
+      "defense_mod": 0
+    },
+    "stackable": false,
+    "max_stacks": 1,
+    "tick_interval": 1.0
+  },
+  {
+    "id": "buff.petrified",
+    "name": "石化",
+    "type": "negative",
+    "duration": 5,
+    "effects": {
+      "hp_regen": 0,
+      "speed_mod": -1,
+      "damage_mod": 0,
+      "defense_mod": -0.5
+    },
+    "stackable": false,
+    "max_stacks": 1,
+    "tick_interval": 1.0
+  }
+]

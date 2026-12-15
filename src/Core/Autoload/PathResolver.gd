@@ -5,7 +5,7 @@ extends Node
 ## 目录约定（打包后 = exe 同级；开发期 = 项目根 = src 父目录）：
 ##   {game_root}/core/              本体数据+资源（或 core.zip 解压到 user://cache/core/）
 ##     core/core.json               本体元信息
-##     core/data/{category}/*.json  数据
+##     core/data/<category>/<category>.json  数据（每类别合并为一个数组文件）
 ##     core/assets/textures/...     资源图片
 ##   {game_root}/mod/               MOD 目录（每个子目录或 *.zip 解压到 user://cache/mods/{id}/）
 ##

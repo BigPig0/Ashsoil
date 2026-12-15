@@ -1,0 +1,95 @@
+[
+  {
+    "id": "buff.bleeding",
+    "name": "流血",
+    "type": "negative",
+    "duration": 10,
+    "icon_color": "#c0453a",
+    "effects": {
+      "hp_regen": -2,
+      "speed_mod": 0,
+      "damage_mod": 0,
+      "defense_mod": 0
+    },
+    "stackable": false,
+    "max_stacks": 1,
+    "tick_interval": 1.0
+  },
+  {
+    "id": "buff.gun_reload",
+    "name": "换弹中",
+    "type": "neutral",
+    "duration": 2,
+    "effects": {
+      "hp_regen": 0,
+      "speed_mod": 0,
+      "damage_mod": 0,
+      "defense_mod": 0
+    },
+    "stackable": false,
+    "max_stacks": 1,
+    "tick_interval": 1.0
+  },
+  {
+    "id": "buff.infection_immunity",
+    "name": "感染免疫",
+    "type": "positive",
+    "duration": 30,
+    "effects": {
+      "hp_regen": 0,
+      "speed_mod": 0,
+      "damage_mod": 0,
+      "defense_mod": 0
+    },
+    "stackable": false,
+    "max_stacks": 1,
+    "tick_interval": 1.0
+  },
+  {
+    "id": "buff.poison",
+    "name": "中毒",
+    "type": "negative",
+    "duration": 6,
+    "icon_color": "#7bbf4a",
+    "description": "毒素侵蚀：每秒失去 1 点生命",
+    "effects": {
+      "hp_regen": -1,
+      "speed_mod": 0,
+      "damage_mod": 0,
+      "defense_mod": 0
+    },
+    "stackable": false,
+    "max_stacks": 1,
+    "tick_interval": 1.0
+  },
+  {
+    "id": "buff.zombie_rage",
+    "name": "丧尸狂暴",
+    "type": "positive",
+    "duration": 15,
+    "effects": {
+      "hp_regen": 0,
+      "speed_mod": 0,
+      "damage_mod": 0.5,
+      "defense_mod": 0
+    },
+    "stackable": false,
+    "max_stacks": 1,
+    "tick_interval": 1.0
+  },
+  {
+    "id": "buff.zombie_slow",
+    "name": "丧尸减速",
+    "type": "negative",
+    "duration": 3,
+    "effects": {
+      "hp_regen": 0,
+      "speed_mod": -0.5,
+      "damage_mod": 0,
+      "defense_mod": 0
+    },
+    "stackable": false,
+    "max_stacks": 1,
+    "tick_interval": 1.0
+  }
+]

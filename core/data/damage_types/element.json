@@ -1,6 +1,0 @@
-{
-  "id": "damage_type.element",
-  "name": "元素伤害",
-  "armor_scale": 0.5,
-  "description": "雷电/大地等元素攻击，仅50%被护甲减免"
-}

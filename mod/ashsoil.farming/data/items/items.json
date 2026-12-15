@@ -1,0 +1,666 @@
+[
+  {
+    "id": "item.advanced_fertilizer",
+    "name": "高级肥料",
+    "type": "material",
+    "max_stack": 99,
+    "rarity": 1,
+    "description": "由基础肥料和骨粉合成的肥料，使作物生长速度×2.0且产量+1，持续180秒",
+    "model": "models/items/advanced_fertilizer.glb",
+    "sell_value": 5,
+    "weight": 0.3
+  },
+  {
+    "id": "item.baked_potato",
+    "name": "烤土豆",
+    "type": "consumable",
+    "consumable": true,
+    "max_stack": 30,
+    "rarity": 0,
+    "description": "烤制而成的土豆，食用可恢复20点饱食度",
+    "model": "models/items/baked_potato.glb",
+    "sell_value": 4,
+    "weight": 0.2,
+    "use_effect": {
+      "satiety": 20
+    }
+  },
+  {
+    "id": "item.basic_fertilizer",
+    "name": "基础肥料",
+    "type": "material",
+    "max_stack": 99,
+    "rarity": 0,
+    "description": "由腐肉和骨头制成的肥料，使作物生长速度×1.3，持续120秒",
+    "model": "models/items/basic_fertilizer.glb",
+    "sell_value": 2,
+    "weight": 0.3
+  },
+  {
+    "id": "item.bone_meal",
+    "name": "骨粉",
+    "type": "material",
+    "max_stack": 99,
+    "rarity": 0,
+    "description": "由骨头磨制而成的骨粉，使作物生长速度×1.5，持续120秒",
+    "model": "models/items/bone_meal.glb",
+    "sell_value": 3,
+    "weight": 0.2
+  },
+  {
+    "id": "item.bread",
+    "name": "面包",
+    "type": "consumable",
+    "consumable": true,
+    "max_stack": 30,
+    "rarity": 0,
+    "description": "由面粉烤制而成的面包，食用可恢复25点饱食度",
+    "model": "models/items/bread.glb",
+    "sell_value": 5,
+    "weight": 0.2,
+    "use_effect": {
+      "satiety": 25
+    }
+  },
+  {
+    "id": "item.cabbage",
+    "name": "卷心菜",
+    "type": "material",
+    "max_stack": 30,
+    "rarity": 0,
+    "description": "收获的卷心菜，生吃可恢复12点饱食度",
+    "model": "models/items/cabbage.glb",
+    "sell_value": 4,
+    "weight": 0.4
+  },
+  {
+    "id": "item.cabbage_seed",
+    "name": "卷心菜种子",
+    "type": "material",
+    "max_stack": 99,
+    "rarity": 0,
+    "description": "卷心菜的种子，可种植在开垦的泥土上",
+    "model": "models/items/cabbage_seed.glb",
+    "sell_value": 1,
+    "weight": 0.05
+  },
+  {
+    "id": "item.carrot",
+    "name": "胡萝卜",
+    "type": "material",
+    "max_stack": 99,
+    "rarity": 0,
+    "description": "收获的胡萝卜，生吃可恢复10点饱食度",
+    "model": "models/items/carrot.glb",
+    "sell_value": 3,
+    "weight": 0.15
+  },
+  {
+    "id": "item.carrot_seed",
+    "name": "胡萝卜种子",
+    "type": "material",
+    "max_stack": 99,
+    "rarity": 0,
+    "description": "胡萝卜的种子，可种植在泥土或沙地上",
+    "model": "models/items/carrot_seed.glb",
+    "sell_value": 1,
+    "weight": 0.05
+  },
+  {
+    "id": "item.carrot_soup",
+    "name": "胡萝卜汤",
+    "type": "consumable",
+    "consumable": true,
+    "max_stack": 30,
+    "rarity": 0,
+    "description": "由胡萝卜和水熬制而成的汤，食用可恢复25点饱食度并额外恢复3点生命值",
+    "model": "models/items/carrot_soup.glb",
+    "sell_value": 6,
+    "weight": 0.3,
+    "use_effect": {
+      "satiety": 25,
+      "hp_restore": 3
+    }
+  },
+  {
+    "id": "item.chili",
+    "name": "辣椒",
+    "type": "food",
+    "category": "food",
+    "description": "辛辣的果实，食用后体温升高（+2.5°C，持续 90 秒），可用于寒冷环境",
+    "rarity": 1,
+    "max_stack": 99,
+    "sell_value": 4,
+    "weight": 0.1,
+    "model": "models/items/seed.glb",
+    "food": {
+      "hunger": 6,
+      "thirst": -4,
+      "hp": 0
+    },
+    "temperature_mod": 2.5,
+    "temperature_duration": 90
+  },
+  {
+    "id": "item.chili_seed",
+    "name": "辣椒种子",
+    "type": "material",
+    "category": "material",
+    "description": "种在耕地上可长出辣椒；成熟时还能收获新种子",
+    "rarity": 0,
+    "max_stack": 99,
+    "sell_value": 2,
+    "weight": 0.1,
+    "model": "models/items/seed.glb"
+  },
+  {
+    "id": "item.corn",
+    "name": "玉米",
+    "type": "material",
+    "max_stack": 99,
+    "rarity": 0,
+    "description": "收获的玉米，生吃可恢复8点饱食度",
+    "model": "models/items/corn.glb",
+    "sell_value": 3,
+    "weight": 0.2
+  },
+  {
+    "id": "item.corn_bread",
+    "name": "玉米面包",
+    "type": "consumable",
+    "consumable": true,
+    "max_stack": 30,
+    "rarity": 0,
+    "description": "由玉米和面粉烤制而成，食用可恢复28点饱食度",
+    "model": "models/items/corn_bread.glb",
+    "sell_value": 6,
+    "weight": 0.25,
+    "use_effect": {
+      "satiety": 28
+    }
+  },
+  {
+    "id": "item.corn_seed",
+    "name": "玉米种子",
+    "type": "material",
+    "max_stack": 99,
+    "rarity": 0,
+    "description": "玉米的种子，可种植在开垦的泥土上",
+    "model": "models/items/corn_seed.glb",
+    "sell_value": 1,
+    "weight": 0.05
+  },
+  {
+    "id": "item.egg",
+    "name": "鸡蛋",
+    "type": "material",
+    "max_stack": 99,
+    "rarity": 0,
+    "description": "鸡产下的蛋，生吃可恢复5点饱食度",
+    "model": "models/items/egg.glb",
+    "sell_value": 2,
+    "weight": 0.1
+  },
+  {
+    "id": "item.fish_bass",
+    "name": "鲈鱼",
+    "type": "consumable",
+    "consumable": true,
+    "max_stack": 30,
+    "rarity": 0,
+    "description": "在平原水域可钓到的鲈鱼，生吃可恢复10点饱食度",
+    "model": "models/items/fish_bass.glb",
+    "sell_value": 3,
+    "weight": 0.3,
+    "use_effect": {
+      "satiety": 10
+    }
+  },
+  {
+    "id": "item.fish_carp",
+    "name": "鲤鱼",
+    "type": "consumable",
+    "consumable": true,
+    "max_stack": 30,
+    "rarity": 0,
+    "description": "在所有水域均可钓到的鲤鱼，生吃可恢复8点饱食度",
+    "model": "models/items/fish_carp.glb",
+    "sell_value": 3,
+    "weight": 0.3,
+    "use_effect": {
+      "satiety": 8
+    }
+  },
+  {
+    "id": "item.fish_catfish",
+    "name": "鲶鱼",
+    "type": "consumable",
+    "consumable": true,
+    "max_stack": 30,
+    "rarity": 0,
+    "description": "在沼泽水域可钓到的鲶鱼，生吃可恢复10点饱食度",
+    "model": "models/items/fish_catfish.glb",
+    "sell_value": 3,
+    "weight": 0.35,
+    "use_effect": {
+      "satiety": 10
+    }
+  },
+  {
+    "id": "item.fish_golden",
+    "name": "金鱼",
+    "type": "consumable",
+    "consumable": true,
+    "max_stack": 10,
+    "rarity": 2,
+    "description": "稀有鱼类，在所有水域都有极低概率钓到，生吃可恢复5点饱食度",
+    "model": "models/items/fish_golden.glb",
+    "sell_value": 20,
+    "weight": 0.1,
+    "use_effect": {
+      "satiety": 5
+    }
+  },
+  {
+    "id": "item.fish_salmon",
+    "name": "鲑鱼",
+    "type": "consumable",
+    "consumable": true,
+    "max_stack": 30,
+    "rarity": 1,
+    "description": "在森林水域可钓到的鲑鱼，生吃可恢复12点饱食度",
+    "model": "models/items/fish_salmon.glb",
+    "sell_value": 5,
+    "weight": 0.35,
+    "use_effect": {
+      "satiety": 12
+    }
+  },
+  {
+    "id": "item.fish_soup",
+    "name": "鱼汤",
+    "type": "consumable",
+    "consumable": true,
+    "max_stack": 30,
+    "rarity": 0,
+    "description": "由任意鱼和水熬制而成的汤，食用可恢复30点饱食度并额外恢复8点生命值",
+    "model": "models/items/fish_soup.glb",
+    "sell_value": 8,
+    "weight": 0.3,
+    "use_effect": {
+      "satiety": 30,
+      "hp_restore": 8
+    }
+  },
+  {
+    "id": "item.flour",
+    "name": "面粉",
+    "type": "material",
+    "max_stack": 99,
+    "rarity": 0,
+    "description": "由小麦在磨坊加工而成的面粉，用于制作面包等食物",
+    "model": "models/items/flour.glb",
+    "sell_value": 3,
+    "weight": 0.1
+  },
+  {
+    "id": "item.fried_egg",
+    "name": "煎蛋",
+    "type": "consumable",
+    "consumable": true,
+    "max_stack": 30,
+    "rarity": 0,
+    "description": "用鸡蛋煎制而成，食用可恢复20点饱食度",
+    "model": "models/items/fried_egg.glb",
+    "sell_value": 4,
+    "weight": 0.15,
+    "use_effect": {
+      "satiety": 20
+    }
+  },
+  {
+    "id": "item.leather",
+    "name": "皮革",
+    "type": "material",
+    "max_stack": 50,
+    "rarity": 1,
+    "description": "击杀牛、猪、羊获得的皮革，用于制作护甲",
+    "model": "models/items/leather.glb",
+    "sell_value": 5,
+    "weight": 0.3
+  },
+  {
+    "id": "item.meat_stew",
+    "name": "炖肉",
+    "type": "consumable",
+    "consumable": true,
+    "max_stack": 30,
+    "rarity": 0,
+    "description": "由生肉、土豆、胡萝卜和水炖制而成，食用可恢复40点饱食度并额外恢复10点生命值",
+    "model": "models/items/meat_stew.glb",
+    "sell_value": 10,
+    "weight": 0.4,
+    "use_effect": {
+      "satiety": 40,
+      "hp_restore": 10
+    }
+  },
+  {
+    "id": "item.milk",
+    "name": "牛奶",
+    "type": "consumable",
+    "consumable": true,
+    "max_stack": 30,
+    "rarity": 0,
+    "description": "牛产的牛奶，生喝可恢复15点饱食度并减少5点感染度，需用桶收集",
+    "model": "models/items/milk.glb",
+    "sell_value": 4,
+    "weight": 0.3,
+    "use_effect": {
+      "satiety": 15,
+      "infection_reduce": 5
+    }
+  },
+  {
+    "id": "item.potato",
+    "name": "土豆",
+    "type": "material",
+    "max_stack": 99,
+    "rarity": 0,
+    "description": "收获的土豆，生吃可恢复8点饱食度，可烤制食用",
+    "model": "models/items/potato.glb",
+    "sell_value": 3,
+    "weight": 0.2
+  },
+  {
+    "id": "item.potato_seed",
+    "name": "土豆种子",
+    "type": "material",
+    "max_stack": 99,
+    "rarity": 0,
+    "description": "土豆的种子，可种植在开垦的泥土上",
+    "model": "models/items/potato_seed.glb",
+    "sell_value": 1,
+    "weight": 0.05
+  },
+  {
+    "id": "item.pumpkin",
+    "name": "南瓜",
+    "type": "material",
+    "max_stack": 30,
+    "rarity": 0,
+    "description": "收获的南瓜，生吃可恢复15点饱食度，可制作南瓜汤",
+    "model": "models/items/pumpkin.glb",
+    "sell_value": 5,
+    "weight": 0.5
+  },
+  {
+    "id": "item.pumpkin_seed",
+    "name": "南瓜种子",
+    "type": "material",
+    "max_stack": 99,
+    "rarity": 0,
+    "description": "南瓜的种子，可种植在开垦的泥土上",
+    "model": "models/items/pumpkin_seed.glb",
+    "sell_value": 1,
+    "weight": 0.05
+  },
+  {
+    "id": "item.pumpkin_soup",
+    "name": "南瓜汤",
+    "type": "consumable",
+    "consumable": true,
+    "max_stack": 30,
+    "rarity": 0,
+    "description": "由南瓜和水熬制而成的汤，食用可恢复35点饱食度并额外恢复5点生命值",
+    "model": "models/items/pumpkin_soup.glb",
+    "sell_value": 8,
+    "weight": 0.3,
+    "use_effect": {
+      "satiety": 35,
+      "hp_restore": 5
+    }
+  },
+  {
+    "id": "item.rabbit_fur",
+    "name": "兔毛",
+    "type": "material",
+    "max_stack": 99,
+    "rarity": 0,
+    "description": "兔产出的兔毛，用于制作保暖衣物",
+    "model": "models/items/rabbit_fur.glb",
+    "sell_value": 3,
+    "weight": 0.1
+  },
+  {
+    "id": "item.raw_beef",
+    "name": "生牛肉",
+    "type": "consumable",
+    "consumable": true,
+    "max_stack": 30,
+    "rarity": 0,
+    "description": "击杀牛获得的生牛肉，生吃可恢复15点饱食度但增加5点感染度",
+    "model": "models/items/raw_beef.glb",
+    "sell_value": 4,
+    "weight": 0.4,
+    "use_effect": {
+      "satiety": 15,
+      "infection_add": 5
+    }
+  },
+  {
+    "id": "item.raw_chicken",
+    "name": "生鸡肉",
+    "type": "consumable",
+    "consumable": true,
+    "max_stack": 30,
+    "rarity": 0,
+    "description": "击杀鸡获得的生鸡肉，生吃可恢复8点饱食度但增加3点感染度",
+    "model": "models/items/raw_chicken.glb",
+    "sell_value": 3,
+    "weight": 0.3,
+    "use_effect": {
+      "satiety": 8,
+      "infection_add": 3
+    }
+  },
+  {
+    "id": "item.raw_mutton",
+    "name": "生羊肉",
+    "type": "consumable",
+    "consumable": true,
+    "max_stack": 30,
+    "rarity": 0,
+    "description": "击杀羊获得的生羊肉，生吃可恢复12点饱食度但增加4点感染度",
+    "model": "models/items/raw_mutton.glb",
+    "sell_value": 4,
+    "weight": 0.35,
+    "use_effect": {
+      "satiety": 12,
+      "infection_add": 4
+    }
+  },
+  {
+    "id": "item.raw_pork",
+    "name": "生猪肉",
+    "type": "consumable",
+    "consumable": true,
+    "max_stack": 30,
+    "rarity": 0,
+    "description": "击杀猪获得的生猪肉，生吃可恢复15点饱食度但增加5点感染度",
+    "model": "models/items/raw_pork.glb",
+    "sell_value": 4,
+    "weight": 0.4,
+    "use_effect": {
+      "satiety": 15,
+      "infection_add": 5
+    }
+  },
+  {
+    "id": "item.raw_rabbit",
+    "name": "生兔肉",
+    "type": "consumable",
+    "consumable": true,
+    "max_stack": 30,
+    "rarity": 0,
+    "description": "击杀兔获得的生兔肉，生吃可恢复10点饱食度但增加2点感染度",
+    "model": "models/items/raw_rabbit.glb",
+    "sell_value": 3,
+    "weight": 0.2,
+    "use_effect": {
+      "satiety": 10,
+      "infection_add": 2
+    }
+  },
+  {
+    "id": "item.rice",
+    "name": "稻谷",
+    "type": "material",
+    "max_stack": 99,
+    "rarity": 0,
+    "description": "收获的稻谷，可磨成米，生吃可恢复5点饱食度",
+    "model": "models/items/rice.glb",
+    "sell_value": 2,
+    "weight": 0.1
+  },
+  {
+    "id": "item.rice_ball",
+    "name": "饭团",
+    "type": "consumable",
+    "consumable": true,
+    "max_stack": 30,
+    "rarity": 0,
+    "description": "由米捏制而成的饭团，食用可恢复22点饱食度",
+    "model": "models/items/rice_ball.glb",
+    "sell_value": 4,
+    "weight": 0.15,
+    "use_effect": {
+      "satiety": 22
+    }
+  },
+  {
+    "id": "item.rice_grain",
+    "name": "米",
+    "type": "material",
+    "max_stack": 99,
+    "rarity": 0,
+    "description": "由稻谷在磨坊加工而成的米，用于制作饭团等食物",
+    "model": "models/items/rice_grain.glb",
+    "sell_value": 3,
+    "weight": 0.1
+  },
+  {
+    "id": "item.rice_seed",
+    "name": "稻谷种子",
+    "type": "material",
+    "max_stack": 99,
+    "rarity": 0,
+    "description": "水稻的种子，需要种植在近水的泥土上",
+    "model": "models/items/rice_seed.glb",
+    "sell_value": 1,
+    "weight": 0.05
+  },
+  {
+    "id": "item.roasted_meat",
+    "name": "烤肉",
+    "type": "consumable",
+    "consumable": true,
+    "max_stack": 30,
+    "rarity": 0,
+    "description": "将任意生肉烤制而成，食用可恢复30点饱食度并额外恢复5点生命值",
+    "model": "models/items/roasted_meat.glb",
+    "sell_value": 6,
+    "weight": 0.3,
+    "use_effect": {
+      "satiety": 30,
+      "hp_restore": 5
+    }
+  },
+  {
+    "id": "item.tomato",
+    "name": "番茄",
+    "type": "material",
+    "max_stack": 99,
+    "rarity": 0,
+    "description": "收获的番茄，生吃可恢复8点饱食度",
+    "model": "models/items/tomato.glb",
+    "sell_value": 3,
+    "weight": 0.15
+  },
+  {
+    "id": "item.tomato_seed",
+    "name": "番茄种子",
+    "type": "material",
+    "max_stack": 99,
+    "rarity": 0,
+    "description": "番茄的种子，可种植在开垦的泥土上",
+    "model": "models/items/tomato_seed.glb",
+    "sell_value": 1,
+    "weight": 0.05
+  },
+  {
+    "id": "item.tomato_soup",
+    "name": "番茄汤",
+    "type": "consumable",
+    "consumable": true,
+    "max_stack": 30,
+    "rarity": 0,
+    "description": "由番茄和水熬制而成的汤，食用可恢复20点饱食度并额外恢复5点生命值",
+    "model": "models/items/tomato_soup.glb",
+    "sell_value": 6,
+    "weight": 0.3,
+    "use_effect": {
+      "satiety": 20,
+      "hp_restore": 5
+    }
+  },
+  {
+    "id": "item.vegetable_salad",
+    "name": "蔬菜沙拉",
+    "type": "consumable",
+    "consumable": true,
+    "max_stack": 30,
+    "rarity": 0,
+    "description": "由任意蔬菜制作而成的沙拉，食用可恢复18点饱食度并额外恢复3点生命值",
+    "model": "models/items/vegetable_salad.glb",
+    "sell_value": 5,
+    "weight": 0.25,
+    "use_effect": {
+      "satiety": 18,
+      "hp_restore": 3
+    }
+  },
+  {
+    "id": "item.wheat",
+    "name": "小麦",
+    "type": "material",
+    "max_stack": 99,
+    "rarity": 0,
+    "description": "收获的小麦，可磨成面粉，生吃可恢复5点饱食度",
+    "model": "models/items/wheat.glb",
+    "sell_value": 2,
+    "weight": 0.1
+  },
+  {
+    "id": "item.wheat_seed",
+    "name": "小麦种子",
+    "type": "material",
+    "max_stack": 99,
+    "rarity": 0,
+    "description": "小麦的种子，可种植在开垦的泥土上",
+    "model": "models/items/wheat_seed.glb",
+    "sell_value": 1,
+    "weight": 0.05
+  },
+  {
+    "id": "item.wool",
+    "name": "羊毛",
+    "type": "material",
+    "max_stack": 99,
+    "rarity": 0,
+    "description": "羊产出的羊毛，用于制作衣物",
+    "model": "models/items/wool.glb",
+    "sell_value": 3,
+    "weight": 0.2
+  }
+]

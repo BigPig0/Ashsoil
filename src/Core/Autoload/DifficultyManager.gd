@@ -1,7 +1,7 @@
 extends Node
 ## 难度系统管理器（Autoload 单例）
 ## 实现策划案 §12.2：4 档难度 + 9 项倍率参数
-## 数据来源：core/data/difficulties/*.json（MOD 可覆盖数值），缺失时回退内置常量
+## 数据来源：core/data/difficulties/difficulties.json（MOD 可覆盖数值），缺失时回退内置常量
 ## 当前难度：world_data.difficulty（0=简单 1=普通 2=困难 3=噩梦）
 ##
 ## 使用方式：

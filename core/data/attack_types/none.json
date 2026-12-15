@@ -1,5 +1,0 @@
-{
-  "id": "attack_type.none",
-  "name": "无",
-  "description": "无特殊用途，对象不响应（用于标记不可交互攻击）"
-}

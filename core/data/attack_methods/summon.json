@@ -1,9 +1,0 @@
-{
-  "id": "attack_method.summon",
-  "name": "召唤",
-  "formula_type": "flat",
-  "formula_params": {},
-  "is_ranged": false,
-  "motion": {"type": "thrust", "arm_arc": 0.8, "duration": 0.4},
-  "description": "召唤单位造成固定伤害，基础伤害不受力量影响（由召唤物属性决定）"
-}

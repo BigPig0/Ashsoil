@@ -1,0 +1,1205 @@
+[
+  {
+    "id": "object.apple_tree",
+    "name": "苹果树",
+    "layer": 2,
+    "hp": 30,
+    "hitbox": [
+      32,
+      32
+    ],
+    "blocks_movement": true,
+    "interactions": [
+      {
+        "attack_type": "chop",
+        "drops": [
+          {
+            "id": "item.wood",
+            "count": 3,
+            "chance": 1.0
+          },
+          {
+            "id": "item.seed",
+            "count": 1,
+            "chance": 0.4
+          }
+        ],
+        "transform_to": "object.apple_tree_stump"
+      }
+    ],
+    "sprite": {
+      "model": "models/objects/apple_tree.glb",
+      "name": "apple_tree",
+      "size": [
+        2,
+        2
+      ]
+    },
+    "variants": {
+      "no_fruit": {
+        "pos": [
+          1,
+          0
+        ],
+        "size": [
+          2,
+          2
+        ]
+      },
+      "with_fruit": {
+        "name": "apple_tree_fruit",
+        "pos": [
+          3,
+          0
+        ],
+        "size": [
+          2,
+          2
+        ],
+        "interactions": [
+          {
+            "attack_type": "harvest",
+            "drops": [
+              {
+                "id": "item.fruit",
+                "count": 2,
+                "chance": 1.0
+              }
+            ],
+            "transform_to": "object.apple_tree"
+          },
+          {
+            "attack_type": "chop",
+            "drops": [
+              {
+                "id": "item.wood",
+                "count": 3,
+                "chance": 1.0
+              },
+              {
+                "id": "item.fruit",
+                "count": 2,
+                "chance": 1.0
+              }
+            ],
+            "transform_to": "object.apple_tree_stump"
+          }
+        ]
+      }
+    },
+    "note": "结果状态(with_fruit)可手摘集苹果变回无果，或砍伐获木+苹果"
+  },
+  {
+    "id": "object.chest_cave",
+    "name": "洞穴补给箱",
+    "layer": 2,
+    "hp": 1,
+    "hitbox": [
+      32,
+      32
+    ],
+    "blocks_movement": true,
+    "color": [
+      0.42,
+      0.46,
+      0.5
+    ],
+    "loot": {
+      "level": 2,
+      "value_min": 18.0,
+      "value_max": 30.0,
+      "types_weights": [
+        45,
+        28,
+        15,
+        8,
+        4
+      ],
+      "pool": [
+        {
+          "id": "item.coal",
+          "weight": 24,
+          "max_count": 20
+        },
+        {
+          "id": "item.iron_bar",
+          "weight": 16,
+          "max_count": 6
+        },
+        {
+          "id": "item.leather",
+          "weight": 12,
+          "max_count": 12
+        },
+        {
+          "id": "item.arrow_iron",
+          "weight": 10,
+          "max_count": 20
+        },
+        {
+          "id": "acc.magnet_glove",
+          "weight": 1,
+          "max_count": 1
+        },
+        {
+          "id": "item.oak_seed",
+          "weight": 4,
+          "max_count": 12
+        },
+        {
+          "id": "item.pumpkin_seed",
+          "weight": 3,
+          "max_count": 16
+        },
+        {
+          "id": "item.chili_seed",
+          "weight": 3,
+          "max_count": 12
+        },
+        {
+          "id": "item.corn_seed",
+          "weight": 3,
+          "max_count": 16
+        },
+        {
+          "id": "item.tomato_seed",
+          "weight": 3,
+          "max_count": 16
+        },
+        {
+          "id": "item.rice_seed",
+          "weight": 2,
+          "max_count": 16
+        },
+        {
+          "id": "item.wheat_seed",
+          "weight": 2,
+          "max_count": 16
+        },
+        {
+          "id": "item.carrot_seed",
+          "weight": 2,
+          "max_count": 16
+        },
+        {
+          "id": "item.cabbage_seed",
+          "weight": 2,
+          "max_count": 16
+        },
+        {
+          "id": "item.potato_seed",
+          "weight": 2,
+          "max_count": 16
+        }
+      ]
+    },
+    "interactions": [
+      {
+        "attack_type": "harvest",
+        "drops": [
+          {
+            "id": "item.coal",
+            "count": 3,
+            "chance": 1.0
+          },
+          {
+            "id": "item.iron_bar",
+            "count": 1,
+            "chance": 0.6
+          }
+        ],
+        "consume": true
+      },
+      {
+        "attack_type": "attack",
+        "drops": [
+          {
+            "id": "item.coal",
+            "count": 3,
+            "chance": 1.0
+          },
+          {
+            "id": "item.iron_bar",
+            "count": 1,
+            "chance": 0.6
+          }
+        ],
+        "consume": true
+      }
+    ]
+  },
+  {
+    "id": "object.chest_wood",
+    "name": "旧木箱",
+    "layer": 2,
+    "hp": 1,
+    "hitbox": [
+      32,
+      32
+    ],
+    "blocks_movement": true,
+    "color": [
+      0.55,
+      0.42,
+      0.28
+    ],
+    "loot": {
+      "level": 1,
+      "value_min": 10.0,
+      "value_max": 20.0,
+      "types_weights": [
+        55,
+        25,
+        12,
+        6,
+        2
+      ],
+      "pool": [
+        {
+          "id": "item.wood",
+          "weight": 30,
+          "max_count": 30
+        },
+        {
+          "id": "item.stone",
+          "weight": 22,
+          "max_count": 30
+        },
+        {
+          "id": "item.berry",
+          "weight": 14,
+          "max_count": 20
+        },
+        {
+          "id": "item.arrow",
+          "weight": 10,
+          "max_count": 30
+        },
+        {
+          "id": "item.bandage",
+          "weight": 8,
+          "max_count": 8
+        },
+        {
+          "id": "item.wheat_seed",
+          "weight": 6,
+          "max_count": 20
+        },
+        {
+          "id": "item.carrot_seed",
+          "weight": 6,
+          "max_count": 20
+        },
+        {
+          "id": "item.cabbage_seed",
+          "weight": 5,
+          "max_count": 20
+        },
+        {
+          "id": "item.potato_seed",
+          "weight": 5,
+          "max_count": 20
+        },
+        {
+          "id": "item.corn_seed",
+          "weight": 4,
+          "max_count": 20
+        },
+        {
+          "id": "item.rice_seed",
+          "weight": 4,
+          "max_count": 20
+        },
+        {
+          "id": "item.tomato_seed",
+          "weight": 4,
+          "max_count": 20
+        },
+        {
+          "id": "item.pumpkin_seed",
+          "weight": 3,
+          "max_count": 20
+        },
+        {
+          "id": "item.chili_seed",
+          "weight": 3,
+          "max_count": 12
+        },
+        {
+          "id": "item.oak_seed",
+          "weight": 2,
+          "max_count": 12
+        }
+      ]
+    },
+    "interactions": [
+      {
+        "attack_type": "harvest",
+        "drops": [
+          {
+            "id": "item.wood",
+            "count": 4,
+            "chance": 1.0
+          },
+          {
+            "id": "item.stone",
+            "count": 3,
+            "chance": 1.0
+          }
+        ],
+        "consume": true
+      },
+      {
+        "attack_type": "attack",
+        "drops": [
+          {
+            "id": "item.wood",
+            "count": 4,
+            "chance": 1.0
+          },
+          {
+            "id": "item.stone",
+            "count": 3,
+            "chance": 1.0
+          }
+        ],
+        "consume": true
+      }
+    ]
+  },
+  {
+    "id": "object.chopped_log",
+    "name": "倒木",
+    "layer": 2,
+    "hp": 10,
+    "hitbox": [
+      32,
+      16
+    ],
+    "blocks_movement": true,
+    "interactions": [
+      {
+        "attack_type": "chop",
+        "drops": [
+          {
+            "id": "item.wood",
+            "count": 2,
+            "chance": 1.0
+          }
+        ],
+        "consume": true
+      }
+    ],
+    "sprite": {
+      "model": "models/objects/chopped_log.glb",
+      "name": "chopped_log",
+      "size": [
+        1,
+        1
+      ]
+    },
+    "note": "砍倒的木材主干，可继续采集"
+  },
+  {
+    "id": "object.fiber_bush",
+    "name": "小灌木",
+    "model": "models/objects/fiber_bush.glb",
+    "icon": "textures/objects/fiber_bush.png",
+    "layer": 2,
+    "hp": 1,
+    "hitbox": [
+      32,
+      32
+    ],
+    "blocks_movement": false,
+    "color": [
+      0.45,
+      0.62,
+      0.3
+    ],
+    "respawn_days": 2,
+    "interactions": [
+      {
+        "attack_type": "harvest",
+        "drops": [
+          {
+            "id": "item.wood",
+            "count": 2,
+            "chance": 1.0
+          },
+          {
+            "id": "item.wood",
+            "count": 1,
+            "chance": 0.5
+          },
+          {
+            "id": "item.fiber",
+            "count": 1,
+            "chance": 1.0
+          },
+          {
+            "id": "item.fiber",
+            "count": 1,
+            "chance": 0.6
+          }
+        ],
+        "consume": true
+      }
+    ]
+  },
+  {
+    "id": "object.flower",
+    "name": "花朵",
+    "layer": 2,
+    "hp": 1,
+    "hitbox": [
+      32,
+      32
+    ],
+    "blocks_movement": false,
+    "interactions": [
+      {
+        "attack_type": "harvest",
+        "drops": [
+          {
+            "id": "item.seed",
+            "count": 1,
+            "chance": 0.5
+          }
+        ],
+        "consume": true
+      }
+    ],
+    "sprite": {
+      "model": "models/objects/flower_yellow_small.glb",
+      "name": "flower_yellow_small",
+      "size": [
+        1,
+        1
+      ]
+    },
+    "variants": {
+      "yellow_small": {
+        "pos": [
+          6,
+          2
+        ]
+      },
+      "yellow_large": {
+        "name": "flower_yellow_large",
+        "pos": [
+          7,
+          2
+        ]
+      },
+      "yellow_large_alt": {
+        "name": "flower_yellow_large_alt",
+        "pos": [
+          7,
+          3
+        ]
+      },
+      "blue_large": {
+        "name": "flower_blue_large",
+        "pos": [
+          5,
+          3
+        ]
+      },
+      "red_small": {
+        "name": "flower_red_small",
+        "pos": [
+          6,
+          3
+        ]
+      }
+    }
+  },
+  {
+    "id": "object.frost_herb",
+    "name": "抗寒草",
+    "layer": 2,
+    "hp": 1,
+    "hitbox": [
+      32,
+      32
+    ],
+    "blocks_movement": false,
+    "color": [
+      0.6,
+      0.82,
+      0.92
+    ],
+    "respawn_days": 3,
+    "interactions": [
+      {
+        "attack_type": "harvest",
+        "drops": [
+          {
+            "id": "item.frost_herb",
+            "count": 1,
+            "chance": 1.0
+          }
+        ],
+        "consume": true
+      }
+    ]
+  },
+  {
+    "id": "object.grass_tuft",
+    "name": "鑽変笡",
+    "layer": 2,
+    "hp": 1,
+    "hitbox": [
+      32,
+      32
+    ],
+    "blocks_movement": false,
+    "interactions": [
+      {
+        "attack_type": "harvest",
+        "drops": [
+          {
+            "id": "item.fiber",
+            "count": 1,
+            "chance": 0.8
+          }
+        ],
+        "consume": true
+      }
+    ],
+    "sprite": {
+      "model": "models/objects/grass_tuft.glb",
+      "name": "grass_tuft",
+      "size": [
+        1,
+        1
+      ]
+    },
+    "variants": {
+      "single": {
+        "pos": [
+          5,
+          1
+        ]
+      },
+      "pair": {
+        "name": "grass_tuft_pair",
+        "pos": [
+          6,
+          1
+        ]
+      }
+    }
+  },
+  {
+    "id": "object.heal_herb",
+    "name": "治疗草",
+    "layer": 2,
+    "hp": 1,
+    "hitbox": [
+      32,
+      32
+    ],
+    "blocks_movement": false,
+    "color": [
+      0.55,
+      0.82,
+      0.45
+    ],
+    "respawn_days": 3,
+    "interactions": [
+      {
+        "attack_type": "harvest",
+        "drops": [
+          {
+            "id": "item.heal_herb",
+            "count": 1,
+            "chance": 1.0
+          }
+        ],
+        "consume": true
+      }
+    ]
+  },
+  {
+    "id": "object.mushroom",
+    "name": "蘑菇",
+    "layer": 2,
+    "hp": 1,
+    "hitbox": [
+      32,
+      32
+    ],
+    "blocks_movement": false,
+    "color": [
+      0.75,
+      0.62,
+      0.42
+    ],
+    "respawn_days": 4,
+    "interactions": [
+      {
+        "attack_type": "harvest",
+        "drops": [
+          {
+            "id": "item.mushroom",
+            "count": 1,
+            "chance": 1.0
+          },
+          {
+            "id": "item.mushroom",
+            "count": 1,
+            "chance": 0.4
+          }
+        ],
+        "consume": true
+      }
+    ],
+    "sprite": {
+      "model": "models/objects/mushroom.glb",
+      "name": "mushroom",
+      "size": [
+        1,
+        1
+      ]
+    },
+    "variants": {
+      "single": {
+        "pos": [
+          6,
+          0
+        ]
+      },
+      "pair": {
+        "name": "mushroom_pair",
+        "pos": [
+          5,
+          0
+        ]
+      }
+    }
+  },
+  {
+    "id": "object.ore_adamant",
+    "name": "精金矿脉",
+    "layer": 2,
+    "hp": 60,
+    "hitbox": [
+      32,
+      32
+    ],
+    "blocks_movement": true,
+    "mine_tier": 2,
+    "color": [
+      0.62,
+      0.72,
+      0.42
+    ],
+    "interactions": [
+      {
+        "attack_type": "mine",
+        "drops": [
+          {
+            "id": "item.adamantine_ore",
+            "count": 1,
+            "chance": 1.0
+          },
+          {
+            "id": "item.adamantine_ore",
+            "count": 1,
+            "chance": 0.2
+          }
+        ],
+        "consume": true
+      }
+    ]
+  },
+  {
+    "id": "object.ore_coal",
+    "name": "煤矿脉",
+    "layer": 2,
+    "hp": 25,
+    "hitbox": [
+      32,
+      32
+    ],
+    "blocks_movement": true,
+    "mine_tier": 1,
+    "color": [
+      0.16,
+      0.16,
+      0.18
+    ],
+    "interactions": [
+      {
+        "attack_type": "mine",
+        "drops": [
+          {
+            "id": "item.coal",
+            "count": 1,
+            "chance": 1.0
+          },
+          {
+            "id": "item.coal",
+            "count": 1,
+            "chance": 0.5
+          }
+        ],
+        "consume": true
+      }
+    ]
+  },
+  {
+    "id": "object.ore_iron",
+    "name": "铁矿脉",
+    "layer": 2,
+    "hp": 40,
+    "hitbox": [
+      32,
+      32
+    ],
+    "blocks_movement": true,
+    "mine_tier": 1,
+    "color": [
+      0.72,
+      0.5,
+      0.32
+    ],
+    "interactions": [
+      {
+        "attack_type": "mine",
+        "drops": [
+          {
+            "id": "item.iron_ore",
+            "count": 1,
+            "chance": 1.0
+          },
+          {
+            "id": "item.iron_ore",
+            "count": 1,
+            "chance": 0.4
+          }
+        ],
+        "consume": true
+      }
+    ]
+  },
+  {
+    "id": "object.poison_mushroom",
+    "name": "毒蘑菇",
+    "layer": 2,
+    "hp": 1,
+    "hitbox": [
+      32,
+      32
+    ],
+    "blocks_movement": false,
+    "interactions": [
+      {
+        "attack_type": "harvest",
+        "drops": [
+          {
+            "id": "item.fiber",
+            "count": 1,
+            "chance": 1.0
+          }
+        ],
+        "consume": true
+      }
+    ],
+    "sprite": {
+      "model": "models/objects/poison_mushroom.glb",
+      "name": "poison_mushroom",
+      "size": [
+        1,
+        1
+      ]
+    },
+    "variants": {
+      "single": {
+        "pos": [
+          7,
+          0
+        ]
+      },
+      "pair": {
+        "name": "poison_mushroom_pair",
+        "pos": [
+          8,
+          0
+        ]
+      }
+    },
+    "note": "食用会中毒（暂未实现状态效果）"
+  },
+  {
+    "id": "object.raspberry_bush",
+    "name": "浆果灌木",
+    "layer": 2,
+    "hp": 1,
+    "hitbox": [
+      32,
+      32
+    ],
+    "blocks_movement": false,
+    "color": [
+      0.55,
+      0.75,
+      0.35
+    ],
+    "show_fruit": true,
+    "respawn_days": 3,
+    "interactions": [
+      {
+        "attack_type": "harvest",
+        "drops": [
+          {
+            "id": "item.berry",
+            "count": 2,
+            "chance": 1.0
+          },
+          {
+            "id": "item.berry",
+            "count": 1,
+            "chance": 0.6
+          }
+        ],
+        "consume": true
+      }
+    ],
+    "sprite": {
+      "model": "models/objects/raspberry_bush.glb",
+      "name": "raspberry_bush",
+      "size": [
+        1,
+        1
+      ]
+    },
+    "variants": {
+      "no_fruit": {
+        "pos": [
+          1,
+          3
+        ]
+      },
+      "with_fruit": {
+        "name": "raspberry_bush_fruit",
+        "pos": [
+          0,
+          3
+        ],
+        "interactions": [
+          {
+            "attack_type": "harvest",
+            "drops": [
+              {
+                "id": "item.berry",
+                "count": 2,
+                "chance": 1.0
+              }
+            ],
+            "transform_to": "object.raspberry_bush"
+          }
+        ]
+      }
+    },
+    "note": "3 游戏日刷新；结果状态(with_fruit)采集后变回无果状态(no_fruit)"
+  },
+  {
+    "id": "object.rock",
+    "name": "大石块",
+    "layer": 2,
+    "hp": 20,
+    "hitbox": [
+      32,
+      32
+    ],
+    "blocks_movement": true,
+    "interactions": [
+      {
+        "attack_type": "mine",
+        "drops": [
+          {
+            "id": "item.stone",
+            "count": 2,
+            "chance": 1.0
+          },
+          {
+            "id": "item.stone",
+            "count": 1,
+            "chance": 0.5
+          }
+        ],
+        "consume": true
+      }
+    ],
+    "sprite": {
+      "model": "models/objects/stone_large.glb",
+      "name": "stone_large",
+      "size": [
+        1,
+        1
+      ]
+    }
+  },
+  {
+    "id": "object.stone_small",
+    "name": "小石块",
+    "layer": 2,
+    "hp": 10,
+    "hitbox": [
+      32,
+      32
+    ],
+    "blocks_movement": true,
+    "interactions": [
+      {
+        "attack_type": "mine",
+        "drops": [
+          {
+            "id": "item.stone",
+            "count": 1,
+            "chance": 1.0
+          }
+        ],
+        "consume": true
+      }
+    ],
+    "sprite": {
+      "model": "models/objects/stone_small.glb",
+      "name": "stone_small",
+      "size": [
+        1,
+        1
+      ]
+    }
+  },
+  {
+    "id": "object.sunflower",
+    "name": "向日葵",
+    "layer": 2,
+    "hp": 1,
+    "hitbox": [
+      32,
+      32
+    ],
+    "blocks_movement": false,
+    "interactions": [
+      {
+        "attack_type": "harvest",
+        "drops": [
+          {
+            "id": "item.seed",
+            "count": 1,
+            "chance": 0.8
+          }
+        ],
+        "consume": true
+      }
+    ],
+    "sprite": {
+      "model": "models/objects/sunflower.glb",
+      "name": "sunflower",
+      "size": [
+        1,
+        2
+      ]
+    },
+    "note": "向日葵高 32px，跨 atlas 两个 tile ([8,2]+[8,3])，目前渲染器只画上半"
+  },
+  {
+    "id": "object.tree.oak",
+    "name": "橡树",
+    "layer": 2,
+    "hp": 30,
+    "hitbox": [
+      32,
+      32
+    ],
+    "blocks_movement": true,
+    "interactions": [
+      {
+        "attack_type": "chop",
+        "drops": [
+          {
+            "id": "item.wood",
+            "count": 3,
+            "chance": 1.0
+          },
+          {
+            "id": "item.wood",
+            "count": 2,
+            "chance": 0.5
+          },
+          {
+            "id": "item.oak_seed",
+            "chance": 1.0,
+            "count_min": 0,
+            "count_max": 4
+          }
+        ],
+        "transform_to": "object.tree_stump"
+      }
+    ],
+    "sprite": {
+      "model": "models/objects/tree.glb",
+      "name": "tree",
+      "size": [
+        1,
+        2
+      ]
+    }
+  },
+  {
+    "id": "object.tree_stump",
+    "name": "树桩",
+    "layer": 2,
+    "hp": 15,
+    "hitbox": [
+      24,
+      16
+    ],
+    "blocks_movement": true,
+    "interactions": [
+      {
+        "attack_type": "chop",
+        "drops": [
+          {
+            "id": "item.wood",
+            "count": 1,
+            "chance": 1.0
+          }
+        ],
+        "consume": true
+      }
+    ],
+    "sprite": {
+      "model": "models/objects/tree_stump.glb",
+      "name": "tree_stump",
+      "size": [
+        1,
+        1
+      ]
+    },
+    "variants": {
+      "tree": {
+        "pos": [
+          3,
+          2
+        ]
+      },
+      "apple_tree": {
+        "name": "apple_tree_stump",
+        "pos": [
+          4,
+          2
+        ]
+      }
+    },
+    "note": "树木被砍后遗留，可继续砍获少量木材"
+  },
+  {
+    "id": "object.water_lily",
+    "name": "姘磋幉",
+    "layer": 2,
+    "hp": 1,
+    "hitbox": [
+      32,
+      32
+    ],
+    "blocks_movement": false,
+    "interactions": [
+      {
+        "attack_type": "harvest",
+        "drops": [],
+        "consume": true
+      }
+    ],
+    "sprite": {
+      "model": "models/objects/water_lily_single.glb",
+      "name": "water_lily_single",
+      "size": [
+        1,
+        1
+      ]
+    },
+    "variants": {
+      "single": {
+        "pos": [
+          7,
+          4
+        ]
+      },
+      "pair": {
+        "name": "water_lily_pair",
+        "pos": [
+          8,
+          4
+        ]
+      }
+    },
+    "note": "绾楗帮紝姘撮潰娴彾"
+  },
+  {
+    "id": "object.water_stone",
+    "name": "水中石头",
+    "layer": 2,
+    "hp": 15,
+    "hitbox": [
+      32,
+      32
+    ],
+    "blocks_movement": true,
+    "interactions": [
+      {
+        "attack_type": "mine",
+        "drops": [
+          {
+            "id": "item.stone",
+            "count": 1,
+            "chance": 1.0
+          }
+        ],
+        "consume": true
+      }
+    ],
+    "sprite": {
+      "model": "models/objects/water_stone_small.glb",
+      "name": "water_stone_small",
+      "size": [
+        1,
+        1
+      ]
+    },
+    "variants": {
+      "small": {
+        "pos": [
+          6,
+          4
+        ]
+      },
+      "large": {
+        "name": "water_stone_large",
+        "pos": [
+          5,
+          4
+        ],
+        "interactions": [
+          {
+            "attack_type": "mine",
+            "drops": [
+              {
+                "id": "item.stone",
+                "count": 2,
+                "chance": 1.0
+              }
+            ],
+            "consume": true
+          }
+        ]
+      }
+    },
+    "note": "水面上露出的石头，可踩踏"
+  }
+]

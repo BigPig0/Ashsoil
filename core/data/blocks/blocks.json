@@ -1,0 +1,154 @@
+[
+  {
+    "id": "block.dirt",
+    "name": "泥方块",
+    "voxel_id": 2,
+    "color": [
+      140,
+      110,
+      70
+    ],
+    "solid": true,
+    "liquid": false,
+    "transparent": false,
+    "hardness": 1,
+    "dig_drop": "block.dirt",
+    "walk_speed": 1.0,
+    "plantable": true,
+    "flammable": false,
+    "source_terrain": "terrain.dirt"
+  },
+  {
+    "id": "block.grass",
+    "name": "草方块",
+    "voxel_id": 1,
+    "color": [
+      100,
+      180,
+      80
+    ],
+    "solid": true,
+    "liquid": false,
+    "transparent": false,
+    "hardness": 1,
+    "dig_drop": "block.dirt",
+    "walk_speed": 1.0,
+    "plantable": true,
+    "flammable": false,
+    "source_terrain": "terrain.grass"
+  },
+  {
+    "id": "block.mud",
+    "name": "泥浆方块",
+    "voxel_id": 5,
+    "color": [
+      95,
+      75,
+      50
+    ],
+    "solid": true,
+    "liquid": false,
+    "transparent": false,
+    "hardness": 1,
+    "dig_drop": "block.mud",
+    "walk_speed": 0.7,
+    "plantable": true,
+    "flammable": false,
+    "source_terrain": "terrain.mud"
+  },
+  {
+    "id": "block.planks",
+    "name": "木板",
+    "voxel_id": 8,
+    "color": [
+      168,
+      133,
+      84
+    ],
+    "solid": true,
+    "liquid": false,
+    "transparent": false,
+    "hardness": 2,
+    "dig_drop": "block.planks",
+    "walk_speed": 1.0,
+    "plantable": false,
+    "flammable": true,
+    "source_terrain": null
+  },
+  {
+    "id": "block.sand",
+    "name": "沙方块",
+    "voxel_id": 4,
+    "color": [
+      219,
+      207,
+      163
+    ],
+    "solid": true,
+    "liquid": false,
+    "transparent": false,
+    "hardness": 1,
+    "dig_drop": "block.sand",
+    "walk_speed": 1.0,
+    "plantable": false,
+    "flammable": false,
+    "source_terrain": "terrain.sand"
+  },
+  {
+    "id": "block.stone",
+    "name": "石头",
+    "voxel_id": 3,
+    "color": [
+      128,
+      128,
+      128
+    ],
+    "solid": true,
+    "liquid": false,
+    "transparent": false,
+    "hardness": 3,
+    "dig_drop": "block.stone",
+    "walk_speed": 1.0,
+    "plantable": false,
+    "flammable": false,
+    "source_terrain": "terrain.stone"
+  },
+  {
+    "id": "block.swamp",
+    "name": "沼泽方块",
+    "voxel_id": 6,
+    "color": [
+      60,
+      90,
+      55
+    ],
+    "solid": true,
+    "liquid": false,
+    "transparent": false,
+    "hardness": 1,
+    "dig_drop": "block.swamp",
+    "walk_speed": 0.7,
+    "plantable": true,
+    "flammable": false,
+    "source_terrain": "terrain.swamp"
+  },
+  {
+    "id": "block.water",
+    "name": "水",
+    "voxel_id": 7,
+    "color": [
+      40,
+      100,
+      200
+    ],
+    "solid": false,
+    "liquid": true,
+    "transparent": true,
+    "hardness": -1,
+    "dig_drop": null,
+    "walk_speed": 0.0,
+    "plantable": false,
+    "flammable": false,
+    "source_terrain": "terrain.water"
+  }
+]

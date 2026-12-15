@@ -1,6 +1,0 @@
-﻿{
-  "id": "damage_type.magic",
-  "name": "魔法伤害",
-  "armor_scale": 0.5,
-  "description": "魔法攻击，仅50%被护甲减免"
-}

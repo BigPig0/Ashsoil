@@ -1,0 +1,242 @@
+[
+  {
+    "id": "worldgen.ecology",
+    "name": "地貌生态分层",
+    "description": "高度场地形下的生态分层：低地=洞穴带，中海拔=地表带，高地=深层带",
+    "bands": [
+      {
+        "id": "cave",
+        "max_height": 8.0
+      },
+      {
+        "id": "surface",
+        "max_height": 12.0
+      },
+      {
+        "id": "deep",
+        "max_height": 100.0
+      }
+    ],
+    "ecology_cap": 6,
+    "day_chance": 0.4,
+    "night_chance": 0.35
+  },
+  {
+    "id": "worldgen.environment.default",
+    "name": "环境负面效果默认值",
+    "description": "体温模型 / 掉血速率 / 负面状态（MOD 可按同名 ID 覆盖）",
+    "cold_threshold_c": 0.0,
+    "heat_threshold_c": 40.0,
+    "cold_damage_per_sec": 0.6,
+    "heat_damage_per_sec": 0.6,
+    "cold_debuff": "buff.cold",
+    "heat_debuff": "buff.heatstroke",
+    "debuff_duration": 5.0,
+    "body_temp_normal_c": 37.0,
+    "body_temp_comfort_c": 22.0,
+    "body_temp_heat_threshold_c": 38.5,
+    "body_temp_cold_threshold_c": 35.0,
+    "body_temp_sensitivity": 0.1,
+    "body_temp_max_deviation": 4.0,
+    "body_temp_response_per_sec": 0.05,
+    "body_temp_min_c": 30.0,
+    "body_temp_max_c": 42.0,
+    "body_temp_bar_min_c": 33.0,
+    "body_temp_bar_max_c": 41.0,
+    "fire_heat_default_bonus": 30.0,
+    "fire_heat_default_radius": 4.5,
+    "heat_active_below_c": 30.0,
+    "cooling_active_above_c": 26.0,
+    "shelter_default_ratio": 0.65,
+    "shelter_default_radius": 1.1,
+    "plant_growth_edge_mult": 0.2,
+    "plant_cold_damage_per_sec": 1.2,
+    "plant_heat_damage_per_sec": 1.2,
+    "plant_temp_full_damage_delta_c": 8.0,
+    "plant_temp_regen_per_sec": 0.4,
+    "swim_depth_m": 0.9,
+    "swim_speed_mult": 0.6,
+    "swim_vertical_speed": 3.0,
+    "swim_body_offset_m": 0.75,
+    "swim_stamina_per_sec": 5.0,
+    "walk_stamina_per_sec": 0.5,
+    "crouch_speed_mult": 0.5
+  },
+  {
+    "id": "worldgen.rules.default",
+    "name": "世界规则默认值",
+    "description": "世界级通用规则（MOD 可按同名 ID 覆盖）",
+    "death_drop_lifetime_seconds": 600.0
+  },
+  {
+    "id": "worldgen.scatter.default",
+    "name": "默认采集物散布",
+    "description": "出生点周围树木/岩石/矿脉的散布规格，MOD 可覆盖调整数量与分布",
+    "gather": {
+      "tree_id": "object.tree.oak",
+      "tree_count": 26,
+      "rock_id": "object.rock",
+      "rock_count": 12,
+      "min_dist": 10.0,
+      "max_dist": 60.0,
+      "tree_ratio": 0.7,
+      "max_attempts": 400
+    },
+    "ores": [
+      {
+        "id": "object.ore_coal",
+        "count": 10,
+        "min_dist": 12.0,
+        "min_height": -100.0
+      },
+      {
+        "id": "object.ore_iron",
+        "count": 8,
+        "min_dist": 14.0,
+        "min_height": -100.0
+      },
+      {
+        "id": "object.ore_adamant",
+        "count": 5,
+        "min_dist": 28.0,
+        "min_height": 2.0
+      }
+    ],
+    "plants": [
+      {
+        "id": "object.fiber_bush",
+        "count": 18,
+        "min_dist": 8.0,
+        "max_dist": 48.0,
+        "min_height": -100.0
+      },
+      {
+        "id": "object.raspberry_bush",
+        "count": 12,
+        "min_dist": 10.0,
+        "max_dist": 50.0,
+        "min_height": -100.0
+      },
+      {
+        "id": "object.mushroom",
+        "count": 6,
+        "min_dist": 10.0,
+        "max_dist": 45.0,
+        "min_height": -100.0
+      },
+      {
+        "id": "object.heal_herb",
+        "count": 8,
+        "min_dist": 12.0,
+        "max_dist": 55.0,
+        "min_height": -100.0
+      },
+      {
+        "id": "object.frost_herb",
+        "count": 6,
+        "min_dist": 20.0,
+        "max_dist": 60.0,
+        "min_height": 2.0
+      }
+    ],
+    "chests": [
+      {
+        "id": "object.chest_wood",
+        "count": 6,
+        "min_dist": 15.0,
+        "max_dist": 60.0,
+        "min_height": -100.0
+      },
+      {
+        "id": "object.chest_cave",
+        "count": 4,
+        "min_dist": 30.0,
+        "max_dist": 75.0,
+        "min_height": -100.0
+      }
+    ],
+    "ore_max_dist": 72.0,
+    "ore_attempts_per_target": 80,
+    "ore_relax_ratio": 0.5,
+    "daily_chests": {
+      "enabled": true,
+      "per_day": 2,
+      "max_total": 16,
+      "min_dist": 18.0,
+      "max_dist": 65.0,
+      "min_player_dist": 12.0,
+      "pool": [
+        {
+          "id": "object.chest_wood",
+          "weight": 70
+        },
+        {
+          "id": "object.chest_cave",
+          "weight": 30
+        }
+      ]
+    }
+  },
+  {
+    "id": "worldgen.temperature.default",
+    "name": "温度曲线默认值",
+    "description": "温度 = 季节基础（按日期在 start→mid→end 间渐变）+ 温度模式偏移 + 昼夜太阳曲线 + 天气偏移（MOD 可按同名 ID 覆盖）",
+    "season_base": {
+      "spring": 15.0,
+      "summer": 30.0,
+      "autumn": 15.0,
+      "winter": 0.0
+    },
+    "season_temp_curve": {
+      "spring": {
+        "start": 8.0,
+        "end": 26.0
+      },
+      "summer": {
+        "start": 26.0,
+        "mid": 32.0,
+        "end": 24.0
+      },
+      "autumn": {
+        "start": 24.0,
+        "end": 8.0
+      },
+      "winter": {
+        "start": 8.0,
+        "mid": -4.0,
+        "end": 8.0
+      }
+    },
+    "season_swing": {
+      "spring": 6.0,
+      "summer": 10.0,
+      "autumn": 6.0,
+      "winter": 5.0
+    },
+    "mode_offset": {
+      "normal": 0.0,
+      "hot": 10.0,
+      "inferno": 20.0,
+      "cold": -10.0,
+      "ice_age": -20.0
+    },
+    "mode_swing_mult": {
+      "normal": 1.0,
+      "hot": 1.2,
+      "inferno": 1.4,
+      "cold": 0.8,
+      "ice_age": 0.6
+    },
+    "weather_offset": {
+      "clear": 3.0,
+      "cloudy": 0.0,
+      "rain": -3.0,
+      "storm": -5.0,
+      "snow": -4.0,
+      "fog": -1.0
+    },
+    "peak_hour": 14.0,
+    "weather_night_scale": 0.35,
+    "smooth_seconds": 8.0
+  }
+]

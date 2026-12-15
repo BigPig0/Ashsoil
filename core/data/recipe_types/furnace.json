@@ -1,6 +1,0 @@
-{
-  "id": "recipe_type.furnace",
-  "name": "熔炉冶炼",
-  "required_building": "building.furnace",
-  "order": 3
-}

@@ -1,0 +1,38 @@
+[
+  {
+    "id": "recipe_type.basic",
+    "name": "基础制作",
+    "required_building": null,
+    "order": 0
+  },
+  {
+    "id": "recipe_type.campfire",
+    "name": "篝火烹饪",
+    "required_building": "building.campfire",
+    "order": 2
+  },
+  {
+    "id": "recipe_type.cooking",
+    "name": "炉灶烹饪",
+    "required_building": "building.stove",
+    "order": 3
+  },
+  {
+    "id": "recipe_type.furnace",
+    "name": "熔炉冶炼",
+    "required_building": "building.furnace",
+    "order": 3
+  },
+  {
+    "id": "recipe_type.refinery",
+    "name": "精炼炉精炼",
+    "required_building": "building.refinery",
+    "order": 4
+  },
+  {
+    "id": "recipe_type.workbench",
+    "name": "工作台制作",
+    "required_building": "building.workbench",
+    "order": 1
+  }
+]

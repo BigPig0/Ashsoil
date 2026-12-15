@@ -1,9 +1,0 @@
-{
-  "id": "attack_method.melee",
-  "name": "近战",
-  "formula_type": "mult_percent",
-  "formula_params": {"divisor": 100.0},
-  "is_ranged": false,
-  "motion": {"type": "swing", "arm_arc": 1.57, "elbow_arc": 1.41, "duration": 0.3},
-  "description": "近战武器挥砍/敲击，力量每点提高 1% 基础伤害"
-}

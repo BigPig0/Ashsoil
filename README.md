@@ -128,7 +128,7 @@ Ashsoil/
 ```
 mod/<mod_id>/
 ├── manifest.json          # 元数据（id / name / version / dependencies / entry_point …）
-├── data/<category>/*.json # 内容数据（JSON 可写数组文件，每条自带 id）
+├── data/<category>/<category>.json # 内容数据（每类别合并为一个数组文件，每条自带 id）
 ├── scripts/               # 继承 BaseMod 的入口与系统脚本（可选）
 ├── assets/{models,textures,sounds}/
 └── i18n/<lang>.json       # 该 MOD 的内容文案

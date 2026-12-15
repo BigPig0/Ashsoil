@@ -1,6 +1,0 @@
-﻿{
-  "id": "recipe_type.campfire",
-  "name": "篝火烹饪",
-  "required_building": "building.campfire",
-  "order": 2
-}

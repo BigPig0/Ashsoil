@@ -1,0 +1,118 @@
+[
+  {
+    "id": "attack_method.arrow",
+    "name": "箭矢",
+    "formula_type": "sqrt_bonus",
+    "formula_params": {
+      "divisor": 10.0
+    },
+    "is_ranged": true,
+    "motion": {
+      "type": "none"
+    },
+    "description": "弓弩发射箭矢，力量收益边际递减（吃根号），强调脱手速度与精准"
+  },
+  {
+    "id": "attack_method.gun",
+    "name": "枪械",
+    "formula_type": "linear_bonus",
+    "formula_params": {
+      "k": 0.5
+    },
+    "is_ranged": true,
+    "motion": {
+      "type": "none"
+    },
+    "description": "枪械/火器，伤害主要来自武器本身，力量附加线性加成（每点 +0.5）"
+  },
+  {
+    "id": "attack_method.hand",
+    "name": "手",
+    "formula_type": "mult_percent",
+    "formula_params": {
+      "divisor": 100.0
+    },
+    "is_ranged": false,
+    "motion": {
+      "type": "swing",
+      "arm_arc": 1.1,
+      "elbow_arc": 0.8,
+      "duration": 0.3
+    },
+    "description": "徒手攻击，力量每点提高 1% 基础伤害"
+  },
+  {
+    "id": "attack_method.magic",
+    "name": "魔法",
+    "formula_type": "sqrt_bonus",
+    "formula_params": {
+      "divisor": 10.0
+    },
+    "is_ranged": false,
+    "motion": {
+      "type": "thrust",
+      "arm_arc": 1.2,
+      "duration": 0.35
+    },
+    "description": "异能/法术攻击，力量收益边际递减（吃根号），适合 MOD 扩展智力体系"
+  },
+  {
+    "id": "attack_method.melee",
+    "name": "近战",
+    "formula_type": "mult_percent",
+    "formula_params": {
+      "divisor": 100.0
+    },
+    "is_ranged": false,
+    "motion": {
+      "type": "swing",
+      "arm_arc": 1.57,
+      "elbow_arc": 1.41,
+      "duration": 0.3
+    },
+    "description": "近战武器挥砍/敲击，力量每点提高 1% 基础伤害"
+  },
+  {
+    "id": "attack_method.summon",
+    "name": "召唤",
+    "formula_type": "flat",
+    "formula_params": {},
+    "is_ranged": false,
+    "motion": {
+      "type": "thrust",
+      "arm_arc": 0.8,
+      "duration": 0.4
+    },
+    "description": "召唤单位造成固定伤害，基础伤害不受力量影响（由召唤物属性决定）"
+  },
+  {
+    "id": "attack_method.throw",
+    "name": "投掷",
+    "formula_type": "mult_percent",
+    "formula_params": {
+      "divisor": 100.0
+    },
+    "is_ranged": true,
+    "motion": {
+      "type": "swing",
+      "arm_arc": 1.7,
+      "elbow_arc": 0.5,
+      "duration": 0.25
+    },
+    "description": "投掷物（飞刀/石块/长矛），力量每点提高 1% 基础伤害"
+  },
+  {
+    "id": "attack_method.trap",
+    "name": "陷阱",
+    "formula_type": "flat",
+    "formula_params": {},
+    "is_ranged": false,
+    "motion": {
+      "type": "swing",
+      "arm_arc": 0.9,
+      "elbow_arc": 0.6,
+      "duration": 0.3
+    },
+    "description": "陷阱造成固定伤害，基础伤害不受力量影响（由陷阱类型决定）"
+  }
+]

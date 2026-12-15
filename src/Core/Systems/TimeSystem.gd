@@ -82,7 +82,7 @@ var _current_temperature: float = 20.0  # 当前温度值
 var _temperature_cfg: Dictionary = {}   # §2.5 温度曲线配置（worldgen.temperature.default）
 var _temperature_ready: bool = false    # 首帧是否已完成温度初始化
 
-## §2.5 温度曲线回退默认值（数据缺失时使用；数据见 core/data/worldgen/temperature.json）
+## §2.5 温度曲线回退默认值（数据缺失时使用；数据见 core/data/worldgen/worldgen.json（temperature 条目））
 const DEFAULT_TEMPERATURE_CFG: Dictionary = {
 	"season_base": {"spring": 15.0, "summer": 30.0, "autumn": 15.0, "winter": 0.0},
 	# 季节内随日期渐变的基础温度（start → 季节首日；mid → 季节中段可选；end → 季节末日）
@@ -129,7 +129,7 @@ const WEATHER_PROB: Dictionary = {
 
 # ============================================================
 # Weather Sustained Effects (策划案 2.4.1 / 2.4.4)
-# 数据见 core/data/weathers/effects.json；此处为数据缺失时的回退默认值
+# 数据见 core/data/weathers/weathers.json；此处为数据缺失时的回退默认值
 # ============================================================
 const DEFAULT_WEATHER_EFFECTS: Dictionary = {
 	"clear":  {"movement": 0.0, "visibility": -1, "plant_growth": 1.10, "light_range_mult": 1.00, "camera_shake": 0.0},

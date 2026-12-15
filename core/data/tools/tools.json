@@ -1,0 +1,1661 @@
+[
+  {
+    "id": "tool.axe.abyss",
+    "name": "深渊斧",
+    "type": "axe",
+    "category": "tool",
+    "weapon_length": 22,
+    "level": 4,
+    "damage": 20,
+    "attack_speed": 1.0,
+    "knockback": 2.4,
+    "crit_chance": 0.1,
+    "mining_power": 15,
+    "reach_min": -2,
+    "reach_max": 1,
+    "attack_range": 1.7,
+    "attack_width": 1.0,
+    "attack_types": [
+      {
+        "method": "melee",
+        "attack_type": "chop",
+        "damage_type": "physical",
+        "power": 24,
+        "range": 64,
+        "cooldown": 0.55
+      },
+      {
+        "method": "melee",
+        "attack_type": "attack",
+        "damage_type": "physical",
+        "power": 20,
+        "range": 80,
+        "cooldown": 0.5,
+        "knockback": 2.4,
+        "crit_chance": 0.1
+      }
+    ],
+    "durability": 600,
+    "max_durability": 600,
+    "repair_material": "item.abyss_alloy",
+    "craft_cost": [
+      {
+        "id": "item.wood",
+        "count": 2
+      },
+      {
+        "id": "item.abyss_alloy",
+        "count": 4
+      }
+    ]
+  },
+  {
+    "id": "tool.axe.adamantine",
+    "model": "models/items/axe_adamantite.glb",
+    "name": "精金斧",
+    "type": "axe",
+    "category": "tool",
+    "weapon_length": 22,
+    "level": 3,
+    "damage": 18,
+    "attack_speed": 1.0,
+    "knockback": 2.0,
+    "crit_chance": 0.08,
+    "mining_power": 9,
+    "reach_min": -2,
+    "reach_max": 1,
+    "attack_range": 1.7,
+    "attack_width": 1.0,
+    "attack_types": [
+      {
+        "method": "melee",
+        "attack_type": "chop",
+        "damage_type": "physical",
+        "power": 22,
+        "range": 64,
+        "cooldown": 0.6
+      },
+      {
+        "method": "melee",
+        "attack_type": "attack",
+        "damage_type": "physical",
+        "power": 18,
+        "range": 80,
+        "cooldown": 0.55,
+        "knockback": 2.0,
+        "crit_chance": 0.08
+      }
+    ],
+    "durability": 400,
+    "max_durability": 400,
+    "repair_material": "item.adamant_bar",
+    "craft_cost": [
+      {
+        "id": "item.wood",
+        "count": 2
+      },
+      {
+        "id": "item.adamant_bar",
+        "count": 5
+      }
+    ]
+  },
+  {
+    "id": "tool.axe.iron",
+    "model": "models/items/axe_iron.glb",
+    "name": "铁斧",
+    "type": "axe",
+    "category": "tool",
+    "weapon_length": 22,
+    "level": 2,
+    "damage": 12,
+    "attack_speed": 1.0,
+    "knockback": 1.8,
+    "crit_chance": 0.06,
+    "mining_power": 6,
+    "reach_min": -2,
+    "reach_max": 1,
+    "attack_range": 1.7,
+    "attack_width": 1.0,
+    "attack_types": [
+      {
+        "method": "melee",
+        "attack_type": "chop",
+        "damage_type": "physical",
+        "power": 12,
+        "range": 64,
+        "cooldown": 0.7
+      },
+      {
+        "method": "melee",
+        "attack_type": "attack",
+        "damage_type": "physical",
+        "power": 12,
+        "range": 80,
+        "cooldown": 0.65,
+        "knockback": 1.8,
+        "crit_chance": 0.06
+      }
+    ],
+    "durability": 200,
+    "max_durability": 200,
+    "repair_material": "item.iron_bar",
+    "craft_cost": [
+      {
+        "id": "item.wood",
+        "count": 2
+      },
+      {
+        "id": "item.iron_bar",
+        "count": 4
+      }
+    ]
+  },
+  {
+    "id": "tool.axe.stone",
+    "model": "models/items/axe_stone.glb",
+    "name": "石斧",
+    "type": "axe",
+    "category": "tool",
+    "weapon_length": 22,
+    "attack_method": "melee",
+    "level": 1,
+    "damage": 7,
+    "attack_speed": 1.0,
+    "knockback": 1.5,
+    "crit_chance": 0.05,
+    "mining_power": 3,
+    "reach_min": -2,
+    "reach_max": 1,
+    "attack_range": 1.7,
+    "attack_width": 1.0,
+    "attack_types": [
+      {
+        "method": "melee",
+        "attack_type": "chop",
+        "damage_type": "physical",
+        "power": 5,
+        "range": 64,
+        "cooldown": 0.8
+      },
+      {
+        "method": "melee",
+        "attack_type": "attack",
+        "damage_type": "physical",
+        "power": 7,
+        "range": 80,
+        "cooldown": 0.75,
+        "knockback": 100,
+        "crit_chance": 0.05,
+        "damage": 12,
+        "hitbox_size": [
+          70,
+          70
+        ],
+        "hitbox_offset": [
+          35,
+          0
+        ],
+        "duration": 0.2
+      }
+    ],
+    "durability": 100,
+    "max_durability": 100,
+    "repair_material": "item.stone",
+    "craft_cost": [
+      {
+        "id": "item.wood",
+        "count": 5
+      },
+      {
+        "id": "item.stone",
+        "count": 3
+      }
+    ]
+  },
+  {
+    "id": "tool.axe.wood",
+    "name": "木斧",
+    "model": "models/items/axe_wood.glb",
+    "icon": "textures/items/axe_wood.png",
+    "type": "axe",
+    "category": "tool",
+    "weapon_length": 22,
+    "level": 0,
+    "damage": 4,
+    "attack_speed": 1.0,
+    "knockback": 1.2,
+    "crit_chance": 0.03,
+    "mining_power": 2,
+    "reach_min": -2,
+    "reach_max": 1,
+    "attack_range": 1.7,
+    "attack_width": 1.0,
+    "attack_types": [
+      {
+        "method": "melee",
+        "attack_type": "chop",
+        "damage_type": "physical",
+        "power": 4,
+        "range": 64,
+        "cooldown": 0.9
+      },
+      {
+        "method": "melee",
+        "attack_type": "attack",
+        "damage_type": "physical",
+        "power": 4,
+        "range": 80,
+        "cooldown": 0.85,
+        "knockback": 1.2
+      }
+    ],
+    "durability": 60,
+    "max_durability": 60,
+    "repair_material": "item.wood",
+    "craft_cost": [
+      {
+        "id": "item.wood",
+        "count": 5
+      }
+    ]
+  },
+  {
+    "id": "tool.battleaxe.iron",
+    "name": "铁战斧",
+    "type": "battleaxe",
+    "category": "weapon",
+    "weapon_length": 24,
+    "level": 2,
+    "damage": 26,
+    "attack_speed": 0.9,
+    "knockback": 3.0,
+    "crit_chance": 0.08,
+    "reach_min": -1,
+    "reach_max": 1,
+    "attack_range": 1.9,
+    "attack_width": 1.25,
+    "attack_types": [
+      {
+        "method": "melee",
+        "attack_type": "attack",
+        "damage_type": "physical",
+        "power": 26,
+        "range": 84,
+        "cooldown": 0.9,
+        "knockback": 3.0,
+        "crit_chance": 0.08
+      }
+    ],
+    "durability": 300,
+    "max_durability": 300,
+    "repair_material": "item.iron_bar",
+    "craft_cost": [
+      {
+        "id": "item.wood",
+        "count": 2
+      },
+      {
+        "id": "item.iron_bar",
+        "count": 6
+      }
+    ]
+  },
+  {
+    "id": "tool.bow.abyss",
+    "name": "深渊弓",
+    "type": "bow",
+    "ammo_kind": "arrow",
+    "category": "weapon",
+    "weapon_length": 18,
+    "level": 4,
+    "damage": 34,
+    "attack_speed": 0.8,
+    "knockback": 1.0,
+    "crit_chance": 0.18,
+    "reach_min": 0,
+    "reach_max": 11,
+    "attack_range": 16.0,
+    "attack_width": 0.3,
+    "projectile": "projectile.arrow.abyss",
+    "attack_types": [
+      {
+        "method": "arrow",
+        "attack_type": "attack",
+        "damage_type": "pierce",
+        "power": 34,
+        "range": 360,
+        "cooldown": 0.6,
+        "knockback": 1.0,
+        "crit_chance": 0.18
+      }
+    ],
+    "durability": 600,
+    "max_durability": 600,
+    "repair_material": "item.abyss_alloy",
+    "craft_cost": [
+      {
+        "id": "item.fiber",
+        "count": 2
+      },
+      {
+        "id": "item.abyss_alloy",
+        "count": 4
+      }
+    ]
+  },
+  {
+    "id": "tool.bow.adamantine",
+    "model": "models/items/bow_adamantite.glb",
+    "name": "精金弓",
+    "type": "bow",
+    "ammo_kind": "arrow",
+    "category": "weapon",
+    "weapon_length": 18,
+    "level": 3,
+    "damage": 25,
+    "attack_speed": 0.7,
+    "knockback": 0.8,
+    "crit_chance": 0.15,
+    "reach_min": 0,
+    "reach_max": 10,
+    "attack_range": 16.0,
+    "attack_width": 0.3,
+    "projectile": "projectile.arrow.adamantine",
+    "attack_types": [
+      {
+        "method": "arrow",
+        "attack_type": "attack",
+        "damage_type": "pierce",
+        "power": 25,
+        "range": 320,
+        "cooldown": 0.75,
+        "knockback": 0.8,
+        "crit_chance": 0.15,
+        "projectile": "projectile.arrow"
+      }
+    ],
+    "durability": 250,
+    "max_durability": 250,
+    "repair_material": "item.adamant_bar",
+    "craft_cost": [
+      {
+        "id": "item.fiber",
+        "count": 2
+      },
+      {
+        "id": "item.adamant_bar",
+        "count": 5
+      }
+    ]
+  },
+  {
+    "id": "tool.bow.iron",
+    "model": "models/items/bow_iron.glb",
+    "name": "铁弓",
+    "type": "bow",
+    "ammo_kind": "arrow",
+    "category": "weapon",
+    "weapon_length": 18,
+    "level": 2,
+    "damage": 15,
+    "attack_speed": 0.7,
+    "knockback": 0.6,
+    "crit_chance": 0.12,
+    "reach_min": 0,
+    "reach_max": 9,
+    "attack_range": 16.0,
+    "attack_width": 0.3,
+    "projectile": "projectile.arrow.iron",
+    "attack_types": [
+      {
+        "method": "arrow",
+        "attack_type": "attack",
+        "damage_type": "pierce",
+        "power": 15,
+        "range": 320,
+        "cooldown": 0.85,
+        "knockback": 0.6,
+        "crit_chance": 0.12,
+        "projectile": "projectile.arrow"
+      }
+    ],
+    "durability": 120,
+    "max_durability": 120,
+    "repair_material": "item.iron_bar",
+    "craft_cost": [
+      {
+        "id": "item.fiber",
+        "count": 2
+      },
+      {
+        "id": "item.iron_bar",
+        "count": 4
+      }
+    ]
+  },
+  {
+    "id": "tool.bow.wood",
+    "model": "models/items/bow_wood.glb",
+    "name": "木弓",
+    "type": "bow",
+    "ammo_kind": "arrow",
+    "category": "weapon",
+    "weapon_length": 18,
+    "attack_method": "arrow",
+    "level": 0,
+    "damage": 8,
+    "attack_speed": 0.7,
+    "knockback": 0.5,
+    "crit_chance": 0.1,
+    "reach_min": 0,
+    "reach_max": 8,
+    "attack_range": 16.0,
+    "attack_width": 0.3,
+    "projectile": "projectile.arrow.wood",
+    "attack_types": [
+      {
+        "method": "arrow",
+        "attack_type": "attack",
+        "damage_type": "pierce",
+        "power": 8,
+        "range": 320,
+        "cooldown": 1.0,
+        "knockback": 0.5,
+        "crit_chance": 0.1,
+        "damage": 12,
+        "projectile": {
+          "size": [
+            4,
+            4
+          ],
+          "speed": 450,
+          "lifetime": 2.0,
+          "pierce": 0,
+          "gravity": 100,
+          "color": [
+            1.0,
+            0.8,
+            0.0,
+            1.0
+          ]
+        }
+      }
+    ],
+    "durability": 60,
+    "max_durability": 60,
+    "repair_material": "item.wood",
+    "craft_cost": [
+      {
+        "id": "item.wood",
+        "count": 8
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ]
+  },
+  {
+    "id": "tool.fishing_rod.adamantine",
+    "name": "精金钓竿",
+    "type": "fishing_rod",
+    "model": "models/items/fishing_rod.glb",
+    "cursor_range": 12,
+    "category": "tool",
+    "level": 3,
+    "damage": 3,
+    "fishing_power": 3,
+    "durability": 300,
+    "max_durability": 300,
+    "repair_material": "item.adamant_bar",
+    "craft_cost": [
+      {
+        "id": "item.adamant_bar",
+        "count": 4
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ],
+    "fishing": {
+      "success_chance": 0.85,
+      "bite_min": 3.0,
+      "bite_max": 8.0,
+      "hook_window": 1.0,
+      "treasure_chance": 0.1,
+      "fish_pool": [
+        {
+          "id": "item.fish_small",
+          "weight": 25
+        },
+        {
+          "id": "item.fish_big",
+          "weight": 40
+        },
+        {
+          "id": "item.fish_deep",
+          "weight": 35
+        }
+      ],
+      "treasure_pool": [
+        {
+          "id": "item.bandage",
+          "weight": 15
+        },
+        {
+          "id": "item.arrow_abyss",
+          "weight": 20
+        },
+        {
+          "id": "item.iron_bar",
+          "weight": 15
+        },
+        {
+          "id": "item.adamant_bar",
+          "weight": 10
+        },
+        {
+          "id": "item.abyss_crystal",
+          "weight": 5
+        },
+        {
+          "id": "acc.eagle_pendant",
+          "weight": 4
+        },
+        {
+          "id": "acc.night_goggle",
+          "weight": 4
+        },
+        {
+          "id": "acc.lucky_coin",
+          "weight": 3
+        }
+      ]
+    }
+  },
+  {
+    "id": "tool.fishing_rod.iron",
+    "name": "铁钓竿",
+    "type": "fishing_rod",
+    "model": "models/items/fishing_rod.glb",
+    "cursor_range": 10,
+    "category": "tool",
+    "level": 2,
+    "damage": 2,
+    "fishing_power": 2,
+    "durability": 160,
+    "max_durability": 160,
+    "repair_material": "item.iron_bar",
+    "craft_cost": [
+      {
+        "id": "item.iron_bar",
+        "count": 3
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ],
+    "fishing": {
+      "success_chance": 0.7,
+      "bite_min": 5.0,
+      "bite_max": 12.0,
+      "hook_window": 0.9,
+      "treasure_chance": 0.05,
+      "fish_pool": [
+        {
+          "id": "item.fish_small",
+          "weight": 60
+        },
+        {
+          "id": "item.fish_big",
+          "weight": 40
+        }
+      ],
+      "treasure_pool": [
+        {
+          "id": "item.bandage",
+          "weight": 15
+        },
+        {
+          "id": "item.arrow_iron",
+          "weight": 20
+        },
+        {
+          "id": "item.leather",
+          "weight": 15
+        },
+        {
+          "id": "item.iron_bar",
+          "weight": 15
+        },
+        {
+          "id": "item.coal",
+          "weight": 15
+        },
+        {
+          "id": "item.bone",
+          "weight": 10
+        },
+        {
+          "id": "acc.magnet_glove",
+          "weight": 3
+        },
+        {
+          "id": "acc.life_charm",
+          "weight": 2
+        }
+      ]
+    }
+  },
+  {
+    "id": "tool.fishing_rod.wood",
+    "name": "木钓竿",
+    "type": "fishing_rod",
+    "model": "models/items/fishing_rod.glb",
+    "cursor_range": 8,
+    "category": "tool",
+    "level": 1,
+    "damage": 1,
+    "fishing_power": 1,
+    "durability": 80,
+    "max_durability": 80,
+    "repair_material": "item.wood",
+    "craft_cost": [
+      {
+        "id": "item.wood",
+        "count": 6
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ],
+    "fishing": {
+      "success_chance": 0.55,
+      "bite_min": 8.0,
+      "bite_max": 16.0,
+      "hook_window": 0.8,
+      "treasure_chance": 0.02,
+      "fish_pool": [
+        {
+          "id": "item.fish_small",
+          "weight": 100
+        }
+      ],
+      "treasure_pool": [
+        {
+          "id": "item.bandage",
+          "weight": 25
+        },
+        {
+          "id": "item.arrow",
+          "weight": 25
+        },
+        {
+          "id": "item.leather",
+          "weight": 20
+        },
+        {
+          "id": "item.coal",
+          "weight": 15
+        },
+        {
+          "id": "item.iron_bar",
+          "weight": 10
+        },
+        {
+          "id": "acc.lucky_coin",
+          "weight": 2
+        }
+      ]
+    }
+  },
+  {
+    "id": "tool.pickaxe.abyss",
+    "name": "深渊镐",
+    "type": "pickaxe",
+    "category": "tool",
+    "weapon_length": 24,
+    "level": 4,
+    "damage": 15,
+    "attack_speed": 1.0,
+    "knockback": 1.6,
+    "crit_chance": 0.1,
+    "mining_power": 15,
+    "reach_min": -3,
+    "reach_max": 1,
+    "attack_range": 1.6,
+    "attack_width": 0.85,
+    "attack_types": [
+      {
+        "method": "melee",
+        "attack_type": "mine",
+        "damage_type": "physical",
+        "power": 24,
+        "range": 96,
+        "cooldown": 0.75
+      },
+      {
+        "method": "melee",
+        "attack_type": "attack",
+        "damage_type": "physical",
+        "power": 15,
+        "range": 80,
+        "cooldown": 0.6,
+        "knockback": 1.6,
+        "crit_chance": 0.1
+      }
+    ],
+    "durability": 600,
+    "max_durability": 600,
+    "repair_material": "item.abyss_alloy",
+    "craft_cost": [
+      {
+        "id": "item.wood",
+        "count": 2
+      },
+      {
+        "id": "item.abyss_alloy",
+        "count": 4
+      }
+    ]
+  },
+  {
+    "id": "tool.pickaxe.adamantine",
+    "model": "models/items/pickaxe_adamantite.glb",
+    "name": "精金镐",
+    "type": "pickaxe",
+    "category": "tool",
+    "weapon_length": 24,
+    "level": 3,
+    "damage": 12,
+    "attack_speed": 1.0,
+    "knockback": 1.4,
+    "crit_chance": 0.08,
+    "mining_power": 15,
+    "reach_min": -3,
+    "reach_max": 1,
+    "attack_range": 1.6,
+    "attack_width": 0.85,
+    "attack_types": [
+      {
+        "method": "melee",
+        "attack_type": "mine",
+        "damage_type": "physical",
+        "power": 22,
+        "range": 96,
+        "cooldown": 0.8
+      },
+      {
+        "method": "melee",
+        "attack_type": "attack",
+        "damage_type": "physical",
+        "power": 12,
+        "range": 80,
+        "cooldown": 0.65,
+        "knockback": 1.4,
+        "crit_chance": 0.08
+      }
+    ],
+    "durability": 400,
+    "max_durability": 400,
+    "repair_material": "item.adamant_bar",
+    "craft_cost": [
+      {
+        "id": "item.wood",
+        "count": 2
+      },
+      {
+        "id": "item.adamant_bar",
+        "count": 5
+      }
+    ]
+  },
+  {
+    "id": "tool.pickaxe.iron",
+    "model": "models/items/pickaxe_iron.glb",
+    "name": "铁镐",
+    "type": "pickaxe",
+    "category": "tool",
+    "weapon_length": 24,
+    "level": 2,
+    "damage": 8,
+    "attack_speed": 1.0,
+    "knockback": 1.2,
+    "crit_chance": 0.06,
+    "mining_power": 10,
+    "reach_min": -3,
+    "reach_max": 1,
+    "attack_range": 1.6,
+    "attack_width": 0.85,
+    "attack_types": [
+      {
+        "method": "melee",
+        "attack_type": "mine",
+        "damage_type": "physical",
+        "power": 12,
+        "range": 96,
+        "cooldown": 0.9
+      },
+      {
+        "method": "melee",
+        "attack_type": "attack",
+        "damage_type": "physical",
+        "power": 8,
+        "range": 80,
+        "cooldown": 0.75,
+        "knockback": 1.2,
+        "crit_chance": 0.06
+      }
+    ],
+    "durability": 200,
+    "max_durability": 200,
+    "repair_material": "item.iron_bar",
+    "craft_cost": [
+      {
+        "id": "item.wood",
+        "count": 2
+      },
+      {
+        "id": "item.iron_bar",
+        "count": 4
+      }
+    ]
+  },
+  {
+    "id": "tool.pickaxe.stone",
+    "model": "models/items/pickaxe_stone.glb",
+    "name": "石镐",
+    "type": "pickaxe",
+    "category": "tool",
+    "weapon_length": 24,
+    "attack_method": "melee",
+    "level": 1,
+    "damage": 5,
+    "attack_speed": 1.0,
+    "knockback": 1.0,
+    "crit_chance": 0.05,
+    "mining_power": 5,
+    "reach_min": -3,
+    "reach_max": 1,
+    "attack_range": 1.6,
+    "attack_width": 0.85,
+    "attack_types": [
+      {
+        "method": "melee",
+        "attack_type": "mine",
+        "damage_type": "physical",
+        "power": 5,
+        "range": 96,
+        "cooldown": 1.0
+      },
+      {
+        "method": "melee",
+        "attack_type": "attack",
+        "damage_type": "physical",
+        "power": 5,
+        "range": 80,
+        "cooldown": 0.85,
+        "knockback": 80,
+        "crit_chance": 0.05,
+        "damage": 10,
+        "hitbox_size": [
+          60,
+          60
+        ],
+        "hitbox_offset": [
+          30,
+          0
+        ],
+        "duration": 0.2
+      }
+    ],
+    "durability": 100,
+    "max_durability": 100,
+    "repair_material": "item.stone",
+    "craft_cost": [
+      {
+        "id": "item.wood",
+        "count": 5
+      },
+      {
+        "id": "item.stone",
+        "count": 3
+      }
+    ]
+  },
+  {
+    "id": "tool.pickaxe.wood",
+    "name": "木镐",
+    "type": "pickaxe",
+    "category": "tool",
+    "weapon_length": 24,
+    "level": 0,
+    "damage": 3,
+    "attack_speed": 1.0,
+    "knockback": 1.0,
+    "crit_chance": 0.03,
+    "mining_power": 2,
+    "reach_min": -3,
+    "reach_max": 1,
+    "attack_range": 1.6,
+    "attack_width": 0.85,
+    "attack_types": [
+      {
+        "method": "melee",
+        "attack_type": "mine",
+        "damage_type": "physical",
+        "power": 3,
+        "range": 96,
+        "cooldown": 1.1
+      },
+      {
+        "method": "melee",
+        "attack_type": "attack",
+        "damage_type": "physical",
+        "power": 3,
+        "range": 80,
+        "cooldown": 1.0,
+        "knockback": 1.0
+      }
+    ],
+    "durability": 60,
+    "max_durability": 60,
+    "repair_material": "item.wood",
+    "craft_cost": [
+      {
+        "id": "item.wood",
+        "count": 5
+      }
+    ]
+  },
+  {
+    "id": "tool.rod.adamant",
+    "name": "精金钓竿",
+    "type": "fishing_rod",
+    "model": "models/items/fishing_rod.glb",
+    "cursor_range": 12,
+    "category": "tool",
+    "level": 3,
+    "damage": 3,
+    "attack_speed": 1.0,
+    "mining_power": 0,
+    "attack_types": [
+      {
+        "method": "melee",
+        "attack_type": "attack",
+        "damage_type": "physical",
+        "power": 3,
+        "range": 60,
+        "cooldown": 1.0
+      }
+    ],
+    "durability": 300,
+    "max_durability": 300,
+    "repair_material": "item.adamant_bar",
+    "craft_cost": [
+      {
+        "id": "item.adamant_bar",
+        "count": 4
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ],
+    "fishing": {
+      "success_chance": 0.85,
+      "bite_min": 3.0,
+      "bite_max": 8.0,
+      "hook_window": 1.0,
+      "treasure_chance": 0.1,
+      "fish_pool": [
+        {
+          "id": "item.fish_small",
+          "weight": 25
+        },
+        {
+          "id": "item.fish_big",
+          "weight": 40
+        },
+        {
+          "id": "item.fish_deep",
+          "weight": 35
+        }
+      ],
+      "treasure_pool": [
+        {
+          "id": "item.bandage",
+          "weight": 15
+        },
+        {
+          "id": "item.arrow_abyss",
+          "weight": 20
+        },
+        {
+          "id": "item.iron_bar",
+          "weight": 15
+        },
+        {
+          "id": "item.adamant_bar",
+          "weight": 10
+        },
+        {
+          "id": "item.abyss_crystal",
+          "weight": 5
+        },
+        {
+          "id": "acc.eagle_pendant",
+          "weight": 4
+        },
+        {
+          "id": "acc.night_goggle",
+          "weight": 4
+        },
+        {
+          "id": "acc.lucky_coin",
+          "weight": 3
+        }
+      ]
+    }
+  },
+  {
+    "id": "tool.rod.iron",
+    "name": "铁钓竿",
+    "type": "fishing_rod",
+    "model": "models/items/fishing_rod.glb",
+    "cursor_range": 10,
+    "category": "tool",
+    "level": 2,
+    "damage": 2,
+    "attack_speed": 1.0,
+    "mining_power": 0,
+    "attack_types": [
+      {
+        "method": "melee",
+        "attack_type": "attack",
+        "damage_type": "physical",
+        "power": 2,
+        "range": 60,
+        "cooldown": 1.0
+      }
+    ],
+    "durability": 160,
+    "max_durability": 160,
+    "repair_material": "item.iron_bar",
+    "craft_cost": [
+      {
+        "id": "item.iron_bar",
+        "count": 3
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ],
+    "fishing": {
+      "success_chance": 0.7,
+      "bite_min": 5.0,
+      "bite_max": 12.0,
+      "hook_window": 0.9,
+      "treasure_chance": 0.05,
+      "fish_pool": [
+        {
+          "id": "item.fish_small",
+          "weight": 60
+        },
+        {
+          "id": "item.fish_big",
+          "weight": 40
+        }
+      ],
+      "treasure_pool": [
+        {
+          "id": "item.bandage",
+          "weight": 15
+        },
+        {
+          "id": "item.arrow_iron",
+          "weight": 20
+        },
+        {
+          "id": "item.leather",
+          "weight": 15
+        },
+        {
+          "id": "item.iron_bar",
+          "weight": 15
+        },
+        {
+          "id": "item.coal",
+          "weight": 15
+        },
+        {
+          "id": "item.bone",
+          "weight": 10
+        },
+        {
+          "id": "acc.magnet_glove",
+          "weight": 3
+        },
+        {
+          "id": "acc.life_charm",
+          "weight": 2
+        }
+      ]
+    }
+  },
+  {
+    "id": "tool.rod.wood",
+    "name": "木钓竿",
+    "type": "fishing_rod",
+    "model": "models/items/fishing_rod.glb",
+    "cursor_range": 8,
+    "category": "tool",
+    "level": 1,
+    "damage": 1,
+    "attack_speed": 1.0,
+    "mining_power": 0,
+    "attack_types": [
+      {
+        "method": "melee",
+        "attack_type": "attack",
+        "damage_type": "physical",
+        "power": 1,
+        "range": 60,
+        "cooldown": 1.0
+      }
+    ],
+    "durability": 80,
+    "max_durability": 80,
+    "repair_material": "item.wood",
+    "craft_cost": [
+      {
+        "id": "item.wood",
+        "count": 6
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ],
+    "fishing": {
+      "success_chance": 0.55,
+      "bite_min": 8.0,
+      "bite_max": 16.0,
+      "hook_window": 0.8,
+      "treasure_chance": 0.02,
+      "fish_pool": [
+        {
+          "id": "item.fish_small",
+          "weight": 100
+        }
+      ],
+      "treasure_pool": [
+        {
+          "id": "item.bandage",
+          "weight": 25
+        },
+        {
+          "id": "item.arrow",
+          "weight": 25
+        },
+        {
+          "id": "item.leather",
+          "weight": 20
+        },
+        {
+          "id": "item.coal",
+          "weight": 15
+        },
+        {
+          "id": "item.iron_bar",
+          "weight": 10
+        },
+        {
+          "id": "acc.lucky_coin",
+          "weight": 2
+        }
+      ]
+    }
+  },
+  {
+    "id": "tool.shield.iron",
+    "model": "models/items/weapon_shield_iron.glb",
+    "name": "铁盾",
+    "type": "shield",
+    "category": "tool",
+    "weapon_length": 16,
+    "level": 2,
+    "damage": 3,
+    "attack_method": "melee",
+    "defense": 6,
+    "durability": 80,
+    "max_durability": 80,
+    "repair_material": "item.iron_bar",
+    "craft_cost": [
+      {
+        "id": "item.wood",
+        "count": 4
+      },
+      {
+        "id": "item.iron_bar",
+        "count": 4
+      }
+    ]
+  },
+  {
+    "id": "tool.shield.wood",
+    "model": "models/items/weapon_shield_wood.glb",
+    "name": "木盾",
+    "type": "shield",
+    "category": "tool",
+    "weapon_length": 16,
+    "level": 1,
+    "damage": 2,
+    "attack_method": "melee",
+    "defense": 3,
+    "durability": 40,
+    "max_durability": 40,
+    "repair_material": "item.wood",
+    "craft_cost": [
+      {
+        "id": "item.wood",
+        "count": 8
+      }
+    ]
+  },
+  {
+    "id": "tool.spear.iron",
+    "name": "铁长矛",
+    "type": "spear",
+    "category": "weapon",
+    "weapon_length": 32,
+    "level": 2,
+    "damage": 17,
+    "attack_speed": 1.2,
+    "knockback": 1.4,
+    "crit_chance": 0.08,
+    "reach_min": 0,
+    "reach_max": 2,
+    "attack_range": 2.4,
+    "attack_width": 0.52,
+    "attack_types": [
+      {
+        "method": "melee",
+        "attack_type": "attack",
+        "damage_type": "pierce",
+        "power": 17,
+        "range": 112,
+        "cooldown": 0.7,
+        "knockback": 1.4,
+        "crit_chance": 0.08
+      }
+    ],
+    "durability": 280,
+    "max_durability": 280,
+    "repair_material": "item.iron_bar",
+    "craft_cost": [
+      {
+        "id": "item.wood",
+        "count": 3
+      },
+      {
+        "id": "item.iron_bar",
+        "count": 4
+      }
+    ]
+  },
+  {
+    "id": "tool.spear.wood",
+    "name": "木枪",
+    "model": "models/items/spear_wood.glb",
+    "icon": "textures/items/spear_wood.png",
+    "grip": {
+      "hand": "right",
+      "rotation": [
+        -90,
+        0,
+        0
+      ],
+      "grip_height": 0.55
+    },
+    "type": "spear",
+    "category": "weapon",
+    "weapon_length": 30,
+    "level": 0,
+    "damage": 7,
+    "attack_speed": 1.1,
+    "knockback": 1.2,
+    "crit_chance": 0.04,
+    "reach_min": 0,
+    "reach_max": 2,
+    "attack_range": 2.1,
+    "attack_width": 0.5,
+    "attack_types": [
+      {
+        "method": "melee",
+        "attack_type": "attack",
+        "damage_type": "pierce",
+        "power": 7,
+        "range": 100,
+        "cooldown": 0.75,
+        "knockback": 1.2
+      }
+    ],
+    "durability": 70,
+    "max_durability": 70,
+    "repair_material": "item.wood",
+    "craft_cost": [
+      {
+        "id": "item.wood",
+        "count": 5
+      }
+    ]
+  },
+  {
+    "id": "tool.sword.abyss",
+    "name": "深渊剑",
+    "type": "sword",
+    "category": "weapon",
+    "weapon_length": 26,
+    "level": 4,
+    "damage": 45,
+    "attack_speed": 1.5,
+    "knockback": 1.8,
+    "crit_chance": 0.15,
+    "reach_min": -1,
+    "reach_max": 1,
+    "attack_range": 1.6,
+    "attack_width": 0.85,
+    "attack_types": [
+      {
+        "method": "melee",
+        "attack_type": "attack",
+        "damage_type": "physical",
+        "power": 45,
+        "range": 80,
+        "cooldown": 0.4,
+        "knockback": 1.8,
+        "crit_chance": 0.15
+      }
+    ],
+    "durability": 700,
+    "max_durability": 700,
+    "repair_material": "item.abyss_alloy",
+    "craft_cost": [
+      {
+        "id": "item.wood",
+        "count": 2
+      },
+      {
+        "id": "item.abyss_alloy",
+        "count": 5
+      }
+    ]
+  },
+  {
+    "id": "tool.sword.adamantine",
+    "model": "models/items/sword_adamantite.glb",
+    "name": "精金剑",
+    "type": "sword",
+    "category": "weapon",
+    "weapon_length": 26,
+    "level": 3,
+    "damage": 28,
+    "attack_speed": 1.5,
+    "knockback": 1.4,
+    "crit_chance": 0.12,
+    "reach_min": -1,
+    "reach_max": 1,
+    "attack_range": 1.6,
+    "attack_width": 0.85,
+    "attack_types": [
+      {
+        "method": "melee",
+        "attack_type": "attack",
+        "damage_type": "physical",
+        "power": 28,
+        "range": 80,
+        "cooldown": 0.4,
+        "knockback": 1.4,
+        "crit_chance": 0.12
+      }
+    ],
+    "durability": 380,
+    "max_durability": 380,
+    "repair_material": "item.adamant_bar",
+    "craft_cost": [
+      {
+        "id": "item.wood",
+        "count": 2
+      },
+      {
+        "id": "item.adamant_bar",
+        "count": 6
+      }
+    ]
+  },
+  {
+    "id": "tool.sword.iron",
+    "model": "models/items/sword_iron.glb",
+    "name": "铁剑",
+    "type": "sword",
+    "category": "weapon",
+    "weapon_length": 26,
+    "level": 2,
+    "damage": 18,
+    "attack_speed": 1.5,
+    "knockback": 1.2,
+    "crit_chance": 0.1,
+    "reach_min": -1,
+    "reach_max": 1,
+    "attack_range": 1.6,
+    "attack_width": 0.85,
+    "attack_types": [
+      {
+        "method": "melee",
+        "attack_type": "attack",
+        "damage_type": "physical",
+        "power": 18,
+        "range": 80,
+        "cooldown": 0.45,
+        "knockback": 1.2,
+        "crit_chance": 0.1
+      }
+    ],
+    "durability": 180,
+    "max_durability": 180,
+    "repair_material": "item.iron_bar",
+    "craft_cost": [
+      {
+        "id": "item.wood",
+        "count": 2
+      },
+      {
+        "id": "item.iron_bar",
+        "count": 5
+      }
+    ]
+  },
+  {
+    "id": "tool.sword.stone",
+    "model": "models/items/sword_stone.glb",
+    "name": "石剑",
+    "type": "sword",
+    "category": "weapon",
+    "weapon_length": 26,
+    "attack_method": "melee",
+    "level": 1,
+    "damage": 10,
+    "attack_speed": 1.5,
+    "knockback": 1.5,
+    "crit_chance": 0.08,
+    "reach_min": -1,
+    "reach_max": 1,
+    "attack_range": 1.6,
+    "attack_width": 0.85,
+    "attack_types": [
+      {
+        "method": "melee",
+        "attack_type": "attack",
+        "damage_type": "physical",
+        "power": 10,
+        "range": 80,
+        "cooldown": 0.5,
+        "knockback": 150,
+        "crit_chance": 0.08,
+        "damage": 22,
+        "hitbox_size": [
+          90,
+          90
+        ],
+        "hitbox_offset": [
+          45,
+          0
+        ],
+        "duration": 0.15
+      }
+    ],
+    "durability": 80,
+    "max_durability": 80,
+    "repair_material": "item.stone",
+    "craft_cost": [
+      {
+        "id": "item.wood",
+        "count": 3
+      },
+      {
+        "id": "item.stone",
+        "count": 5
+      }
+    ]
+  },
+  {
+    "id": "tool.sword.wood",
+    "name": "木剑",
+    "model": "models/items/sword_wood.glb",
+    "icon": "textures/items/sword_wood.png",
+    "type": "sword",
+    "category": "weapon",
+    "weapon_length": 26,
+    "level": 0,
+    "damage": 6,
+    "attack_speed": 1.4,
+    "knockback": 1.0,
+    "crit_chance": 0.03,
+    "reach_min": -1,
+    "reach_max": 1,
+    "attack_range": 1.6,
+    "attack_width": 0.85,
+    "attack_types": [
+      {
+        "method": "melee",
+        "attack_type": "attack",
+        "damage_type": "physical",
+        "power": 6,
+        "range": 80,
+        "cooldown": 0.6,
+        "knockback": 1.0
+      }
+    ],
+    "durability": 80,
+    "max_durability": 80,
+    "repair_material": "item.wood",
+    "craft_cost": [
+      {
+        "id": "item.wood",
+        "count": 6
+      }
+    ]
+  },
+  {
+    "id": "tool.warhammer.adamantine",
+    "name": "精金战锤",
+    "type": "warhammer",
+    "category": "weapon",
+    "weapon_length": 24,
+    "level": 3,
+    "damage": 36,
+    "attack_speed": 0.8,
+    "knockback": 2.4,
+    "crit_chance": 0.1,
+    "armor_penetration": 0.5,
+    "reach_min": -1,
+    "reach_max": 1,
+    "attack_range": 1.9,
+    "attack_width": 1.3,
+    "attack_types": [
+      {
+        "method": "melee",
+        "attack_type": "attack",
+        "damage_type": "physical",
+        "power": 36,
+        "range": 80,
+        "cooldown": 1.1,
+        "knockback": 2.4,
+        "crit_chance": 0.1,
+        "armor_penetration": 0.5
+      }
+    ],
+    "durability": 500,
+    "max_durability": 500,
+    "repair_material": "item.adamant_bar",
+    "craft_cost": [
+      {
+        "id": "item.wood",
+        "count": 3
+      },
+      {
+        "id": "item.adamant_bar",
+        "count": 8
+      }
+    ]
+  },
+  {
+    "id": "tool.warhammer.iron",
+    "name": "铁战锤",
+    "type": "warhammer",
+    "category": "weapon",
+    "weapon_length": 24,
+    "level": 2,
+    "damage": 22,
+    "attack_speed": 0.75,
+    "knockback": 2.0,
+    "crit_chance": 0.06,
+    "armor_penetration": 0.5,
+    "reach_min": -1,
+    "reach_max": 1,
+    "attack_range": 1.9,
+    "attack_width": 1.3,
+    "attack_types": [
+      {
+        "method": "melee",
+        "attack_type": "attack",
+        "damage_type": "physical",
+        "power": 22,
+        "range": 80,
+        "cooldown": 1.2,
+        "knockback": 2.0,
+        "crit_chance": 0.06,
+        "armor_penetration": 0.5
+      }
+    ],
+    "durability": 350,
+    "max_durability": 350,
+    "repair_material": "item.iron_bar",
+    "craft_cost": [
+      {
+        "id": "item.wood",
+        "count": 3
+      },
+      {
+        "id": "item.iron_bar",
+        "count": 7
+      }
+    ]
+  }
+]

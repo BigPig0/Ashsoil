@@ -1,0 +1,231 @@
+[
+  {
+    "id": "building.barbed_wire",
+    "model": "models/buildings/barbed_wire.glb",
+    "name": "铁丝网",
+    "category": "trap",
+    "layer": 2,
+    "hp": 100,
+    "size": [
+      1,
+      1
+    ],
+    "material_cost": [
+      {
+        "id": "item.iron_ore",
+        "count": 8
+      }
+    ],
+    "function": "none",
+    "interactable": false,
+    "max_placed": -1,
+    "light_radius": 0,
+    "storage_slots": 0,
+    "requires_ground": "any",
+    "blocks_movement": false,
+    "blocks_vision": false,
+    "destructible": true,
+    "salvage": [
+      {
+        "id": "item.iron_ore",
+        "count": 3,
+        "chance": 1.0
+      }
+    ],
+    "effects": [
+      {
+        "type": "damage",
+        "radius": 0,
+        "value": 5
+      },
+      {
+        "type": "slow",
+        "radius": 0,
+        "value": 0.5
+      }
+    ]
+  },
+  {
+    "id": "building.barricade",
+    "model": "models/buildings/barricade.glb",
+    "name": "路障",
+    "category": "wall",
+    "layer": 2,
+    "hp": 300,
+    "size": [
+      1,
+      1
+    ],
+    "material_cost": [
+      {
+        "id": "item.wood",
+        "count": 15
+      },
+      {
+        "id": "item.iron_ore",
+        "count": 5
+      }
+    ],
+    "function": "none",
+    "interactable": false,
+    "max_placed": -1,
+    "light_radius": 0,
+    "storage_slots": 0,
+    "requires_ground": "any",
+    "blocks_movement": true,
+    "blocks_vision": false,
+    "destructible": true,
+    "salvage": [
+      {
+        "id": "item.wood",
+        "count": 7,
+        "chance": 1.0
+      },
+      {
+        "id": "item.iron_ore",
+        "count": 2,
+        "chance": 1.0
+      }
+    ]
+  },
+  {
+    "id": "building.lab_table",
+    "model": "models/buildings/lab_table.glb",
+    "name": "实验台",
+    "category": "crafting",
+    "layer": 2,
+    "hp": 120,
+    "size": [
+      2,
+      1
+    ],
+    "material_cost": [
+      {
+        "id": "item.iron_ore",
+        "count": 20
+      },
+      {
+        "id": "item.wood",
+        "count": 15
+      },
+      {
+        "id": "item.zombie_essence",
+        "count": 1
+      }
+    ],
+    "function": "crafting",
+    "interactable": true,
+    "max_placed": -1,
+    "light_radius": 0,
+    "storage_slots": 0,
+    "requires_ground": "any",
+    "blocks_movement": true,
+    "blocks_vision": false,
+    "destructible": true,
+    "salvage": [
+      {
+        "id": "item.iron_ore",
+        "count": 10,
+        "chance": 1.0
+      },
+      {
+        "id": "item.wood",
+        "count": 7,
+        "chance": 1.0
+      }
+    ],
+    "recipe_unlock": [
+      "recipe_type.zombie_lab"
+    ]
+  },
+  {
+    "id": "building.spike_trap",
+    "model": "models/buildings/spike_trap.glb",
+    "name": "尖刺陷阱",
+    "category": "trap",
+    "layer": 2,
+    "hp": 50,
+    "size": [
+      1,
+      1
+    ],
+    "material_cost": [
+      {
+        "id": "item.wood",
+        "count": 5
+      },
+      {
+        "id": "item.iron_ore",
+        "count": 3
+      }
+    ],
+    "function": "none",
+    "interactable": true,
+    "max_placed": -1,
+    "light_radius": 0,
+    "storage_slots": 0,
+    "requires_ground": "any",
+    "blocks_movement": false,
+    "blocks_vision": false,
+    "destructible": true,
+    "salvage": [
+      {
+        "id": "item.wood",
+        "count": 2,
+        "chance": 1.0
+      },
+      {
+        "id": "item.iron_ore",
+        "count": 1,
+        "chance": 1.0
+      }
+    ]
+  },
+  {
+    "id": "building.turret",
+    "model": "models/buildings/turret.glb",
+    "name": "自动炮台",
+    "category": "utility",
+    "layer": 2,
+    "hp": 150,
+    "size": [
+      1,
+      1
+    ],
+    "material_cost": [
+      {
+        "id": "item.iron_ore",
+        "count": 30
+      },
+      {
+        "id": "item.adamantine_ore",
+        "count": 5
+      },
+      {
+        "id": "item.zombie_core",
+        "count": 1
+      }
+    ],
+    "function": "none",
+    "interactable": true,
+    "max_placed": 5,
+    "light_radius": 0,
+    "storage_slots": 0,
+    "requires_ground": "any",
+    "blocks_movement": true,
+    "blocks_vision": false,
+    "destructible": true,
+    "salvage": [
+      {
+        "id": "item.iron_ore",
+        "count": 15,
+        "chance": 1.0
+      },
+      {
+        "id": "item.adamantine_ore",
+        "count": 2,
+        "chance": 1.0
+      }
+    ]
+  }
+]

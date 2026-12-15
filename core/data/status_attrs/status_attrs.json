@@ -1,0 +1,48 @@
+[
+  {
+    "id": "attr.strength",
+    "name": "力量",
+    "type": "integer",
+    "default_value": 10,
+    "min_value": 8,
+    "max_value": 14,
+    "description": "影响攻击伤害、采集效率、挖掘力",
+    "effects": {
+      "damage_mod": 0.01,
+      "mining_power_mod": 0.2
+    }
+  },
+  {
+    "id": "attr.agility",
+    "name": "敏捷",
+    "type": "integer",
+    "default_value": 10,
+    "min_value": 8,
+    "max_value": 14,
+    "description": "影响攻击速度、采集速度",
+    "effects": {
+      "attack_speed_mod": 0.01,
+      "harvest_speed_mod": 0.01
+    }
+  },
+  {
+    "id": "attr.speed",
+    "name": "速度",
+    "type": "integer",
+    "default_value": 10,
+    "min_value": 8,
+    "max_value": 14,
+    "description": "影响移动速度（每点+2%）",
+    "effects": {
+      "move_speed_mod": 0.02
+    }
+  },
+  {
+    "id": "status.hp",
+    "name": "生命值",
+    "type": "integer",
+    "default_value": 100,
+    "max_value": 100,
+    "description": "归零则死亡"
+  }
+]

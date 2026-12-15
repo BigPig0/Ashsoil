@@ -1,0 +1,20 @@
+[
+  {
+    "id": "skill.core.harvest",
+    "name": "采集",
+    "type": "active",
+    "category": "skill",
+    "starter_eligible": true,
+    "description": "空手采集：徒手采集植物、浆果、蘑菇、草丛等基础单位。不可丢弃，默认放在第一个武器栏。",
+    "attack_types": [
+      {
+        "method": "hand",
+        "attack_type": "harvest",
+        "damage_type": "physical",
+        "power": 1,
+        "range": 32,
+        "cooldown": 0.4
+      }
+    ]
+  }
+]

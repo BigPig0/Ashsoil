@@ -1,0 +1,14 @@
+[
+  {
+    "id": "recipe_type.zombie_basic",
+    "name": "丧尸基础",
+    "required_building": null,
+    "order": 0
+  },
+  {
+    "id": "recipe_type.zombie_lab",
+    "name": "实验台合成",
+    "required_building": "building.lab_table",
+    "order": 1
+  }
+]

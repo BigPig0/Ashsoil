@@ -1,0 +1,108 @@
+[
+  {
+    "id": "projectile.arrow",
+    "name": "箭矢",
+    "size": [
+      4,
+      4
+    ],
+    "speed": 450,
+    "lifetime": 2.0,
+    "pierce": 0,
+    "gravity": 100,
+    "color": [
+      1.0,
+      0.8,
+      0.0,
+      1.0
+    ],
+    "hit_effect": "effect.arrow_hit",
+    "layer": 3,
+    "reach_min": 0,
+    "reach_max": 8
+  },
+  {
+    "id": "projectile.arrow.abyss",
+    "name": "深渊箭",
+    "size": [
+      4,
+      4
+    ],
+    "speed": 640,
+    "lifetime": 2.6,
+    "pierce": 1,
+    "gravity": 70,
+    "color": [
+      0.72,
+      0.42,
+      1.0,
+      1.0
+    ],
+    "layer": 3,
+    "reach_min": 0,
+    "reach_max": 11
+  },
+  {
+    "id": "projectile.arrow.adamantine",
+    "name": "精金箭",
+    "size": [
+      4,
+      4
+    ],
+    "speed": 580,
+    "lifetime": 2.4,
+    "pierce": 1,
+    "gravity": 80,
+    "color": [
+      0.72,
+      0.9,
+      0.5,
+      1.0
+    ],
+    "layer": 3,
+    "reach_min": 0,
+    "reach_max": 10
+  },
+  {
+    "id": "projectile.arrow.iron",
+    "name": "铁箭",
+    "size": [
+      4,
+      4
+    ],
+    "speed": 520,
+    "lifetime": 2.2,
+    "pierce": 0,
+    "gravity": 90,
+    "color": [
+      0.82,
+      0.86,
+      0.92,
+      1.0
+    ],
+    "layer": 3,
+    "reach_min": 0,
+    "reach_max": 9
+  },
+  {
+    "id": "projectile.arrow.wood",
+    "name": "木箭",
+    "size": [
+      4,
+      4
+    ],
+    "speed": 450,
+    "lifetime": 2.0,
+    "pierce": 0,
+    "gravity": 100,
+    "color": [
+      1.0,
+      0.8,
+      0.0,
+      1.0
+    ],
+    "layer": 3,
+    "reach_min": 0,
+    "reach_max": 8
+  }
+]

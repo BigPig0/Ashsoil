@@ -1,0 +1,166 @@
+[
+  {
+    "id": "race.boss",
+    "name": "Boss",
+    "category": "boss",
+    "default_hostile": true,
+    "diet": "none",
+    "ai_pattern": "patrol",
+    "social": "solo",
+    "faction": "faction.boss",
+    "base_stats": {
+      "hp": 5.0,
+      "damage": 3.0,
+      "speed": 0.5
+    },
+    "collision_size": [
+      80,
+      120
+    ],
+    "collision_offset": [
+      0,
+      -60
+    ],
+    "walkable_terrains": [
+      "grass",
+      "dirt",
+      "water"
+    ]
+  },
+  {
+    "id": "race.carnivore",
+    "name": "食肉动物",
+    "category": "neutral",
+    "default_hostile": false,
+    "diet": "carnivore",
+    "ai_pattern": "hunt",
+    "social": "solo",
+    "faction": "faction.wildlife",
+    "base_stats": {
+      "hp": 1.0,
+      "damage": 1.0,
+      "speed": 1.1
+    },
+    "collision_size": [
+      28,
+      28
+    ],
+    "collision_offset": [
+      0,
+      -14
+    ],
+    "walkable_terrains": [
+      "grass",
+      "dirt"
+    ]
+  },
+  {
+    "id": "race.demon",
+    "name": "恶魔",
+    "category": "hostile",
+    "default_hostile": true,
+    "diet": "carnivore",
+    "ai_pattern": "hunt",
+    "social": "pack",
+    "faction": "faction.demon",
+    "base_stats": {
+      "hp": 1.5,
+      "damage": 1.5,
+      "speed": 1.1
+    },
+    "collision_size": [
+      40,
+      80
+    ],
+    "collision_offset": [
+      0,
+      -40
+    ],
+    "walkable_terrains": [
+      "grass",
+      "dirt",
+      "water"
+    ]
+  },
+  {
+    "id": "race.herbivore",
+    "name": "食草动物",
+    "category": "passive",
+    "default_hostile": false,
+    "diet": "herbivore",
+    "ai_pattern": "flee",
+    "social": "herd",
+    "faction": "faction.wildlife",
+    "base_stats": {
+      "hp": 0.8,
+      "damage": 0.3,
+      "speed": 1.2
+    },
+    "collision_size": [
+      24,
+      24
+    ],
+    "collision_offset": [
+      0,
+      -12
+    ],
+    "walkable_terrains": [
+      "grass",
+      "dirt"
+    ]
+  },
+  {
+    "id": "race.player",
+    "name": "玩家",
+    "category": "player",
+    "default_hostile": false,
+    "diet": "omnivore",
+    "ai_pattern": "wander",
+    "social": "solo",
+    "faction": "faction.player",
+    "base_stats": {
+      "hp": 1.0,
+      "damage": 1.0,
+      "speed": 1.0
+    },
+    "collision_size": [
+      12,
+      48
+    ],
+    "collision_offset": [
+      0,
+      -24
+    ],
+    "walkable_terrains": [
+      "grass",
+      "dirt"
+    ]
+  },
+  {
+    "id": "race.zombie",
+    "name": "丧尸",
+    "category": "hostile",
+    "default_hostile": true,
+    "diet": "none",
+    "ai_pattern": "hunt",
+    "social": "pack",
+    "faction": "faction.zombie",
+    "base_stats": {
+      "hp": 1.2,
+      "damage": 1.0,
+      "speed": 0.7
+    },
+    "collision_size": [
+      12,
+      48
+    ],
+    "collision_offset": [
+      0,
+      -24
+    ],
+    "walkable_terrains": [
+      "grass",
+      "dirt"
+    ]
+  }
+]

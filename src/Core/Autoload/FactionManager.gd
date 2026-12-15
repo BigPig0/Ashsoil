@@ -17,9 +17,9 @@ extends Node
 ##   boss      vs player=HOSTILE,  wildlife=ATTACK, zombie=NEUTRAL, demon=NEUTRAL
 ##
 ## 数据来源：
-##   - 关系矩阵从 core/data/factions/*.json 的 relations 字段加载（MOD 可覆盖）
+##   - 关系矩阵从 core/data/factions/factions.json 的 relations 字段加载（MOD 可覆盖）
 ##   - 数据缺失时回退内置默认矩阵 _DEFAULT_RELATION_MATRIX（与 §7.4 策划案表对齐）
-##   - faction 元数据（name/color/description）从 core/data/factions/*.json 加载
+##   - faction 元数据（name/color/description）从 core/data/factions/factions.json 加载
 ##   - race → faction 默认映射（_RACE_FACTION_MAP）
 ##
 ## MOD 注入点：
@@ -125,7 +125,7 @@ func _on_world_created(_data: Variant) -> void:
 	print("[FactionManager] 初始化完成，已加载 %d 阵营" % _factions.size())
 
 func _load_faction_data() -> void:
-	## 从 core/data/factions/*.json 加载阵营元数据（name/color/description/relations）
+	## 从 core/data/factions/factions.json 加载阵营元数据（name/color/description/relations）
 	## 关系矩阵由 relations 字段构建，缺失项回退默认矩阵
 	_factions.clear()
 	var all_factions: Array = DataRegistry.get_all("factions")

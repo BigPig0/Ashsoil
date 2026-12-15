@@ -1,0 +1,83 @@
+[
+  {
+    "id": "difficulty.dda",
+    "name": "动态难度调节",
+    "description": "按玩家表现微调敌人强度（仅简单/普通生效）",
+    "enabled_difficulties": [
+      0,
+      1
+    ],
+    "death_threshold": 3,
+    "death_penalty": 0.15,
+    "death_penalty_days": 1,
+    "no_death_days": 5,
+    "no_death_bonus": 0.1,
+    "no_death_bonus_days": 1,
+    "low_hp_ratio": 0.2,
+    "low_hp_seconds": 10.0,
+    "low_hp_slow": 0.2,
+    "low_hp_radius": 12.0,
+    "inventory_full_ratio": 0.9,
+    "inventory_warn_cooldown": 60.0
+  },
+  {
+    "id": "difficulty.easy",
+    "level": 0,
+    "name": "简单",
+    "enemy_hp_mult": 0.7,
+    "enemy_damage_mult": 0.6,
+    "enemy_speed_mult": 0.9,
+    "night_spawn_mult": 0.6,
+    "max_enemies": 8,
+    "hunger_drain_mult": 0.7,
+    "temperature_mult": 0.7,
+    "resource_drop_mult": 1.3,
+    "death_rule": "hotbar",
+    "blood_moon_freq": 0.0
+  },
+  {
+    "id": "difficulty.hard",
+    "level": 2,
+    "name": "困难",
+    "enemy_hp_mult": 1.5,
+    "enemy_damage_mult": 1.4,
+    "enemy_speed_mult": 1.1,
+    "night_spawn_mult": 1.5,
+    "max_enemies": 25,
+    "hunger_drain_mult": 1.3,
+    "temperature_mult": 1.3,
+    "resource_drop_mult": 0.9,
+    "death_rule": "all",
+    "blood_moon_freq": 0.1
+  },
+  {
+    "id": "difficulty.nightmare",
+    "level": 3,
+    "name": "噩梦",
+    "enemy_hp_mult": 2.2,
+    "enemy_damage_mult": 1.8,
+    "enemy_speed_mult": 1.2,
+    "night_spawn_mult": 2.0,
+    "max_enemies": 35,
+    "hunger_drain_mult": 1.6,
+    "temperature_mult": 1.6,
+    "resource_drop_mult": 0.8,
+    "death_rule": "all",
+    "blood_moon_freq": 0.2
+  },
+  {
+    "id": "difficulty.normal",
+    "level": 1,
+    "name": "普通",
+    "enemy_hp_mult": 1.0,
+    "enemy_damage_mult": 1.0,
+    "enemy_speed_mult": 1.0,
+    "night_spawn_mult": 1.0,
+    "max_enemies": 15,
+    "hunger_drain_mult": 1.0,
+    "temperature_mult": 1.0,
+    "resource_drop_mult": 1.0,
+    "death_rule": "hotbar",
+    "blood_moon_freq": 0.05
+  }
+]

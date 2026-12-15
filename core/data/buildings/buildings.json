@@ -1,0 +1,445 @@
+[
+  {
+    "id": "building.campfire",
+    "model": "models/buildings/campfire.glb",
+    "name": "篝火",
+    "category": "utility",
+    "layer": 2,
+    "hp": 50,
+    "size": [
+      1,
+      1
+    ],
+    "material_cost": [
+      {
+        "id": "item.wood",
+        "count": 8
+      },
+      {
+        "id": "item.stone",
+        "count": 3
+      }
+    ],
+    "function": "light",
+    "interactable": true,
+    "max_placed": 10,
+    "light_radius": 6,
+    "heat_bonus": 30,
+    "heat_radius": 4.5,
+    "active_below_c": 30,
+    "storage_slots": 0,
+    "requires_ground": "any",
+    "blocks_movement": true,
+    "blocks_vision": false,
+    "destructible": true,
+    "salvage": [
+      {
+        "id": "item.wood",
+        "count": 3,
+        "chance": 1.0
+      },
+      {
+        "id": "item.stone",
+        "count": 1,
+        "chance": 1.0
+      }
+    ],
+    "effects": [
+      {
+        "type": "hp_regen",
+        "radius": 3,
+        "value": 0.5
+      }
+    ]
+  },
+  {
+    "id": "building.chest",
+    "model": "models/buildings/chest.glb",
+    "name": "储物箱",
+    "category": "storage",
+    "layer": 2,
+    "hp": 100,
+    "size": [
+      1,
+      1
+    ],
+    "material_cost": [
+      {
+        "id": "item.wood",
+        "count": 12
+      },
+      {
+        "id": "item.stone",
+        "count": 4
+      }
+    ],
+    "function": "storage",
+    "interactable": true,
+    "max_placed": -1,
+    "light_radius": 0,
+    "storage_slots": 15,
+    "requires_ground": "any",
+    "blocks_movement": true,
+    "blocks_vision": false,
+    "destructible": true,
+    "salvage": [
+      {
+        "id": "item.wood",
+        "count": 6,
+        "chance": 1.0
+      }
+    ]
+  },
+  {
+    "id": "building.door",
+    "model": "models/buildings/door.glb",
+    "name": "门",
+    "category": "door",
+    "layer": 2,
+    "hp": 150,
+    "size": [
+      1,
+      1
+    ],
+    "material_cost": [
+      {
+        "id": "item.wood",
+        "count": 8
+      }
+    ],
+    "function": "door",
+    "interactable": true,
+    "max_placed": -1,
+    "light_radius": 0,
+    "storage_slots": 0,
+    "requires_ground": "any",
+    "blocks_movement": true,
+    "blocks_vision": true,
+    "destructible": true,
+    "salvage": [
+      {
+        "id": "item.wood",
+        "count": 4,
+        "chance": 1.0
+      }
+    ]
+  },
+  {
+    "id": "building.fence_wood",
+    "model": "models/buildings/fence_wood.glb",
+    "icon": "textures/buildings/fence_wood.png",
+    "name": "木篱笆",
+    "category": "wall",
+    "layer": 2,
+    "hp": 80,
+    "size": [
+      1,
+      1
+    ],
+    "material_cost": [
+      {
+        "id": "item.wood",
+        "count": 3
+      }
+    ],
+    "function": "none",
+    "interactable": false,
+    "max_placed": -1,
+    "batch_build": true,
+    "light_radius": 0,
+    "storage_slots": 0,
+    "requires_ground": "any",
+    "blocks_movement": true,
+    "blocks_vision": false,
+    "destructible": true,
+    "salvage": [
+      {
+        "id": "item.wood",
+        "count": 1,
+        "chance": 1.0
+      }
+    ]
+  },
+  {
+    "id": "building.floor",
+    "model": "models/buildings/floor.glb",
+    "name": "地板",
+    "category": "floor",
+    "layer": 2,
+    "hp": 80,
+    "size": [
+      1,
+      1
+    ],
+    "material_cost": [
+      {
+        "id": "item.wood",
+        "count": 3
+      }
+    ],
+    "function": "none",
+    "interactable": false,
+    "max_placed": -1,
+    "light_radius": 0,
+    "shelter_ratio": 0.65,
+    "shelter_radius": 1.1,
+    "storage_slots": 0,
+    "requires_ground": "any",
+    "blocks_movement": false,
+    "blocks_vision": false,
+    "destructible": true,
+    "salvage": [
+      {
+        "id": "item.wood",
+        "count": 1,
+        "chance": 1.0
+      }
+    ]
+  },
+  {
+    "id": "building.furnace",
+    "name": "熔炉",
+    "category": "crafting",
+    "layer": 2,
+    "hp": 120,
+    "size": [
+      2,
+      1
+    ],
+    "material_cost": [
+      {
+        "id": "item.stone",
+        "count": 20
+      },
+      {
+        "id": "item.coal",
+        "count": 5
+      }
+    ],
+    "function": "crafting",
+    "interactable": true,
+    "max_placed": -1,
+    "light_radius": 3,
+    "storage_slots": 0,
+    "requires_ground": "any",
+    "blocks_movement": true,
+    "blocks_vision": false,
+    "destructible": true,
+    "salvage": [
+      {
+        "id": "item.stone",
+        "count": 10,
+        "chance": 1.0
+      },
+      {
+        "id": "item.coal",
+        "count": 2,
+        "chance": 0.5
+      }
+    ],
+    "recipe_unlock": [
+      "recipe_type.furnace"
+    ]
+  },
+  {
+    "id": "building.refinery",
+    "name": "精炼炉",
+    "category": "crafting",
+    "layer": 2,
+    "hp": 160,
+    "size": [
+      2,
+      1
+    ],
+    "material_cost": [
+      {
+        "id": "item.iron_bar",
+        "count": 10
+      },
+      {
+        "id": "item.stone",
+        "count": 30
+      }
+    ],
+    "function": "crafting",
+    "interactable": true,
+    "max_placed": -1,
+    "light_radius": 3,
+    "storage_slots": 0,
+    "requires_ground": "any",
+    "blocks_movement": true,
+    "blocks_vision": false,
+    "destructible": true,
+    "salvage": [
+      {
+        "id": "item.iron_bar",
+        "count": 5,
+        "chance": 1.0
+      },
+      {
+        "id": "item.stone",
+        "count": 15,
+        "chance": 1.0
+      }
+    ],
+    "recipe_unlock": [
+      "recipe_type.refinery"
+    ]
+  },
+  {
+    "id": "building.spawn_point",
+    "model": "models/buildings/respawn_point.glb",
+    "name": "复活点",
+    "category": "utility",
+    "layer": 2,
+    "hp": 100,
+    "size": [
+      1,
+      1
+    ],
+    "material_cost": [
+      {
+        "id": "item.wood",
+        "count": 10
+      },
+      {
+        "id": "item.stone",
+        "count": 5
+      }
+    ],
+    "function": "spawn",
+    "interactable": true,
+    "max_placed": -1,
+    "light_radius": 0,
+    "storage_slots": 0,
+    "requires_ground": "any",
+    "blocks_movement": true,
+    "blocks_vision": false,
+    "destructible": true,
+    "salvage": [
+      {
+        "id": "item.wood",
+        "count": 5,
+        "chance": 1.0
+      },
+      {
+        "id": "item.stone",
+        "count": 2,
+        "chance": 1.0
+      }
+    ]
+  },
+  {
+    "id": "building.stove",
+    "model": "models/buildings/stove.glb",
+    "name": "炉灶",
+    "category": "crafting",
+    "layer": 2,
+    "hp": 120,
+    "size": [
+      2,
+      1
+    ],
+    "material_cost": [
+      {
+        "id": "item.stone",
+        "count": 15
+      },
+      {
+        "id": "item.iron_bar",
+        "count": 3
+      }
+    ],
+    "function": "crafting",
+    "interactable": true,
+    "max_placed": -1,
+    "light_radius": 0,
+    "storage_slots": 0,
+    "requires_ground": "any",
+    "blocks_movement": true,
+    "blocks_vision": false,
+    "destructible": true,
+    "salvage": [
+      {
+        "id": "item.stone",
+        "count": 7,
+        "chance": 1.0
+      }
+    ],
+    "recipe_unlock": [
+      "recipe_type.cooking",
+      "recipe_type.campfire"
+    ]
+  },
+  {
+    "id": "building.wall",
+    "model": "models/buildings/wall.glb",
+    "name": "墙壁",
+    "category": "wall",
+    "layer": 2,
+    "hp": 200,
+    "size": [
+      1,
+      1
+    ],
+    "material_cost": [
+      {
+        "id": "item.wood",
+        "count": 5
+      }
+    ],
+    "function": "none",
+    "interactable": false,
+    "max_placed": -1,
+    "light_radius": 0,
+    "storage_slots": 0,
+    "requires_ground": "any",
+    "blocks_movement": true,
+    "blocks_vision": true,
+    "destructible": true,
+    "salvage": [
+      {
+        "id": "item.wood",
+        "count": 2,
+        "chance": 1.0
+      }
+    ]
+  },
+  {
+    "id": "building.workbench",
+    "model": "models/buildings/workbench.glb",
+    "name": "工作台",
+    "category": "crafting",
+    "layer": 2,
+    "hp": 100,
+    "size": [
+      2,
+      1
+    ],
+    "material_cost": [
+      {
+        "id": "item.wood",
+        "count": 10
+      }
+    ],
+    "function": "crafting",
+    "interactable": true,
+    "max_placed": -1,
+    "light_radius": 0,
+    "storage_slots": 0,
+    "requires_ground": "any",
+    "blocks_movement": true,
+    "blocks_vision": false,
+    "destructible": true,
+    "salvage": [
+      {
+        "id": "item.wood",
+        "count": 5,
+        "chance": 1.0
+      }
+    ],
+    "recipe_unlock": [
+      "recipe_type.workbench"
+    ]
+  }
+]

@@ -1,6 +1,0 @@
-{
-  "id": "recipe_type.core_lab",
-  "name": "晶核研究室",
-  "required_building": "building.core_lab",
-  "order": 0
-}

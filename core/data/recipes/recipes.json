@@ -1,0 +1,1598 @@
+[
+  {
+    "id": "recipe.abyss_alloy",
+    "name": "深渊合金",
+    "result": {
+      "id": "item.abyss_alloy",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.abyss_crystal",
+        "count": 2
+      },
+      {
+        "id": "item.adamant_bar",
+        "count": 1
+      },
+      {
+        "id": "item.coal",
+        "count": 3
+      }
+    ],
+    "craft_time": 8.0,
+    "recipe_type": "recipe_type.refinery"
+  },
+  {
+    "id": "recipe.abyss_shard",
+    "name": "深渊碎片提炼",
+    "result": {
+      "id": "item.abyss_crystal",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.abyss_shard",
+        "count": 3
+      }
+    ],
+    "craft_time": 2.0,
+    "recipe_type": "recipe_type.refinery"
+  },
+  {
+    "id": "recipe.acc.harvest_badge",
+    "name": "丰收徽章",
+    "result": {
+      "id": "acc.harvest_badge",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.adamant_bar",
+        "count": 3
+      },
+      {
+        "id": "item.stone",
+        "count": 10
+      }
+    ],
+    "craft_time": 4.0,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.acc.life_charm",
+    "name": "生命护符",
+    "result": {
+      "id": "acc.life_charm",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.adamant_bar",
+        "count": 3
+      },
+      {
+        "id": "item.fruit",
+        "count": 5
+      }
+    ],
+    "craft_time": 4.0,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.acc.power_bracer",
+    "name": "力量护腕",
+    "result": {
+      "id": "acc.power_bracer",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.fiber",
+        "count": 4
+      },
+      {
+        "id": "item.iron_bar",
+        "count": 3
+      }
+    ],
+    "craft_time": 3.0,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.acc.swift_boots",
+    "name": "迅捷之靴",
+    "result": {
+      "id": "acc.swift_boots",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.fiber",
+        "count": 4
+      },
+      {
+        "id": "item.iron_bar",
+        "count": 2
+      }
+    ],
+    "craft_time": 3.0,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.acc.warm_jade",
+    "name": "暖玉佩",
+    "result": {
+      "id": "acc.warm_jade",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.adamant_bar",
+        "count": 2
+      },
+      {
+        "id": "item.fiber",
+        "count": 3
+      }
+    ],
+    "craft_time": 4.0,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.adamant_bar",
+    "name": "精金锭",
+    "result": {
+      "id": "item.adamant_bar",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.adamantine_ore",
+        "count": 3
+      },
+      {
+        "id": "item.coal",
+        "count": 2
+      }
+    ],
+    "craft_time": 8.0,
+    "recipe_type": "recipe_type.refinery"
+  },
+  {
+    "id": "recipe.arrow",
+    "name": "箭矢×5",
+    "result": {
+      "id": "item.arrow",
+      "count": 5
+    },
+    "materials": [
+      {
+        "id": "item.wood",
+        "count": 2
+      },
+      {
+        "id": "item.feather",
+        "count": 1
+      }
+    ],
+    "craft_time": 1.0,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.arrow_abyss",
+    "name": "深渊箭×10",
+    "result": {
+      "id": "item.arrow_abyss",
+      "count": 10
+    },
+    "materials": [
+      {
+        "id": "item.abyss_alloy",
+        "count": 1
+      },
+      {
+        "id": "item.wood",
+        "count": 1
+      }
+    ],
+    "craft_time": 2.0,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.arrow_iron",
+    "name": "铁箭×10",
+    "result": {
+      "id": "item.arrow_iron",
+      "count": 10
+    },
+    "materials": [
+      {
+        "id": "item.iron_bar",
+        "count": 1
+      },
+      {
+        "id": "item.wood",
+        "count": 1
+      }
+    ],
+    "craft_time": 1.5,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.axe.abyss",
+    "name": "深渊斧",
+    "result": {
+      "id": "tool.axe.abyss",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.abyss_alloy",
+        "count": 4
+      },
+      {
+        "id": "item.wood",
+        "count": 2
+      }
+    ],
+    "craft_time": 5.0,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.axe.adamantine",
+    "name": "精金斧",
+    "result": {
+      "id": "tool.axe.adamantine",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.wood",
+        "count": 2
+      },
+      {
+        "id": "item.adamant_bar",
+        "count": 5
+      }
+    ],
+    "craft_time": 5.0,
+    "recipe_type": "recipe_type.workbench",
+    "unlock_condition": {
+      "type": "craft",
+      "id": "recipe.axe.iron",
+      "count": 1
+    }
+  },
+  {
+    "id": "recipe.axe.iron",
+    "name": "铁斧",
+    "result": {
+      "id": "tool.axe.iron",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.wood",
+        "count": 2
+      },
+      {
+        "id": "item.iron_bar",
+        "count": 4
+      }
+    ],
+    "craft_time": 3.0,
+    "recipe_type": "recipe_type.workbench",
+    "unlock_condition": {
+      "type": "craft",
+      "id": "recipe.axe.stone",
+      "count": 1
+    }
+  },
+  {
+    "id": "recipe.axe.stone",
+    "name": "石斧",
+    "result": {
+      "id": "tool.axe.stone",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.wood",
+        "count": 5
+      },
+      {
+        "id": "item.stone",
+        "count": 3
+      }
+    ],
+    "craft_time": 2.0,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.axe.wood",
+    "name": "木斧",
+    "result": {
+      "id": "tool.axe.wood",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.wood",
+        "count": 5
+      }
+    ],
+    "craft_time": 1.5,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.bandage",
+    "name": "绷带",
+    "result": {
+      "id": "item.bandage",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.fiber",
+        "count": 3
+      },
+      {
+        "id": "item.heal_herb",
+        "count": 1
+      }
+    ],
+    "craft_time": 1.0,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.battleaxe.iron",
+    "name": "铁战斧",
+    "result": {
+      "id": "tool.battleaxe.iron",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.iron_bar",
+        "count": 6
+      },
+      {
+        "id": "item.wood",
+        "count": 2
+      }
+    ],
+    "craft_time": 4.0,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.boots_abyss",
+    "name": "深渊战靴",
+    "result": {
+      "id": "item.boots_abyss",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.abyss_alloy",
+        "count": 2
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ],
+    "craft_time": 4.5,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.boots_adamant",
+    "name": "精金战靴",
+    "result": {
+      "id": "item.boots_adamant",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.adamant_bar",
+        "count": 3
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ],
+    "craft_time": 4.0,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.boots_fiber",
+    "name": "纤维裹足",
+    "result": {
+      "id": "item.boots_fiber",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.fiber",
+        "count": 3
+      }
+    ],
+    "craft_time": 1.5,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.boots_iron",
+    "name": "铁战靴",
+    "result": {
+      "id": "item.boots_iron",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.iron_bar",
+        "count": 3
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ],
+    "craft_time": 3.0,
+    "recipe_type": "recipe_type.workbench",
+    "unlock_condition": {
+      "type": "craft",
+      "id": "recipe.boots_leather",
+      "count": 1
+    }
+  },
+  {
+    "id": "recipe.boots_leather",
+    "name": "皮革战靴",
+    "result": {
+      "id": "item.boots_leather",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.leather",
+        "count": 2
+      },
+      {
+        "id": "item.fiber",
+        "count": 1
+      }
+    ],
+    "craft_time": 2.0,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.bow.abyss",
+    "name": "深渊弓",
+    "result": {
+      "id": "tool.bow.abyss",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.abyss_alloy",
+        "count": 4
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ],
+    "craft_time": 5.0,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.bow.adamantine",
+    "name": "精金弓",
+    "result": {
+      "id": "tool.bow.adamantine",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.fiber",
+        "count": 2
+      },
+      {
+        "id": "item.adamant_bar",
+        "count": 5
+      }
+    ],
+    "craft_time": 5.0,
+    "recipe_type": "recipe_type.workbench",
+    "unlock_condition": {
+      "type": "craft",
+      "id": "recipe.bow.iron",
+      "count": 1
+    }
+  },
+  {
+    "id": "recipe.bow.iron",
+    "name": "铁弓",
+    "result": {
+      "id": "tool.bow.iron",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.fiber",
+        "count": 2
+      },
+      {
+        "id": "item.iron_bar",
+        "count": 4
+      }
+    ],
+    "craft_time": 3.0,
+    "recipe_type": "recipe_type.workbench",
+    "unlock_condition": {
+      "type": "craft",
+      "id": "recipe.bow.wood",
+      "count": 1
+    }
+  },
+  {
+    "id": "recipe.bow.wood",
+    "name": "木弓",
+    "result": {
+      "id": "tool.bow.wood",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.wood",
+        "count": 10
+      }
+    ],
+    "craft_time": 2.0,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.campfire",
+    "name": "篝火",
+    "result": {
+      "id": "building.campfire",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.wood",
+        "count": 8
+      },
+      {
+        "id": "item.stone",
+        "count": 3
+      }
+    ],
+    "craft_time": 2.0,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.chest",
+    "name": "储物箱",
+    "result": {
+      "id": "building.chest",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.wood",
+        "count": 12
+      },
+      {
+        "id": "item.stone",
+        "count": 4
+      }
+    ],
+    "craft_time": 2.0,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.chest_abyss",
+    "name": "深渊胸甲",
+    "result": {
+      "id": "item.chest_abyss",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.abyss_alloy",
+        "count": 4
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ],
+    "craft_time": 6.0,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.chest_adamant",
+    "name": "精金胸甲",
+    "result": {
+      "id": "item.chest_adamant",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.adamant_bar",
+        "count": 6
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ],
+    "craft_time": 5.0,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.chest_fiber",
+    "name": "纤维衣",
+    "result": {
+      "id": "item.chest_fiber",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.fiber",
+        "count": 6
+      }
+    ],
+    "craft_time": 2.0,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.chest_iron",
+    "name": "铁甲衣",
+    "result": {
+      "id": "item.chest_iron",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.iron_bar",
+        "count": 6
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ],
+    "craft_time": 4.0,
+    "recipe_type": "recipe_type.workbench",
+    "unlock_condition": {
+      "type": "craft",
+      "id": "recipe.chest_leather",
+      "count": 1
+    }
+  },
+  {
+    "id": "recipe.chest_leather",
+    "name": "皮甲衣",
+    "result": {
+      "id": "item.chest_leather",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.leather",
+        "count": 6
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ],
+    "craft_time": 3.0,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.cooked_meat",
+    "name": "熟肉",
+    "result": {
+      "id": "item.cooked_meat",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.raw_meat",
+        "count": 1
+      }
+    ],
+    "craft_time": 4.0,
+    "recipe_type": "recipe_type.campfire"
+  },
+  {
+    "id": "recipe.cooling_vest",
+    "name": "降温背心",
+    "result": {
+      "id": "item.cooling_vest",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.fiber",
+        "count": 6
+      },
+      {
+        "id": "item.ice",
+        "count": 2
+      }
+    ],
+    "craft_time": 3.0,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.door",
+    "name": "门",
+    "result": {
+      "id": "building.door",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.wood",
+        "count": 8
+      }
+    ],
+    "craft_time": 2.0,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.eye_shadow",
+    "name": "暗影眼球",
+    "result": {
+      "id": "item.eye_shadow",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.bone",
+        "count": 10
+      },
+      {
+        "id": "item.abyss_alloy",
+        "count": 2
+      }
+    ],
+    "craft_time": 4.0,
+    "recipe_type": "recipe_type.refinery"
+  },
+  {
+    "id": "recipe.fence.wood",
+    "name": "木篱笆",
+    "result": {
+      "id": "building.fence_wood",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.wood",
+        "count": 3
+      }
+    ],
+    "craft_time": 1.0,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.fishing_rod.adamantine",
+    "name": "精金钓竿",
+    "result": {
+      "id": "tool.fishing_rod.adamantine",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.adamant_bar",
+        "count": 4
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ],
+    "craft_time": 4.0,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.fishing_rod.iron",
+    "name": "铁钓竿",
+    "result": {
+      "id": "tool.fishing_rod.iron",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.iron_bar",
+        "count": 3
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ],
+    "craft_time": 3.0,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.fishing_rod.wood",
+    "name": "木钓竿",
+    "result": {
+      "id": "tool.fishing_rod.wood",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.wood",
+        "count": 6
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ],
+    "craft_time": 2.0,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.floor",
+    "name": "地板",
+    "result": {
+      "id": "building.floor",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.wood",
+        "count": 3
+      }
+    ],
+    "craft_time": 0.5,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.grilled_fish",
+    "name": "烤鱼",
+    "result": {
+      "id": "item.grilled_fish",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.fish_small",
+        "count": 1
+      }
+    ],
+    "craft_time": 4.0,
+    "recipe_type": "recipe_type.campfire"
+  },
+  {
+    "id": "recipe.helmet_abyss",
+    "name": "深渊头盔",
+    "result": {
+      "id": "item.helmet_abyss",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.abyss_alloy",
+        "count": 3
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ],
+    "craft_time": 5.0,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.helmet_adamant",
+    "name": "精金盔",
+    "result": {
+      "id": "item.helmet_adamant",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.adamant_bar",
+        "count": 4
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ],
+    "craft_time": 4.0,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.helmet_fiber",
+    "name": "纤维头巾",
+    "result": {
+      "id": "item.helmet_fiber",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.fiber",
+        "count": 4
+      }
+    ],
+    "craft_time": 1.5,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.helmet_iron",
+    "name": "铁盔",
+    "result": {
+      "id": "item.helmet_iron",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.iron_bar",
+        "count": 4
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ],
+    "craft_time": 3.0,
+    "recipe_type": "recipe_type.workbench",
+    "unlock_condition": {
+      "type": "craft",
+      "id": "recipe.helmet_leather",
+      "count": 1
+    }
+  },
+  {
+    "id": "recipe.helmet_leather",
+    "name": "皮帽",
+    "result": {
+      "id": "item.helmet_leather",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.leather",
+        "count": 2
+      },
+      {
+        "id": "item.fiber",
+        "count": 1
+      }
+    ],
+    "craft_time": 2.0,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.ice",
+    "name": "冰块",
+    "result": {
+      "id": "item.ice",
+      "count": 2
+    },
+    "materials": [
+      {
+        "id": "item.frost_herb",
+        "count": 2
+      },
+      {
+        "id": "item.fiber",
+        "count": 1
+      }
+    ],
+    "craft_time": 2.0,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.iron_bar",
+    "name": "铁锭",
+    "result": {
+      "id": "item.iron_bar",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.iron_ore",
+        "count": 3
+      },
+      {
+        "id": "item.coal",
+        "count": 1
+      }
+    ],
+    "craft_time": 4.0,
+    "recipe_type": "recipe_type.furnace"
+  },
+  {
+    "id": "recipe.legs_abyss",
+    "name": "深渊护腿",
+    "result": {
+      "id": "item.legs_abyss",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.abyss_alloy",
+        "count": 4
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ],
+    "craft_time": 5.5,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.legs_adamant",
+    "name": "精金护腿",
+    "result": {
+      "id": "item.legs_adamant",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.adamant_bar",
+        "count": 5
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ],
+    "craft_time": 4.5,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.legs_fiber",
+    "name": "纤维护腿",
+    "result": {
+      "id": "item.legs_fiber",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.fiber",
+        "count": 5
+      }
+    ],
+    "craft_time": 2.0,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.legs_iron",
+    "name": "铁护腿",
+    "result": {
+      "id": "item.legs_iron",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.iron_bar",
+        "count": 5
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ],
+    "craft_time": 3.5,
+    "recipe_type": "recipe_type.workbench",
+    "unlock_condition": {
+      "type": "craft",
+      "id": "recipe.legs_leather",
+      "count": 1
+    }
+  },
+  {
+    "id": "recipe.legs_leather",
+    "name": "皮护腿",
+    "result": {
+      "id": "item.legs_leather",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.leather",
+        "count": 4
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ],
+    "craft_time": 2.5,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.mushroom_soup",
+    "name": "蘑菇汤",
+    "result": {
+      "id": "item.mushroom_soup",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.mushroom",
+        "count": 3
+      }
+    ],
+    "craft_time": 6.0,
+    "recipe_type": "recipe_type.cooking"
+  },
+  {
+    "id": "recipe.pickaxe.abyss",
+    "name": "深渊镐",
+    "result": {
+      "id": "tool.pickaxe.abyss",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.abyss_alloy",
+        "count": 4
+      },
+      {
+        "id": "item.wood",
+        "count": 2
+      }
+    ],
+    "craft_time": 5.0,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.pickaxe.adamantine",
+    "name": "精金镐",
+    "result": {
+      "id": "tool.pickaxe.adamantine",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.wood",
+        "count": 2
+      },
+      {
+        "id": "item.adamant_bar",
+        "count": 5
+      }
+    ],
+    "craft_time": 5.0,
+    "recipe_type": "recipe_type.workbench",
+    "unlock_condition": {
+      "type": "craft",
+      "id": "recipe.pickaxe.iron",
+      "count": 1
+    }
+  },
+  {
+    "id": "recipe.pickaxe.iron",
+    "name": "铁镐",
+    "result": {
+      "id": "tool.pickaxe.iron",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.wood",
+        "count": 2
+      },
+      {
+        "id": "item.iron_bar",
+        "count": 4
+      }
+    ],
+    "craft_time": 3.0,
+    "recipe_type": "recipe_type.workbench",
+    "unlock_condition": {
+      "type": "craft",
+      "id": "recipe.pickaxe.stone",
+      "count": 1
+    }
+  },
+  {
+    "id": "recipe.pickaxe.stone",
+    "name": "石镐",
+    "result": {
+      "id": "tool.pickaxe.stone",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.wood",
+        "count": 5
+      },
+      {
+        "id": "item.stone",
+        "count": 3
+      }
+    ],
+    "craft_time": 2.0,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.pickaxe.wood",
+    "name": "木镐",
+    "result": {
+      "id": "tool.pickaxe.wood",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.wood",
+        "count": 5
+      }
+    ],
+    "craft_time": 1.5,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.rod_adamant",
+    "name": "精金钓竿",
+    "result": {
+      "id": "tool.rod.adamant",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.adamant_bar",
+        "count": 4
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ],
+    "craft_time": 2.0,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.rod_iron",
+    "name": "铁钓竿",
+    "result": {
+      "id": "tool.rod.iron",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.iron_bar",
+        "count": 3
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ],
+    "craft_time": 2.0,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.rod_wood",
+    "name": "木钓竿",
+    "result": {
+      "id": "tool.rod.wood",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.wood",
+        "count": 6
+      },
+      {
+        "id": "item.fiber",
+        "count": 2
+      }
+    ],
+    "craft_time": 1.0,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.spawn_point",
+    "name": "复活点",
+    "result": {
+      "id": "building.spawn_point",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.wood",
+        "count": 10
+      },
+      {
+        "id": "item.stone",
+        "count": 5
+      }
+    ],
+    "craft_time": 3.0,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.spear.iron",
+    "name": "铁长矛",
+    "result": {
+      "id": "tool.spear.iron",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.iron_bar",
+        "count": 4
+      },
+      {
+        "id": "item.wood",
+        "count": 3
+      }
+    ],
+    "craft_time": 3.5,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.spear.wood",
+    "name": "木枪",
+    "result": {
+      "id": "tool.spear.wood",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.wood",
+        "count": 5
+      }
+    ],
+    "craft_time": 1.5,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.sword.abyss",
+    "name": "深渊剑",
+    "result": {
+      "id": "tool.sword.abyss",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.abyss_alloy",
+        "count": 5
+      },
+      {
+        "id": "item.wood",
+        "count": 2
+      }
+    ],
+    "craft_time": 5.5,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.sword.adamantine",
+    "name": "精金剑",
+    "result": {
+      "id": "tool.sword.adamantine",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.wood",
+        "count": 2
+      },
+      {
+        "id": "item.adamant_bar",
+        "count": 6
+      }
+    ],
+    "craft_time": 5.0,
+    "recipe_type": "recipe_type.workbench",
+    "unlock_condition": {
+      "type": "craft",
+      "id": "recipe.sword.iron",
+      "count": 1
+    }
+  },
+  {
+    "id": "recipe.sword.iron",
+    "name": "铁剑",
+    "result": {
+      "id": "tool.sword.iron",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.wood",
+        "count": 2
+      },
+      {
+        "id": "item.iron_bar",
+        "count": 5
+      }
+    ],
+    "craft_time": 3.0,
+    "recipe_type": "recipe_type.workbench",
+    "unlock_condition": {
+      "type": "craft",
+      "id": "recipe.sword.stone",
+      "count": 1
+    }
+  },
+  {
+    "id": "recipe.sword.stone",
+    "name": "石剑",
+    "result": {
+      "id": "tool.sword.stone",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.wood",
+        "count": 3
+      },
+      {
+        "id": "item.stone",
+        "count": 5
+      }
+    ],
+    "craft_time": 2.0,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.sword.wood",
+    "name": "木剑",
+    "result": {
+      "id": "tool.sword.wood",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.wood",
+        "count": 6
+      }
+    ],
+    "craft_time": 1.5,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.torch",
+    "name": "火把×2",
+    "result": {
+      "id": "item.torch",
+      "count": 2
+    },
+    "materials": [
+      {
+        "id": "item.wood",
+        "count": 2
+      },
+      {
+        "id": "item.coal",
+        "count": 1
+      }
+    ],
+    "craft_time": 1.0,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.totem_abyss",
+    "name": "深渊图腾",
+    "result": {
+      "id": "item.totem_abyss",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.bone",
+        "count": 5
+      },
+      {
+        "id": "item.adamant_bar",
+        "count": 3
+      },
+      {
+        "id": "item.abyss_crystal",
+        "count": 3
+      }
+    ],
+    "craft_time": 4.0,
+    "recipe_type": "recipe_type.refinery"
+  },
+  {
+    "id": "recipe.wall",
+    "name": "墙壁",
+    "result": {
+      "id": "building.wall",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.wood",
+        "count": 5
+      }
+    ],
+    "craft_time": 1.0,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.warhammer.adamantine",
+    "name": "精金战锤",
+    "result": {
+      "id": "tool.warhammer.adamantine",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.adamant_bar",
+        "count": 8
+      },
+      {
+        "id": "item.wood",
+        "count": 3
+      }
+    ],
+    "craft_time": 5.0,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.warhammer.iron",
+    "name": "铁战锤",
+    "result": {
+      "id": "tool.warhammer.iron",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.iron_bar",
+        "count": 7
+      },
+      {
+        "id": "item.wood",
+        "count": 3
+      }
+    ],
+    "craft_time": 4.5,
+    "recipe_type": "recipe_type.workbench"
+  },
+  {
+    "id": "recipe.warm_tea",
+    "name": "暖茶",
+    "result": {
+      "id": "item.warm_tea",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.frost_herb",
+        "count": 2
+      },
+      {
+        "id": "item.berry",
+        "count": 1
+      }
+    ],
+    "craft_time": 6.0,
+    "recipe_type": "recipe_type.cooking"
+  },
+  {
+    "id": "recipe.workbench",
+    "name": "工作台",
+    "result": {
+      "id": "building.workbench",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.wood",
+        "count": 10
+      }
+    ],
+    "craft_time": 2.0,
+    "recipe_type": "recipe_type.basic"
+  }
+]

@@ -1,0 +1,181 @@
+[
+  {
+    "id": "recipe.awakening_booster",
+    "name": "觉醒催化剂",
+    "result": {
+      "id": "item.awakening_booster",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.zombie_essence",
+        "count": 2
+      }
+    ],
+    "craft_time": 8.0,
+    "recipe_type": "recipe_type.core_lab"
+  },
+  {
+    "id": "recipe.core_fragment",
+    "name": "晶核碎片×3",
+    "result": {
+      "id": "item.core_fragment",
+      "count": 3
+    },
+    "materials": [],
+    "craft_time": 1.0,
+    "recipe_type": "recipe_type.core_lab"
+  },
+  {
+    "id": "recipe.core_lab",
+    "name": "晶核研究室",
+    "result": {
+      "id": "building.core_lab",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.iron_ore",
+        "count": 30
+      },
+      {
+        "id": "item.adamantine_ore",
+        "count": 5
+      },
+      {
+        "id": "item.zombie_core",
+        "count": 2
+      }
+    ],
+    "craft_time": 12.0,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.core_storage",
+    "name": "晶核储藏箱",
+    "result": {
+      "id": "building.core_storage",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.iron_ore",
+        "count": 15
+      },
+      {
+        "id": "item.stone",
+        "count": 10
+      }
+    ],
+    "craft_time": 6.0,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.core_universal_1",
+    "name": "通用普通晶核",
+    "result": {
+      "id": "item.core.universal.1",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.core_fragment",
+        "count": 10
+      }
+    ],
+    "craft_time": 5.0,
+    "recipe_type": "recipe_type.core_lab"
+  },
+  {
+    "id": "recipe.energy_altar",
+    "name": "能量祭坛",
+    "result": {
+      "id": "building.energy_altar",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.stone",
+        "count": 20
+      }
+    ],
+    "craft_time": 8.0,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.energy_potion",
+    "name": "异能能量药水",
+    "result": {
+      "id": "item.energy_potion",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.core_fragment",
+        "count": 5
+      },
+      {
+        "id": "item.purified_water",
+        "count": 1
+      }
+    ],
+    "craft_time": 3.0,
+    "recipe_type": "recipe_type.core_lab"
+  },
+  {
+    "id": "recipe.greater_energy_potion",
+    "name": "大能量药水",
+    "result": {
+      "id": "item.greater_energy_potion",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.energy_potion",
+        "count": 2
+      }
+    ],
+    "craft_time": 5.0,
+    "recipe_type": "recipe_type.core_lab"
+  },
+  {
+    "id": "recipe.scanner",
+    "name": "异能扫描仪",
+    "result": {
+      "id": "building.scanner",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.iron_ore",
+        "count": 10
+      }
+    ],
+    "craft_time": 5.0,
+    "recipe_type": "recipe_type.basic"
+  },
+  {
+    "id": "recipe.training_ground",
+    "name": "训练场",
+    "result": {
+      "id": "building.training_ground",
+      "count": 1
+    },
+    "materials": [
+      {
+        "id": "item.wood",
+        "count": 30
+      },
+      {
+        "id": "item.stone",
+        "count": 20
+      },
+      {
+        "id": "item.iron_ore",
+        "count": 15
+      }
+    ],
+    "craft_time": 10.0,
+    "recipe_type": "recipe_type.basic"
+  }
+]

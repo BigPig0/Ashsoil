@@ -1,0 +1,84 @@
+[
+  {
+    "id": "buff.armor_set.abyss",
+    "name": "深渊视界",
+    "set_name": "深渊套装",
+    "type": "armor_set",
+    "set_id": "set.abyss",
+    "effect": "night_vision",
+    "radius": 6.0,
+    "energy": 0.35,
+    "icon_color": "#9b6fd6",
+    "description": "4 件套：黑暗中视野半径 +2 格（微弱紫光，不完全驱散黑暗）"
+  },
+  {
+    "id": "buff.armor_set.adamant",
+    "name": "精工",
+    "set_name": "精金套装",
+    "type": "armor_set",
+    "set_id": "set.adamant",
+    "effect": "cooldown_reduction",
+    "cooldown_reduction": 0.1,
+    "icon_color": "#e0b45a",
+    "description": "4 件套：采集与攻击冷却 -10%"
+  },
+  {
+    "id": "buff.armor_set.iron",
+    "name": "铁壁",
+    "set_name": "铁甲套装",
+    "type": "armor_set",
+    "set_id": "set.iron",
+    "effect": "guard",
+    "damage_reduction": 0.2,
+    "duration": 1.0,
+    "icon_color": "#c8b08a",
+    "description": "4 件套：受击后 1 秒内受到的下次伤害 -20%"
+  },
+  {
+    "id": "buff.armor_set.leather",
+    "name": "猎手疾跑",
+    "set_name": "皮甲套装",
+    "type": "armor_set",
+    "set_id": "set.leather",
+    "effect": "sprint_boost",
+    "move_bonus": 0.15,
+    "duration": 2.0,
+    "cooldown": 5.0,
+    "icon_color": "#8fbf5a",
+    "description": "4 件套：双击方向键疾跑，移速 +15%，持续 2 秒，冷却 5 秒"
+  },
+  {
+    "id": "buff.cold",
+    "name": "失温",
+    "type": "negative",
+    "duration": 5,
+    "icon_color": "#6da8e8",
+    "description": "体温过低：移速 -10%（严寒环境持续掉血）",
+    "effects": {
+      "hp_regen": 0,
+      "speed_mod": -0.1,
+      "damage_mod": 0,
+      "defense_mod": 0
+    },
+    "stackable": false,
+    "max_stacks": 1,
+    "tick_interval": 1.0
+  },
+  {
+    "id": "buff.heatstroke",
+    "name": "中暑",
+    "type": "negative",
+    "duration": 5,
+    "icon_color": "#e8874a",
+    "description": "体温过高：移速 -10%（酷热环境持续掉血）",
+    "effects": {
+      "hp_regen": 0,
+      "speed_mod": -0.1,
+      "damage_mod": 0,
+      "defense_mod": 0
+    },
+    "stackable": false,
+    "max_stacks": 1,
+    "tick_interval": 1.0
+  }
+]

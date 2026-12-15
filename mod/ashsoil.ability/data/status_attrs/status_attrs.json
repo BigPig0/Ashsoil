@@ -1,5 +1,5 @@
-{
-  "status.energy": {
+[
+  {
     "id": "status.energy",
     "name": "异能能量",
     "type": "integer",
@@ -7,7 +7,7 @@
     "max_value": 100,
     "description": "释放异能技能消耗，使用晶核补充"
   },
-  "status.ability_level": {
+  {
     "id": "status.ability_level",
     "name": "异能等级",
     "type": "integer",
@@ -15,18 +15,18 @@
     "max_value": 100,
     "description": "0=未觉醒，每10级解锁新技能，等级影响技能威力"
   },
-  "attr.affinity": {
+  {
     "id": "attr.affinity",
     "name": "异能系别",
     "type": "string",
     "default_value": null,
     "description": "觉醒后确定的系别，终身不变。null=未觉醒"
   },
-  "attr.ability_proficiency": {
+  {
     "id": "attr.ability_proficiency",
     "name": "异能熟练度",
     "type": "object",
     "default_value": {},
     "description": "每个技能独立记录熟练度，使用技能+1，击杀+5。每100点技能伤害+1%"
   }
-}
+]

@@ -1,6 +1,0 @@
-﻿{
-  "id": "recipe_type.workbench",
-  "name": "工作台制作",
-  "required_building": "building.workbench",
-  "order": 1
-}

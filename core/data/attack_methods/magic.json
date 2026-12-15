@@ -1,9 +1,0 @@
-{
-  "id": "attack_method.magic",
-  "name": "魔法",
-  "formula_type": "sqrt_bonus",
-  "formula_params": {"divisor": 10.0},
-  "is_ranged": false,
-  "motion": {"type": "thrust", "arm_arc": 1.2, "duration": 0.35},
-  "description": "异能/法术攻击，力量收益边际递减（吃根号），适合 MOD 扩展智力体系"
-}

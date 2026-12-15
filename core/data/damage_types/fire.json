@@ -1,7 +1,0 @@
-﻿{
-  "id": "damage_type.fire",
-  "name": "火焰伤害",
-  "armor_scale": 0.5,
-  "status_effect": "buff.burning",
-  "description": "附带灼烧效果"
-}

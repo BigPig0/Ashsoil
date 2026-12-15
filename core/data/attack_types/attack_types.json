@@ -1,0 +1,47 @@
+[
+  {
+    "id": "attack_type.attack",
+    "name": "攻击",
+    "description": "对敌对目标造成伤害的战斗用途（剑/弓/枪等武器主用途）"
+  },
+  {
+    "id": "attack_type.bash",
+    "name": "钝击",
+    "description": "钝器敲击木板/门等对象"
+  },
+  {
+    "id": "attack_type.chop",
+    "name": "砍伐",
+    "description": "砍伐树木/原木等木质对象"
+  },
+  {
+    "id": "attack_type.harvest",
+    "name": "采集",
+    "description": "采集作物/果实/蘑菇等可收获对象"
+  },
+  {
+    "id": "attack_type.mine",
+    "name": "挖掘",
+    "description": "挖掘岩石/矿脉等矿物对象"
+  },
+  {
+    "id": "attack_type.none",
+    "name": "无",
+    "description": "无特殊用途，对象不响应（用于标记不可交互攻击）"
+  },
+  {
+    "id": "attack_type.pierce",
+    "name": "穿刺",
+    "description": "刺穿薄壁/木板等对象"
+  },
+  {
+    "id": "attack_type.slash",
+    "name": "切割",
+    "description": "切割草藤/荆棘等软质对象"
+  },
+  {
+    "id": "attack_type.use",
+    "name": "直接使用",
+    "description": "与家具/门/箱子等可交互对象直接互动（不产生伤害）"
+  }
+]

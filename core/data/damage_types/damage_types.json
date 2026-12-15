@@ -1,0 +1,65 @@
+[
+  {
+    "id": "damage_type.element",
+    "name": "元素伤害",
+    "armor_scale": 0.5,
+    "description": "雷电/大地等元素攻击，仅50%被护甲减免"
+  },
+  {
+    "id": "damage_type.falling",
+    "name": "坠落伤害",
+    "armor_scale": 0.0,
+    "description": "坠落导致的伤害"
+  },
+  {
+    "id": "damage_type.fire",
+    "name": "火焰伤害",
+    "armor_scale": 0.5,
+    "status_effect": "buff.burning",
+    "description": "附带灼烧效果"
+  },
+  {
+    "id": "damage_type.ice",
+    "name": "冰冻伤害",
+    "armor_scale": 0.5,
+    "status_effect": "buff.chilled",
+    "description": "附带减速效果"
+  },
+  {
+    "id": "damage_type.magic",
+    "name": "魔法伤害",
+    "armor_scale": 0.5,
+    "description": "魔法攻击，仅50%被护甲减免"
+  },
+  {
+    "id": "damage_type.physical",
+    "name": "物理伤害",
+    "armor_scale": 1.0,
+    "description": "剑、弓、徒手等物理攻击"
+  },
+  {
+    "id": "damage_type.pierce",
+    "name": "穿刺伤害",
+    "armor_scale": 0.8,
+    "description": "箭矢/长矛等贯穿伤害，80%被护甲减免"
+  },
+  {
+    "id": "damage_type.poison",
+    "name": "毒素伤害",
+    "armor_scale": 0.3,
+    "status_effect": "buff.poison",
+    "description": "仅30%被护甲减免，持续伤害"
+  },
+  {
+    "id": "damage_type.radiation",
+    "name": "辐射伤害",
+    "armor_scale": 0.2,
+    "description": "辐射污染伤害，仅20%被护甲减免，可叠加持续伤害"
+  },
+  {
+    "id": "damage_type.true",
+    "name": "真实伤害",
+    "armor_scale": 0.0,
+    "description": "无视护甲，直接扣除生命值"
+  }
+]

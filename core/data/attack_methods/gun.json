@@ -1,9 +1,0 @@
-{
-  "id": "attack_method.gun",
-  "name": "枪械",
-  "formula_type": "linear_bonus",
-  "formula_params": {"k": 0.5},
-  "is_ranged": true,
-  "motion": {"type": "none"},
-  "description": "枪械/火器，伤害主要来自武器本身，力量附加线性加成（每点 +0.5）"
-}

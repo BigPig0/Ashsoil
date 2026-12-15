@@ -1,7 +1,0 @@
-﻿{
-  "id": "damage_type.poison",
-  "name": "毒素伤害",
-  "armor_scale": 0.3,
-  "status_effect": "buff.poison",
-  "description": "仅30%被护甲减免，持续伤害"
-}

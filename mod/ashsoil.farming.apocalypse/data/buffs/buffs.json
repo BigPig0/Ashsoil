@@ -1,0 +1,59 @@
+[
+  {
+    "id": "buff.mood_high",
+    "name": "心情愉悦",
+    "type": "positive",
+    "duration": -1,
+    "effects": {
+      "production_speed": 0.2,
+      "move_speed_mod": 0.05,
+      "crit_chance_mod": 0.05
+    },
+    "stackable": false,
+    "max_stacks": 1,
+    "tick_interval": 1.0,
+    "source": "心情值>80"
+  },
+  {
+    "id": "buff.mood_low",
+    "name": "心情低落",
+    "type": "negative",
+    "duration": -1,
+    "effects": {
+      "production_speed": -0.15,
+      "move_speed_mod": -0.05
+    },
+    "stackable": false,
+    "max_stacks": 1,
+    "tick_interval": 1.0,
+    "source": "心情值<50"
+  },
+  {
+    "id": "buff.night_vision",
+    "name": "夜视",
+    "type": "positive",
+    "duration": 60,
+    "effects": {
+      "vision_range": 1.0,
+      "darkness_immunity": true
+    },
+    "stackable": false,
+    "max_stacks": 1,
+    "tick_interval": 1.0,
+    "source": "夜视药水"
+  },
+  {
+    "id": "buff.radiation_sick",
+    "name": "辐射病",
+    "type": "negative",
+    "duration": 60,
+    "effects": {
+      "hp_regen": -0.5,
+      "move_speed_mod": -0.1
+    },
+    "stackable": false,
+    "max_stacks": 1,
+    "tick_interval": 2.0,
+    "source": "辐射区暴露"
+  }
+]

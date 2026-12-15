@@ -1,9 +1,0 @@
-{
-  "id": "attack_method.trap",
-  "name": "陷阱",
-  "formula_type": "flat",
-  "formula_params": {},
-  "is_ranged": false,
-  "motion": {"type": "swing", "arm_arc": 0.9, "elbow_arc": 0.6, "duration": 0.3},
-  "description": "陷阱造成固定伤害，基础伤害不受力量影响（由陷阱类型决定）"
-}

@@ -1,0 +1,110 @@
+[
+  {
+    "id": "weather.effects",
+    "name": "天气持续效果参数",
+    "description": "§2.4 天气对移速/植物生长/火把光照范围/镜头震动的持续影响（MOD 可按同名 ID 覆盖）",
+    "effects": {
+      "clear": {
+        "movement": 0.0,
+        "visibility": -1,
+        "plant_growth": 1.1,
+        "light_range_mult": 1.0,
+        "camera_shake": 0.0
+      },
+      "cloudy": {
+        "movement": 0.0,
+        "visibility": -1,
+        "plant_growth": 1.0,
+        "light_range_mult": 1.0,
+        "camera_shake": 0.0
+      },
+      "rain": {
+        "movement": -0.1,
+        "visibility": -1,
+        "plant_growth": 1.25,
+        "light_range_mult": 0.85,
+        "camera_shake": 0.0
+      },
+      "storm": {
+        "movement": -0.2,
+        "visibility": 8,
+        "plant_growth": 1.0,
+        "light_range_mult": 0.7,
+        "camera_shake": 0.35
+      },
+      "snow": {
+        "movement": -0.15,
+        "visibility": -1,
+        "plant_growth": 0.0,
+        "light_range_mult": 0.9,
+        "camera_shake": 0.0
+      },
+      "fog": {
+        "movement": 0.0,
+        "visibility": 5,
+        "plant_growth": 1.0,
+        "light_range_mult": 1.0,
+        "camera_shake": 0.0
+      }
+    }
+  },
+  {
+    "id": "weather.fx",
+    "name": "天气视觉参数",
+    "description": "3D 天气粒子与雾浓度配置（雨/雪/雷暴/雾）",
+    "rain": {
+      "amount": 700,
+      "lifetime": 1.1,
+      "velocity": 24.0,
+      "box": [
+        16.0,
+        1.0,
+        16.0
+      ],
+      "size": [
+        0.02,
+        0.35
+      ],
+      "color": [
+        0.7,
+        0.8,
+        1.0,
+        0.5
+      ]
+    },
+    "snow": {
+      "amount": 400,
+      "lifetime": 6.0,
+      "velocity": 2.5,
+      "box": [
+        16.0,
+        1.0,
+        16.0
+      ],
+      "size": [
+        0.07,
+        0.07
+      ],
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        0.85
+      ]
+    },
+    "storm": {
+      "rain_amount": 1100,
+      "lightning_min": 3.0,
+      "lightning_max": 7.0,
+      "lightning_energy": 3.0
+    },
+    "fog_density": {
+      "clear": 0.004,
+      "cloudy": 0.008,
+      "rain": 0.008,
+      "storm": 0.012,
+      "snow": 0.01,
+      "fog": 0.02
+    }
+  }
+]
