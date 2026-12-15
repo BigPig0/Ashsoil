@@ -1,0 +1,25 @@
+{
+  "id": "object.mushroom",
+  "name": "蘑菇",
+  "layer": 2,
+  "hp": 1,
+  "hitbox": [32, 32],
+  "blocks_movement": false,
+  "color": [0.75, 0.62, 0.42],
+  "respawn_days": 4,
+  "interactions": [
+    {
+      "attack_type": "harvest",
+      "drops": [
+        {"id": "item.mushroom", "count": 1, "chance": 1.0},
+        {"id": "item.mushroom", "count": 1, "chance": 0.4}
+      ],
+      "consume": true
+    }
+  ],
+  "sprite": {"model": "models/objects/mushroom.glb", "name": "mushroom", "size": [1, 1]},
+  "variants": {
+    "single": {"pos": [6, 0]},
+    "pair": {"name": "mushroom_pair", "pos": [5, 0]}
+  }
+}

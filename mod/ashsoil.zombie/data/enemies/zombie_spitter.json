@@ -1,0 +1,29 @@
+{
+  "id": "enemy.zombie.spitter",
+  "model": "models/units/zombie_spitter.glb",
+  "name": "毒液丧尸",
+  "race": "race.zombie",
+  "sunlight_damage": 20,
+  "hp": 40,
+  "damage": 5,
+  "armor": 0,
+  "knockback_resist": 0.1,
+  "speed": 2.0,
+  "layer": 2,
+  "drops": [
+    {"id": "item.rotten_flesh", "count": 1, "chance": 0.5},
+    {"id": "item.bone", "count": 1, "chance": 0.3},
+    {"id": "item.venom_gland", "count": 1, "chance": 0.15}
+  ],
+  "spawn": {
+    "time": "night",
+    "light_max": 5,
+    "seasons": ["spring", "summer", "autumn"],
+    "temperature": {"min": -10, "max": 35},
+    "biomes": ["swamp", "forest"]
+  },
+  "aggro_range": 10,
+  "experience": 20,
+  "abilities": ["ability.bite", "ability.poison_spit"],
+  "hitbox": [1, 1]
+}

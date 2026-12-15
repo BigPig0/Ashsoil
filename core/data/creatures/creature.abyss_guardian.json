@@ -1,0 +1,35 @@
+{
+  "id": "creature.abyss_guardian",
+  "model": "models/units/abyss_guardian.glb",
+  "name": "深渊守卫",
+  "race": "race.abyss_guardian",
+  "faction": "faction.boss",
+  "wild": false,
+  "is_boss": true,
+  "behavior": "hostile",
+  "body_type": "quadruped",
+  "body_color": [0.32, 0.2, 0.45],
+  "body_size": [1.6, 1.6, 2.6],
+  "hp": 1800,
+  "speed": 2.8,
+  "damage": 30,
+  "armor": 15,
+  "aggro_range": 20.0,
+  "flee_range": 0.0,
+  "flee_speed_mult": 1.0,
+  "arena_radius": 15.0,
+  "phase2_hp": 0.5,
+  "boss_skills": [
+    {"type": "summon", "phase": 2, "cooldown": 20.0, "creature": "creature.rock_crab", "count": 2},
+    {"type": "aoe", "phase": 2, "cooldown": 8.0, "telegraph": 0.8, "radius": 3.0, "damage": 35}
+  ],
+  "drops": [
+    {"id": "item.abyss_crystal", "count": 1, "chance": 0.8},
+    {"id": "item.abyss_alloy", "count": 1, "chance": 0.6}
+  ],
+  "first_kill_drops": [
+    {"id": "item.abyss_crystal", "count": 5, "chance": 1.0},
+    {"id": "item.abyss_alloy", "count": 1, "chance": 1.0},
+    {"id": "acc.lucky_coin", "count": 1, "chance": 0.3}
+  ]
+}

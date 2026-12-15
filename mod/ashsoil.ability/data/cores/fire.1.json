@@ -1,0 +1,15 @@
+{
+  "id": "item.core.fire.1",
+  "name": "火焰系普通晶核",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 1,
+  "description": "蕴含火焰系异能的普通晶核，能量值20，觉醒成功率15%",
+  "model": "models/items/fire_1.glb",
+  "sell_value": 5,
+  "weight": 0.3,
+  "core_tier": 1,
+  "core_affinity": "fire",
+  "core_energy": 20,
+  "awaken_chance": 0.15
+}

@@ -1,0 +1,11 @@
+{
+  "id": "recipe.bone_arrow",
+  "name": "骨箭×5",
+  "result": {"id": "item.bone_arrow", "count": 5},
+  "materials": [
+    {"id": "item.bone", "count": 2},
+    {"id": "item.wood", "count": 1}
+  ],
+  "craft_time": 1.5,
+  "recipe_type": "recipe_type.zombie_basic"
+}

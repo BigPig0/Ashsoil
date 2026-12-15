@@ -276,9 +276,25 @@ func _depends_on(mod_id: String, target: String, visited: Dictionary = {}) -> bo
 # MOD Loading
 # ============================================================
 func _load_core_data() -> void:
-	## 加载本体（core）数据（从外部 core/data/ 目录）
+	## 加载本体（core）数据：
+	## - 内容类别（items/tools/recipes 等）：data/<category>/ 目录逐条目文件加载
+	## - 类型/规则/配置类别：统一集中在 data/cores/ 下（<名称>.json，文件名即类别）
 	var core_data_dir: String = PathResolver.get_core_root() + "data/"
+	var config_dir: String = core_data_dir + "cores/"
 	for cat in _data_categories:
+		if cat == "cores":
+			## 统一配置目录：按文件名路由到对应类别（cores.json → cores 类别本身）
+			if DirAccess.dir_exists_absolute(config_dir):
+				var dir := DirAccess.open(config_dir)
+				if dir != null:
+					dir.list_dir_begin()
+					var file_name: String = dir.get_next()
+					while file_name != "":
+						if not dir.current_is_dir() and file_name.ends_with(".json"):
+							DataRegistry.register_from_json(file_name.trim_suffix(".json"), config_dir + file_name)
+						file_name = dir.get_next()
+					dir.list_dir_end()
+			continue
 		var cat_dir: String = core_data_dir + cat + "/"
 		if DirAccess.dir_exists_absolute(cat_dir):
 			DataRegistry.register_from_directory(cat, cat_dir)

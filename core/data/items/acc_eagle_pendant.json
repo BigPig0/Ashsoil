@@ -1,0 +1,15 @@
+{
+  "id": "acc.eagle_pendant",
+  "name": "鹰眼吊坠",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 4,
+  "description": "鹰眼石打磨的吊坠，弓箭伤害 +15%",
+  "effect_text": "弓箭伤害 +15%",
+  "sell_value": 55,
+  "weight": 0.2,
+  "accessory_effects": [
+    {"key": "arrow_damage", "value": 0.15}
+  ]
+}

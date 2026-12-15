@@ -1,0 +1,28 @@
+{
+  "id": "tool.bow.abyss",
+  "name": "深渊弓",
+  "type": "bow",
+  "ammo_kind": "arrow",
+  "category": "weapon",
+  "weapon_length": 18,
+  "level": 4,
+  "damage": 34,
+  "attack_speed": 0.8,
+  "knockback": 1.0,
+  "crit_chance": 0.18,
+  "reach_min": 0,
+  "reach_max": 11,
+  "attack_range": 16.0,
+  "attack_width": 0.3,
+  "projectile": "projectile.arrow.abyss",
+  "attack_types": [
+    {"method": "arrow", "attack_type": "attack", "damage_type": "pierce", "power": 34, "range": 360, "cooldown": 0.6, "knockback": 1.0, "crit_chance": 0.18}
+  ],
+  "durability": 600,
+  "max_durability": 600,
+  "repair_material": "item.abyss_alloy",
+  "craft_cost": [
+    {"id": "item.fiber", "count": 2},
+    {"id": "item.abyss_alloy", "count": 4}
+  ]
+}

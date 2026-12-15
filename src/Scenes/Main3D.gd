@@ -1687,7 +1687,7 @@ func _get_death_drop_lifetime() -> float:
 # ---------- 采集物散布（Phase 5） ----------
 
 func _apply_starter_loadout() -> void:
-	## 开局物资：core/data/loadouts/loadouts.json（MOD 可覆盖 entries）
+	## 开局物资：core/data/cores/loadouts.json（MOD 可覆盖 entries）
 	var loadout_v = DataRegistry.get_data("loadouts", "loadout.starter")
 	if not (loadout_v is Dictionary) or (loadout_v as Dictionary).is_empty():
 		push_warning("[Main3D] 未找到 loadout.starter，跳过开局物资发放")
@@ -1705,7 +1705,7 @@ func _apply_starter_loadout() -> void:
 
 func _scatter_gather_props(spawn: Vector3) -> void:
 	## 世界生成时在出生点周围散布可采集的树/石（objects 数据驱动掉落表）
-	## 数量与范围规格来自 core/data/worldgen/worldgen.json（scatter 条目，MOD 可覆盖）
+	## 数量与范围规格来自 core/data/cores/worldgen.json（scatter 条目，MOD 可覆盖）
 	var cfg_v = DataRegistry.get_data("worldgen", "worldgen.scatter.default")
 	if not (cfg_v is Dictionary) or (cfg_v as Dictionary).is_empty():
 		push_warning("[Main3D] 未找到 worldgen.scatter.default，跳过采集物散布")
@@ -1761,7 +1761,7 @@ func _scatter_gather_props(spawn: Vector3) -> void:
 func _scatter_ores(spawn: Vector3, cfg: Dictionary) -> void:
 	## 矿脉散布（内容体系 §3.2）：V4.0 高度场无物理矿层，用「距出生点 + 海拔」映射深度
 	## 煤/铁常见；精金要求更高海拔或更远；深渊极稀有且必须更远更高，尝试上限后放宽保证每类都有
-	## 规格来自 core/data/worldgen/worldgen.json（scatter 条目）的 ores 数组（MOD 可覆盖）
+	## 规格来自 core/data/cores/worldgen.json（scatter 条目）的 ores 数组（MOD 可覆盖）
 	var specs_v = cfg.get("ores", [])
 	var specs: Array = specs_v if specs_v is Array else []
 	var ore_max_dist: float = float(cfg.get("ore_max_dist", 72.0))

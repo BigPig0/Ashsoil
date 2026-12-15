@@ -1,0 +1,12 @@
+{
+  "id": "item.mushroom_soup",
+  "name": "蘑菇汤",
+  "type": "food",
+  "category": "food",
+  "description": "炉灶慢炖的蘑菇汤，暖胃解渴。",
+  "rarity": 0,
+  "max_stack": 99,
+  "sell_value": 5,
+  "weight": 0.3,
+  "food": {"hunger": 22, "thirst": 10, "hp": 2}
+}

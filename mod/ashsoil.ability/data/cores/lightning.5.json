@@ -1,0 +1,15 @@
+{
+  "id": "item.core.lightning.5",
+  "name": "雷电系史诗晶核",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 5,
+  "description": "蕴含雷电系异能的史诗晶核，能量值800，觉醒成功率100%",
+  "model": "models/items/lightning_5.glb",
+  "sell_value": 500,
+  "weight": 0.3,
+  "core_tier": 5,
+  "core_affinity": "lightning",
+  "core_energy": 800,
+  "awaken_chance": 1.00
+}

@@ -1,0 +1,28 @@
+{
+  "id": "enemy.zombie.normal",
+  "model": "models/units/zombie_normal.glb",
+  "name": "普通丧尸",
+  "race": "race.zombie",
+  "sunlight_damage": 25,
+  "hp": 50,
+  "damage": 10,
+  "armor": 0,
+  "knockback_resist": 0.1,
+  "speed": 1.5,
+  "layer": 2,
+  "drops": [
+    {"id": "item.rotten_flesh", "count": 1, "chance": 0.6},
+    {"id": "item.bone", "count": 1, "chance": 0.3},
+    {"id": "item.anti_infection_pill", "count": 1, "chance": 0.1}
+  ],
+  "spawn": {
+    "time": "night",
+    "light_max": 7,
+    "seasons": ["spring", "summer", "autumn", "winter"],
+    "temperature": {"min": -30, "max": 50}
+  },
+  "aggro_range": 12,
+  "experience": 10,
+  "abilities": ["ability.bite"],
+  "hitbox": [1, 1]
+}

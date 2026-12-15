@@ -1,0 +1,19 @@
+{
+  "id": "item.helmet_adamant",
+  "set_id": "set.adamant",
+  "name": "精金盔",
+  "type": "armor",
+  "armor_slot": "head",
+  "armor_value": 5,
+  "max_stack": 1,
+  "rarity": 3,
+  "description": "精金锻造的头盔，护甲 +5，保暖 +1",
+  "sell_value": 40,
+  "weight": 2.0,
+  "temperature_mod": 1,
+  "durability": 400,
+  "max_durability": 400,
+  "repair_material": "item.adamant_bar",
+  "color": [0.58, 0.7, 0.42],
+  "outfit_style": 2
+}

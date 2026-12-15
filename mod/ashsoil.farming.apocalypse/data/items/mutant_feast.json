@@ -1,0 +1,12 @@
+{
+  "id": "item.mutant_feast",
+  "name": "变异盛宴",
+  "type": "consumable",
+  "max_stack": 10,
+  "rarity": 2,
+  "description": "+50饱食度，+20心情，回血+40",
+  "model": "models/items/mutant_feast.glb",
+  "consumable": true,
+  "sell_value": 15,
+  "weight": 0.5
+}

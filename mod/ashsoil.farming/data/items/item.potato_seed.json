@@ -1,0 +1,11 @@
+{
+  "id": "item.potato_seed",
+  "name": "土豆种子",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 0,
+  "description": "土豆的种子，可种植在开垦的泥土上",
+  "model": "models/items/potato_seed.glb",
+  "sell_value": 1,
+  "weight": 0.05
+}

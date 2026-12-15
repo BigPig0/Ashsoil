@@ -1,0 +1,31 @@
+{
+  "id": "creature.beetle",
+  "model": "models/units/beetle.glb",
+  "name": "甲壳虫",
+  "race": "race.herbivore",
+  "hp": 40,
+  "damage": 5,
+  "armor": 5,
+  "knockback_resist": 0.5,
+  "speed": 1.0,
+  "layer": 2,
+  "drops": [
+    {"id": "item.chitin", "count": 2, "chance": 1.0}
+  ],
+  "spawn": {
+    "time": "day",
+    "light_max": 15,
+    "seasons": ["spring", "summer", "autumn"],
+    "temperature": {"min": 15, "max": 50},
+    "biomes": ["desert", "tundra"]
+  },
+  "aggro_range": 0,
+  "experience": 8,
+  "abilities": [],
+  "hitbox": [1, 1],
+  "tameable": true,
+  "tame_item": "item.iron_root",
+  "tame_count": 1,
+  "feed_item": "item.iron_root",
+  "produce": {"id": "item.chitin", "count": 1, "interval": 120}
+}

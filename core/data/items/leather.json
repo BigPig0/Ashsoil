@@ -1,0 +1,11 @@
+{
+  "id": "item.leather",
+  "name": "兽皮",
+  "type": "material",
+  "category": "material",
+  "description": "狩猎获得的兽皮，是皮甲的原料。",
+  "rarity": 0,
+  "max_stack": 99,
+  "sell_value": 3,
+  "weight": 0.3
+}

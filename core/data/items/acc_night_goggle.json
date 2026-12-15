@@ -1,0 +1,15 @@
+{
+  "id": "acc.night_goggle",
+  "name": "夜视护目镜",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 3,
+  "description": "灰烬磨制的镜片，黑暗中视野 +1 格（与深渊套装叠加）",
+  "effect_text": "夜视 +1 格",
+  "sell_value": 36,
+  "weight": 0.3,
+  "accessory_effects": [
+    {"key": "night_vision", "value": 1}
+  ]
+}

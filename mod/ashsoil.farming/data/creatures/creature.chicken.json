@@ -1,0 +1,24 @@
+{
+  "id": "creature.chicken",
+  "model": "models/units/chicken.glb",
+  "name": "鸡",
+  "race": "herbivore",
+  "hp": 20,
+  "max_hp": 20,
+  "speed": 2.0,
+  "damage": 1,
+  "defense": 0,
+  "spawn_conditions": {
+    "biomes": ["plains", "forest"],
+    "time": "day"
+  },
+  "drops": [
+    {"id": "item.raw_chicken", "count": 1, "chance": 1.0},
+    {"id": "item.bone", "count": 1, "chance": 0.5}
+  ],
+  "tameable": true,
+  "tame_item": "tag.seed",
+  "breedable": true,
+  "feed_item": "tag.seed",
+  "produce_item": {"id": "item.egg", "count": 1, "interval": 60}
+}

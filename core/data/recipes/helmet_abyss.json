@@ -1,0 +1,11 @@
+{
+  "id": "recipe.helmet_abyss",
+  "name": "深渊头盔",
+  "result": {"id": "item.helmet_abyss", "count": 1},
+  "materials": [
+    {"id": "item.abyss_alloy", "count": 3},
+    {"id": "item.fiber", "count": 2}
+  ],
+  "craft_time": 5.0,
+  "recipe_type": "recipe_type.workbench"
+}

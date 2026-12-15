@@ -1,0 +1,11 @@
+{
+  "id": "item.frost_herb",
+  "name": "抗寒草",
+  "type": "material",
+  "category": "material",
+  "description": "生长在寒冷高地的草药，可用于暖茶与暖玉。",
+  "rarity": 0,
+  "max_stack": 99,
+  "sell_value": 3,
+  "weight": 0.1
+}

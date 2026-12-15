@@ -1,0 +1,17 @@
+{
+  "id": "building.rabbit_hutch",
+  "model": "models/buildings/rabbit_hutch.glb",
+  "name": "兔窝",
+  "category": "utility",
+  "size": {"width": 1, "height": 1},
+  "hp": 80,
+  "max_hp": 80,
+  "animal_type": "creature.rabbit",
+  "animal_capacity": 5,
+  "auto_collect": true,
+  "description": "用于饲养兔，上限5只，自动收集兔毛",
+  "craft_cost": [
+    {"id": "item.wood", "count": 8},
+    {"id": "item.stone", "count": 3}
+  ]
+}

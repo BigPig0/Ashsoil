@@ -1,0 +1,11 @@
+{
+  "id": "item.void_fiber",
+  "name": "虚空纤维",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 2,
+  "description": "虚空草的纤维，制作高级护甲和绳索的材料",
+  "model": "models/items/void_fiber.glb",
+  "sell_value": 5,
+  "weight": 0.2
+}

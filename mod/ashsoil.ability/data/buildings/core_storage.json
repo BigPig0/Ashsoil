@@ -1,0 +1,25 @@
+{
+  "id": "building.core_storage",
+  "model": "models/buildings/core_storage.glb",
+  "name": "晶核储藏箱",
+  "category": "storage",
+  "layer": 2,
+  "hp": 120,
+  "size": [2, 1],
+  "material_cost": [
+    {"id": "item.iron_ore", "count": 15},
+    {"id": "item.stone", "count": 10}
+  ],
+  "function": "storage",
+  "interactable": true,
+  "max_placed": 5,
+  "light_radius": 0,
+  "storage_slots": 30,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": false,
+  "destructible": true,
+  "salvage": [
+    {"id": "item.iron_ore", "count": 7, "chance": 1.0}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "id": "ability.charge",
+  "name": "冲刺",
+  "type": "active",
+  "cooldown": 5.0,
+  "damage": 12,
+  "damage_type": "physical",
+  "range": 4.0,
+  "aoe": 0,
+  "duration": 0,
+  "animation": "charge",
+  "sound": "enemy/zombie/charge.ogg"
+}

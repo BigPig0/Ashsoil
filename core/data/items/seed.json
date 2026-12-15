@@ -1,0 +1,11 @@
+{
+  "id": "item.seed",
+  "name": "种子",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 0,
+  "description": "砍树时概率掉落，种植需要农场MOD",
+  "model": "models/items/seed.glb",
+  "sell_value": 1,
+  "weight": 0.1
+}

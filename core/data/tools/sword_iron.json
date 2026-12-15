@@ -1,0 +1,27 @@
+{
+  "id": "tool.sword.iron",
+  "model": "models/items/sword_iron.glb",
+  "name": "铁剑",
+  "type": "sword",
+  "category": "weapon",
+  "weapon_length": 26,
+  "level": 2,
+  "damage": 18,
+  "attack_speed": 1.5,
+  "knockback": 1.2,
+  "crit_chance": 0.10,
+  "reach_min": -1,
+  "reach_max": 1,
+  "attack_range": 1.6,
+  "attack_width": 0.85,
+  "attack_types": [
+    {"method": "melee", "attack_type": "attack", "damage_type": "physical", "power": 18, "range": 80, "cooldown": 0.45, "knockback": 1.2, "crit_chance": 0.10}
+  ],
+  "durability": 180,
+  "max_durability": 180,
+  "repair_material": "item.iron_bar",
+  "craft_cost": [
+    {"id": "item.wood", "count": 2},
+    {"id": "item.iron_bar", "count": 5}
+  ]
+}

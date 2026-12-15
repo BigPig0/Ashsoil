@@ -1,0 +1,15 @@
+{
+  "id": "acc.life_charm",
+  "name": "生命护符",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 3,
+  "description": "刻有生命符文的护符，最大生命 +20",
+  "effect_text": "最大生命 +20",
+  "sell_value": 40,
+  "weight": 0.3,
+  "accessory_effects": [
+    {"key": "max_hp", "value": 20}
+  ]
+}

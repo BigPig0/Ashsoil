@@ -1,0 +1,19 @@
+{
+  "id": "tool.fishing_rod",
+  "model": "models/items/fishing_rod.glb",
+  "name": "鱼竿",
+  "type": "misc",
+  "level": 1,
+  "damage": 1,
+  "attack_speed": 0.5,
+  "knockback": 0.0,
+  "crit_chance": 0.0,
+  "durability": 60,
+  "max_durability": 60,
+  "reach_min": 2,
+  "reach_max": 6,
+  "craft_cost": [
+    {"id": "item.wood", "count": 5},
+    {"id": "item.string", "count": 2}
+  ]
+}

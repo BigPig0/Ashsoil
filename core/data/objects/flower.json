@@ -1,0 +1,25 @@
+{
+  "id": "object.flower",
+  "name": "花朵",
+  "layer": 2,
+  "hp": 1,
+  "hitbox": [32, 32],
+  "blocks_movement": false,
+  "interactions": [
+    {
+      "attack_type": "harvest",
+      "drops": [
+        {"id": "item.seed", "count": 1, "chance": 0.5}
+      ],
+      "consume": true
+    }
+  ],
+  "sprite": {"model": "models/objects/flower_yellow_small.glb", "name": "flower_yellow_small", "size": [1, 1]},
+  "variants": {
+    "yellow_small": {"pos": [6, 2]},
+    "yellow_large": {"name": "flower_yellow_large", "pos": [7, 2]},
+    "yellow_large_alt": {"name": "flower_yellow_large_alt", "pos": [7, 3]},
+    "blue_large": {"name": "flower_blue_large", "pos": [5, 3]},
+    "red_small": {"name": "flower_red_small", "pos": [6, 3]}
+  }
+}

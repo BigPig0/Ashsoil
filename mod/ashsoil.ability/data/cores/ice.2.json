@@ -1,0 +1,15 @@
+{
+  "id": "item.core.ice.2",
+  "name": "冰霜系优秀晶核",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 2,
+  "description": "蕴含冰霜系异能的优秀晶核，能量值50，觉醒成功率30%",
+  "model": "models/items/ice_2.glb",
+  "sell_value": 15,
+  "weight": 0.3,
+  "core_tier": 2,
+  "core_affinity": "ice",
+  "core_energy": 50,
+  "awaken_chance": 0.30
+}

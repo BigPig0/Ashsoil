@@ -1,0 +1,15 @@
+{
+  "id": "item.fish_catfish",
+  "name": "鲶鱼",
+  "type": "consumable",
+  "consumable": true,
+  "max_stack": 30,
+  "rarity": 0,
+  "description": "在沼泽水域可钓到的鲶鱼，生吃可恢复10点饱食度",
+  "model": "models/items/fish_catfish.glb",
+  "sell_value": 3,
+  "weight": 0.35,
+  "use_effect": {
+    "satiety": 10
+  }
+}

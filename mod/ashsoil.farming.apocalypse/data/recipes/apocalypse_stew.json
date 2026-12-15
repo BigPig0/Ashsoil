@@ -1,0 +1,11 @@
+{
+  "id": "recipe.apocalypse_stew",
+  "name": "末日杂烩",
+  "result": {"id": "item.apocalypse_stew", "count": 1},
+  "materials": [
+    {"id": "tag.vegetable", "count": 3},
+    {"id": "tag.mutant_meat", "count": 1}
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.campfire"
+}

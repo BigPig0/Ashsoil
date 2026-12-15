@@ -1,7 +1,7 @@
 extends Node
 ## 难度系统管理器（Autoload 单例）
 ## 实现策划案 §12.2：4 档难度 + 9 项倍率参数
-## 数据来源：core/data/difficulties/difficulties.json（MOD 可覆盖数值），缺失时回退内置常量
+## 数据来源：core/data/cores/difficulties.json（MOD 可覆盖数值），缺失时回退内置常量
 ## 当前难度：world_data.difficulty（0=简单 1=普通 2=困难 3=噩梦）
 ##
 ## 使用方式：
@@ -33,7 +33,7 @@ enum Difficulty {
 }
 
 # ============================================================
-# 内置回退倍率表（core/data/difficulties/ 缺失或损坏时使用）
+# 内置回退倍率表（core/data/cores/difficulties.json 缺失时使用）
 # 正式数值以 JSON 为准（策划案 §12.2 + 实际游戏体验调整）
 # ============================================================
 const _DIFFICULTY_PARAMS: Dictionary = {

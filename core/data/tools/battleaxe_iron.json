@@ -1,0 +1,26 @@
+{
+  "id": "tool.battleaxe.iron",
+  "name": "铁战斧",
+  "type": "battleaxe",
+  "category": "weapon",
+  "weapon_length": 24,
+  "level": 2,
+  "damage": 26,
+  "attack_speed": 0.9,
+  "knockback": 3.0,
+  "crit_chance": 0.08,
+  "reach_min": -1,
+  "reach_max": 1,
+  "attack_range": 1.9,
+  "attack_width": 1.25,
+  "attack_types": [
+    {"method": "melee", "attack_type": "attack", "damage_type": "physical", "power": 26, "range": 84, "cooldown": 0.9, "knockback": 3.0, "crit_chance": 0.08}
+  ],
+  "durability": 300,
+  "max_durability": 300,
+  "repair_material": "item.iron_bar",
+  "craft_cost": [
+    {"id": "item.wood", "count": 2},
+    {"id": "item.iron_bar", "count": 6}
+  ]
+}

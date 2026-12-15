@@ -1,0 +1,21 @@
+{
+  "id": "item.cooling_vest",
+  "name": "降温背心",
+  "type": "equipment",
+  "armor_slot": "chest",
+  "armor": 2,
+  "armor_value": 2,
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "冰块与纤维缝制的循环背心，体感温度 -8°C，仅在高温环境生效",
+  "model": "models/items/leather.glb",
+  "sell_value": 40,
+  "weight": 2.0,
+  "temperature_mod": -8,
+  "active_above_c": 26,
+  "durability": 160,
+  "max_durability": 160,
+  "repair_material": "item.fiber",
+  "color": [0.55, 0.75, 0.85],
+  "outfit_style": 1
+}

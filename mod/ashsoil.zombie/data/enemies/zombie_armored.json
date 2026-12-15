@@ -1,0 +1,29 @@
+{
+  "id": "enemy.zombie.armored",
+  "model": "models/units/zombie_armored.glb",
+  "name": "装甲丧尸",
+  "race": "race.zombie",
+  "sunlight_damage": 100,
+  "hp": 200,
+  "damage": 15,
+  "armor": 20,
+  "knockback_resist": 0.9,
+  "speed": 1.2,
+  "layer": 2,
+  "drops": [
+    {"id": "item.rotten_flesh", "count": 1, "chance": 0.4},
+    {"id": "item.bone", "count": 2, "chance": 0.5},
+    {"id": "item.iron_ore", "count": 1, "chance": 0.3}
+  ],
+  "spawn": {
+    "time": "night",
+    "light_max": 3,
+    "seasons": ["spring", "summer", "autumn", "winter"],
+    "temperature": {"min": -30, "max": 50},
+    "biomes": ["tundra", "desert"]
+  },
+  "aggro_range": 10,
+  "experience": 35,
+  "abilities": ["ability.bite", "ability.regenerate"],
+  "hitbox": [1, 1]
+}

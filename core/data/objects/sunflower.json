@@ -1,0 +1,19 @@
+{
+  "id": "object.sunflower",
+  "name": "向日葵",
+  "layer": 2,
+  "hp": 1,
+  "hitbox": [32, 32],
+  "blocks_movement": false,
+  "interactions": [
+    {
+      "attack_type": "harvest",
+      "drops": [
+        {"id": "item.seed", "count": 1, "chance": 0.8}
+      ],
+      "consume": true
+    }
+  ],
+  "sprite": {"model": "models/objects/sunflower.glb", "name": "sunflower", "size": [1, 2]},
+  "note": "向日葵高 32px，跨 atlas 两个 tile ([8,2]+[8,3])，目前渲染器只画上半"
+}

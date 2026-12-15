@@ -1,0 +1,15 @@
+{
+  "id": "item.core.wind.2",
+  "name": "风暴系优秀晶核",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 2,
+  "description": "蕴含风暴系异能的优秀晶核，能量值50，觉醒成功率30%",
+  "model": "models/items/wind_2.glb",
+  "sell_value": 15,
+  "weight": 0.3,
+  "core_tier": 2,
+  "core_affinity": "wind",
+  "core_energy": 50,
+  "awaken_chance": 0.30
+}

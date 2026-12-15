@@ -1,0 +1,20 @@
+{
+  "id": "object.ore_iron",
+  "name": "铁矿脉",
+  "layer": 2,
+  "hp": 40,
+  "hitbox": [32, 32],
+  "blocks_movement": true,
+  "mine_tier": 1,
+  "color": [0.72, 0.5, 0.32],
+  "interactions": [
+    {
+      "attack_type": "mine",
+      "drops": [
+        {"id": "item.iron_ore", "count": 1, "chance": 1.0},
+        {"id": "item.iron_ore", "count": 1, "chance": 0.4}
+      ],
+      "consume": true
+    }
+  ]
+}

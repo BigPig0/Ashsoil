@@ -1,0 +1,21 @@
+{
+  "id": "tool.melee.machete",
+  "model": "models/items/melee_machete.glb",
+  "name": "砍刀",
+  "type": "sword",
+  "level": 2,
+  "damage": 20,
+  "attack_speed": 1.2,
+  "knockback": 1.0,
+  "crit_chance": 0.08,
+  "durability": 180,
+  "max_durability": 180,
+  "reach_min": 1,
+  "reach_max": 3,
+  "attack_range": 1.5,
+  "attack_width": 0.9,
+  "craft_cost": [
+    {"id": "item.iron_ore", "count": 10},
+    {"id": "item.wood", "count": 3}
+  ]
+}

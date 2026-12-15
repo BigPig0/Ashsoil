@@ -1,0 +1,11 @@
+{
+  "id": "recipe.bullet",
+  "name": "子弹×10",
+  "result": {"id": "item.bullet", "count": 10},
+  "materials": [
+    {"id": "item.iron_ore", "count": 2},
+    {"id": "item.gunpowder", "count": 1}
+  ],
+  "craft_time": 2.0,
+  "recipe_type": "recipe_type.zombie_basic"
+}

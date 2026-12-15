@@ -1,0 +1,18 @@
+{
+  "id": "object.stone_small",
+  "name": "小石块",
+  "layer": 2,
+  "hp": 10,
+  "hitbox": [32, 32],
+  "blocks_movement": true,
+  "interactions": [
+    {
+      "attack_type": "mine",
+      "drops": [
+        {"id": "item.stone", "count": 1, "chance": 1.0}
+      ],
+      "consume": true
+    }
+  ],
+  "sprite": {"model": "models/objects/stone_small.glb", "name": "stone_small", "size": [1, 1]}
+}

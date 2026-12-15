@@ -1,0 +1,27 @@
+{
+  "id": "enemy.zombie.crawler",
+  "model": "models/units/zombie_crawler.glb",
+  "name": "爬行者",
+  "race": "race.zombie",
+  "sunlight_damage": 18,
+  "hp": 35,
+  "damage": 12,
+  "armor": 0,
+  "knockback_resist": 0.3,
+  "speed": 2.5,
+  "layer": 1,
+  "drops": [
+    {"id": "item.rotten_flesh", "count": 1, "chance": 0.6},
+    {"id": "item.bone", "count": 1, "chance": 0.3}
+  ],
+  "spawn": {
+    "time": "night",
+    "light_max": 7,
+    "seasons": ["spring", "summer", "autumn", "winter"],
+    "temperature": {"min": -30, "max": 50}
+  },
+  "aggro_range": 8,
+  "experience": 12,
+  "abilities": ["ability.bite"],
+  "hitbox": [1, 0.5]
+}

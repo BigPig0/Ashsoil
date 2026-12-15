@@ -1,0 +1,13 @@
+{
+  "id": "item.full_cure",
+  "name": "完全治愈剂",
+  "type": "consumable",
+  "max_stack": 3,
+  "rarity": 3,
+  "description": "完全清除感染度并获得30秒免疫效果，需要丧尸核心合成",
+  "model": "models/items/full_cure.glb",
+  "consumable": true,
+  "use_effect": "buff.infection_immunity",
+  "sell_value": 30,
+  "weight": 0.1
+}

@@ -1,0 +1,29 @@
+{
+  "id": "enemy.zombie.runner",
+  "model": "models/units/zombie_runner.glb",
+  "name": "奔跑者",
+  "race": "race.zombie",
+  "sunlight_damage": 15,
+  "hp": 30,
+  "damage": 8,
+  "armor": 0,
+  "knockback_resist": 0,
+  "speed": 4.0,
+  "layer": 2,
+  "drops": [
+    {"id": "item.rotten_flesh", "count": 1, "chance": 0.5},
+    {"id": "item.bone", "count": 1, "chance": 0.2},
+    {"id": "item.anti_infection_pill", "count": 1, "chance": 0.05}
+  ],
+  "spawn": {
+    "time": "night",
+    "light_max": 5,
+    "seasons": ["spring", "summer", "autumn"],
+    "temperature": {"min": -20, "max": 40},
+    "biomes": ["plains", "forest"]
+  },
+  "aggro_range": 15,
+  "experience": 15,
+  "abilities": ["ability.bite", "ability.charge"],
+  "hitbox": [1, 1]
+}

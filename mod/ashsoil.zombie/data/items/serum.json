@@ -1,0 +1,12 @@
+{
+  "id": "item.serum",
+  "name": "血清",
+  "type": "consumable",
+  "max_stack": 5,
+  "rarity": 2,
+  "description": "降低感染度60点，需要在实验台合成",
+  "model": "models/items/serum.glb",
+  "consumable": true,
+  "sell_value": 15,
+  "weight": 0.1
+}

@@ -1,0 +1,21 @@
+{
+  "id": "item.helmet_leather",
+  "set_id": "set.leather",
+  "name": "皮帽",
+  "type": "helmet",
+  "armor_slot": "head",
+  "armor": 1,
+  "armor_value": 1,
+  "max_stack": 1,
+  "rarity": 1,
+  "description": "皮革缝制的简易帽子，护甲 +1，保暖 +1",
+  "model": "models/items/leather.glb",
+  "sell_value": 4,
+  "weight": 0.5,
+  "temperature_mod": 1,
+  "durability": 120,
+  "max_durability": 120,
+  "repair_material": "item.fiber",
+  "color": [0.62, 0.45, 0.26],
+  "outfit_style": 1
+}

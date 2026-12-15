@@ -1,0 +1,15 @@
+{
+  "id": "item.baked_potato",
+  "name": "烤土豆",
+  "type": "consumable",
+  "consumable": true,
+  "max_stack": 30,
+  "rarity": 0,
+  "description": "烤制而成的土豆，食用可恢复20点饱食度",
+  "model": "models/items/baked_potato.glb",
+  "sell_value": 4,
+  "weight": 0.2,
+  "use_effect": {
+    "satiety": 20
+  }
+}

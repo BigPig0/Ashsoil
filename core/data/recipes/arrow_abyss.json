@@ -1,0 +1,11 @@
+{
+  "id": "recipe.arrow_abyss",
+  "name": "深渊箭×10",
+  "result": {"id": "item.arrow_abyss", "count": 10},
+  "materials": [
+    {"id": "item.abyss_alloy", "count": 1},
+    {"id": "item.wood", "count": 1}
+  ],
+  "craft_time": 2.0,
+  "recipe_type": "recipe_type.workbench"
+}

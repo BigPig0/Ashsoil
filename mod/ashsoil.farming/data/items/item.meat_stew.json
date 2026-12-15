@@ -1,0 +1,16 @@
+{
+  "id": "item.meat_stew",
+  "name": "炖肉",
+  "type": "consumable",
+  "consumable": true,
+  "max_stack": 30,
+  "rarity": 0,
+  "description": "由生肉、土豆、胡萝卜和水炖制而成，食用可恢复40点饱食度并额外恢复10点生命值",
+  "model": "models/items/meat_stew.glb",
+  "sell_value": 10,
+  "weight": 0.4,
+  "use_effect": {
+    "satiety": 40,
+    "hp_restore": 10
+  }
+}

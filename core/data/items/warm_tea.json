@@ -1,0 +1,15 @@
+{
+  "id": "item.warm_tea",
+  "name": "暖茶",
+  "type": "food",
+  "category": "food",
+  "description": "抗寒草煮出的热茶，饮用后体温上升 +6°C 且寒冷掉血减半（5 分钟）",
+  "rarity": 0,
+  "max_stack": 99,
+  "sell_value": 6,
+  "weight": 0.2,
+  "food": {"hunger": 5, "thirst": 8, "hp": 0},
+  "temperature_mod": 6,
+  "temperature_duration": 300,
+  "cold_damage_halved": true
+}

@@ -1,0 +1,15 @@
+{
+  "id": "item.core.body.0",
+  "name": "强化系破碎晶核",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 0,
+  "description": "蕴含强化系异能的破碎晶核，能量值5，觉醒成功率5%",
+  "model": "models/items/body_0.glb",
+  "sell_value": 1,
+  "weight": 0.3,
+  "core_tier": 0,
+  "core_affinity": "body",
+  "core_energy": 5,
+  "awaken_chance": 0.05
+}

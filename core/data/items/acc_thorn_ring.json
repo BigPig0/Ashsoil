@@ -1,0 +1,15 @@
+{
+  "id": "acc.thorn_ring",
+  "name": "荆棘指环",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 3,
+  "description": "布满细刺的指环，近战受击反弹 15% 伤害",
+  "effect_text": "反伤 15%",
+  "sell_value": 38,
+  "weight": 0.2,
+  "accessory_effects": [
+    {"key": "thorns", "value": 0.15}
+  ]
+}

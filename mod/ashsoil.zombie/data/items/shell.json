@@ -1,0 +1,12 @@
+{
+  "id": "item.shell",
+  "name": "霰弹",
+  "type": "ammo",
+  "ammo_kind": "bullet",
+  "max_stack": 100,
+  "rarity": 0,
+  "description": "霰弹枪的弹药，近距离威力巨大",
+  "model": "models/items/shell.glb",
+  "sell_value": 2,
+  "weight": 0.1
+}

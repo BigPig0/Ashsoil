@@ -1,0 +1,25 @@
+{
+  "id": "creature.rat_giant",
+  "model": "models/units/rat_giant.glb",
+  "name": "巨鼠",
+  "race": "race.rat_giant",
+  "faction": "faction.wildlife",
+  "wild": false,
+  "event_only": true,
+  "behavior": "hostile",
+  "body_type": "quadruped",
+  "body_color": [0.45, 0.4, 0.34],
+  "body_size": [0.4, 0.35, 0.7],
+  "hp": 12,
+  "speed": 3.9,
+  "damage": 5,
+  "armor": 1,
+  "aggro_range": 11.0,
+  "day_aggro_range": 3.0,
+  "spawn_conditions": {"band": "surface", "time": "any", "min_dist": 20.0, "max_dist": 38.0},
+  "flee_range": 0.0,
+  "flee_speed_mult": 1.0,
+  "drops": [
+    {"id": "item.raw_meat", "count": 1, "chance": 1.0}
+  ]
+}

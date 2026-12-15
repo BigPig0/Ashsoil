@@ -1,0 +1,16 @@
+{
+  "id": "acc.power_bracer",
+  "name": "力量护腕",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "锻造护腕，挖掘力 +2，击退 +20%",
+  "effect_text": "挖掘 +2，击退 +20%",
+  "sell_value": 20,
+  "weight": 0.5,
+  "accessory_effects": [
+    {"key": "mining_power", "value": 2},
+    {"key": "knockback", "value": 0.20}
+  ]
+}

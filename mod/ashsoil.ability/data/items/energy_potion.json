@@ -1,0 +1,12 @@
+{
+  "id": "item.energy_potion",
+  "name": "异能能量药水",
+  "type": "consumable",
+  "max_stack": 10,
+  "rarity": 1,
+  "description": "恢复50点异能能量",
+  "model": "models/items/energy_potion.glb",
+  "consumable": true,
+  "sell_value": 8,
+  "weight": 0.2
+}

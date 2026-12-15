@@ -1,0 +1,19 @@
+{
+  "id": "object.chopped_log",
+  "name": "倒木",
+  "layer": 2,
+  "hp": 10,
+  "hitbox": [32, 16],
+  "blocks_movement": true,
+  "interactions": [
+    {
+      "attack_type": "chop",
+      "drops": [
+        {"id": "item.wood", "count": 2, "chance": 1.0}
+      ],
+      "consume": true
+    }
+  ],
+  "sprite": {"model": "models/objects/chopped_log.glb", "name": "chopped_log", "size": [1, 1]},
+  "note": "砍倒的木材主干，可继续采集"
+}

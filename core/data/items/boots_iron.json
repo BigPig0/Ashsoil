@@ -1,0 +1,22 @@
+{
+  "id": "item.boots_iron",
+  "set_id": "set.iron",
+  "name": "铁战靴",
+  "type": "boots",
+  "armor_slot": "boots",
+  "armor": 2,
+  "armor_value": 2,
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "重甲战靴，护甲 +2，轻便 +1",
+  "model": "models/items/iron_ingot.glb",
+  "sell_value": 12,
+  "weight": 2.0,
+  "temperature_mod": 0,
+  "durability": 240,
+  "max_durability": 240,
+  "repair_material": "item.iron_bar",
+  "speed": 1,
+  "color": [0.42, 0.44, 0.52],
+  "outfit_style": 1
+}

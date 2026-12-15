@@ -1,0 +1,12 @@
+{
+  "id": "item.wood",
+  "name": "木材",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 0,
+  "description": "基础建筑材料，可制作工具和建筑",
+  "model": "models/items/wood.glb",
+  "icon": "textures/items/wood.png",
+  "sell_value": 1,
+  "weight": 0.5
+}

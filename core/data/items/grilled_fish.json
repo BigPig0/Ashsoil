@@ -1,0 +1,12 @@
+{
+  "id": "item.grilled_fish",
+  "name": "烤鱼",
+  "type": "food",
+  "category": "food",
+  "description": "篝火烤制的鱼，香气扑鼻。",
+  "rarity": 0,
+  "max_stack": 99,
+  "sell_value": 4,
+  "weight": 0.2,
+  "food": {"hunger": 25, "thirst": 5, "hp": 3}
+}

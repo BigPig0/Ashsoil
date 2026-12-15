@@ -1,0 +1,11 @@
+{
+  "id": "item.radiation_petal",
+  "name": "辐射花瓣",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 1,
+  "description": "辐射花的花瓣，制作抗感染药和血清的核心材料",
+  "model": "models/items/radiation_petal.glb",
+  "sell_value": 3,
+  "weight": 0.1
+}

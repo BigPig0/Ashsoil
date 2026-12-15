@@ -1,0 +1,11 @@
+{
+  "id": "item.leather",
+  "name": "皮革",
+  "type": "material",
+  "max_stack": 50,
+  "rarity": 1,
+  "description": "变异牛的皮革，制作护甲和背包的材料",
+  "model": "models/items/leather.glb",
+  "sell_value": 4,
+  "weight": 0.3
+}

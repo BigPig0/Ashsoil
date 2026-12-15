@@ -1,0 +1,11 @@
+{
+  "id": "item.pumpkin",
+  "name": "南瓜",
+  "type": "material",
+  "max_stack": 30,
+  "rarity": 0,
+  "description": "收获的南瓜，生吃可恢复15点饱食度，可制作南瓜汤",
+  "model": "models/items/pumpkin.glb",
+  "sell_value": 5,
+  "weight": 0.5
+}

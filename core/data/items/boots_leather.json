@@ -1,0 +1,22 @@
+{
+  "id": "item.boots_leather",
+  "set_id": "set.leather",
+  "name": "皮革战靴",
+  "type": "boots",
+  "armor_slot": "boots",
+  "armor": 1,
+  "armor_value": 1,
+  "max_stack": 1,
+  "rarity": 1,
+  "description": "结实的绑腿战靴，护甲 +1，保暖 +1，轻便 +1",
+  "model": "models/items/leather.glb",
+  "sell_value": 5,
+  "weight": 0.8,
+  "temperature_mod": 1,
+  "durability": 120,
+  "max_durability": 120,
+  "repair_material": "item.fiber",
+  "speed": 1,
+  "color": [0.45, 0.3, 0.17],
+  "outfit_style": 1
+}

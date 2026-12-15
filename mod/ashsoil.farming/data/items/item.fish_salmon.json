@@ -1,0 +1,15 @@
+{
+  "id": "item.fish_salmon",
+  "name": "鲑鱼",
+  "type": "consumable",
+  "consumable": true,
+  "max_stack": 30,
+  "rarity": 1,
+  "description": "在森林水域可钓到的鲑鱼，生吃可恢复12点饱食度",
+  "model": "models/items/fish_salmon.glb",
+  "sell_value": 5,
+  "weight": 0.35,
+  "use_effect": {
+    "satiety": 12
+  }
+}

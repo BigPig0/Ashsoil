@@ -1,0 +1,20 @@
+{
+  "id": "object.tree.oak",
+  "name": "橡树",
+  "layer": 2,
+  "hp": 30,
+  "hitbox": [32, 32],
+  "blocks_movement": true,
+  "interactions": [
+    {
+      "attack_type": "chop",
+      "drops": [
+        {"id": "item.wood", "count": 3, "chance": 1.0},
+        {"id": "item.wood", "count": 2, "chance": 0.5},
+        {"id": "item.oak_seed", "chance": 1.0, "count_min": 0, "count_max": 4}
+      ],
+      "transform_to": "object.tree_stump"
+    }
+  ],
+  "sprite": {"model": "models/objects/tree.glb", "name": "tree", "size": [1, 2]}
+}

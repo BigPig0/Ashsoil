@@ -1,0 +1,13 @@
+{
+  "id": "recipe.meat_stew",
+  "name": "炖肉",
+  "result": {"id": "item.meat_stew", "count": 1},
+  "materials": [
+    {"id": "tag.raw_meat", "count": 2},
+    {"id": "item.potato", "count": 1},
+    {"id": "item.carrot", "count": 1},
+    {"id": "item.water", "count": 1}
+  ],
+  "craft_time": 5.0,
+  "recipe_type": "recipe_type.kitchen"
+}

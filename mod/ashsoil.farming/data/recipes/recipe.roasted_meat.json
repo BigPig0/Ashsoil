@@ -1,0 +1,10 @@
+{
+  "id": "recipe.roasted_meat",
+  "name": "烤肉",
+  "result": {"id": "item.roasted_meat", "count": 1},
+  "materials": [
+    {"id": "tag.raw_meat", "count": 1}
+  ],
+  "craft_time": 3.0,
+  "recipe_type": "recipe_type.kitchen"
+}

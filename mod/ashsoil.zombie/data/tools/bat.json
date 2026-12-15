@@ -1,0 +1,20 @@
+{
+  "id": "tool.melee.bat",
+  "model": "models/items/melee_bat.glb",
+  "name": "棒球棍",
+  "type": "sword",
+  "level": 1,
+  "damage": 12,
+  "attack_speed": 1.0,
+  "knockback": 1.5,
+  "crit_chance": 0.10,
+  "durability": 120,
+  "max_durability": 120,
+  "reach_min": 1,
+  "reach_max": 3,
+  "attack_range": 1.7,
+  "attack_width": 1.0,
+  "craft_cost": [
+    {"id": "item.wood", "count": 8}
+  ]
+}

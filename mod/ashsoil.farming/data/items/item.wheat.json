@@ -1,0 +1,11 @@
+{
+  "id": "item.wheat",
+  "name": "小麦",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 0,
+  "description": "收获的小麦，可磨成面粉，生吃可恢复5点饱食度",
+  "model": "models/items/wheat.glb",
+  "sell_value": 2,
+  "weight": 0.1
+}

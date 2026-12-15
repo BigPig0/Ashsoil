@@ -1,0 +1,12 @@
+{
+  "id": "item.skill_reroll",
+  "name": "技能重置石",
+  "type": "consumable",
+  "max_stack": 1,
+  "rarity": 4,
+  "description": "遗忘一个已学技能，从技能池中重新随机获取",
+  "model": "models/items/skill_reroll.glb",
+  "consumable": true,
+  "sell_value": 200,
+  "weight": 0.5
+}

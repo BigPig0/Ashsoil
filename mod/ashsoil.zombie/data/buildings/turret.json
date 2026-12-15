@@ -1,0 +1,27 @@
+{
+  "id": "building.turret",
+  "model": "models/buildings/turret.glb",
+  "name": "自动炮台",
+  "category": "utility",
+  "layer": 2,
+  "hp": 150,
+  "size": [1, 1],
+  "material_cost": [
+    {"id": "item.iron_ore", "count": 30},
+    {"id": "item.adamantine_ore", "count": 5},
+    {"id": "item.zombie_core", "count": 1}
+  ],
+  "function": "none",
+  "interactable": true,
+  "max_placed": 5,
+  "light_radius": 0,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": false,
+  "destructible": true,
+  "salvage": [
+    {"id": "item.iron_ore", "count": 15, "chance": 1.0},
+    {"id": "item.adamantine_ore", "count": 2, "chance": 1.0}
+  ]
+}

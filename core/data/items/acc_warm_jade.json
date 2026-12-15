@@ -1,0 +1,15 @@
+{
+  "id": "acc.warm_jade",
+  "name": "暖玉佩",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 3,
+  "description": "贴身佩戴的温润玉佩，保暖 +6",
+  "effect_text": "保暖 +6",
+  "sell_value": 30,
+  "weight": 0.3,
+  "accessory_effects": [
+    {"key": "temperature_mod", "value": 6}
+  ]
+}

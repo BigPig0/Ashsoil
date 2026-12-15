@@ -1,0 +1,19 @@
+{
+  "id": "item.chest_abyss",
+  "set_id": "set.abyss",
+  "name": "深渊胸甲",
+  "type": "armor",
+  "armor_slot": "chest",
+  "armor_value": 12,
+  "max_stack": 1,
+  "rarity": 4,
+  "description": "深渊合金锻造的胸甲，护甲 +12，保暖 +2，隐约泛着紫光",
+  "sell_value": 120,
+  "weight": 4.6,
+  "temperature_mod": 2,
+  "durability": 600,
+  "max_durability": 600,
+  "repair_material": "item.abyss_alloy",
+  "color": [0.36, 0.2, 0.56],
+  "outfit_style": 3
+}

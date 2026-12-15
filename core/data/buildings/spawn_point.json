@@ -1,0 +1,26 @@
+{
+  "id": "building.spawn_point",
+  "model": "models/buildings/respawn_point.glb",
+  "name": "复活点",
+  "category": "utility",
+  "layer": 2,
+  "hp": 100,
+  "size": [1, 1],
+  "material_cost": [
+    {"id": "item.wood", "count": 10},
+    {"id": "item.stone", "count": 5}
+  ],
+  "function": "spawn",
+  "interactable": true,
+  "max_placed": -1,
+  "light_radius": 0,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": false,
+  "destructible": true,
+  "salvage": [
+    {"id": "item.wood", "count": 5, "chance": 1.0},
+    {"id": "item.stone", "count": 2, "chance": 1.0}
+  ]
+}

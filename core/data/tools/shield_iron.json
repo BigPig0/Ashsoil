@@ -1,0 +1,19 @@
+{
+  "id": "tool.shield.iron",
+  "model": "models/items/weapon_shield_iron.glb",
+  "name": "铁盾",
+  "type": "shield",
+  "category": "tool",
+  "weapon_length": 16,
+  "level": 2,
+  "damage": 3,
+  "attack_method": "melee",
+  "defense": 6,
+  "durability": 80,
+  "max_durability": 80,
+  "repair_material": "item.iron_bar",
+  "craft_cost": [
+    {"id": "item.wood", "count": 4},
+    {"id": "item.iron_bar", "count": 4}
+  ]
+}

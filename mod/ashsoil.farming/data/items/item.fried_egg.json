@@ -1,0 +1,15 @@
+{
+  "id": "item.fried_egg",
+  "name": "煎蛋",
+  "type": "consumable",
+  "consumable": true,
+  "max_stack": 30,
+  "rarity": 0,
+  "description": "用鸡蛋煎制而成，食用可恢复20点饱食度",
+  "model": "models/items/fried_egg.glb",
+  "sell_value": 4,
+  "weight": 0.15,
+  "use_effect": {
+    "satiety": 20
+  }
+}

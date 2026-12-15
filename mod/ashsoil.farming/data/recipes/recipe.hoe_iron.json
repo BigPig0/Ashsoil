@@ -1,0 +1,11 @@
+{
+  "id": "recipe.hoe_iron",
+  "name": "铁锄头",
+  "result": {"id": "tool.hoe.iron", "count": 1},
+  "materials": [
+    {"id": "item.iron_ore", "count": 8},
+    {"id": "item.wood", "count": 3}
+  ],
+  "craft_time": 3.0,
+  "recipe_type": "recipe_type.workbench"
+}

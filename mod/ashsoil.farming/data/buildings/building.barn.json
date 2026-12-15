@@ -1,0 +1,17 @@
+{
+  "id": "building.barn",
+  "model": "models/buildings/barn.glb",
+  "name": "牛棚",
+  "category": "utility",
+  "size": {"width": 3, "height": 2},
+  "hp": 200,
+  "max_hp": 200,
+  "animal_type": "creature.cow",
+  "animal_capacity": 3,
+  "auto_collect": true,
+  "description": "用于饲养牛，上限3只，自动收集牛奶",
+  "craft_cost": [
+    {"id": "item.wood", "count": 20},
+    {"id": "item.stone", "count": 10}
+  ]
+}

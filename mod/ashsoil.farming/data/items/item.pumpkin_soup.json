@@ -1,0 +1,16 @@
+{
+  "id": "item.pumpkin_soup",
+  "name": "南瓜汤",
+  "type": "consumable",
+  "consumable": true,
+  "max_stack": 30,
+  "rarity": 0,
+  "description": "由南瓜和水熬制而成的汤，食用可恢复35点饱食度并额外恢复5点生命值",
+  "model": "models/items/pumpkin_soup.glb",
+  "sell_value": 8,
+  "weight": 0.3,
+  "use_effect": {
+    "satiety": 35,
+    "hp_restore": 5
+  }
+}

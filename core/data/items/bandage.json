@@ -1,0 +1,12 @@
+{
+  "id": "item.bandage",
+  "name": "绷带",
+  "type": "consumable",
+  "category": "consumable",
+  "description": "纤维与治疗草制成的绷带，使用后恢复 30 点生命。",
+  "rarity": 0,
+  "max_stack": 99,
+  "sell_value": 3,
+  "weight": 0.1,
+  "food": {"hunger": 0, "thirst": 0, "hp": 30}
+}

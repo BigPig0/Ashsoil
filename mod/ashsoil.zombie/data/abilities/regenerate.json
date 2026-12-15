@@ -1,0 +1,10 @@
+{
+  "id": "ability.regenerate",
+  "name": "再生",
+  "type": "passive",
+  "damage": 0,
+  "range": 0,
+  "aoe": 0,
+  "duration": 0,
+  "description": "每秒恢复1HP"
+}

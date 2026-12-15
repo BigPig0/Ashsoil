@@ -1,0 +1,11 @@
+{
+  "id": "item.wheat_seed",
+  "name": "小麦种子",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 0,
+  "description": "小麦的种子，可种植在开垦的泥土上",
+  "model": "models/items/wheat_seed.glb",
+  "sell_value": 1,
+  "weight": 0.05
+}
