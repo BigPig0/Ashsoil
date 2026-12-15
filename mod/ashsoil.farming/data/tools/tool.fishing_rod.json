@@ -13,7 +13,64 @@
   "reach_min": 2,
   "reach_max": 6,
   "craft_cost": [
-    {"id": "item.wood", "count": 5},
-    {"id": "item.string", "count": 2}
-  ]
+    {
+      "id": "item.wood",
+      "count": 5
+    },
+    {
+      "id": "item.string",
+      "count": 2
+    }
+  ],
+  "fishing": {
+    "success_chance": 0.6,
+    "bite_min": 6.0,
+    "bite_max": 14.0,
+    "hook_window": 0.9,
+    "treasure_chance": 0.05,
+    "fish_pool": [
+      {
+        "id": "item.fish_carp",
+        "weight": 30
+      },
+      {
+        "id": "item.fish_bass",
+        "weight": 25
+      },
+      {
+        "id": "item.fish_catfish",
+        "weight": 20
+      },
+      {
+        "id": "item.fish_salmon",
+        "weight": 15
+      },
+      {
+        "id": "item.fish_golden",
+        "weight": 5
+      }
+    ],
+    "treasure_pool": [
+      {
+        "id": "item.bandage",
+        "weight": 25
+      },
+      {
+        "id": "item.arrow",
+        "weight": 25
+      },
+      {
+        "id": "item.rice",
+        "weight": 15
+      },
+      {
+        "id": "item.glow_berry",
+        "weight": 10
+      },
+      {
+        "id": "acc.lucky_coin",
+        "weight": 2
+      }
+    ]
+  }
 }

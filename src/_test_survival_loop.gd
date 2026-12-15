@@ -86,7 +86,7 @@ func _run_checks() -> void:
 		var raw = (wg_v as Dictionary).get("plants", [])
 		if raw is Array:
 			plants = raw
-	_check("worldgen plants config", plants.size() == 5, str(plants.size()))
+	_check("worldgen plants config", plants.size() >= 5, str(plants.size()))
 
 	# ⑤ 实例化主场景：植物实际生成 + 数据驱动食用 + 采空重生
 	_main = Main3D.new()

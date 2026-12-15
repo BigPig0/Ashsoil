@@ -53,7 +53,8 @@
       "hp_regen": 0,
       "speed_mod": 0,
       "damage_mod": 0,
-      "defense_mod": 0
+      "defense_mod": 0,
+      "energy_regen": 2.0
     },
     "stackable": false,
     "max_stacks": 1,
@@ -66,7 +67,7 @@
     "duration": 3,
     "effects": {
       "hp_regen": 0,
-      "speed_mod": -1,
+      "speed_mod": -0.8,
       "damage_mod": 0,
       "defense_mod": 0
     },
@@ -83,7 +84,8 @@
       "hp_regen": 0,
       "speed_mod": 0,
       "damage_mod": 0,
-      "defense_mod": 0
+      "defense_mod": 0,
+      "stealth": true
     },
     "stackable": false,
     "max_stacks": 1,
@@ -96,8 +98,8 @@
     "duration": 5,
     "effects": {
       "hp_regen": 0,
-      "speed_mod": 0,
-      "damage_mod": 0,
+      "speed_mod": 0.3,
+      "damage_mod": 0.2,
       "defense_mod": 0
     },
     "stackable": false,
@@ -111,7 +113,7 @@
     "duration": 5,
     "effects": {
       "hp_regen": 0,
-      "speed_mod": -1,
+      "speed_mod": -1.0,
       "damage_mod": 0,
       "defense_mod": -0.5
     },

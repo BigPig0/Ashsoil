@@ -7,7 +7,9 @@
     "effects": {
       "production_speed": 0.2,
       "move_speed_mod": 0.05,
-      "crit_chance_mod": 0.05
+      "crit_chance_mod": 0.05,
+      "speed_mod": 0.1,
+      "hp_regen": 0.5
     },
     "stackable": false,
     "max_stacks": 1,
@@ -21,7 +23,9 @@
     "duration": -1,
     "effects": {
       "production_speed": -0.15,
-      "move_speed_mod": -0.05
+      "move_speed_mod": -0.05,
+      "speed_mod": -0.15,
+      "hp_regen": -0.2
     },
     "stackable": false,
     "max_stacks": 1,
@@ -35,7 +39,8 @@
     "duration": 60,
     "effects": {
       "vision_range": 1.0,
-      "darkness_immunity": true
+      "darkness_immunity": true,
+      "vision_mult": 2.0
     },
     "stackable": false,
     "max_stacks": 1,

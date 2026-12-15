@@ -65,7 +65,7 @@ func _run_checks() -> void:
 		return
 	_check("body starts near normal", _player.body_temperature >= 36.0 and _player.body_temperature <= 39.0,
 		"%.1f" % _player.body_temperature)
-	_check("HUD body bar exists", _main._status_bars.has("body") and _main._body_temp_fill != null, "")
+	_check("HUD body bar exists", _main._status_bars.has("status.body_temperature") and _main._body_temp_fill != null, "")
 
 	# ③ 中性环境：体温维持 37
 	_set_environment(22.0, 0.0, 0.0)
@@ -166,11 +166,11 @@ func _run_checks() -> void:
 	# ⑩ HUD 体温条：数值/颜色随体温变化
 	_player.body_temperature = 39.2
 	_main._refresh_body_temp_bar()
-	var body_label: Label = _main._status_labels.get("body", null)
+	var body_label: Label = _main._status_labels.get("status.body_temperature", null)
 	_check("body label shows value", body_label != null and body_label.text.find("39.2") >= 0,
 		body_label.text if body_label != null else "")
-	_check("body bar filled", (_main._status_bars["body"] as ProgressBar).value > 50.0,
-		"%.0f" % (_main._status_bars["body"] as ProgressBar).value)
+	_check("body bar filled", (_main._status_bars["status.body_temperature"] as ProgressBar).value > 50.0,
+		"%.0f" % (_main._status_bars["status.body_temperature"] as ProgressBar).value)
 	_player.body_temperature = 37.0
 	_main._refresh_body_temp_bar()
 

@@ -1,12 +1,26 @@
-{
-  "id": "tool.hand",
-  "name": "手",
-  "description": "默认工具，可用于采集植物纤维和果实。不可丢弃。",
-  "rarity": 0,
-  "max_stack": 1,
-  "sell_value": 0,
-  "weight": 0,
-  "attack_types": [
-    {"method": "hand", "attack_type": "harvest", "damage_type": "physical", "power": 1, "range": 32, "cooldown": 0.4}
-  ]
-}
+[
+  {
+    "id": "tool.hand",
+    "name": "手",
+    "description": "默认工具，可用于采集植物纤维和果实。不可丢弃。",
+    "rarity": 0,
+    "max_stack": 1,
+    "sell_value": 0,
+    "weight": 0,
+    "attack_types": [
+      {
+        "method": "hand",
+        "attack_type": "harvest",
+        "damage_type": "physical",
+        "power": 1,
+        "range": 32,
+        "cooldown": 0.4
+      }
+    ],
+    "damage": 2,
+    "attack_range": 1.2,
+    "attack_width": 0.9,
+    "cooldown": 0.4,
+    "damage_type": "physical"
+  }
+]

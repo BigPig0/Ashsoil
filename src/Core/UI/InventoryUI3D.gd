@@ -593,7 +593,7 @@ func _refresh_cell(btn: Button, item, match_tab: bool) -> void:
 	if icon_view == null:
 		return
 	if item is Dictionary and not (item as Dictionary).is_empty() and int(item.get("quantity", 1)) > 0:
-		btn.tooltip_text = "%s ×%d" % [I18nManager.data_display_name(item, "?"), int(item.get("quantity", 1))]
+		btn.tooltip_text = "%s%s ×%d" % [I18nManager.data_display_name(item, "?"), DataRegistry.get_rarity_text(item), int(item.get("quantity", 1))]
 		icon_view.set_item(item)
 		icon_view.visible = true
 		if qty_label != null:

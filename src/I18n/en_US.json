@@ -819,5 +819,13 @@
 	"ui.char_select.type.skill": "Skill",
 	"ui.char_select.type.item": "Item",
 	"ui.char_select.type.tool": "Tool",
-	"game.effect.radiation_resist": "Radiation resist +{value}%"
+	"game.effect.radiation_resist": "Radiation resist +{value}%",
+	"ui.rarity.common": "Common",
+	"ui.rarity.uncommon": "Uncommon",
+	"ui.rarity.rare": "Rare",
+	"ui.rarity.epic": "Epic",
+	"ui.rarity.legendary": "Legendary",
+	"game.buff.effect.energy_regen": "Energy +{value}/tick",
+	"game.buff.effect.cooldown": "Attack interval {value}%",
+	"game.buff.effect.stealth": "Stealth (enemies can't see you)"
 }

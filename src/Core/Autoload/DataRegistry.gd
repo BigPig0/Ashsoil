@@ -474,6 +474,50 @@ func get_core(id: String):
 	return get_data("cores", id)
 
 
+var _rarity_levels: Dictionary = {}		## level → {name_key, color}（core.json config.rarity_levels，懒加载）
+
+
+func get_rarity_label(item_data: Dictionary) -> String:
+	## 稀有度文本（无 rarity 或未配置等级时返回空串，tooltip 通用拼接）
+	var level := int(item_data.get("rarity", -1))
+	_ensure_rarity_levels()
+	if level < 0 or not _rarity_levels.has(level):
+		return ""
+	return I18nManager.t(str(_rarity_levels[level].get("name_key", "")))
+
+
+func get_rarity_color(level: int) -> Color:
+	_ensure_rarity_levels()
+	if _rarity_levels.has(level):
+		return Color.from_string(str(_rarity_levels[level].get("color", "#ffffff")), Color.WHITE)
+	return Color.WHITE
+
+
+func get_rarity_text(item_data: Dictionary) -> String:
+	## tooltip 前缀："·传说" 之类；未配置返回空
+	var label := get_rarity_label(item_data)
+	return "" if label.is_empty() else "·" + label
+
+
+func _ensure_rarity_levels() -> void:
+	if not _rarity_levels.is_empty():
+		return
+	var core_meta: Dictionary = {}
+	var f := FileAccess.open(PathResolver.resolve_core("core.json"), FileAccess.READ)
+	if f != null:
+		var parsed = JSON.parse_string(f.get_as_text())
+		f.close()
+		if parsed is Dictionary:
+			core_meta = parsed
+	var cfg_v = core_meta.get("config", {})
+	if cfg_v is Dictionary:
+		var levels = (cfg_v as Dictionary).get("rarity_levels", null)
+		if levels is Array:
+			for lv in levels:
+				if lv is Dictionary and lv.has("level"):
+					_rarity_levels[int(lv["level"])] = lv
+
+
 func attack_type_matches(attack_type: String, required: String) -> bool:
 	## attack_type 层级匹配（内容体系 §2.6）：工具携带的 attack_type 通过 `implies`
 	## 归并到通用类型（如 slash/pierce/bash ⇒ attack），再与采集物/建筑要求的类型比对

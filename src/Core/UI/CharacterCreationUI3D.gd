@@ -180,7 +180,8 @@ func _on_language_changed(_lang: String) -> void:
 	if _attr_rand_btn != null:
 		_attr_rand_btn.text = I18nManager.t("ui.char_create.random_attributes")
 	for key in _attr_name_labels:
-		(_attr_name_labels[key] as Label).text = I18nManager.t(String(ATTR_NAME_KEYS.get(key, key)))
+		var attr_data: Dictionary = _get_attr_cfg(String(key))
+		(_attr_name_labels[key] as Label).text = I18nManager.data_display_name(attr_data, "ui.char_create.attr." + String(key)) if not attr_data.is_empty() else I18nManager.t(String(ATTR_NAME_KEYS.get(key, key)))
 	if _innate_title_label != null:
 		_innate_title_label.text = I18nManager.t("ui.char_create.innate_title")
 	if _cancel_btn != null:
@@ -329,10 +330,12 @@ func _build_controls(root: Control) -> void:
 	attr_rand.pressed.connect(_randomize_attributes)
 	attr_header.add_child(attr_rand)
 	form.add_child(attr_header)
-	for pair in [["strength", "ui.char_create.attr.strength"], ["agility", "ui.char_create.attr.agility"], ["speed", "ui.char_create.attr.speed"]]:
-		var attr_row: HBoxContainer = UITheme3D.form_row(I18nManager.t(String(pair[1])), UITheme3D.label("8", UITheme3D.FONT_BODY, UITheme3D.TEXT), 96.0)
-		_attr_labels[pair[0]] = attr_row.get_child(1) as Label
-		_attr_name_labels[pair[0]] = attr_row.get_child(0) as Label
+	for attr_cfg_v in _configured_attrs():
+		var attr_cfg: Dictionary = attr_cfg_v
+		var attr_short: String = str(attr_cfg.get("id", "")).trim_prefix("attr.")
+		var attr_row: HBoxContainer = UITheme3D.form_row(I18nManager.data_display_name(attr_cfg, "ui.char_create.attr." + attr_short), UITheme3D.label("8", UITheme3D.FONT_BODY, UITheme3D.TEXT), 96.0)
+		_attr_labels[attr_short] = attr_row.get_child(1) as Label
+		_attr_name_labels[attr_short] = attr_row.get_child(0) as Label
 		form.add_child(attr_row)
 	form.add_child(_make_form_divider())
 	# 先天候选（单选 1，数据驱动 cores/innate）
@@ -900,21 +903,36 @@ func _randomize_name() -> String:
 	return generated
 
 
+func _configured_attrs() -> Array:
+	## attr.* 配置列表（按注册顺序）；MOD 可增删属性，UI 与掷点自动跟随
+	var out: Array = []
+	for cfg_v in DataRegistry.get_all("status_attrs"):
+		if cfg_v is Dictionary and str((cfg_v as Dictionary).get("id", "")).begins_with("attr."):
+			out.append(cfg_v)
+	return out
+
+
+func _get_attr_cfg(attr_short: String) -> Dictionary:
+	return DataRegistry.get_data("status_attrs", "attr." + attr_short)
+
+
 func _randomize_attributes() -> void:
-	## B2 点数池算法移植（数据驱动边界：min 8 / max 14 / budget 6）
-	var attr_keys: Array[String] = ["strength", "agility", "speed"]
+	## B2 点数池算法（数据驱动：attr.* 的 min/max/default；预算 6 点从默认值起分配）
+	var attr_cfgs: Array = _configured_attrs()
+	var attr_keys: Array[String] = []
 	var bounds: Dictionary = {}
-	for key in attr_keys:
-		var lo: int = 8
-		var hi: int = 14
-		var attr_data = DataRegistry.get_status_attr("attr." + key)
-		if attr_data != null and not attr_data.is_empty():
-			lo = int(attr_data.get("min_value", lo))
-			hi = int(attr_data.get("max_value", hi))
-		bounds[key] = {"min": lo, "max": hi}
+	for attr_cfg_v in attr_cfgs:
+		var cfg: Dictionary = attr_cfg_v
+		var key: String = str(cfg.get("id", "")).trim_prefix("attr.")
+		attr_keys.append(key)
+		var lo: int = int(cfg.get("min_value", 8))
+		var hi: int = int(cfg.get("max_value", 14))
+		bounds[key] = {"min": lo, "max": hi, "default": int(cfg.get("default_value", lo))}
+	if attr_keys.is_empty():
+		return
 	_attributes.clear()
 	for key in attr_keys:
-		_attributes[key] = int(bounds[key]["min"])
+		_attributes[key] = int(bounds[key]["default"])
 	var remaining: int = 6
 	var guard: int = 0
 	while remaining > 0 and guard < 200:
@@ -924,7 +942,8 @@ func _randomize_attributes() -> void:
 			_attributes[key] = int(_attributes[key]) + 1
 			remaining -= 1
 	for key in attr_keys:
-		(_attr_labels[key] as Label).text = str(_attributes[key])
+		if _attr_labels.has(key):
+			(_attr_labels[key] as Label).text = str(_attributes[key])
 
 
 func _on_innate_pressed(index: int) -> void:

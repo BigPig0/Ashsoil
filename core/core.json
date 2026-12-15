@@ -12,10 +12,53 @@
       "innate": "cores"
     },
     "categories": [
-      "attack_methods", "attack_types", "damage_types", "recipe_types", "biomes",
-      "terrains", "races", "factions", "weathers", "worldgen", "difficulties",
-      "loadouts", "events", "status_attrs", "buffs", "ores", "projectiles",
-      "customization", "poses", "cores"
+      "attack_methods",
+      "attack_types",
+      "damage_types",
+      "recipe_types",
+      "biomes",
+      "terrains",
+      "races",
+      "factions",
+      "weathers",
+      "worldgen",
+      "difficulties",
+      "loadouts",
+      "events",
+      "status_attrs",
+      "buffs",
+      "ores",
+      "projectiles",
+      "customization",
+      "poses",
+      "cores"
+    ],
+    "rarity_levels": [
+      {
+        "level": 0,
+        "name_key": "ui.rarity.common",
+        "color": "#9aa39f"
+      },
+      {
+        "level": 1,
+        "name_key": "ui.rarity.uncommon",
+        "color": "#6fce6f"
+      },
+      {
+        "level": 2,
+        "name_key": "ui.rarity.rare",
+        "color": "#5aa0e6"
+      },
+      {
+        "level": 3,
+        "name_key": "ui.rarity.epic",
+        "color": "#b06cd9"
+      },
+      {
+        "level": 4,
+        "name_key": "ui.rarity.legendary",
+        "color": "#e6b04d"
+      }
     ]
   },
   "data_categories": [
@@ -40,7 +83,6 @@
     "abilities",
     "skills",
     "talents",
-    "cores",
     "buffs",
     "plants",
     "weathers",

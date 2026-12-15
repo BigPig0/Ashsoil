@@ -5,7 +5,17 @@
     "type": "integer",
     "default_value": 0,
     "max_value": 100,
-    "description": "释放异能技能消耗，使用晶核补充"
+    "description": "释放异能技能消耗，使用晶核补充",
+    "bind": "energy",
+    "min_value": 0,
+    "regen_rate": 6.0,
+    "regen_per": "second",
+    "regen_condition": "always",
+    "hud": {
+      "show": true,
+      "order": 5,
+      "color": "#b06cd9"
+    }
   },
   {
     "id": "status.ability_level",
@@ -13,7 +23,14 @@
     "type": "integer",
     "default_value": 0,
     "max_value": 100,
-    "description": "0=未觉醒，每10级解锁新技能，等级影响技能威力"
+    "description": "0=未觉醒，每10级解锁新技能，等级影响技能威力",
+    "bind": "",
+    "min_value": 1,
+    "hud": {
+      "show": true,
+      "order": 60,
+      "color": "#8f7ad9"
+    }
   },
   {
     "id": "attr.affinity",

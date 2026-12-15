@@ -1,28 +1,63 @@
-{
-  "id": "enemy.zombie.alpha",
-  "model": "models/units/zombie_alpha.glb",
-  "name": "精英丧尸",
-  "race": "race.zombie",
-  "sunlight_damage": 150,
-  "hp": 300,
-  "damage": 25,
-  "armor": 10,
-  "knockback_resist": 0.6,
-  "speed": 2.0,
-  "layer": 2,
-  "drops": [
-    {"id": "item.rotten_flesh", "count": 3, "chance": 1.0},
-    {"id": "item.bone", "count": 3, "chance": 0.8},
-    {"id": "item.zombie_essence", "count": 1, "chance": 0.2},
-    {"id": "item.zombie_core", "count": 1, "chance": 0.1}
-  ],
-  "spawn": {
-    "time": "night",
-    "seasons": ["spring", "summer", "autumn", "winter"],
-    "temperature": {"min": -30, "max": 50}
-  },
-  "aggro_range": 15,
-  "experience": 60,
-  "abilities": ["ability.bite", "ability.zombie_rage"],
-  "hitbox": [1, 1]
-}
+[
+  {
+    "id": "enemy.zombie.alpha",
+    "model": "models/units/zombie_alpha.glb",
+    "name": "精英丧尸",
+    "race": "race.zombie",
+    "sunlight_damage": 150,
+    "hp": 300,
+    "damage": 25,
+    "armor": 10,
+    "knockback_resist": 0.6,
+    "speed": 2.0,
+    "layer": 2,
+    "drops": [
+      {
+        "id": "item.rotten_flesh",
+        "count": 3,
+        "chance": 1.0
+      },
+      {
+        "id": "item.bone",
+        "count": 3,
+        "chance": 0.8
+      },
+      {
+        "id": "item.zombie_essence",
+        "count": 1,
+        "chance": 0.2
+      },
+      {
+        "id": "item.zombie_core",
+        "count": 1,
+        "chance": 0.1
+      }
+    ],
+    "spawn": {
+      "time": "night",
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn",
+        "winter"
+      ],
+      "temperature": {
+        "min": -30,
+        "max": 50
+      }
+    },
+    "aggro_range": 15,
+    "experience": 60,
+    "abilities": [
+      "ability.bite",
+      "ability.zombie_rage"
+    ],
+    "hitbox": [
+      1,
+      1
+    ],
+    "status_damage": {
+      "status.infection": 2.0
+    }
+  }
+]

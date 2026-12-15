@@ -61,6 +61,14 @@
       {
         "category": "tool",
         "id": "tool.pickaxe.stone"
+      },
+      {
+        "category": "talent",
+        "id": "talent.core.warriorborn"
+      },
+      {
+        "category": "talent",
+        "id": "talent.core.ironbody"
       }
     ]
   }

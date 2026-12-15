@@ -102,7 +102,7 @@ func _run_checks() -> void:
 				or int((gather as Dictionary).get("rock_count", 0)) != 12:
 			wg_bad.append("gather")
 		var ores = wg.get("ores", [])
-		if not (ores is Array) or (ores as Array).size() != 3:
+		if not (ores is Array) or (ores as Array).size() < 3:
 			wg_bad.append("ores")
 		else:
 			for spec in ores:

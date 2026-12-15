@@ -43,6 +43,44 @@
     "type": "integer",
     "default_value": 100,
     "max_value": 100,
-    "description": "归零则死亡"
+    "description": "归零则死亡",
+    "bind": "hp",
+    "hud": {
+      "show": false,
+      "order": 0
+    }
+  },
+  {
+    "id": "status.stamina",
+    "name": "体力",
+    "bind": "stamina",
+    "default_value": 100,
+    "max_value": 100,
+    "min_value": 0,
+    "regen_rate": 12.0,
+    "regen_per": "second",
+    "regen_condition": "idle",
+    "hud": {
+      "show": true,
+      "order": 40,
+      "color": "#66d966"
+    },
+    "description": "跳跃/游泳消耗，静止时快速回复"
+  },
+  {
+    "id": "status.body_temperature",
+    "name": "体温",
+    "bind": "body_temperature",
+    "default_value": 37.0,
+    "max_value": 42.0,
+    "min_value": 30.0,
+    "unit": "c",
+    "hud": {
+      "show": true,
+      "order": 50,
+      "color": "#d99e80",
+      "kind": "temp"
+    },
+    "description": "偏离 37°C 过远进入失温/中暑（阈值见 worldgen.environment）"
   }
 ]

@@ -384,11 +384,12 @@ func _on_language_changed(_lang: String) -> void:
 
 func _refresh_i18n_texts() -> void:
 	if _energy_title_label != null:
-		_energy_title_label.text = I18nManager.t("ui.hud.energy")
+		var energy_cfg: Dictionary = _get_status_cfg_by_bind("energy")
+		_energy_title_label.text = I18nManager.data_display_name(energy_cfg, "ui.hud.energy") if not energy_cfg.is_empty() else I18nManager.t("ui.hud.energy")
 	for status_key in _status_labels:
 		var status_label: Label = _status_labels[status_key]
 		if is_instance_valid(status_label):
-			status_label.text = I18nManager.t("ui.hud." + String(status_key))
+			status_label.text = I18nManager.data_display_name(DataRegistry.get_data("status_attrs", String(status_key)), "ui.hud." + String(status_key))
 	var hud_button_keys: Dictionary = {
 		"bag": "ui.hud.inventory_short",
 		"build": "ui.hud.build_short",
@@ -1208,15 +1209,25 @@ func _setup_hud_portrait() -> void:
 	_refresh_talent_text()
 
 
+func _get_status_cfg_by_bind(bind: String) -> Dictionary:
+	## 按 bind 字段查 status_attrs 配置（如 energy → 异能能量条）
+	for cfg_v in DataRegistry.get_all("status_attrs"):
+		if cfg_v is Dictionary and str((cfg_v as Dictionary).get("bind", "")) == bind:
+			return cfg_v
+	return {}
+
+
 func _refresh_status_bars() -> void:
 	if player == null:
 		return
-	for key in _status_bars.keys():
-		if key == "body":
+	for sid in _status_bars.keys():
+		var bar: ProgressBar = _status_bars[sid]
+		if str(sid) == "status.body_temperature":
 			continue		# 体温条由 _refresh_body_temp_bar 单独刷新（含数值/颜色）
-		(_status_bars[key] as ProgressBar).value = {
-			"hunger": player.hunger, "thirst": player.thirst, "stamina": player.stamina,
-		}.get(key, 0.0)
+		var value: float = player.get_status_value(String(sid))
+		var max_v: float = maxf(player._status_max(String(sid)), 1.0)
+		bar.max_value = max_v
+		bar.value = value
 
 
 func _on_fishing_state_changed(state: int) -> void:
@@ -1245,10 +1256,10 @@ func _refresh_body_temp_bar() -> void:
 	var cold_threshold: float = float(cfg.get("body_temp_cold_threshold_c", 35.0))
 	var heat_threshold: float = float(cfg.get("body_temp_heat_threshold_c", 38.5))
 	var body: float = player.body_temperature
-	var bar: ProgressBar = _status_bars.get("body", null)
+	var bar: ProgressBar = _status_bars.get("status.body_temperature", null)
 	if bar != null:
 		bar.value = clampf((body - bar_min) / maxf(bar_max - bar_min, 0.01) * 100.0, 0.0, 100.0)
-	var label: Label = _status_labels.get("body", null)
+	var label: Label = _status_labels.get("status.body_temperature", null)
 	if label != null:
 		label.text = I18nManager.t("ui.hud.body_temp_value", {"temp": "%.1f" % body})
 	if body < cold_threshold:
@@ -1605,6 +1616,8 @@ func _refresh_hotbar_cooldowns() -> void:
 
 
 func _on_energy_changed(current: float, max_value: float) -> void:
+	if _energy_bar == null:
+		return
 	_energy_bar.value = current
 	_energy_bar.max_value = max_value
 
@@ -2441,35 +2454,62 @@ func _build_hud() -> void:
 	status_block.add_child(_hp_bar)
 	var energy_row: HBoxContainer = HBoxContainer.new()
 	energy_row.add_theme_constant_override("separation", 8)
-	var energy_label: Label = UITheme3D.label(I18nManager.t("ui.hud.energy"), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
-	_energy_title_label = energy_label
-	energy_label.custom_minimum_size = Vector2(30, 0)
-	energy_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	energy_row.add_child(energy_label)
-	_energy_bar = UITheme3D.hud_bar(212.0, 9.0, UITheme3D.ENERGY_COLOR)
-	energy_row.add_child(_energy_bar)
-	status_block.add_child(energy_row)
+	# 能量行：仅当 status_attrs 配置了 bind=energy 的状态（异能 MOD）才显示，名称由配置决定
+	var energy_status: Dictionary = _get_status_cfg_by_bind("energy")
+	if not energy_status.is_empty():
+		var energy_label: Label = UITheme3D.label(I18nManager.data_display_name(energy_status, "ui.hud.energy"), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
+		_energy_title_label = energy_label
+		energy_label.custom_minimum_size = Vector2(30, 0)
+		energy_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		energy_row.add_child(energy_label)
+		_energy_bar = UITheme3D.hud_bar(212.0, 9.0, UITheme3D.ENERGY_COLOR)
+		energy_row.add_child(_energy_bar)
+		status_block.add_child(energy_row)
 	# Buff/Debuff 图标行（策划 §8.1 左上；无增益时隐藏，由 _refresh_buff_icons 维护）
 	_buff_row = HBoxContainer.new()
 	_buff_row.name = "BuffRow"
 	_buff_row.add_theme_constant_override("separation", 4)
 	_buff_row.visible = false
 	status_block.add_child(_buff_row)
-	# 状态条（§2.11 移植：饱食/饥渴/体力）
+	# 状态条：由 status_attrs 配置驱动（hud.show/order/color/kind；bind=hp 走顶部 HP 条，bind=energy 走能量行）
 	_status_bars = {}
 	_status_labels = {}
-	var status_defs: Array = [["hunger", "ui.hud.hunger", Color(0.9, 0.6, 0.2)], ["thirst", "ui.hud.thirst", Color(0.3, 0.6, 0.9)], ["stamina", "ui.hud.stamina", Color(0.4, 0.85, 0.4)], ["body", "ui.hud.body_temp", Color(0.85, 0.62, 0.5)]]
-	for def in status_defs:
+	var status_rows: Array = []
+	for cfg_v in DataRegistry.get_all("status_attrs"):
+		if not (cfg_v is Dictionary):
+			continue
+		var cfg: Dictionary = cfg_v
+		var sid: String = str(cfg.get("id", ""))
+		if sid.is_empty() or sid.begins_with("attr."):
+			continue
+		var bind: String = str(cfg.get("bind", ""))
+		if bind == "hp" or bind == "energy":
+			continue		# 顶部 HP 条 / 能量行单独渲染
+		var hud_v = cfg.get("hud", {})
+		var hud_cfg: Dictionary = hud_v if hud_v is Dictionary else {}
+		if not bool(hud_cfg.get("show", true)):
+			continue
+		status_rows.append({
+			"id": sid,
+			"name": I18nManager.data_display_name(cfg, sid),
+			"order": float(hud_cfg.get("order", 100.0)),
+			"color": Color.from_string(str(hud_cfg.get("color", "#a8a8a8")), Color(0.66, 0.66, 0.66)),
+			"kind": str(hud_cfg.get("kind", "bar")),
+		})
+	status_rows.sort_custom(func(a, b) -> bool: return float(a["order"]) < float(b["order"]))
+	for sdef_v in status_rows:
+		var sdef: Dictionary = sdef_v
+		var skey: String = str(sdef["id"])
 		var row: HBoxContainer = HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
-		var slabel: Label = UITheme3D.label(I18nManager.t(str(def[1])), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
+		var slabel: Label = UITheme3D.label(str(sdef["name"]), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
 		slabel.custom_minimum_size = Vector2(30, 0)
 		slabel.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(slabel)
-		_status_labels[def[0]] = slabel
-		var sbar: ProgressBar = UITheme3D.hud_bar(212.0, 8.0, def[2])
-		_status_bars[def[0]] = sbar
-		if str(def[0]) == "body":
+		_status_labels[skey] = slabel
+		var sbar: ProgressBar = UITheme3D.hud_bar(212.0, 8.0, sdef["color"])
+		_status_bars[skey] = sbar
+		if str(sdef["kind"]) == "temp":
 			_body_temp_fill = sbar.get_theme_stylebox("fill") as StyleBoxFlat
 		row.add_child(sbar)
 		status_block.add_child(row)
@@ -3959,7 +3999,7 @@ func _save_current_character_world_state() -> void:
 		"equipment": player.get_equipment_snapshot(),
 		"talents": player.talents.duplicate(true),
 		"hp": player.hp,
-		"status": {"hunger": player.hunger, "thirst": player.thirst},
+		"status": player.get_statuses_snapshot(),
 		"last_played_world": world_name,
 		"play_time": prev_play_time + _char_session_seconds,
 		"updated_at": int(Time.get_unix_time_from_system()),
@@ -3982,8 +4022,7 @@ func _load_current_character_world_state() -> void:
 		player.hp_changed.emit(player.hp, player.max_hp)
 		var status: Dictionary = char_data.get("status", {})
 		if status is Dictionary:
-			player.hunger = float(status.get("hunger", 100.0))
-			player.thirst = float(status.get("thirst", 100.0))
+			player.apply_statuses_snapshot(status)
 	else:
 		player.grant_starter_talents()
 	if char_id == "":

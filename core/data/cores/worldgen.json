@@ -102,6 +102,18 @@
         "count": 5,
         "min_dist": 28.0,
         "min_height": 2.0
+      },
+      {
+        "id": "object.stone_small",
+        "count": 10,
+        "min_dist": 10.0,
+        "min_height": -100.0
+      },
+      {
+        "id": "object.water_stone",
+        "count": 6,
+        "min_dist": 12.0,
+        "min_height": -100.0
       }
     ],
     "plants": [
@@ -139,6 +151,55 @@
         "min_dist": 20.0,
         "max_dist": 60.0,
         "min_height": 2.0
+      },
+      {
+        "id": "object.apple_tree",
+        "count": 5,
+        "min_dist": 14.0,
+        "max_dist": 60.0,
+        "min_height": -100.0
+      },
+      {
+        "id": "object.flower",
+        "count": 14,
+        "min_dist": 8.0,
+        "max_dist": 50.0,
+        "min_height": -100.0
+      },
+      {
+        "id": "object.grass_tuft",
+        "count": 22,
+        "min_dist": 6.0,
+        "max_dist": 45.0,
+        "min_height": -100.0
+      },
+      {
+        "id": "object.sunflower",
+        "count": 8,
+        "min_dist": 10.0,
+        "max_dist": 55.0,
+        "min_height": -100.0
+      },
+      {
+        "id": "object.poison_mushroom",
+        "count": 4,
+        "min_dist": 12.0,
+        "max_dist": 55.0,
+        "min_height": -100.0
+      },
+      {
+        "id": "object.chopped_log",
+        "count": 6,
+        "min_dist": 12.0,
+        "max_dist": 50.0,
+        "min_height": -100.0
+      },
+      {
+        "id": "object.water_lily",
+        "count": 6,
+        "min_dist": 10.0,
+        "max_dist": 50.0,
+        "min_height": -100.0
       }
     ],
     "chests": [

@@ -1,27 +1,60 @@
-{
-  "id": "enemy.zombie.giant",
-  "model": "models/units/zombie_giant.glb",
-  "name": "巨型丧尸",
-  "race": "race.boss",
-  "sunlight_damage": 400,
-  "hp": 800,
-  "damage": 35,
-  "armor": 15,
-  "knockback_resist": 1.0,
-  "speed": 0.6,
-  "layer": 2,
-  "drops": [
-    {"id": "item.zombie_core", "count": 1, "chance": 1.0},
-    {"id": "item.zombie_essence", "count": 2, "chance": 0.5},
-    {"id": "item.adamantine_ore", "count": 1, "chance": 0.3}
-  ],
-  "spawn": {
-    "time": "night",
-    "seasons": ["spring", "summer", "autumn", "winter"],
-    "temperature": {"min": -30, "max": 50}
-  },
-  "aggro_range": 20,
-  "experience": 200,
-  "abilities": ["ability.bite", "ability.ground_slam", "ability.summon_minions", "ability.regenerate"],
-  "hitbox": [2, 2]
-}
+[
+  {
+    "id": "enemy.zombie.giant",
+    "model": "models/units/zombie_giant.glb",
+    "name": "巨型丧尸",
+    "race": "race.boss",
+    "sunlight_damage": 400,
+    "hp": 800,
+    "damage": 35,
+    "armor": 15,
+    "knockback_resist": 1.0,
+    "speed": 0.6,
+    "layer": 2,
+    "drops": [
+      {
+        "id": "item.zombie_core",
+        "count": 1,
+        "chance": 1.0
+      },
+      {
+        "id": "item.zombie_essence",
+        "count": 2,
+        "chance": 0.5
+      },
+      {
+        "id": "item.adamantine_ore",
+        "count": 1,
+        "chance": 0.3
+      }
+    ],
+    "spawn": {
+      "time": "night",
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn",
+        "winter"
+      ],
+      "temperature": {
+        "min": -30,
+        "max": 50
+      }
+    },
+    "aggro_range": 20,
+    "experience": 200,
+    "abilities": [
+      "ability.bite",
+      "ability.ground_slam",
+      "ability.summon_minions",
+      "ability.regenerate"
+    ],
+    "hitbox": [
+      2,
+      2
+    ],
+    "status_damage": {
+      "status.infection": 2.0
+    }
+  }
+]

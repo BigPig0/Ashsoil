@@ -1,11 +1,42 @@
 [
   {
     "id": "status.mood",
-    "name": "心情值",
-    "type": "integer",
-    "default_value": 60,
+    "name": "心情",
+    "bind": "",
+    "default_value": 70,
     "max_value": 100,
     "min_value": 0,
-    "description": "受多种因素影响，影响生产效率和行为表现"
+    "decay_rate": 0.4,
+    "decay_per": "minute",
+    "stages": {
+      "low": {
+        "range": [
+          30,
+          49
+        ],
+        "effects": {
+          "speed_mult": 0.92
+        }
+      },
+      "depressed": {
+        "range": [
+          0,
+          29
+        ],
+        "effects": {
+          "speed_mult": 0.85,
+          "apply_buff": "buff.mood_low"
+        }
+      }
+    },
+    "restore": {
+      "mood": 1.0
+    },
+    "hud": {
+      "show": true,
+      "order": 30,
+      "color": "#e6c04d"
+    },
+    "description": "末日环境缓慢消耗；舒适建筑/食物恢复（apocalypse mod）"
   }
 ]

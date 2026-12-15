@@ -59,6 +59,64 @@
           "hp_drain_interval": 1
         }
       }
+    },
+    "bind": "hunger",
+    "difficulty_key": "hunger_drain",
+    "hud": {
+      "show": true,
+      "order": 10,
+      "color": "#e69933"
     }
+  },
+  {
+    "id": "status.thirst",
+    "name": "饥渴",
+    "bind": "thirst",
+    "default_value": 100,
+    "max_value": 100,
+    "min_value": 0,
+    "decay_rate": 0.8,
+    "decay_per": "minute",
+    "stages": {
+      "thirsty": {
+        "range": [
+          25,
+          49
+        ],
+        "effects": {
+          "speed_mult": 0.92
+        }
+      },
+      "parched": {
+        "range": [
+          1,
+          24
+        ],
+        "effects": {
+          "speed_mult": 0.85,
+          "hp_drain": 1,
+          "hp_drain_interval": 3
+        }
+      },
+      "deadly": {
+        "range": [
+          0,
+          0
+        ],
+        "effects": {
+          "hp_drain": 4,
+          "hp_drain_interval": 1
+        }
+      }
+    },
+    "hud": {
+      "show": true,
+      "order": 20,
+      "color": "#4d9ede"
+    },
+    "restore": {
+      "thirst": 1.0
+    },
+    "description": "饮水与含水食物恢复；脱水减速并掉血"
   }
 ]

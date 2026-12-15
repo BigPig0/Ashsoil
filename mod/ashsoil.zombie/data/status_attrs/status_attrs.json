@@ -1,10 +1,43 @@
 [
   {
     "id": "status.infection",
-    "name": "感染度",
-    "type": "integer",
+    "name": "感染",
+    "bind": "",
     "default_value": 0,
     "max_value": 100,
-    "description": "被丧尸攻击会增加，满值触发尸变死亡"
+    "min_value": 0,
+    "decay_rate": -0.5,
+    "decay_per": "minute",
+    "stages": {
+      "sick": {
+        "range": [
+          40,
+          79
+        ],
+        "effects": {
+          "speed_mult": 0.9,
+          "hp_drain": 0.5,
+          "hp_drain_interval": 2
+        }
+      },
+      "critical": {
+        "range": [
+          80,
+          100
+        ],
+        "effects": {
+          "speed_mult": 0.75,
+          "hp_drain": 1.5,
+          "hp_drain_interval": 1,
+          "vision_mult": 0.7
+        }
+      }
+    },
+    "hud": {
+      "show": true,
+      "order": 35,
+      "color": "#7fbf5a"
+    },
+    "description": "被丧尸攻击感染（creature.status_damage）；随时间缓慢自愈"
   }
 ]

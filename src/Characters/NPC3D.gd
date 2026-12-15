@@ -395,7 +395,9 @@ func _is_exposed_to_sky() -> bool:
 
 
 func _run_fsm(delta: float) -> void:
-	var player_valid: bool = player_ref != null and is_instance_valid(player_ref) and player_ref.hp > 0.0
+	var player_valid: bool = player_ref != null and is_instance_valid(player_ref) \
+			and player_ref.hp > 0.0 \
+			and not (player_ref.has_method("has_debuff_flag") and player_ref.has_debuff_flag("stealth"))
 	var to_player: Vector3 = Vector3.ZERO
 	var dist: float = INF
 	if player_valid:

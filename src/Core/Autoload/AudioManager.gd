@@ -138,7 +138,23 @@ func play_sfx(track_name: String) -> void:
 	var stream: AudioStream = _load_audio("sfx/%s" % track_name)
 	if stream == null:
 		return  # 静默失败，避免阻塞开发
+	_play_sfx_stream(stream)
+
+
+func play_audio_asset(relative_path: String) -> void:
+	## 通用音频播放（数据 sound 字段；PathResolver 解析 res:// 与 core/MOD assets/audio）
+	if relative_path.is_empty():
+		return
+	var stream: AudioStream = PathResolver.load_audio_asset(relative_path)
+	if stream == null:
+		return
+	_play_sfx_stream(stream)
+
+
+func _play_sfx_stream(stream: AudioStream) -> void:
 	var player: AudioStreamPlayer = _find_idle_sfx_player()
+	if player == null:
+		return
 	player.stream = stream
 	player.volume_db = _get_channel_volume_db(Channel.SFX)
 	player.play()

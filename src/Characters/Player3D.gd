@@ -144,6 +144,16 @@ var _was_on_floor: bool = false					## 上一帧是否在地面（落地沿判�
 var _radiation_resist_value: float = 0.0		## 消耗品获得的辐射抗性（0~1，抗辐射药/辐射花茶）
 var _radiation_resist_timer: float = 0.0		## 辐射抗性剩余时间（秒）
 var _radiation_accum: float = 0.0				## 辐射伤害累计（满 1 点结算一次）
+## 通用状态系统（status_attrs 数据驱动：bind 桥接内置字段 / 其余进通用容器；stages 阶段效果）
+var _status_cfgs: Dictionary = {}				## status id → 配置（status_attrs 条目，attr.* 除外）
+var _generic_statuses: Dictionary = {}			## 无 bind 状态: id → {value, max}
+var _status_bind: Dictionary = {}				## status id → 内置字段名（hunger/thirst/…）
+var _status_stage_effects: Dictionary = {}		## status id → 当前阶段/常驻/归零 effects 合并
+var _status_effect_acc: Dictionary = {}			## status id → {hp_regen/hp_drain/apply_buff 累计器}
+var _status_speed_mult: float = 1.0				## 状态效果移动倍率（实时）
+var _status_damage_mult: float = 1.0			## 状态效果输出伤害倍率
+var _status_cooldown_mult: float = 1.0			## 状态/buff 攻击间隔倍率
+var _status_vision_mult: float = 1.0			## 状态/buff 视野倍率
 var is_night: bool = false						## 夜晚标记（Main3D 每帧注入，深渊套装视界用）
 var _active_set_buff: Dictionary = {}			## 当前激活的套装 buff 数据（buffs JSON）
 var _debuffs: Dictionary = {}					## 当前负面状态 id → 实例（通用容器，供敌人/环境效果接入）
@@ -199,6 +209,7 @@ func _ready() -> void:
 	_update_fp_view()
 	_build_set_vision_light()
 	add_to_group("player")		# 供辐射暴露（WorldProp）等环境系统发现玩家
+	_init_status_system()		# 通用状态/属性表（status_attrs 数据驱动）
 	hotbar_changed.connect(_on_hotbar_changed)
 	# 玩家与敌人（layer 2）碰撞，与地形（layer 1）碰撞
 	collision_layer = 1
@@ -460,9 +471,13 @@ func _apply_set_buff_visuals() -> void:
 	elif acc_vision > 0.0:
 		total_range = 4.0 + acc_vision
 	if total_range > 0.0:
-		_set_vision_light.omni_range = total_range
+		_set_vision_light.omni_range = total_range * _status_vision_mult
 		_set_vision_light.light_energy = float(_active_set_buff.get("energy", 0.35)) if set_vision > 0.0 else 0.22
-	_set_vision_light.visible = total_range > 0.0 and is_night
+	_set_vision_light.visible = (total_range > 0.0 or _status_vision_mult < 1.0) and is_night
+	if _status_vision_mult < 1.0 and total_range <= 0.0:
+		# 视野缩减（感染等 stages.vision_mult）：无夜视光源时也给一圈衰减微光
+		_set_vision_light.omni_range = 4.0 * _status_vision_mult
+		_set_vision_light.light_energy = 0.18
 
 
 func _update_armor_set_timers(delta: float) -> void:
@@ -644,6 +659,14 @@ func _describe_debuff_effects(effects: Dictionary, tick: float) -> String:
 	var defense_mod: float = float(effects.get("defense_mod", 0.0))
 	if not is_zero_approx(defense_mod):
 		parts.append(I18nManager.t("game.buff.effect.defense", {"value": int(roundf(defense_mod * 100.0))}))
+	var energy_regen: float = float(effects.get("energy_regen", 0.0))
+	if not is_zero_approx(energy_regen):
+		parts.append(I18nManager.t("game.buff.effect.energy_regen", {"value": int(roundf(energy_regen))}))
+	var cooldown_mod: float = float(effects.get("cooldown_mod", 0.0))
+	if not is_zero_approx(cooldown_mod):
+		parts.append(I18nManager.t("game.buff.effect.cooldown", {"value": int(roundf(cooldown_mod * 100.0))}))
+	if bool(effects.get("stealth", false)) or (effects.get("flags", null) is Array and "stealth" in effects["flags"]):
+		parts.append(I18nManager.t("game.buff.effect.stealth"))
 	return I18nManager.t("game.list_separator").join(parts)
 
 
@@ -665,20 +688,24 @@ func _update_debuffs(delta: float) -> void:
 
 
 func _apply_debuff_tick(inst: Dictionary) -> void:
-	## 负向状态结算：hp_regen<0 转为生命流失（不受护甲/护盾影响；创造模式免疫）
-	if creative_mode or hp <= 0.0:
+	## 负向状态结算（效果词表：hp_regen 正=回复/负=流失、energy_regen；不受护甲/护盾影响；创造模式免疫）
+	if creative_mode:
 		return
 	var effects_v = inst.get("effects", null)
 	if not (effects_v is Dictionary):
 		return
-	var hp_regen: float = float((effects_v as Dictionary).get("hp_regen", 0.0))
-	if hp_regen >= 0.0:
-		return
-	var loss: float = -hp_regen * maxi(int(inst.get("stacks", 1)), 1)
-	hp = maxf(0.0, hp - loss)
-	hp_changed.emit(hp, max_hp)
-	if hp <= 0.0:
-		died.emit()
+	var effects: Dictionary = effects_v
+	var stacks := maxi(int(inst.get("stacks", 1)), 1)
+	var hp_regen: float = float(effects.get("hp_regen", 0.0))
+	if not is_zero_approx(hp_regen):
+		hp = clampf(hp + hp_regen * stacks, 0.0, max_hp)
+		hp_changed.emit(hp, max_hp)
+		if hp <= 0.0:
+			died.emit()
+	var energy_regen: float = float(effects.get("energy_regen", 0.0))
+	if not is_zero_approx(energy_regen):
+		energy = clampf(energy + energy_regen * stacks, 0.0, ENERGY_MAX)
+		energy_changed.emit(energy, ENERGY_MAX)
 
 
 func get_move_speed_multiplier() -> float:
@@ -692,6 +719,8 @@ func get_move_speed_multiplier() -> float:
 		if effects_v is Dictionary:
 			debuff_speed += float((effects_v as Dictionary).get("speed_mod", 0.0)) * maxi(int((inst as Dictionary).get("stacks", 1)), 1)
 	multiplier *= clampf(1.0 + debuff_speed, 0.1, 3.0)
+	# 状态阶段效果（饥饿/口渴/感染等 stages.speed_mult）+ attr 配置的每点移速加成
+	multiplier *= _status_speed_mult * _attribute_effect_mult("move_speed_mod")
 	var move_cfg: Dictionary = _get_environment_cfg()
 	if is_crouching:
 		multiplier *= float(move_cfg.get("crouch_speed_mult", 0.5))
@@ -896,9 +925,7 @@ func _physics_process(delta: float) -> void:
 		var safe: Vector3 = respawn_point if respawn_point != Vector3.ZERO else global_position
 		global_position = Vector3(safe.x, terrain_ref.get_height(safe.x, safe.z) + 1.0 if terrain_ref != null else safe.y + 20.0, safe.z)
 		velocity = Vector3.ZERO
-	# 能量回复 + 冷却 + 增益计时 + 状态条 + 环境温度伤害
-	energy = minf(ENERGY_MAX, energy + ENERGY_REGEN * delta)
-	energy_changed.emit(energy, ENERGY_MAX)
+	# 冷却 + 增益计时 + 状态条 + 环境温度伤害（能量回复由 status_attrs 配置驱动，见 _update_statuses）
 	for skill_id in _skill_cooldowns.keys():
 		_skill_cooldowns[skill_id] = maxf(float(_skill_cooldowns[skill_id]) - delta, 0.0)
 	for item_id in _item_cooldowns.keys():
@@ -1276,10 +1303,26 @@ func _attack_context_forward() -> Dictionary:
 		cancel_fishing("game.fishing.cancel_move")
 	var tool: Dictionary = get_selected_tool()
 	if tool.is_empty():
-		# 空手：短距离挥拳；同时可采集灌木/草药（harvest），无法砍树/挖矿/拆建筑
-		return {"ok": true, "attack_types": [{"attack_type": "attack"}, {"attack_type": "harvest"}],
-			"damage": FIST_DAMAGE, "cooldown": ATTACK_COOLDOWN, "method": "melee",
-			"damage_type": "physical", "attack_range": 1.2, "attack_width": 0.9}
+		# 空手：数据来自 tool.hand（items 类别，mod 可覆盖/扩展），缺失回退内置常量
+		var fist_cfg_v = DataRegistry.get_item("tool.hand")
+		var fist_cfg: Dictionary = fist_cfg_v if fist_cfg_v is Dictionary else {}
+		var fist_entries: Array = fist_cfg.get("attack_types", [])
+		if fist_entries.is_empty():
+			fist_entries = [{"attack_type": "attack"}, {"attack_type": "harvest"}]
+		var fist_dmg: float = float(fist_cfg.get("damage", FIST_DAMAGE))
+		var fist_cd: float = float(fist_cfg.get("cooldown", ATTACK_COOLDOWN))
+		var fist_range: float = float(fist_cfg.get("attack_range", 1.2))
+		var fist_width: float = float(fist_cfg.get("attack_width", 0.9))
+		var ctx: Dictionary = {"ok": true, "attack_types": fist_entries,
+			"damage": fist_dmg, "cooldown": fist_cd, "method": "melee",
+			"damage_type": str(fist_cfg.get("damage_type", "physical")),
+			"attack_range": fist_range, "attack_width": fist_width}
+		var strength_total0: int = int(attributes.get("strength", 0)) + int(get_talent_stat_bonus().get("strength", 0))
+		if combat_system != null:
+			ctx["damage"] = combat_system.apply_strength_formula(fist_dmg, strength_total0, "hand") \
+				* _status_damage_mult * _attribute_effect_mult("damage_mod")
+		ctx["cooldown"] = fist_cd * _status_cooldown_mult / maxf(_attribute_effect_mult("attack_speed_mod"), 0.05)
+		return ctx
 	var tool_id: String = str(tool.get("id", ""))
 	var entries: Array = tool.get("attack_types", [])
 	var entry: Dictionary = {}
@@ -1309,7 +1352,9 @@ func _attack_context_forward() -> Dictionary:
 	# §2.11.2 力量公式接回实战路径（attack_methods 配置按攻击方式决定公式）
 	var strength_total: int = int(attributes.get("strength", 0)) + int(get_talent_stat_bonus().get("strength", 0))
 	if combat_system != null:
-		ctx["damage"] = combat_system.apply_strength_formula(damage, strength_total, method)
+		ctx["damage"] = combat_system.apply_strength_formula(damage, strength_total, method) \
+			* _status_damage_mult * _attribute_effect_mult("damage_mod")
+	ctx["cooldown"] = cooldown * _status_cooldown_mult / maxf(_attribute_effect_mult("attack_speed_mod"), 0.05)
 	# is_ranged 由 attack_methods 配置驱动（缺失时回退 id 前缀判断）
 	var am_cfg = DataRegistry.get_data("attack_methods", "attack_method." + method)
 	var is_ranged: bool = false
@@ -1740,12 +1785,14 @@ func _attack_context(target: Node3D) -> Dictionary:
 				break
 		if not can_mine:
 			return {"ok": false, "reason": I18nManager.t("game.build.need_pickaxe"), "cooldown": cooldown}
-		return {"ok": true, "attack_types": entries, "damage": damage + get_accessory_bonus("mining_power"), "cooldown": cooldown, "method": method, "tool_level": int(tool.get("level", 0))}
+		return {"ok": true, "attack_types": entries, "damage": damage + get_accessory_bonus("mining_power") \
+		+ _attribute_effect_mining_bonus(), "cooldown": cooldown, "method": method, "tool_level": int(tool.get("level", 0))}
 	if target is WorldProp:
 		# 远程武器不能采集物件（对齐 2D：采集需近战工具）
 		if get_weapon_ammo_kind(tool) != "":
 			return {"ok": false, "reason": I18nManager.t("game.attack.ranged_no_gather"), "cooldown": cooldown}
-		return {"ok": true, "attack_types": entries, "damage": damage + get_accessory_bonus("mining_power"), "cooldown": cooldown, "method": method, "tool_level": int(tool.get("level", 0))}
+		return {"ok": true, "attack_types": entries, "damage": damage + get_accessory_bonus("mining_power") \
+		+ _attribute_effect_mining_bonus(), "cooldown": cooldown, "method": method, "tool_level": int(tool.get("level", 0))}
 	# 生物目标
 	var ammo_kind: String = get_weapon_ammo_kind(tool)
 	if ammo_kind != "":
@@ -2763,27 +2810,333 @@ func restore_equipment(data: Dictionary) -> void:
 	equipment_changed.emit()
 
 
-# ---------- 状态条（§2.11 移植：饱食/饥渴/体力） ----------
+# ---------- 通用状态系统（§2.11 数据驱动：status_attrs 配置衰减/阶段效果/回复） ----------
+
+func _init_status_system() -> void:
+	## 从 status_attrs 配置初始化：bind 桥接内置字段，其余进通用容器；attr.* 走属性表
+	_status_cfgs.clear()
+	_generic_statuses.clear()
+	_status_bind.clear()
+	for cfg_v in DataRegistry.get_all("status_attrs"):
+		if not (cfg_v is Dictionary):
+			continue
+		var cfg: Dictionary = cfg_v
+		var sid: String = str(cfg.get("id", ""))
+		if sid.is_empty():
+			continue
+		if sid.begins_with("attr."):
+			# 属性表：从 attr.* 配置种子（数值型 default_value）；非数值属性（如系别字符串）不进属性表
+			var dv = cfg.get("default_value", null)
+			if dv is int or dv is float:
+				attributes[sid.trim_prefix("attr.")] = int(dv)
+			continue
+		_status_cfgs[sid] = cfg
+		var bind: String = str(cfg.get("bind", ""))
+		if bind != "":
+			_status_bind[sid] = bind
+		else:
+			var max_v: float = float(cfg.get("max_value", 100.0))
+			var min_v: float = float(cfg.get("min_value", 0.0))
+			_generic_statuses[sid] = {
+				"value": clampf(float(cfg.get("default_value", max_v)), min_v, max_v),
+				"max": max_v,
+			}
+
+
+func _status_max(id: String) -> float:
+	if _status_cfgs.has(id):
+		return float((_status_cfgs[id] as Dictionary).get("max_value", 100.0))
+	return 100.0
+
+
+func get_status_max(id: String) -> float:
+	return _status_max(id)
+
+
+func get_status_value(id: String) -> float:
+	## 状态当前值（bind 桥接内置字段，其余读通用容器）
+	if _generic_statuses.has(id):
+		return float((_generic_statuses[id] as Dictionary).get("value", 0.0))
+	match str(_status_bind.get(id, "")):
+		"hp":
+			return hp
+		"hunger":
+			return hunger
+		"thirst":
+			return thirst
+		"stamina":
+			return stamina
+		"energy":
+			return energy
+		"body_temperature":
+			return body_temperature
+	return 0.0
+
+
+func _set_status_value(id: String, value: float) -> void:
+	var max_v := _status_max(id)
+	var min_v := 0.0
+	if _status_cfgs.has(id):
+		min_v = float((_status_cfgs[id] as Dictionary).get("min_value", 0.0))
+	if _generic_statuses.has(id):
+		(_generic_statuses[id] as Dictionary)["value"] = clampf(value, min_v, max_v)
+		return
+	match str(_status_bind.get(id, "")):
+		"hp":
+			hp = clampf(value, min_v, max_v)
+		"hunger":
+			hunger = clampf(value, min_v, max_v)
+		"thirst":
+			thirst = clampf(value, min_v, max_v)
+		"stamina":
+			stamina = clampf(value, min_v, max_v)
+		"energy":
+			energy = clampf(value, min_v, max_v)
+		"body_temperature":
+			body_temperature = clampf(value, min_v, max_v)
+
+
+func add_status_value(id: String, delta_value: float) -> void:
+	## 通用状态增减（消耗品/环境效果/MOD 接入点）
+	_set_status_value(id, get_status_value(id) + delta_value)
+
+
+func get_statuses_snapshot() -> Dictionary:
+	## 存档快照：全部已配置状态当前值
+	var out: Dictionary = {}
+	for sid in _status_cfgs.keys():
+		out[String(sid)] = get_status_value(String(sid))
+	return out
+
+
+func apply_statuses_snapshot(data: Dictionary) -> void:
+	## 读档恢复：键为 status id 或 bind 名（旧存档 hunger/thirst 兼容）
+	for sid in data.keys():
+		var key := String(sid)
+		if _status_cfgs.has(key):
+			_set_status_value(key, float(data[sid]))
+			continue
+		for cfg_id in _status_bind.keys():
+			if str(_status_bind[cfg_id]) == key:
+				_set_status_value(String(cfg_id), float(data[sid]))
+				break
+
+
+func _attribute_effect_mult(effect_key: String) -> float:
+	## attr.effects 通用属性加成：Σ (属性值 - 默认值) × 每点倍率（如 move_speed_mod 每点+2%）
+	var mult: float = 1.0
+	for cfg_v in DataRegistry.get_all("status_attrs"):
+		if not (cfg_v is Dictionary):
+			continue
+		var cfg: Dictionary = cfg_v
+		var aid: String = str(cfg.get("id", ""))
+		if not aid.begins_with("attr."):
+			continue
+		var fx_v = cfg.get("effects", null)
+		if not (fx_v is Dictionary):
+			continue
+		var mod: float = float((fx_v as Dictionary).get(effect_key, 0.0))
+		if is_zero_approx(mod):
+			continue
+		var short: String = aid.trim_prefix("attr.")
+		var default_v: float = float(cfg.get("default_value", 10.0))
+		var attr_val_v = attributes.get(short, default_v)
+		if not (attr_val_v is int or attr_val_v is float):
+			continue
+		mult += (float(attr_val_v) - default_v) * mod
+	return maxf(mult, 0.05)
+
+
+func _active_stage_effects(cfg: Dictionary) -> Dictionary:
+	## 当前生效效果：stages 区间优先 → zero_effects（值≤0）→ root effects 常驻
+	var value := get_status_value(str(cfg.get("id", "")))
+	var stages_v = cfg.get("stages", null)
+	if stages_v is Dictionary:
+		for stage_name in (stages_v as Dictionary).keys():
+			var stage_v = (stages_v as Dictionary)[stage_name]
+			if not (stage_v is Dictionary):
+				continue
+			var stage: Dictionary = stage_v
+			var rng_v = stage.get("range", null)
+			if rng_v is Array and (rng_v as Array).size() == 2:
+				if value >= float(rng_v[0]) and value <= float(rng_v[1]):
+					var fx = stage.get("effects", {})
+					return fx if fx is Dictionary else {}
+	if value <= 0.0 and cfg.get("zero_effects", null) is Array:
+		var out: Dictionary = {}
+		for ze in cfg["zero_effects"]:
+			if ze is Dictionary:
+				out[str((ze as Dictionary).get("type", ""))] = (ze as Dictionary).get("value", 0.0)
+		return out
+	var root_v = cfg.get("effects", null)
+	return root_v if root_v is Dictionary else {}
+
+
+func _update_statuses(delta: float) -> void:
+	## 衰减（decay_per=minute/second，按 疾跑/战斗/采集/普通 取倍率）+ 回复 + 阶段效果
+	var moving: bool = Vector2(velocity.x, velocity.z).length() > 0.3
+	var sprinting: bool = _sprint_timer > 0.0
+	var combatting: bool = _attack_timer > 0.0 or is_action_busy()
+	var time_scale: float = GameManager.game_time_scale
+	for sid_v in _status_cfgs.keys():
+		var sid: String = String(sid_v)
+		var cfg: Dictionary = _status_cfgs[sid]
+		# ① 衰减
+		var rate := float(cfg.get("decay_rate", 0.0))
+		if not is_zero_approx(rate):
+			if sprinting and cfg.has("decay_rate_sprint"):
+				rate = float(cfg["decay_rate_sprint"])
+			elif combatting and cfg.has("decay_rate_combat"):
+				rate = float(cfg["decay_rate_combat"])
+			elif is_action_busy() and cfg.has("decay_rate_dig"):
+				rate = float(cfg["decay_rate_dig"])
+			var per: String = str(cfg.get("decay_per", "minute"))
+			var per_second: float = rate / 60.0 if per == "minute" else rate
+			if str(cfg.get("difficulty_key", "")) == "hunger_drain":
+				per_second *= DifficultyManager.get_hunger_drain_mult()
+			_set_status_value(sid, get_status_value(sid) - per_second * delta * time_scale)
+		# ② 回复（regen_condition: always / idle）
+		var regen := float(cfg.get("regen_rate", 0.0))
+		if regen > 0.0:
+			var cond: String = str(cfg.get("regen_condition", "always"))
+			var can_regen: bool = cond == "always" or (cond == "idle" and not moving and not is_swimming)
+			if can_regen:
+				var rper: String = str(cfg.get("regen_per", "second"))
+				var rps: float = regen if rper == "second" else regen / 60.0
+				_set_status_value(sid, get_status_value(sid) + rps * delta * time_scale)
+		# ③ 阶段/常驻/归零效果
+		_update_status_effects(sid, cfg, delta)
+	_recompute_status_mults()
+	# 兜底：没有任何配置绑定能量时（如异能 MOD 未启用），保留引擎默认回复
+	if not _status_bind.values().has("energy") and not _status_cfgs.has("status.energy"):
+		energy = minf(ENERGY_MAX, energy + ENERGY_REGEN * delta)
+		energy_changed.emit(energy, ENERGY_MAX)
+	status_changed.emit()
+
+
+func _update_status_effects(sid: String, cfg: Dictionary, delta: float) -> void:
+	## 单状态效果结算：hp_regen/hp_drain（interval 累计）、apply_buff、energy_regen、vision_mult
+	var eff: Dictionary = _active_stage_effects(cfg)
+	_status_stage_effects[sid] = eff
+	if eff.is_empty():
+		_status_effect_acc.erase(sid)
+		return
+	var acc: Dictionary = _status_effect_acc.get(sid, {"hp_regen": 0.0, "hp_drain": 0.0, "apply_buff": 0.0})
+	for key in ["hp_regen", "hp_drain"]:
+		var rate := float(eff.get(key, 0.0))
+		if is_zero_approx(rate) or creative_mode:
+			continue
+		var interval := maxf(float(eff.get(key + "_interval", eff.get("interval", 1.0))), 0.1)
+		acc[key] = float(acc.get(key, 0.0)) + delta
+		while float(acc[key]) >= interval:
+			acc[key] = float(acc[key]) - interval
+			if key == "hp_regen" and rate > 0.0:
+				hp = clampf(hp + rate, 0.0, max_hp)
+				hp_changed.emit(hp, max_hp)
+			elif key == "hp_drain" and rate > 0.0:
+				hp = maxf(0.0, hp - rate)
+				hp_changed.emit(hp, max_hp)
+				if hp <= 0.0:
+					died.emit()
+	var buff_id := str(eff.get("apply_buff", ""))
+	if buff_id != "" and not creative_mode:
+		acc["apply_buff"] = float(acc.get("apply_buff", 0.0)) + delta
+		var buff_interval := maxf(float(eff.get("apply_buff_interval", 1.0)), 0.5)
+		while float(acc["apply_buff"]) >= buff_interval:
+			acc["apply_buff"] = float(acc["apply_buff"]) - buff_interval
+			apply_debuff(buff_id)
+	var energy_regen := float(eff.get("energy_regen", 0.0))
+	if not is_zero_approx(energy_regen) and not creative_mode:
+		energy = clampf(energy + energy_regen * delta, 0.0, ENERGY_MAX)
+		energy_changed.emit(energy, ENERGY_MAX)
+	_status_effect_acc[sid] = acc
+
+
+func _recompute_status_mults() -> void:
+	## 状态阶段效果 + buff 效果聚合为实时倍率（速度/伤害/攻击间隔/视野）
+	var spd := 1.0
+	var dmg := 1.0
+	var cd := 1.0
+	var vis := 1.0
+	for eff_v in _status_stage_effects.values():
+		if not (eff_v is Dictionary):
+			continue
+		var eff: Dictionary = eff_v
+		spd *= float(eff.get("speed_mult", 1.0))
+		dmg *= float(eff.get("damage_mult", 1.0))
+		cd *= float(eff.get("cooldown_mult", 1.0))
+		vis *= float(eff.get("vision_mult", 1.0))
+	for inst_v in _debuffs.values():
+		if not (inst_v is Dictionary):
+			continue
+		var inst: Dictionary = inst_v
+		var fx_v = inst.get("effects", null)
+		if not (fx_v is Dictionary):
+			continue
+		var fx: Dictionary = fx_v
+		var stacks := maxi(int(inst.get("stacks", 1)), 1)
+		# speed_mod/damage_mod 已由 debuff 原有通道处理，这里只接新增词表
+		cd *= clampf(1.0 + float(fx.get("cooldown_mod", 0.0)) * stacks, 0.2, 3.0)
+		vis *= clampf(1.0 + float(fx.get("vision_mod", 0.0)) * stacks, 0.2, 3.0)
+	_status_speed_mult = clampf(spd, 0.05, 3.0)
+	_status_damage_mult = clampf(dmg, 0.05, 3.0)
+	_status_cooldown_mult = clampf(cd, 0.2, 3.0)
+	_status_vision_mult = clampf(vis, 0.2, 3.0)
+
+
+func has_debuff_flag(flag: String) -> bool:
+	## buff 效果标志查询（如 stealth=true / flags:["stealth"]，供 AI/玩法通用判断）
+	for inst_v in _debuffs.values():
+		if not (inst_v is Dictionary):
+			continue
+		var fx_v = (inst_v as Dictionary).get("effects", null)
+		if not (fx_v is Dictionary):
+			continue
+		var fx: Dictionary = fx_v
+		if bool(fx.get(flag, false)):
+			return true
+		var flags_v = fx.get("flags", null)
+		if flags_v is Array and flag in (flags_v as Array):
+			return true
+	return false
+
+
+func _attribute_effect_mining_bonus() -> float:
+	## 采集/挖掘力属性加成：Σ (属性值-默认) × mining_power_mod（每点）
+	var bonus: float = 0.0
+	for cfg_v in DataRegistry.get_all("status_attrs"):
+		if not (cfg_v is Dictionary):
+			continue
+		var cfg: Dictionary = cfg_v
+		var aid: String = str(cfg.get("id", ""))
+		if not aid.begins_with("attr."):
+			continue
+		var fx_v = cfg.get("effects", null)
+		if not (fx_v is Dictionary):
+			continue
+		var mod: float = float((fx_v as Dictionary).get("mining_power_mod", 0.0))
+		if is_zero_approx(mod):
+			continue
+		var default_v: float = float(cfg.get("default_value", 10.0))
+		var attr_val_v = attributes.get(aid.trim_prefix("attr."), default_v)
+		if not (attr_val_v is int or attr_val_v is float):
+			continue
+		bonus += (float(attr_val_v) - default_v) * mod
+	return bonus
+
 
 func _update_status(delta: float) -> void:
-	## 状态衰减：饱食 -0.5/分 / 饥渴 -0.8/分（现实时间）；归零 → 缓慢掉血
+	## 状态引擎入口：创意模式恢复基准值；普通模式衰减/回复/阶段效果全由 status_attrs 配置驱动
 	if creative_mode:
-		# 创意模式：状态条不衰减（切回普通模式从满值继续）
-		hunger = 100.0
-		thirst = 100.0
-		stamina = 100.0
-		return
-	var before: Vector3 = Vector3(hunger, thirst, stamina)
-	hunger = maxf(0.0, hunger - delta * (0.5 / 60.0) * DifficultyManager.get_hunger_drain_mult())
-	thirst = maxf(0.0, thirst - delta * (0.8 / 60.0))
-	var moving_now: bool = Vector2(velocity.x, velocity.z).length() > 0.3
-	if not is_swimming and not moving_now:
-		stamina = minf(100.0, stamina + delta * 12.0)		# 静止/站立时快速回复（游泳与移动时由物理帧扣体力）
-	if hunger <= 0.0 or thirst <= 0.0:
-		hp = maxf(1.0, hp - delta * 0.8)		# 饿/渴不掉到死（保留 1 HP，死亡交由战斗）
-		hp_changed.emit(hp, max_hp)
-	if before != Vector3(hunger, thirst, stamina) or randf() < 0.01:
+		for sid_v in _status_cfgs.keys():
+			var cfg: Dictionary = _status_cfgs[sid_v]
+			var bind: String = str(cfg.get("bind", ""))
+			if bind == "hp" or bind == "body_temperature":
+				continue
+			_set_status_value(String(sid_v), float(cfg.get("default_value", _status_max(String(sid_v)))))
 		status_changed.emit()
+		return
+	_update_statuses(delta)
 
 
 func set_creative_mode(enabled: bool) -> void:
@@ -2829,6 +3182,18 @@ func consume_food(item: Dictionary) -> void:
 		_radiation_resist_value = clampf(float(item.get("radiation_resist", 0.0)), 0.0, 1.0)
 		_radiation_resist_timer = float(item.get("radiation_resist_duration", 60.0))
 		radiation_note = I18nManager.t("game.effect.radiation_resist", {"value": int(round(_radiation_resist_value * 100.0))})
+	# 通用状态恢复映射：status.restore = { 食物字段: 倍率 }（如心情 mood，MOD 可扩展）
+	for sid_v in _status_cfgs.keys():
+		var s_cfg: Dictionary = _status_cfgs[sid_v]
+		var restore_v = s_cfg.get("restore", null)
+		if not (restore_v is Dictionary):
+			continue
+		var restore: Dictionary = restore_v
+		var total_gain: float = 0.0
+		for food_field in restore.keys():
+			total_gain += float(food.get(String(food_field), 0.0)) * float(restore[food_field])
+		if not is_zero_approx(total_gain):
+			add_status_value(String(sid_v), total_gain)
 	hunger = minf(100.0, hunger + hunger_gain)
 	thirst = minf(100.0, thirst + thirst_gain)
 	hp = minf(max_hp, hp + hp_gain)
@@ -3101,6 +3466,17 @@ func cast_skill_at(skill_item: Dictionary, target_pos: Vector3, target_node: Nod
 	_skill_cooldowns[skill_id] = cd
 	_skill_cooldown_totals[skill_id] = cd
 	var damage: float = float(skill_item.get("base_damage", 0)) * (1.0 + randf_range(-0.15, 0.15))		# seed ±15%
+	# stat_scaling 通用属性缩放：{属性短名: 每点加成}，按 (基础+天赋) 属性值折算
+	var scaling_v = skill_item.get("stat_scaling", null)
+	if scaling_v is Dictionary:
+		var bonus_stats: Dictionary = get_talent_stat_bonus()
+		for attr_key in (scaling_v as Dictionary).keys():
+			var attr_val: float = float(attributes.get(String(attr_key), 0)) + float(bonus_stats.get(String(attr_key), 0))
+			damage *= 1.0 + float((scaling_v as Dictionary)[attr_key]) * attr_val * 0.01
+	# 技能音效（数据 sound 字段；资产缺失时静默跳过）
+	var sound_path := str(skill_item.get("sound", ""))
+	if not sound_path.is_empty():
+		AudioManager.play_audio_asset(sound_path)
 	var effects: Array = skill_item.get("effects", [])
 	if _model != null:
 		_model.play_attack()

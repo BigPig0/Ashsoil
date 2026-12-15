@@ -85,9 +85,21 @@ func refresh() -> void:
 		"hunger": int(player.hunger), "thirst": int(player.thirst), "stamina": int(player.stamina),
 	}))
 	lines.append(I18nManager.t("ui.character.attr_divider"))
-	for pair in [["strength", "ui.character.attr.strength"], ["defense", "ui.character.attr.defense"], ["intelligence", "ui.character.attr.intelligence"], ["ability", "ui.character.attr.ability"], ["charisma", "ui.character.attr.charisma"], ["luck", "ui.character.attr.luck"]]:
-		var attr: String = pair[0]
-		var label: String = I18nManager.t(String(pair[1]))
+	# 属性行按 attr.* 配置渲染（MOD 可增删属性）；未配置属性时回退内置清单
+	var attr_pairs: Array = []
+	for cfg_v in DataRegistry.get_all("status_attrs"):
+		if not (cfg_v is Dictionary):
+			continue
+		var cfg: Dictionary = cfg_v
+		var aid: String = str(cfg.get("id", ""))
+		if aid.begins_with("attr."):
+			attr_pairs.append([aid.trim_prefix("attr."), I18nManager.data_display_name(cfg, "ui.character.attr." + aid.trim_prefix("attr."))])
+	if attr_pairs.is_empty():
+		attr_pairs = [["strength", I18nManager.t("ui.character.attr.strength")], ["defense", I18nManager.t("ui.character.attr.defense")], ["intelligence", I18nManager.t("ui.character.attr.intelligence")], ["ability", I18nManager.t("ui.character.attr.ability")], ["charisma", I18nManager.t("ui.character.attr.charisma")], ["luck", I18nManager.t("ui.character.attr.luck")]]
+	for pair_v in attr_pairs:
+		var pair: Array = pair_v
+		var attr: String = str(pair[0])
+		var label: String = str(pair[1])
 		var base: int = int(player.attributes.get(attr, 10))
 		var extra: int = int(bonus.get(attr, 0))
 		if extra != 0:

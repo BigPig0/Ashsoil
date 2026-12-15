@@ -819,5 +819,13 @@
 	"ui.char_select.type.skill": "技能",
 	"ui.char_select.type.item": "物品",
 	"ui.char_select.type.tool": "工具",
-	"game.effect.radiation_resist": "辐射抗性+{value}%"
+	"game.effect.radiation_resist": "辐射抗性+{value}%",
+	"ui.rarity.common": "普通",
+	"ui.rarity.uncommon": "优良",
+	"ui.rarity.rare": "稀有",
+	"ui.rarity.epic": "史诗",
+	"ui.rarity.legendary": "传说",
+	"game.buff.effect.energy_regen": "能量 +{value}/跳",
+	"game.buff.effect.cooldown": "攻击间隔 {value}%",
+	"game.buff.effect.stealth": "隐身（敌人无法察觉）"
 }

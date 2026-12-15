@@ -1,28 +1,59 @@
-{
-  "id": "enemy.zombie.screamer",
-  "model": "models/units/zombie_screamer.glb",
-  "name": "尖叫者",
-  "race": "race.zombie",
-  "sunlight_damage": 30,
-  "hp": 60,
-  "damage": 6,
-  "armor": 0,
-  "knockback_resist": 0.2,
-  "speed": 1.5,
-  "layer": 2,
-  "drops": [
-    {"id": "item.rotten_flesh", "count": 1, "chance": 0.5},
-    {"id": "item.bone", "count": 1, "chance": 0.3},
-    {"id": "item.zombie_essence", "count": 1, "chance": 0.05}
-  ],
-  "spawn": {
-    "time": "night",
-    "light_max": 5,
-    "seasons": ["spring", "summer", "autumn", "winter"],
-    "temperature": {"min": -20, "max": 40}
-  },
-  "aggro_range": 20,
-  "experience": 25,
-  "abilities": ["ability.bite", "ability.scream"],
-  "hitbox": [1, 1]
-}
+[
+  {
+    "id": "enemy.zombie.screamer",
+    "model": "models/units/zombie_screamer.glb",
+    "name": "尖叫者",
+    "race": "race.zombie",
+    "sunlight_damage": 30,
+    "hp": 60,
+    "damage": 6,
+    "armor": 0,
+    "knockback_resist": 0.2,
+    "speed": 1.5,
+    "layer": 2,
+    "drops": [
+      {
+        "id": "item.rotten_flesh",
+        "count": 1,
+        "chance": 0.5
+      },
+      {
+        "id": "item.bone",
+        "count": 1,
+        "chance": 0.3
+      },
+      {
+        "id": "item.zombie_essence",
+        "count": 1,
+        "chance": 0.05
+      }
+    ],
+    "spawn": {
+      "time": "night",
+      "light_max": 5,
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn",
+        "winter"
+      ],
+      "temperature": {
+        "min": -20,
+        "max": 40
+      }
+    },
+    "aggro_range": 20,
+    "experience": 25,
+    "abilities": [
+      "ability.bite",
+      "ability.scream"
+    ],
+    "hitbox": [
+      1,
+      1
+    ],
+    "status_damage": {
+      "status.infection": 2.0
+    }
+  }
+]
