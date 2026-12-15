@@ -77,6 +77,9 @@ var _loaded_count: int = 0
 # 数据类别清单（从 core.json 读取，本体 + MOD 共用）
 # 新增数据类别只需修改 core.json，无需改代码
 var _data_categories: Array[String] = []
+var _config_dir_name: String = "cores"						## 类型/规则/配置类集中目录名（core.json config.dir）
+var _config_categories: Array[String] = []					## 配置类类别清单（core.json config.categories）
+var _config_filename_overrides: Dictionary = {"innate": "cores"}	## 文件名 → 类别特例（core.json config.filename_overrides，如 innate→cores）
 # §2.15.11 MOD 启用状态（持久化到 user://mods_settings.json）
 # 注：当前会话中已加载的 MOD 不能直接禁用，下次启动生效
 var _mod_enabled: Dictionary = {}     # { "mod_id": bool }
@@ -128,7 +131,10 @@ func save_mod_settings() -> void:
 	file.close()
 
 func _load_data_categories() -> void:
-	## 从 core.json 读取 data_categories 清单（失败时回退到内置清单）
+	## 从 core.json 读取数据布局（失败时回退到内置清单）：
+	## - data_categories：类别总清单（MOD 数据目录按它加载）
+	## - config.dir / config.categories：类型/规则/配置类集中目录（文件名即类别）
+	## - config.filename_overrides：文件名 → 类别特例（如 innate.json → cores 类别）
 	## 新增数据类别只需在 core.json 中追加，无需改代码
 	var core_json_path: String = PathResolver.resolve_core("core.json")
 	var core_meta: Dictionary = _load_json(core_json_path)
@@ -142,6 +148,19 @@ func _load_data_categories() -> void:
 		push_warning("[ModManager] core.json 未声明 data_categories，使用内置回退清单 (%d 项)" % _data_categories.size())
 	else:
 		_log("数据类别清单已加载: %d 项" % _data_categories.size())
+	var cfg_val = core_meta.get("config", null)
+	if cfg_val is Dictionary:
+		_config_dir_name = String((cfg_val as Dictionary).get("dir", _config_dir_name))
+		_config_categories.clear()
+		var ccats = (cfg_val as Dictionary).get("categories", null)
+		if ccats is Array:
+			for c in ccats:
+				_config_categories.append(String(c))
+		var overrides = (cfg_val as Dictionary).get("filename_overrides", null)
+		if overrides is Dictionary:
+			for k in (overrides as Dictionary).keys():
+				_config_filename_overrides[String(k)] = String((overrides as Dictionary)[k])
+	_log("配置集中目录: %s（%d 类，%d 个文件名特例）" % [_config_dir_name, _config_categories.size(), _config_filename_overrides.size()])
 
 # ============================================================
 # MOD Scanning
@@ -276,25 +295,28 @@ func _depends_on(mod_id: String, target: String, visited: Dictionary = {}) -> bo
 # MOD Loading
 # ============================================================
 func _load_core_data() -> void:
-	## 加载本体（core）数据：
+	## 加载本体（core）数据（布局由 core.json 的 config 段声明）：
+	## - 类型/规则/配置类别：统一集中在 data/<config.dir>/ 下（<名称>.json，文件名即类别，
+	##   文件名特例走 config.filename_overrides，如 innate.json → cores 类别）
 	## - 内容类别（items/tools/recipes 等）：data/<category>/ 目录逐条目文件加载
-	## - 类型/规则/配置类别：统一集中在 data/cores/ 下（<名称>.json，文件名即类别）
 	var core_data_dir: String = PathResolver.get_core_root() + "data/"
-	var config_dir: String = core_data_dir + "cores/"
+	var config_dir: String = core_data_dir + _config_dir_name + "/"
+	if DirAccess.dir_exists_absolute(config_dir):
+		var dir := DirAccess.open(config_dir)
+		if dir != null:
+			dir.list_dir_begin()
+			var file_name: String = dir.get_next()
+			while file_name != "":
+				if not dir.current_is_dir() and file_name.ends_with(".json"):
+					var target_cat: String = file_name.trim_suffix(".json")
+					if _config_filename_overrides.has(target_cat):
+						target_cat = String(_config_filename_overrides[target_cat])
+					DataRegistry.register_from_json(target_cat, config_dir + file_name)
+				file_name = dir.get_next()
+			dir.list_dir_end()
 	for cat in _data_categories:
-		if cat == "cores":
-			## 统一配置目录：按文件名路由到对应类别（cores.json → cores 类别本身）
-			if DirAccess.dir_exists_absolute(config_dir):
-				var dir := DirAccess.open(config_dir)
-				if dir != null:
-					dir.list_dir_begin()
-					var file_name: String = dir.get_next()
-					while file_name != "":
-						if not dir.current_is_dir() and file_name.ends_with(".json"):
-							DataRegistry.register_from_json(file_name.trim_suffix(".json"), config_dir + file_name)
-						file_name = dir.get_next()
-					dir.list_dir_end()
-			continue
+		if cat == _config_dir_name or _config_categories.has(cat):
+			continue		# 配置类已按集中目录路由，本体不再逐目录加载
 		var cat_dir: String = core_data_dir + cat + "/"
 		if DirAccess.dir_exists_absolute(cat_dir):
 			DataRegistry.register_from_directory(cat, cat_dir)

@@ -1,6 +1,6 @@
 extends RefCounted
 class_name Congenital
-## 先天（初始加成）辅助：从 core/data/cores/cores.json（innate 条目） 读取候选池配置，
+## 先天（初始加成）辅助：从 core/data/cores/innate.json 读取候选池配置，
 ## 随机展示 offer_count 个具体条目（天赋/技能/物品/工具混合），供用户选择 pick_count 个。
 ## 条目以 { category, id, name, description, quantity, seed, type_label } 形式返回。
 

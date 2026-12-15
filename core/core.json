@@ -5,6 +5,19 @@
   "namespace": "core",
   "description": "本体数据和资源",
   "author": "Ashsoil Team",
+  "config": {
+    "dir": "cores",
+    "filename_is_category": true,
+    "filename_overrides": {
+      "innate": "cores"
+    },
+    "categories": [
+      "attack_methods", "attack_types", "damage_types", "recipe_types", "biomes",
+      "terrains", "races", "factions", "weathers", "worldgen", "difficulties",
+      "loadouts", "events", "status_attrs", "buffs", "ores", "projectiles",
+      "customization", "poses", "cores"
+    ]
+  },
   "data_categories": [
     "items",
     "tools",
