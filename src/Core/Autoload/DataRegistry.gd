@@ -473,6 +473,27 @@ func get_talent(id: String):
 func get_core(id: String):
 	return get_data("cores", id)
 
+
+func attack_type_matches(attack_type: String, required: String) -> bool:
+	## attack_type 层级匹配（内容体系 §2.6）：工具携带的 attack_type 通过 `implies`
+	## 归并到通用类型（如 slash/pierce/bash ⇒ attack），再与采集物/建筑要求的类型比对
+	## 参数均为短名（如 "slash"、"attack"）
+	if attack_type == required or required == "":
+		return true
+	var data_v = get_data("attack_types", "attack_type." + attack_type)
+	if not (data_v is Dictionary) or (data_v as Dictionary).is_empty():
+		return false
+	var implies: Array = (data_v as Dictionary).get("implies", [])
+	return required in implies
+
+
+func get_damage_type_armor_scale(damage_type: String) -> float:
+	## damage_types 配置的 armor_scale（护甲对该类型伤害的减免系数）
+	var data_v = get_data("damage_types", "damage_type." + damage_type)
+	if data_v is Dictionary and not (data_v as Dictionary).is_empty():
+		return clampf(float((data_v as Dictionary).get("armor_scale", 1.0)), 0.0, 1.0)
+	return 1.0
+
 # ============================================================
 # Terrain API - 地形数据查询（数据驱动）
 # terrain 数据存储在 "terrains" 类别下，id 格式为 "terrain.<type>"

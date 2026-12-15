@@ -818,5 +818,6 @@
 	"ui.char_select.type.talent": "Talent",
 	"ui.char_select.type.skill": "Skill",
 	"ui.char_select.type.item": "Item",
-	"ui.char_select.type.tool": "Tool"
+	"ui.char_select.type.tool": "Tool",
+	"game.effect.radiation_resist": "Radiation resist +{value}%"
 }

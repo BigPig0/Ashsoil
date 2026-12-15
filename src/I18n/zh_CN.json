@@ -818,5 +818,6 @@
 	"ui.char_select.type.talent": "天赋",
 	"ui.char_select.type.skill": "技能",
 	"ui.char_select.type.item": "物品",
-	"ui.char_select.type.tool": "工具"
+	"ui.char_select.type.tool": "工具",
+	"game.effect.radiation_resist": "辐射抗性+{value}%"
 }

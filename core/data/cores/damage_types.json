@@ -61,5 +61,17 @@
     "name": "真实伤害",
     "armor_scale": 0.0,
     "description": "无视护甲，直接扣除生命值"
+  },
+  {
+    "id": "damage_type.lightning",
+    "name": "雷电伤害",
+    "armor_scale": 0.5,
+    "description": "异能技能伤害类型"
+  },
+  {
+    "id": "damage_type.shadow",
+    "name": "暗影伤害",
+    "armor_scale": 0.5,
+    "description": "异能技能伤害类型"
   }
 ]

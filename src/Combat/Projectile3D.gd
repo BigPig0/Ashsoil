@@ -13,6 +13,7 @@ var lifetime: float = 2.0
 var color: Color = Color(0.4, 0.75, 0.2)
 var buff_apply: String = ""		## 命中附加的负面状态 ID（ability.buff_apply，策划 §2.18.7）
 var buff_chance: float = 1.0	## 附加概率
+var damage_type: String = "physical"	## 伤害类型（damage_types 配置 armor_scale 参与目标减伤）
 
 ## 点目标模式（玩家技能）：飞向目标点，到达后按 aoe 溅射（无节点目标）
 var point_mode: bool = false
@@ -173,9 +174,9 @@ func _hit_target(target: NPC3D) -> void:
 		queue_free()
 		return
 	if combat_system_ref() != null:
-		combat_system_ref().deal_damage(_source, target, int(damage))
+		combat_system_ref().deal_damage(_source, target, int(damage), damage_type)
 	elif target.has_method("take_damage"):
-		target.take_damage(damage, _source)
+		target.take_damage(damage, _source, damage_type)
 	_try_apply_buff(target)
 	queue_free()
 
@@ -192,9 +193,9 @@ func _explode_at_point() -> void:
 			if node is NPC3D and not (node as NPC3D).is_dead():
 				if (node as NPC3D).global_position.distance_to(point_target) <= aoe:
 					if cs != null:
-						cs.deal_damage(_source, node, int(damage))
+						cs.deal_damage(_source, node, int(damage), damage_type)
 					elif node.has_method("take_damage"):
-						node.take_damage(damage, _source)
+						node.take_damage(damage, _source, damage_type)
 	else:
 		# 单体弹（如冰锥/雷矢）：落点 1.2m 内最近敌人受击
 		var nearest: NPC3D = null
@@ -207,9 +208,9 @@ func _explode_at_point() -> void:
 					nearest_dist = d
 		if nearest != null:
 			if cs != null:
-				cs.deal_damage(_source, nearest, int(damage))
+				cs.deal_damage(_source, nearest, int(damage), damage_type)
 			elif nearest.has_method("take_damage"):
-				nearest.take_damage(damage, _source)
+				nearest.take_damage(damage, _source, damage_type)
 	queue_free()
 
 
@@ -234,9 +235,9 @@ func _spawn_ring(pos: Vector3, radius: float, ring_color: Color) -> void:
 
 func _hit() -> void:
 	if combat_system_ref() != null:
-		combat_system_ref().deal_damage(_source, _target, int(damage))
+		combat_system_ref().deal_damage(_source, _target, int(damage), damage_type)
 	elif _target.has_method("take_damage"):
-		_target.take_damage(damage, _source)
+		_target.take_damage(damage, _source, damage_type)
 	_try_apply_buff(_target)
 	queue_free()
 

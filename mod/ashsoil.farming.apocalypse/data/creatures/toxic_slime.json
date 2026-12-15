@@ -10,24 +10,50 @@
   "speed": 0.5,
   "layer": 2,
   "drops": [
-    {"id": "item.toxic_gel", "count": 2, "chance": 1.0},
-    {"id": "item.venom_gland", "count": 1, "chance": 0.5}
+    {
+      "id": "item.toxic_gel",
+      "count": 2,
+      "chance": 1.0
+    },
+    {
+      "id": "item.venom_gland",
+      "count": 1,
+      "chance": 0.5
+    }
   ],
   "spawn": {
     "time": "any",
     "light_max": 10,
-    "seasons": ["spring", "summer", "autumn"],
-    "temperature": {"min": 10, "max": 40},
-    "biomes": ["swamp", "forest"]
+    "seasons": [
+      "spring",
+      "summer",
+      "autumn"
+    ],
+    "temperature": {
+      "min": 10,
+      "max": 40
+    },
+    "biomes": [
+      "swamp",
+      "forest"
+    ]
   },
   "aggro_range": 0,
   "experience": 6,
   "abilities": [],
-  "hitbox": [1, 1],
+  "hitbox": [
+    1,
+    1
+  ],
   "tameable": true,
   "tame_item": null,
   "tame_count": 0,
   "feed_item": null,
-  "produce": {"id": "item.toxic_gel", "count": 1, "interval": 60},
-  "radiation_radius": 2
+  "produce": {
+    "id": "item.toxic_gel",
+    "count": 1,
+    "interval": 60
+  },
+  "radiation_radius": 2,
+  "damage_type": "radiation"
 }

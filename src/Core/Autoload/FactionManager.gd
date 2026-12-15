@@ -106,6 +106,7 @@ var _factions: Dictionary = {}           # { faction_id: Dictionary (faction dat
 var _relation_matrix: Dictionary = {}    # { faction_id: { other_id: Relation } } 运行时关系矩阵
 var _custom_relations: Dictionary = {}   # { "a>b": Relation } MOD 注入覆盖
 var _custom_race_factions: Dictionary = {}  # { race_id: faction_id } MOD 注入覆盖
+var _data_race_factions: Dictionary = {}  # { race_id: faction_id } races.json 数据驱动映射
 var _is_initialized: bool = false
 
 # ============================================================
@@ -126,7 +127,7 @@ func _on_world_created(_data: Variant) -> void:
 
 func _load_faction_data() -> void:
 	## 从 core/data/cores/factions.json 加载阵营元数据（name/color/description/relations）
-	## 关系矩阵由 relations 字段构建，缺失项回退默认矩阵
+	## 关系矩阵由 relations 字段构建，缺失项回退默认矩阵；race→faction 映射由 races.json 驱动
 	_factions.clear()
 	var all_factions: Array = DataRegistry.get_all("factions")
 	for f in all_factions:
@@ -135,7 +136,20 @@ func _load_faction_data() -> void:
 			if fid != "":
 				_factions[fid] = f
 	_build_relation_matrix()
+	_load_race_factions()
 	print("[FactionManager] 已加载 %d 个阵营定义" % _factions.size())
+
+
+func _load_race_factions() -> void:
+	## races.json 数据驱动的 race → faction 映射（条目 `faction` 字段）；缺失回退硬编码表
+	_data_race_factions.clear()
+	for r in DataRegistry.get_all("races"):
+		if not (r is Dictionary):
+			continue
+		var rid: String = str(r.get("id", ""))
+		var fid: String = str(r.get("faction", ""))
+		if rid != "" and fid != "":
+			_data_race_factions[rid] = fid
 
 func _build_relation_matrix() -> void:
 	## 以 factions JSON 的 relations（四值）为权威，缺省回退内置默认矩阵
@@ -197,10 +211,12 @@ func get_relation_name(relation: int) -> String:
 # ============================================================
 # Public API: 阵营查询
 # ============================================================
-## 从 race ID 获取默认 faction
+## 从 race ID 获取默认 faction（MOD 注入 > races.json 数据 > 硬编码默认 > 前缀回退）
 func get_faction_for_race(race_id: String) -> String:
 	if _custom_race_factions.has(race_id):
 		return String(_custom_race_factions[race_id])
+	if _data_race_factions.has(race_id):
+		return String(_data_race_factions[race_id])
 	if _RACE_FACTION_MAP.has(race_id):
 		return String(_RACE_FACTION_MAP[race_id])
 	# 兼容前缀匹配：race.zombie_* → faction.zombie

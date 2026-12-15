@@ -1,22 +1,40 @@
-{
-  "id": "tool.melee.chainsaw",
-  "model": "models/items/melee_chainsaw.glb",
-  "name": "电锯",
-  "type": "sword",
-  "level": 3,
-  "damage": 30,
-  "attack_speed": 2.0,
-  "knockback": 0.5,
-  "crit_chance": 0.05,
-  "durability": 300,
-  "max_durability": 300,
-  "reach_min": 1,
-  "reach_max": 2,
-  "attack_range": 1.7,
-  "attack_width": 0.95,
-  "craft_cost": [
-    {"id": "item.adamantine_ore", "count": 8},
-    {"id": "item.iron_ore", "count": 15},
-    {"id": "item.zombie_core", "count": 1}
-  ]
-}
+[
+  {
+    "id": "tool.melee.chainsaw",
+    "model": "models/items/melee_chainsaw.glb",
+    "name": "电锯",
+    "type": "sword",
+    "level": 3,
+    "damage": 30,
+    "attack_speed": 2.0,
+    "knockback": 0.5,
+    "crit_chance": 0.05,
+    "durability": 300,
+    "max_durability": 300,
+    "reach_min": 1,
+    "reach_max": 2,
+    "attack_range": 1.7,
+    "attack_width": 0.95,
+    "craft_cost": [
+      {
+        "id": "item.adamantine_ore",
+        "count": 8
+      },
+      {
+        "id": "item.iron_ore",
+        "count": 15
+      },
+      {
+        "id": "item.zombie_core",
+        "count": 1
+      }
+    ],
+    "attack_types": [
+      {
+        "attack_type": "slash",
+        "method": "melee",
+        "damage_type": "physical"
+      }
+    ]
+  }
+]

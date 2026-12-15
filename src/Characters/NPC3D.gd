@@ -26,6 +26,7 @@ var max_hp: float = 50.0
 var hp: float = 50.0
 var move_speed: float = 1.5
 var damage: float = 10.0
+var damage_type: String = "physical"	## 近战攻击伤害类型（creature 数据 damage_type 字段，如辐射/毒）
 var aggro_range: float = 12.0
 ## 昼夜与仇恨（V4.0 首日生存）：SpawnSystem3D 注入 time_system；白天主动攻击距离缩短，
 ## 受击拉仇恨后恢复完整追击距离；sunlight_damage > 0 的丧尸白天暴露在天空下持续掉血
@@ -103,6 +104,7 @@ func setup(data: Dictionary, world: TerrainWorld, p_player: Player3D) -> void:
 	move_speed = float(data.get("speed", 1.5))
 	damage = float(data.get("damage", 10))
 	armor = float(data.get("armor", 0))
+	damage_type = str(data.get("damage_type", "physical"))	## 攻击伤害类型（damage_types 配置 armor_scale 参与玩家减伤）
 	aggro_range = float(data.get("aggro_range", 12))
 	day_aggro_range = float(data.get("day_aggro_range", -1.0))
 	hate_duration = maxf(0.0, float(data.get("hate_duration", 15.0)))
@@ -490,9 +492,9 @@ func _run_fsm(delta: float) -> void:
 				elif _attack_timer <= 0.0:
 					_attack_timer = ATTACK_COOLDOWN
 					if combat_system != null:
-						combat_system.deal_damage(self, player_ref, int(damage))
+						combat_system.deal_damage(self, player_ref, int(damage), damage_type)
 					else:
-						player_ref.take_damage(damage, self)
+						player_ref.take_damage(damage, self, damage_type)
 					_apply_melee_buff(player_ref)
 	velocity.x = flat.x
 	velocity.z = flat.y
@@ -537,6 +539,7 @@ func _fire_spit(dir: Vector3) -> void:
 	# buff_apply/buff_chance（策划 §2.18.7）：命中后由弹射物施加负面状态
 	spit.buff_apply = str(_ranged_ability.get("buff_apply", ""))
 	spit.buff_chance = float(_ranged_ability.get("buff_chance", 1.0))
+	spit.damage_type = str(_ranged_ability.get("damage_type", "physical"))
 	# 出生位置必须在 add_child 之前设置——Projectile3D._ready 依据该位置计算瞄准方向
 	spit.global_position = global_position + Vector3(0, 1.3, 0) + dir * 0.5
 	get_parent().add_child(spit)
@@ -556,11 +559,11 @@ func _apply_melee_buff(target: Node3D) -> void:
 		target.call("apply_debuff", buff_id)
 
 
-func take_damage(amount: float, source: Node = null) -> void:
+func take_damage(amount: float, source: Node = null, damage_type: String = "physical") -> void:
 	if state == AIState.DEAD:
 		return
-	# 护甲减伤（§6.4：最终伤害 ≥1）
-	var final_amount: float = maxf(1.0, amount - armor)
+	# 护甲减伤（§6.4）：护甲值 × damage_types 配置的 armor_scale（magic/poison 等类型护甲效果弱）
+	var final_amount: float = maxf(1.0, amount - armor * DataRegistry.get_damage_type_armor_scale(damage_type))
 	hp = maxf(0.0, hp - final_amount)
 	if final_amount > 0.0:
 		EventBus.emit("damage_number", {

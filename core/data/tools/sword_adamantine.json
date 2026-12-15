@@ -15,13 +15,28 @@
   "attack_range": 1.6,
   "attack_width": 0.85,
   "attack_types": [
-    {"method": "melee", "attack_type": "attack", "damage_type": "physical", "power": 28, "range": 80, "cooldown": 0.4, "knockback": 1.4, "crit_chance": 0.12}
+    {
+      "method": "melee",
+      "attack_type": "slash",
+      "damage_type": "physical",
+      "power": 28,
+      "range": 80,
+      "cooldown": 0.4,
+      "knockback": 1.4,
+      "crit_chance": 0.12
+    }
   ],
   "durability": 380,
   "max_durability": 380,
   "repair_material": "item.adamant_bar",
   "craft_cost": [
-    {"id": "item.wood", "count": 2},
-    {"id": "item.adamant_bar", "count": 6}
+    {
+      "id": "item.wood",
+      "count": 2
+    },
+    {
+      "id": "item.adamant_bar",
+      "count": 6
+    }
   ]
 }

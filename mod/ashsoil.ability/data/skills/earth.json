@@ -9,12 +9,17 @@
       "starter_eligible": true,
       "base_cooldown": 2.5,
       "base_damage": 20,
-      "damage_type": "physical",
+      "damage_type": "element",
       "base_range": 5.0,
       "aoe": 0,
       "energy_cost": 14,
-      "stat_scaling": {"strength": 0.3, "agility": 0.1},
-      "effects": ["knockup"],
+      "stat_scaling": {
+        "strength": 0.3,
+        "agility": 0.1
+      },
+      "effects": [
+        "knockup"
+      ],
       "animation": "earth_spike",
       "sound": "ability/earth/earth_spike.ogg",
       "description": "地面刺出岩石，击飞敌人"
@@ -25,12 +30,17 @@
       "type": "active",
       "base_cooldown": 8.0,
       "base_damage": 30,
-      "damage_type": "physical",
+      "damage_type": "element",
       "base_range": 0,
       "aoe": 5.0,
       "energy_cost": 30,
-      "stat_scaling": {"strength": 0.3, "agility": 0.1},
-      "effects": ["interrupt"],
+      "stat_scaling": {
+        "strength": 0.3,
+        "agility": 0.1
+      },
+      "effects": [
+        "interrupt"
+      ],
       "animation": "earthquake",
       "sound": "ability/earth/earthquake.ogg",
       "description": "范围地震，打断敌人动作"
@@ -41,12 +51,17 @@
       "type": "active",
       "base_cooldown": 12.0,
       "base_damage": 5,
-      "damage_type": "physical",
+      "damage_type": "element",
       "base_range": 0,
       "aoe": 0,
       "energy_cost": 20,
-      "stat_scaling": {"strength": 0.3, "agility": 0.1},
-      "effects": ["armor"],
+      "stat_scaling": {
+        "strength": 0.3,
+        "agility": 0.1
+      },
+      "effects": [
+        "armor"
+      ],
       "animation": "rock_armor",
       "sound": "ability/earth/rock_armor.ogg",
       "description": "护甲+50，持续8秒"
@@ -57,12 +72,17 @@
       "type": "active",
       "base_cooldown": 5.0,
       "base_damage": 15,
-      "damage_type": "physical",
+      "damage_type": "element",
       "base_range": 4.0,
       "aoe": 0,
       "energy_cost": 18,
-      "stat_scaling": {"strength": 0.3, "agility": 0.1},
-      "effects": ["root"],
+      "stat_scaling": {
+        "strength": 0.3,
+        "agility": 0.1
+      },
+      "effects": [
+        "root"
+      ],
       "animation": "earth_grasp",
       "sound": "ability/earth/earth_grasp.ogg",
       "description": "岩石禁锢目标4秒"
@@ -77,8 +97,14 @@
       "base_range": 3.0,
       "aoe": 0,
       "energy_cost": 25,
-      "stat_scaling": {"strength": 0.3, "agility": 0.1},
-      "effects": ["petrified", "vulnerable"],
+      "stat_scaling": {
+        "strength": 0.3,
+        "agility": 0.1
+      },
+      "effects": [
+        "petrified",
+        "vulnerable"
+      ],
       "animation": "petrification",
       "sound": "ability/earth/petrification.ogg",
       "description": "石化目标5秒，期间受伤害+50%"
@@ -89,12 +115,18 @@
       "type": "active",
       "base_cooldown": 15.0,
       "base_damage": 50,
-      "damage_type": "physical",
+      "damage_type": "element",
       "base_range": 0,
       "aoe": 3.0,
       "energy_cost": 40,
-      "stat_scaling": {"strength": 0.3, "agility": 0.1},
-      "effects": ["knockback", "stun"],
+      "stat_scaling": {
+        "strength": 0.3,
+        "agility": 0.1
+      },
+      "effects": [
+        "knockback",
+        "stun"
+      ],
       "animation": "rockfall",
       "sound": "ability/earth/rockfall.ogg",
       "description": "陨石群砸落，击退+眩晕"
@@ -105,12 +137,17 @@
       "type": "active",
       "base_cooldown": 10.0,
       "base_damage": 10,
-      "damage_type": "physical",
+      "damage_type": "element",
       "base_range": 0,
       "aoe": 4.0,
       "energy_cost": 28,
-      "stat_scaling": {"strength": 0.3, "agility": 0.1},
-      "effects": ["slow"],
+      "stat_scaling": {
+        "strength": 0.3,
+        "agility": 0.1
+      },
+      "effects": [
+        "slow"
+      ],
       "animation": "gravity_field",
       "sound": "ability/earth/gravity_field.ogg",
       "description": "范围内敌人减速70%，持续6秒"
@@ -125,8 +162,13 @@
       "base_range": 0,
       "aoe": 0,
       "energy_cost": 0,
-      "stat_scaling": {"strength": 0.3, "agility": 0.1},
-      "effects": ["passive_boost"],
+      "stat_scaling": {
+        "strength": 0.3,
+        "agility": 0.1
+      },
+      "effects": [
+        "passive_boost"
+      ],
       "animation": "earth_fury",
       "sound": "ability/earth/earth_fury.ogg",
       "description": "护甲+20，所有大地系技能伤害+15%"

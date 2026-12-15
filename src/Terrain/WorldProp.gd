@@ -34,6 +34,7 @@ var _time_system: TimeSystem = null		## 天气/温度生长倍率来源（§2.4�
 var _temp_status: String = ""			## 作物温度应激状态：""/cold/heat（冻伤/热伤）
 var _plant_cfg: Dictionary = {}			## 植物温度应激配置缓存（worldgen.environment.default）
 var _flash_timer: float = 0.0
+var _radiation_tick_timer: float = 0.0		## 辐射暴露结算节流（0.5s 一次）
 var _last_drops: Array = []
 var _tier_warned: bool = false
 
@@ -107,6 +108,9 @@ func _physics_process(delta: float) -> void:
 			_refresh_crop_visual()
 			if _stage_index != old_stage or is_mature != was_mature:
 				_refresh_label()
+		# 辐射作物（apocalypse）：成熟后对半径内玩家持续辐射伤害 + 概率附加辐射病
+		if is_mature:
+			_update_radiation(delta)
 	if _flash_timer > 0.0:
 		_flash_timer = maxf(_flash_timer - delta, 0.0)
 		if _material != null:
@@ -115,6 +119,30 @@ func _physics_process(delta: float) -> void:
 
 
 # ---------- 植物温度应激（§2.5.6） ----------
+
+func _update_radiation(delta: float) -> void:
+	## 辐射作物（数据字段 `radiation`: {radius, dps, buff, buff_chance_per_sec}）：
+	## 成熟后对半径内玩家每秒结算辐射伤害（damage_type.radiation，armor_scale=0.2）
+	var radiation_v = object_data.get("radiation", null)
+	if not (radiation_v is Dictionary):
+		return
+	var cfg: Dictionary = radiation_v
+	var radius: float = float(cfg.get("radius", 0.0))
+	if radius <= 0.0:
+		return
+	_radiation_tick_timer = maxf(0.0, _radiation_tick_timer - delta)
+	if _radiation_tick_timer > 0.0:
+		return
+	_radiation_tick_timer = 0.5
+	var player: Node = get_tree().get_first_node_in_group("player")
+	if player == null or not is_instance_valid(player):
+		return
+	if (player as Node3D).global_position.distance_to(global_position) > radius:
+		return
+	if player.has_method("apply_radiation_tick"):
+		player.apply_radiation_tick(float(cfg.get("dps", 2.0)), 0.5,
+			str(cfg.get("buff", "")), float(cfg.get("buff_chance_per_sec", 0.0)))
+
 
 func _get_plant_cfg() -> Dictionary:
 	if not _plant_cfg.is_empty():
@@ -234,7 +262,7 @@ func hit_by_tool(attack_types: Array, damage: float, source: Node, tool_level: i
 	for interaction in object_data.get("interactions", []):
 		var it_type: String = str(interaction.get("attack_type", ""))
 		for at in attack_types:
-			if at is Dictionary and str((at as Dictionary).get("attack_type", "")) == it_type:
+			if at is Dictionary and DataRegistry.attack_type_matches(str((at as Dictionary).get("attack_type", "")), it_type):
 				var mine_tier: int = int(object_data.get("mine_tier", 0))
 				var gated: bool = mine_tier > tool_level
 				var effective_damage: float = damage * (0.5 if gated else 1.0)

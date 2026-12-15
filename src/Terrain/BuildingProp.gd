@@ -80,7 +80,7 @@ func hit_by_tool(attack_types: Array, damage: float, _source: Node) -> String:
 		return I18nManager.t("game.building.cannot_demolish")
 	var can_mine: bool = false
 	for at in attack_types:
-		if at is Dictionary and str((at as Dictionary).get("attack_type", "")) == "mine":
+		if at is Dictionary and DataRegistry.attack_type_matches(str((at as Dictionary).get("attack_type", "")), "mine"):
 			can_mine = true
 			break
 	if not can_mine:

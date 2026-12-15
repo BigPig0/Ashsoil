@@ -66,7 +66,9 @@
     "id": "worldgen.rules.default",
     "name": "世界规则默认值",
     "description": "世界级通用规则（MOD 可按同名 ID 覆盖）",
-    "death_drop_lifetime_seconds": 600.0
+    "death_drop_lifetime_seconds": 600.0,
+    "fall_damage_min_speed": 8.0,
+    "fall_damage_per_speed": 6.0
   },
   {
     "id": "worldgen.scatter.default",

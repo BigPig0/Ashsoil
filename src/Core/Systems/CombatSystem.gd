@@ -53,7 +53,7 @@ func calculate_damage(attacker: Node, target: Node, weapon_data: Dictionary, met
 	var attacker_strength: int = 0
 	if attacker != null and attacker.get("strength") != null:
 		attacker_strength = int(attacker.strength)
-	var scaled: float = _apply_strength_formula(base_damage, attacker_strength, method_id)
+	var scaled: float = apply_strength_formula(base_damage, attacker_strength, method_id)
 
 	# 暴击判定：attack_type_def.crit_chance 优先，其次 weapon_data.crit_chance
 	var crit_chance: float = 0.05
@@ -85,7 +85,8 @@ func calculate_damage(attacker: Node, target: Node, weapon_data: Dictionary, met
 
 ## §2.11.2 属性公式：不同攻击方式（attack_methods 配置）使用不同公式计算力量对伤害的影响
 ## 攻击方式通过 formula_type 声明公式类型，formula_params 提供参数（MOD 可覆盖）
-func _apply_strength_formula(base_damage: int, strength: int, method_id: String) -> float:
+func apply_strength_formula(base_damage: int, strength: int, method_id: String) -> float:
+	## 公开：按攻击方式（attack_methods 配置）计算力量对伤害的影响，供实战伤害路径调用
 	var method_data: Dictionary = DataRegistry.get_data("attack_methods", "attack_method." + method_id)
 	var formula_type: String = String(method_data.get("formula_type", method_data.get("formula", "mult_percent")))
 	var params: Dictionary = method_data.get("formula_params", {})
@@ -137,7 +138,11 @@ func deal_damage(source: Node, target: Node, amount: int, damage_type: String = 
 		return
 	var final_amount: int = int(payload.get("amount", amount))
 	if target.has_method("take_damage"):
-		target.take_damage(final_amount, source)
+		# 伤害类型参与目标减伤计算（damage_types.armor_scale）；旧签名目标按物理处理
+		if target is Player3D or target is NPC3D:
+			target.take_damage(final_amount, source, damage_type)
+		else:
+			target.take_damage(final_amount, source)
 		damage_dealt.emit(final_amount, target, damage_type)
 		EventBus.emit("damage_dealt", {
 			"amount": final_amount,

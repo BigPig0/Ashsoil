@@ -1,19 +1,35 @@
-{
-  "id": "plant.crop.radiation_flower",
-  "name": "辐射花",
-  "growth_time": 120,
-  "growth_stages": 5,
-  "harvest": {"id": "item.radiation_petal", "count": 2},
-  "edible": null,
-  "temperature": {"min": 15, "max": 50},
-  "seasons": ["summer"],
-  "seed": "item.radiation_flower_seed",
-  "hp": 30,
-  "water_retention": 0.7,
-  "wither": false,
-  "radiation_boost": 1.5,
-  "mutant_seed_chance": 0.05,
-  "radiation_radius": 3,
-  "description": "散发辐射的花，花瓣是制作抗感染药和血清的核心材料",
-  "model": "models/items/radiation_flower.glb"
-}
+[
+  {
+    "id": "plant.crop.radiation_flower",
+    "name": "辐射花",
+    "growth_time": 120,
+    "growth_stages": 5,
+    "harvest": {
+      "id": "item.radiation_petal",
+      "count": 2
+    },
+    "edible": null,
+    "temperature": {
+      "min": 15,
+      "max": 50
+    },
+    "seasons": [
+      "summer"
+    ],
+    "seed": "item.radiation_flower_seed",
+    "hp": 30,
+    "water_retention": 0.7,
+    "wither": false,
+    "radiation_boost": 1.5,
+    "mutant_seed_chance": 0.05,
+    "radiation_radius": 3,
+    "description": "散发辐射的花，花瓣是制作抗感染药和血清的核心材料",
+    "model": "models/items/radiation_flower.glb",
+    "radiation": {
+      "radius": 3.0,
+      "dps": 2.0,
+      "buff": "buff.radiation_sick",
+      "buff_chance_per_sec": 0.03
+    }
+  }
+]

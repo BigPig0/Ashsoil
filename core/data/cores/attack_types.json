@@ -7,7 +7,10 @@
   {
     "id": "attack_type.bash",
     "name": "钝击",
-    "description": "钝器敲击木板/门等对象"
+    "description": "钝器敲击木板/门等对象",
+    "implies": [
+      "attack"
+    ]
   },
   {
     "id": "attack_type.chop",
@@ -32,12 +35,18 @@
   {
     "id": "attack_type.pierce",
     "name": "穿刺",
-    "description": "刺穿薄壁/木板等对象"
+    "description": "刺穿薄壁/木板等对象",
+    "implies": [
+      "attack"
+    ]
   },
   {
     "id": "attack_type.slash",
     "name": "切割",
-    "description": "切割草藤/荆棘等软质对象"
+    "description": "切割草藤/荆棘等软质对象",
+    "implies": [
+      "attack"
+    ]
   },
   {
     "id": "attack_type.use",

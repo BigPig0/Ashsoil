@@ -139,6 +139,11 @@ var is_swimming: bool = false					## 游泳状态（脚下水深 ≥ swim_depth_
 var is_crouching: bool = false					## 下蹲状态（Alt 在地面按住）
 var _water_depth: float = 0.0					## 脚下水深（海平面 - 地表高度）
 var _crouch_blend: float = 0.0					## 下蹲过渡（0 站立 → 1 全蹲）
+var _fall_peak_speed: float = 0.0				## 本次滞空的最大下落速度（落地结算摔落伤害 damage_type.falling）
+var _was_on_floor: bool = false					## 上一帧是否在地面（落地沿判定）
+var _radiation_resist_value: float = 0.0		## 消耗品获得的辐射抗性（0~1，抗辐射药/辐射花茶）
+var _radiation_resist_timer: float = 0.0		## 辐射抗性剩余时间（秒）
+var _radiation_accum: float = 0.0				## 辐射伤害累计（满 1 点结算一次）
 var is_night: bool = false						## 夜晚标记（Main3D 每帧注入，深渊套装视界用）
 var _active_set_buff: Dictionary = {}			## 当前激活的套装 buff 数据（buffs JSON）
 var _debuffs: Dictionary = {}					## 当前负面状态 id → 实例（通用容器，供敌人/环境效果接入）
@@ -193,6 +198,7 @@ func _ready() -> void:
 	_build_body_mesh()
 	_update_fp_view()
 	_build_set_vision_light()
+	add_to_group("player")		# 供辐射暴露（WorldProp）等环境系统发现玩家
 	hotbar_changed.connect(_on_hotbar_changed)
 	# 玩家与敌人（layer 2）碰撞，与地形（layer 1）碰撞
 	collision_layer = 1
@@ -837,6 +843,7 @@ func _physics_process(delta: float) -> void:
 		_handle_swim_vertical(delta, ascend_held, descend_held)
 	elif creative_mode:
 		# 创造模式飞行：空格上升 / Alt 下降 / 地面按 Alt 下蹲 / 松开悬停（§12.4）
+		_fall_peak_speed = 0.0
 		var fly_speed: float = 6.0
 		if is_crouching:
 			velocity.y = 0.0
@@ -848,6 +855,8 @@ func _physics_process(delta: float) -> void:
 			velocity.y = move_toward(velocity.y, 0.0, GRAVITY * delta)
 	elif not is_on_floor():
 		velocity.y -= GRAVITY * delta
+		if velocity.y < 0.0:
+			_fall_peak_speed = maxf(_fall_peak_speed, -velocity.y)
 	elif input_enabled and Input.is_action_just_pressed("jump") and can_jump() and not is_crouching:
 		velocity.y = JUMP_VELOCITY
 		_consume_stamina_jump()
@@ -859,6 +868,14 @@ func _physics_process(delta: float) -> void:
 	if not _handle_attack_move(delta):
 		_handle_click_move(delta)
 	move_and_slide()
+	# 摔落伤害（damage_type.falling，damage_types 配置 armor_scale=0 → 护甲无效）：落入深水免伤
+	if is_on_floor():
+		if not _was_on_floor and _fall_peak_speed > 0.0 and not is_swimming and _water_depth < 0.3:
+			_apply_fall_damage(_fall_peak_speed)
+		_fall_peak_speed = 0.0
+	elif is_swimming:
+		_fall_peak_speed = 0.0
+	_was_on_floor = is_on_floor()
 	# 游泳/行走体力消耗（游泳远大于走路；站立/游泳外静止时由 _update_status 回复）
 	if not creative_mode:
 		var move_cfg: Dictionary = _get_environment_cfg()
@@ -997,7 +1014,9 @@ func _update_body_temperature(delta: float) -> void:
 
 
 func _update_body_temp_buff(delta: float) -> void:
-	## 食物体温调节倒计时（辣椒升温 / 冰块降温）
+	## 食物体温调节倒计时（辣椒升温 / 冰块降温）；同时倒计时辐射抗性（抗辐射药）
+	if _radiation_resist_timer > 0.0:
+		_radiation_resist_timer = maxf(0.0, _radiation_resist_timer - delta)
 	if _body_temp_buff_timer <= 0.0:
 		return
 	_body_temp_buff_timer = maxf(0.0, _body_temp_buff_timer - delta)
@@ -1029,8 +1048,9 @@ func _refresh_environment_debuff(buff_id: String, duration: float) -> void:
 	apply_debuff(buff_id, duration)
 
 
-func take_damage(amount: float, source: Node = null) -> void:
+func take_damage(amount: float, source: Node = null, damage_type: String = "physical") -> void:
 	## 受击（CombatSystem.deal_damage → entity_damaged MOD 钩子后调用）；护盾减半 + 护甲减伤（≥1）
+	## damage_types 配置的 armor_scale 决定护甲对该类型伤害的减免系数（falling/true=0 → 护甲无效）
 	## 内容体系 §6.1：受击随机防具部位耐久 -1，归零该件护甲失效（保留可修复）
 	if creative_mode:
 		return
@@ -1040,7 +1060,7 @@ func take_damage(amount: float, source: Node = null) -> void:
 	# 铁甲套装「铁壁」：受击后 1s 内的下一次伤害 -20%（触发本次不享受，连续受击刷新窗口）
 	if _guard_timer > 0.0 and has_armor_set_effect("guard"):
 		final_amount *= 1.0 - clampf(float(_active_set_buff.get("damage_reduction", 0.2)), 0.0, 0.9)
-	final_amount = maxf(1.0, final_amount - player_armor)
+	final_amount = maxf(1.0, final_amount - player_armor * DataRegistry.get_damage_type_armor_scale(damage_type))
 	hp = maxf(0.0, hp - final_amount)
 	EventBus.emit("damage_number", {
 		"amount": final_amount,
@@ -1183,7 +1203,7 @@ func _resolve_attack_now(ctx: Dictionary, target: Node3D, release_as_ranged: boo
 		return
 	if target is NPC3D:
 		if combat_system != null:
-			combat_system.deal_damage(self, target, int(ctx.get("damage", FIST_DAMAGE)))
+			combat_system.deal_damage(self, target, int(ctx.get("damage", FIST_DAMAGE)), str(ctx.get("damage_type", "physical")))
 		else:
 			target.take_damage(ctx.get("damage", FIST_DAMAGE), self)
 		# 配饰「力量护腕」：额外击退（基于 NPC 基础击退 3.5 × 加成）
@@ -1259,17 +1279,18 @@ func _attack_context_forward() -> Dictionary:
 		# 空手：短距离挥拳；同时可采集灌木/草药（harvest），无法砍树/挖矿/拆建筑
 		return {"ok": true, "attack_types": [{"attack_type": "attack"}, {"attack_type": "harvest"}],
 			"damage": FIST_DAMAGE, "cooldown": ATTACK_COOLDOWN, "method": "melee",
-			"attack_range": 1.2, "attack_width": 0.9}
+			"damage_type": "physical", "attack_range": 1.2, "attack_width": 0.9}
 	var tool_id: String = str(tool.get("id", ""))
 	var entries: Array = tool.get("attack_types", [])
 	var entry: Dictionary = {}
 	for e in entries:
-		if e is Dictionary and str((e as Dictionary).get("attack_type", "")) == "attack":
+		if e is Dictionary and (str((e as Dictionary).get("attack_type", "")) == "attack" \
+				or DataRegistry.attack_type_matches(str((e as Dictionary).get("attack_type", "")), "attack")):
 			entry = e
 			break
 	var method: String = str(tool.get("attack_method", entry.get("method", "melee")))
 	if tool_id.begins_with("tool.gun."):
-		method = "bullet"
+		method = "gun"		# 枪械走 attack_method.gun 配置（linear_bonus 力量公式 + is_ranged）
 	var damage: float = float(entry.get("damage", tool.get("damage", 5)))
 	var cooldown: float = float(entry.get("cooldown", 0.0))
 	if cooldown <= 0.0:
@@ -1282,10 +1303,21 @@ func _attack_context_forward() -> Dictionary:
 	var ctx: Dictionary = {
 		"ok": true, "attack_types": entries, "damage": damage, "cooldown": cooldown,
 		"method": method, "attack_range": atk_range, "attack_width": atk_width,
+		"damage_type": str(entry.get("damage_type", tool.get("damage_type", "physical"))),
 		"tool": tool, "tool_level": int(tool.get("level", 0)),
 	}
-	var is_ranged: bool = method == "arrow" or method == "bullet" \
-		or tool_id.begins_with("tool.bow.") or tool_id.begins_with("tool.gun.")
+	# §2.11.2 力量公式接回实战路径（attack_methods 配置按攻击方式决定公式）
+	var strength_total: int = int(attributes.get("strength", 0)) + int(get_talent_stat_bonus().get("strength", 0))
+	if combat_system != null:
+		ctx["damage"] = combat_system.apply_strength_formula(damage, strength_total, method)
+	# is_ranged 由 attack_methods 配置驱动（缺失时回退 id 前缀判断）
+	var am_cfg = DataRegistry.get_data("attack_methods", "attack_method." + method)
+	var is_ranged: bool = false
+	if am_cfg is Dictionary and not (am_cfg as Dictionary).is_empty():
+		is_ranged = bool((am_cfg as Dictionary).get("is_ranged", false))
+	else:
+		is_ranged = method == "arrow" \
+			or tool_id.begins_with("tool.bow.") or tool_id.begins_with("tool.gun.")
 	if is_ranged:
 		# 弓箭/枪械从装备槽消耗弹药：弓用箭筒里的箭、枪用弹夹里的子弹
 		var ammo_kind: String = get_weapon_ammo_kind(tool)
@@ -1351,7 +1383,7 @@ func _resolve_melee_forward(ctx: Dictionary) -> void:
 			if absf(rel.dot(right)) > half_width + 0.45:
 				continue
 		if combat_system != null:
-			combat_system.deal_damage(self, npc, int(ctx.get("damage", FIST_DAMAGE)))
+			combat_system.deal_damage(self, npc, int(ctx.get("damage", FIST_DAMAGE)), str(ctx.get("damage_type", "physical")))
 		else:
 			npc.take_damage(ctx.get("damage", FIST_DAMAGE), self)
 		var kb_mult: float = get_accessory_bonus("knockback")
@@ -1451,6 +1483,7 @@ func _fire_forward_projectile(ctx: Dictionary) -> void:
 			origin = hand.global_position + forward * 0.3
 	var proj: Projectile3D = Projectile3D.new()
 	proj.mesh_shape = "bolt"
+	proj.damage_type = str(ctx.get("damage_type", "physical"))
 	proj.ignore_height = not is_first_person
 	proj.setup_forward(self, float(ctx.get("damage", 8)), speed, max_dist, radius, color, forward)
 	proj.global_position = origin
@@ -1725,7 +1758,8 @@ func _attack_context(target: Node3D) -> Dictionary:
 		var ranged_damage: float = damage + float(ammo.get("damage_bonus", 0.0))
 		if ammo_kind == "arrow":
 			ranged_damage *= 1.0 + get_accessory_bonus("arrow_damage")
-		return {"ok": true, "ranged": true, "damage": ranged_damage, "cooldown": cooldown, "method": method, "tool": tool}
+		return {"ok": true, "ranged": true, "damage": ranged_damage, "cooldown": cooldown, "method": method,
+			"damage_type": str(tool.get("damage_type", "physical")), "tool": tool}
 	return {"ok": true, "attack_types": entries, "damage": damage, "cooldown": cooldown, "method": method}
 
 
@@ -1738,6 +1772,7 @@ func _fire_player_arrow(target: Node3D, ctx: Dictionary) -> void:
 		proj_data = proj_result
 	var arrow: Projectile3D = Projectile3D.new()
 	arrow.setup(self, target, float(ctx.get("damage", 8)), float(proj_data.get("speed", 450)) / 16.0, float(proj_data.get("lifetime", 2.0)), Color(1.0, 0.8, 0.0))
+	arrow.damage_type = str(ctx.get("damage_type", "physical"))
 	arrow.mesh_shape = "bolt"
 	arrow.set_combat_system(combat_system)
 	# 出生位置必须在 add_child 之前设置——Projectile3D._ready 依据该位置计算瞄准方向
@@ -2268,9 +2303,13 @@ func _recalc_equipment() -> void:
 
 
 func _refresh_max_hp() -> void:
-	## 生命上限 = 基础 + 天赋 + 配饰（生命护符等），变化时同步当前 HP
+	## 生命上限 = status_attrs 配置（status.hp）+ 天赋 + 配饰（生命护符等），变化时同步当前 HP
 	var old_max: float = max_hp
-	max_hp = PLAYER_MAX_HP + float(int(get_talent_stat_bonus().get("max_health", 0))) + get_accessory_bonus("max_hp")
+	var base_hp: float = PLAYER_MAX_HP
+	var hp_cfg = DataRegistry.get_data("status_attrs", "status.hp")
+	if hp_cfg is Dictionary and not (hp_cfg as Dictionary).is_empty():
+		base_hp = float((hp_cfg as Dictionary).get("max_value", PLAYER_MAX_HP))
+	max_hp = base_hp + float(int(get_talent_stat_bonus().get("max_health", 0))) + get_accessory_bonus("max_hp")
 	if not is_equal_approx(max_hp, old_max):
 		hp = clampf(hp, 0.0, max_hp)
 		hp_changed.emit(hp, max_hp)
@@ -2768,6 +2807,7 @@ func consume_food(item: Dictionary) -> void:
 	var thirst_gain: float = float(food.get("thirst", 15.0))
 	var hp_gain: float = float(food.get("hp", 5.0))
 	var temp_mod: float = 0.0
+	var radiation_note: String = ""
 	if item.has("temperature_mod"):
 		temp_mod = float(item.get("temperature_mod", 0.0))
 	elif item.has("body_temp_bonus"):
@@ -2784,6 +2824,11 @@ func consume_food(item: Dictionary) -> void:
 			_warm_tea_bonus = temp_mod
 			_warm_tea_duration = _body_temp_buff_duration
 			_warm_tea_timer = _body_temp_buff_duration
+	# 辐射抗性消耗品（抗辐射药/辐射花茶）：radiation_resist + radiation_resist_duration
+	if item.has("radiation_resist"):
+		_radiation_resist_value = clampf(float(item.get("radiation_resist", 0.0)), 0.0, 1.0)
+		_radiation_resist_timer = float(item.get("radiation_resist_duration", 60.0))
+		radiation_note = I18nManager.t("game.effect.radiation_resist", {"value": int(round(_radiation_resist_value * 100.0))})
 	hunger = minf(100.0, hunger + hunger_gain)
 	thirst = minf(100.0, thirst + thirst_gain)
 	hp = minf(max_hp, hp + hp_gain)
@@ -2800,6 +2845,8 @@ func consume_food(item: Dictionary) -> void:
 		parts.append(I18nManager.t("game.effect.hp", {"value": int(hp_gain)}))
 	if not is_zero_approx(temp_mod):
 		parts.append(I18nManager.t("game.effect.body_temp", {"value": "%+.1f" % temp_mod}))
+	if not radiation_note.is_empty():
+		parts.append(radiation_note)
 	notify_toast.emit(I18nManager.t("game.food.consumed", {
 		"verb": verb, "name": food_name, "effects": " ".join(parts),
 	}))
@@ -2814,6 +2861,61 @@ func _consume_stamina_jump() -> void:
 		return		# 创意模式：跳跃不耗体力
 	stamina = maxf(0.0, stamina - 10.0)
 	status_changed.emit()
+
+
+func _apply_fall_damage(fall_speed: float) -> void:
+	## 摔落伤害（damage_type.falling，damage_types 配置 armor_scale=0）：阈值/系数在 worldgen.rules
+	if creative_mode:
+		return
+	var rules_v = DataRegistry.get_data("worldgen", "worldgen.rules.default")
+	var min_speed: float = 8.0
+	var per_speed: float = 6.0
+	if rules_v is Dictionary:
+		min_speed = float((rules_v as Dictionary).get("fall_damage_min_speed", 8.0))
+		per_speed = float((rules_v as Dictionary).get("fall_damage_per_speed", 6.0))
+	if fall_speed <= min_speed:
+		return
+	var dmg: float = (fall_speed - min_speed) * per_speed
+	if combat_system != null:
+		combat_system.deal_damage(self, self, int(dmg), "falling")
+	else:
+		take_damage(dmg, self, "falling")
+
+
+# ---------- 辐射（damage_type.radiation / buff.radiation_sick，apocalypse MOD） ----------
+
+func apply_radiation_tick(raw_dps: float, delta: float, buff_id: String = "", buff_chance_per_sec: float = 0.0) -> void:
+	## 辐射环境暴露（辐射花等）：按抗性折减后累计结算伤害；概率附加辐射病
+	if creative_mode or raw_dps <= 0.0:
+		return
+	var dmg: float = raw_dps * delta * (1.0 - get_radiation_resist())
+	_radiation_accum += dmg
+	if _radiation_accum >= 1.0:
+		var whole: int = int(_radiation_accum)
+		_radiation_accum -= float(whole)
+		if combat_system != null:
+			combat_system.deal_damage(self, self, whole, "radiation")
+		else:
+			take_damage(float(whole), self, "radiation")
+	if not buff_id.is_empty() and buff_chance_per_sec > 0.0 and randf() < buff_chance_per_sec * delta:
+		apply_debuff(buff_id)
+
+
+func get_radiation_resist() -> float:
+	## 辐射抗性（0~0.9）：消耗品临时（radiation_resist 字段）+ 装备常驻（chitin_armor 等）
+	var total: float = _radiation_resist_value if _radiation_resist_timer > 0.0 else 0.0
+	for slot in equipment.keys():
+		var item_v = equipment.get(slot, null)
+		if not (item_v is Dictionary):
+			continue
+		var item: Dictionary = item_v
+		var value: float = float(item.get("radiation_resist", 0.0))
+		if is_zero_approx(value):
+			var data_v = DataRegistry.get_item(str(item.get("id", "")))
+			if data_v is Dictionary:
+				value = float((data_v as Dictionary).get("radiation_resist", 0.0))
+		total += value
+	return clampf(total, 0.0, 0.9)
 
 
 func get_combat_system() -> CombatSystem:
@@ -3037,10 +3139,10 @@ func _dispatch_skill_effects(skill_item: Dictionary, effects: Array, damage: flo
 	# 伤害型：专属视觉原型（雷击=落雷 / 地刺=尖刺）→ 通用弹射物 → 点爆
 	if damage > 0.0:
 		if animation == "lightning_strike":
-			_instant_strike(target_pos, target_node, damage, skill_color, "bolt")
+			_instant_strike(target_pos, target_node, damage, skill_color, "bolt", dmg_type)
 			dispatched = true
 		elif animation == "earth_spike":
-			_instant_strike(target_pos, target_node, damage, skill_color, "spike")
+			_instant_strike(target_pos, target_node, damage, skill_color, "spike", dmg_type)
 			dispatched = true
 		elif base_range > 0.0:
 			# 弹射型技能：沿当前瞄准方向发射；第三人称忽略高度，第一人称按准心 3D 弹道
@@ -3058,6 +3160,7 @@ func _dispatch_skill_effects(skill_item: Dictionary, effects: Array, damage: flo
 			var proj: Projectile3D = Projectile3D.new()
 			proj.aoe = aoe
 			proj.mesh_shape = _projectile_shape(animation, dmg_type)
+			proj.damage_type = dmg_type
 			proj.ignore_height = not is_first_person
 			proj.setup_forward(self, damage, 14.0, maxf(base_range, 2.0), 0.35, skill_color, forward)
 			proj.global_position = origin
@@ -3065,7 +3168,7 @@ func _dispatch_skill_effects(skill_item: Dictionary, effects: Array, damage: flo
 			get_parent().add_child(proj)
 			dispatched = true
 		elif aoe > 0.0:
-			_instant_aoe(target_pos, aoe, damage, skill_color)
+			_instant_aoe(target_pos, aoe, damage, skill_color, dmg_type)
 			dispatched = true
 	return dispatched
 
@@ -3079,7 +3182,7 @@ func _projectile_shape(animation: String, damage_type: String) -> String:
 	return "sphere"
 
 
-func _instant_strike(target_pos: Vector3, target_node: Node3D, damage: float, skill_color: Color, style: String) -> void:
+func _instant_strike(target_pos: Vector3, target_node: Node3D, damage: float, skill_color: Color, style: String, damage_type: String = "physical") -> void:
 	## 落地打击原型：雷击（垂直光柱） / 地刺（尖刺群），单目标或小范围
 	var radius: float = 1.5
 	_spawn_skill_ring(target_pos, radius, skill_color)
@@ -3123,20 +3226,20 @@ func _instant_strike(target_pos: Vector3, target_node: Node3D, damage: float, sk
 	var cs: CombatSystem = combat_system
 	if target_node != null and target_node.has_method("take_damage"):
 		if cs != null:
-			cs.deal_damage(self, target_node, int(damage))
+			cs.deal_damage(self, target_node, int(damage), damage_type)
 		else:
-			target_node.take_damage(damage, self)
+			target_node.take_damage(damage, self, damage_type)
 		return
 	for node in get_tree().get_nodes_in_group("npc3d"):
 		if node is NPC3D and not (node as NPC3D).is_dead():
 			if (node as NPC3D).global_position.distance_to(target_pos) <= radius:
 				if cs != null:
-					cs.deal_damage(self, node, int(damage))
+					cs.deal_damage(self, node, int(damage), damage_type)
 				elif node.has_method("take_damage"):
-					node.take_damage(damage, self)
+					node.take_damage(damage, self, damage_type)
 
 
-func _instant_aoe(pos: Vector3, radius: float, damage: float, skill_color: Color) -> void:
+func _instant_aoe(pos: Vector3, radius: float, damage: float, skill_color: Color, damage_type: String = "physical") -> void:
 	## 无弹道 AoE（如冰霜新星/地刺）：范围内全部敌人受击
 	_spawn_skill_ring(pos, radius, skill_color)
 	var cs: CombatSystem = combat_system
@@ -3144,9 +3247,9 @@ func _instant_aoe(pos: Vector3, radius: float, damage: float, skill_color: Color
 		if node is NPC3D and not (node as NPC3D).is_dead():
 			if (node as NPC3D).global_position.distance_to(pos) <= radius:
 				if cs != null:
-					cs.deal_damage(self, node, int(damage))
+					cs.deal_damage(self, node, int(damage), damage_type)
 				elif node.has_method("take_damage"):
-					node.take_damage(damage, self)
+					node.take_damage(damage, self, damage_type)
 
 
 func _teleport_to(target_pos: Vector3) -> void:
