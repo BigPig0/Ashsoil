@@ -132,7 +132,8 @@ func _run_checks() -> void:
 	ModManager._load_single_mod("_test_events_mod")
 	var merged = DataRegistry.get_data_by_ns("core", "event.beast_tide", "events")
 	_check("mod override disables core event",
-		merged is Dictionary and not bool((merged as Dictionary).get("enabled", true)))
+		merged == null or (merged is Dictionary and ((merged as Dictionary).is_empty()
+		or not bool((merged as Dictionary).get("enabled", true)))))
 	_main.spawn_system._event_pool.clear()
 	_main.spawn_system._refresh_event_data()
 	var remaining_ids: Array = []

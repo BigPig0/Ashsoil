@@ -1,11 +1,16 @@
-{
-  "id": "item.zombie_core",
-  "name": "丧尸核心",
-  "type": "material",
-  "max_stack": 10,
-  "rarity": 3,
-  "description": "巨型丧尸的结晶核心，可用于完全清除感染或制作顶级装备",
-  "model": "models/items/zombie_core.glb",
-  "sell_value": 25,
-  "weight": 1.0
-}
+[
+  {
+    "id": "item.zombie_core",
+    "name": "丧尸核心",
+    "type": "material",
+    "max_stack": 10,
+    "rarity": 3,
+    "description": "巨型丧尸的结晶核心，可用于完全清除感染或制作顶级装备",
+    "model": "models/items/zombie_core.glb",
+    "sell_value": 25,
+    "weight": 1.0,
+    "status_delta": {
+      "status.infection": -100.0
+    }
+  }
+]

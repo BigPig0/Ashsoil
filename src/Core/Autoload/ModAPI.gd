@@ -152,6 +152,45 @@ func register_skill_origin(mod_id: String, origin_id: String, script: Script, is
 	return SkillOriginRegistry.register_skill_origin(mod_id, origin_id, script, is_passive)
 
 # ============================================================
+# Faction API（阵营关系调整，关键决策点扩展）
+# ============================================================
+func set_faction_relation(faction_a: String, faction_b: String, relation_name: String) -> bool:
+	## 设置阵营关系（关系名 NEUTRAL/FLEE/ATTACK/HOSTILE），运行时覆盖关系矩阵
+	var rel_v = FactionManager.RELATION_BY_NAME.get(relation_name.to_upper(), null)
+	if rel_v == null:
+		warn("ModAPI", "未知阵营关系 %s" % relation_name)
+		return false
+	FactionManager.set_relation(faction_a, faction_b, int(rel_v))
+	return true
+
+
+func set_race_faction(race_id: String, faction_id: String) -> void:
+	## 覆盖 race → faction 默认映射（races.json 数据可被脚本进一步调整）
+	FactionManager.set_race_faction(race_id, faction_id)
+
+# ============================================================
+# World / Player API（通用世界与玩家操作，关键决策点扩展）
+# ============================================================
+func spawn_enemy(enemy_id: String, position: Vector3) -> void:
+	## 请求在指定位置生成敌人（SpawnSystem3D 通用处理；感染尸变等系统共用）
+	EventBus.emit("request_enemy_spawn", {"enemy_id": enemy_id, "position": position})
+
+
+func apply_player_debuff(buff_id: String, duration: float = -1.0) -> bool:
+	## 给玩家施加负面状态（buffs JSON 数据驱动）
+	var player: Node = get_tree().get_first_node_in_group("player")
+	if player != null and player.has_method("apply_debuff"):
+		return player.apply_debuff(buff_id, duration)
+	return false
+
+
+func add_player_status(status_id: String, delta: float) -> void:
+	## 玩家通用状态增减（感染度/心情/能量等，status_attrs 数据驱动）
+	var player: Node = get_tree().get_first_node_in_group("player")
+	if player != null and player.has_method("add_status_value"):
+		player.add_status_value(status_id, delta)
+
+# ============================================================
 # Resource API
 # ============================================================
 func res(mod_id: String, relative_path: String) -> String:

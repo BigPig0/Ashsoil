@@ -66,6 +66,7 @@ var _buff_icons: Dictionary = {}			## buff id → 图标控件
 var _buff_signature: String = ""			## 当前图标签名（id 列表），变化时才重建
 var _buff_tooltip_timer: float = 0.0		## tooltip 剩余时间刷新节流
 var _tint_rect: ColorRect = null
+var _status_tint_rect: ColorRect = null		## 状态阶段屏幕着色（感染泛绿/泛红等 status.screen_tint）
 var _boss_flash_timer: float = 0.0		## Boss 阶段红色闪光剩余时间（覆盖温度染色）
 var large_map: LargeMapUI3D = null
 ## 相机配置（user://config/game_config.json，调试面板保存后固化）
@@ -2447,6 +2448,13 @@ func _build_hud() -> void:
 	add_child(canvas)
 
 	# 全屏色调层（§2.5 移植：严寒蓝/酷热橙屏幕效果）——最先加入，垫在所有 HUD 元素下
+	# 状态阶段着色（感染泛绿/泛红等 status.screen_tint）垫在温度色调之下
+	_status_tint_rect = ColorRect.new()
+	_status_tint_rect.name = "StatusTint"
+	_status_tint_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_status_tint_rect.color = Color(0, 0, 0, 0)
+	_status_tint_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.add_child(_status_tint_rect)
 	_tint_rect = ColorRect.new()
 	_tint_rect.name = "TempTint"
 	_tint_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -4461,6 +4469,11 @@ func _pickup_item(pickup: ItemPickup) -> void:
 
 
 func _process(delta: float) -> void:
+	# 状态阶段屏幕着色（感染/中毒等 status.screen_tint 效果，事件驱动于 status_changed）
+	if _status_tint_rect != null and player != null:
+		var st: Color = player.get_screen_tint()
+		_status_tint_rect.color = st
+		_status_tint_rect.visible = st.a > 0.003
 	if _marker_timer > 0.0:
 		_marker_timer -= delta
 		if _marker_timer <= 0.0:

@@ -1,43 +1,110 @@
 [
   {
     "id": "status.infection",
-    "name": "感染",
+    "name": "感染度",
     "bind": "",
     "default_value": 0,
     "max_value": 100,
     "min_value": 0,
-    "decay_rate": -0.5,
-    "decay_per": "minute",
     "stages": {
-      "sick": {
+      "stage1_mild": {
+        "range": [
+          20,
+          39
+        ],
+        "effects": {
+          "screen_tint": [
+            0.25,
+            0.75,
+            0.3,
+            0.08
+          ],
+          "regen_mult": 0.9
+        }
+      },
+      "stage2_medium": {
         "range": [
           40,
+          59
+        ],
+        "effects": {
+          "screen_tint": [
+            0.25,
+            0.75,
+            0.3,
+            0.16
+          ],
+          "speed_mult": 0.95,
+          "regen_mult": 0.7
+        }
+      },
+      "stage3_severe": {
+        "range": [
+          60,
           79
         ],
         "effects": {
+          "screen_tint": [
+            0.25,
+            0.75,
+            0.3,
+            0.28
+          ],
           "speed_mult": 0.9,
-          "hp_drain": 0.5,
-          "hp_drain_interval": 2
+          "damage_mult": 0.85,
+          "regen_mult": 0.5
         }
       },
-      "critical": {
+      "stage4_critical": {
         "range": [
           80,
+          99
+        ],
+        "effects": {
+          "screen_tint": [
+            0.8,
+            0.15,
+            0.1,
+            0.3
+          ],
+          "speed_mult": 0.8,
+          "damage_mult": 0.7,
+          "hp_drain": 1.0,
+          "hp_drain_interval": 3.0
+        }
+      },
+      "stage5_zombify": {
+        "range": [
+          100,
           100
         ],
         "effects": {
-          "speed_mult": 0.75,
-          "hp_drain": 1.5,
-          "hp_drain_interval": 1,
-          "vision_mult": 0.7
+          "death": true,
+          "spawn_enemy": "enemy.zombie.player"
         }
       }
+    },
+    "ambient": [
+      {
+        "type": "nearby_enemies",
+        "enemy_prefix": "enemy.zombie",
+        "count_min": 5,
+        "radius": 15.0,
+        "per_second": 0.2
+      },
+      {
+        "type": "blood_moon",
+        "per_second": 0.5
+      }
+    ],
+    "restore": {
+      "infection": 1.0
     },
     "hud": {
       "show": true,
       "order": 35,
       "color": "#7fbf5a"
     },
-    "description": "被丧尸攻击感染（creature.status_damage）；随时间缓慢自愈"
+    "description": "被丧尸攻击/密集区/血月累积；抗感染药-30、血清-60、丧尸核心-100；满值死亡并原地尸变（丧尸来袭 §2，全部数据驱动）"
   }
 ]

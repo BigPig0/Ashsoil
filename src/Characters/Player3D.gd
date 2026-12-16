@@ -154,6 +154,7 @@ var _status_speed_mult: float = 1.0				## 状态效果移动倍率（实时）
 var _status_damage_mult: float = 1.0			## 状态效果输出伤害倍率
 var _status_cooldown_mult: float = 1.0			## 状态/buff 攻击间隔倍率
 var _status_vision_mult: float = 1.0			## 状态/buff 视野倍率
+var _status_death_fired: Dictionary = {}		## 已触发满值死亡的 status id（防重复）
 var is_night: bool = false						## 夜晚标记（Main3D 每帧注入，深渊套装视界用）
 var _active_set_buff: Dictionary = {}			## 当前激活的套装 buff 数据（buffs JSON）
 var _debuffs: Dictionary = {}					## 当前负面状态 id → 实例（通用容器，供敌人/环境效果接入）
@@ -698,7 +699,10 @@ func _apply_debuff_tick(inst: Dictionary) -> void:
 	var stacks := maxi(int(inst.get("stacks", 1)), 1)
 	var hp_regen: float = float(effects.get("hp_regen", 0.0))
 	if not is_zero_approx(hp_regen):
-		hp = clampf(hp + hp_regen * stacks, 0.0, max_hp)
+		var healed: float = hp_regen * stacks
+		if healed > 0.0:
+			healed *= get_regen_mult()		# 正向回复受状态 regen_mult 影响（如感染 -30%）
+		hp = clampf(hp + healed, 0.0, max_hp)
 		hp_changed.emit(hp, max_hp)
 		if hp <= 0.0:
 			died.emit()
@@ -3006,6 +3010,10 @@ func _update_statuses(delta: float) -> void:
 				_set_status_value(sid, get_status_value(sid) + rps * delta * time_scale)
 		# ③ 阶段/常驻/归零效果
 		_update_status_effects(sid, cfg, delta)
+		# ④ 环境触发（status.ambient：邻近敌人计数 / 血月之夜等条件 → 每秒增减）
+		for trig_v in cfg.get("ambient", []):
+			if trig_v is Dictionary and _ambient_trigger_met(trig_v):
+				_set_status_value(sid, get_status_value(sid) + float(trig_v.get("per_second", 0.0)) * delta)
 	_recompute_status_mults()
 	# 兜底：没有任何配置绑定能量时（如异能 MOD 未启用），保留引擎默认回复
 	if not _status_bind.values().has("energy") and not _status_cfgs.has("status.energy"):
@@ -3014,8 +3022,52 @@ func _update_statuses(delta: float) -> void:
 	status_changed.emit()
 
 
+func _ambient_trigger_met(trig: Dictionary) -> bool:
+	## 环境触发条件（status.ambient 配置）：nearby_enemies（范围内匹配前缀敌人数）/ blood_moon
+	var t := str(trig.get("type", ""))
+	if t == "nearby_enemies":
+		var prefix := str(trig.get("enemy_prefix", ""))
+		var radius := float(trig.get("radius", 15.0))
+		var count_min := int(trig.get("count_min", 5))
+		var count := 0
+		for node in get_tree().get_nodes_in_group("npc3d"):
+			if node is NPC3D and not (node as NPC3D).is_dead() \
+					and str((node as NPC3D).npc_id).begins_with(prefix) \
+					and (node as Node3D).global_position.distance_to(global_position) <= radius:
+				count += 1
+		return count >= count_min
+	if t == "blood_moon":
+		var sp: Node = get_tree().get_first_node_in_group("spawn_system")
+		return sp != null and sp.has_method("is_blood_moon_night") and sp.is_blood_moon_night()
+	return false
+
+
+func get_regen_mult() -> float:
+	## 生命回复速度倍率（status/buff 效果 regen_mult 乘积，如感染阶段 -10%/-30%）
+	var mult := 1.0
+	for eff_v in _status_stage_effects.values():
+		if eff_v is Dictionary:
+			mult *= clampf(float((eff_v as Dictionary).get("regen_mult", 1.0)), 0.0, 3.0)
+	return mult
+
+
+func get_screen_tint() -> Color:
+	## 状态阶段屏幕着色（感染泛绿/泛红/变暗等 screen_tint 效果；阶段中取 alpha 最大者）
+	var c := Color(0, 0, 0, 0)
+	for eff_v in _status_stage_effects.values():
+		if not (eff_v is Dictionary):
+			continue
+		var arr = (eff_v as Dictionary).get("screen_tint", null)
+		if arr is Array and (arr as Array).size() >= 4:
+			var sc := Color(float(arr[0]), float(arr[1]), float(arr[2]), float(arr[3]))
+			if sc.a > c.a:
+				c = sc
+	return c
+
+
 func _update_status_effects(sid: String, cfg: Dictionary, delta: float) -> void:
-	## 单状态效果结算：hp_regen/hp_drain（interval 累计）、apply_buff、energy_regen、vision_mult
+	## 单状态效果结算：hp_regen/hp_drain（interval 累计）、apply_buff、energy_regen、vision_mult、
+	## regen_mult（回复衰减）、screen_tint（屏幕着色）、death/spawn_enemy（满值死亡与尸变）
 	var eff: Dictionary = _active_stage_effects(cfg)
 	_status_stage_effects[sid] = eff
 	if eff.is_empty():
@@ -3031,7 +3083,7 @@ func _update_status_effects(sid: String, cfg: Dictionary, delta: float) -> void:
 		while float(acc[key]) >= interval:
 			acc[key] = float(acc[key]) - interval
 			if key == "hp_regen" and rate > 0.0:
-				hp = clampf(hp + rate, 0.0, max_hp)
+				hp = clampf(hp + rate * get_regen_mult(), 0.0, max_hp)
 				hp_changed.emit(hp, max_hp)
 			elif key == "hp_drain" and rate > 0.0:
 				hp = maxf(0.0, hp - rate)
@@ -3049,6 +3101,19 @@ func _update_status_effects(sid: String, cfg: Dictionary, delta: float) -> void:
 	if not is_zero_approx(energy_regen) and not creative_mode:
 		energy = clampf(energy + energy_regen * delta, 0.0, ENERGY_MAX)
 		energy_changed.emit(energy, ENERGY_MAX)
+	if bool(eff.get("death", false)) and not creative_mode:
+		# 满值死亡（如感染度 100 尸变）：死亡一次（+可选原地生成敌人），状态归零防重复
+		if not _status_death_fired.has(sid):
+			_status_death_fired[sid] = true
+			hp = 0.0
+			hp_changed.emit(hp, max_hp)
+			died.emit()
+			_set_status_value(sid, float(cfg.get("min_value", 0.0)))
+			var spawn_id := str(eff.get("spawn_enemy", ""))
+			if spawn_id != "":
+				EventBus.emit("request_enemy_spawn", {"enemy_id": spawn_id, "position": global_position})
+	elif _status_death_fired.has(sid):
+		_status_death_fired.erase(sid)
 	_status_effect_acc[sid] = acc
 
 
@@ -3194,6 +3259,11 @@ func consume_food(item: Dictionary) -> void:
 			total_gain += float(food.get(String(food_field), 0.0)) * float(restore[food_field])
 		if not is_zero_approx(total_gain):
 			add_status_value(String(sid_v), total_gain)
+	# 通用状态增减：item.status_delta = {status_id: ±数值}（腐肉感染+15、抗感染药-30、血清-60 等）
+	var delta_v = item.get("status_delta", null)
+	if delta_v is Dictionary:
+		for sid2 in delta_v.keys():
+			add_status_value(String(sid2), float(delta_v[sid2]))
 	hunger = minf(100.0, hunger + hunger_gain)
 	thirst = minf(100.0, thirst + thirst_gain)
 	hp = minf(max_hp, hp + hp_gain)

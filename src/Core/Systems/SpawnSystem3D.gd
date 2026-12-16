@@ -61,12 +61,37 @@ func _is_blood_moon_night() -> bool:
 
 
 func _ready() -> void:
+	add_to_group("spawn_system")		## 供状态环境触发（血月之夜）与 ModAPI.spawn_enemy 发现
+	EventBus.subscribe("request_enemy_spawn", _on_request_enemy_spawn)
 	_refresh_enemy_pool()
 	_refresh_animal_pool()
 	_refresh_event_data()
 	_refresh_elite_rule()
 	_refresh_ecology_pool()
 	_refresh_ecology_cfg()
+
+
+func _exit_tree() -> void:
+	EventBus.unsubscribe("request_enemy_spawn", _on_request_enemy_spawn)
+
+
+func is_blood_moon_night() -> bool:
+	## 血月之夜判定（状态环境触发/事件系统共用）
+	return _is_blood_moon_night()
+
+
+func _on_request_enemy_spawn(data = null) -> void:
+	## 通用敌人生成请求（ModAPI.spawn_enemy / 感染尸变等）：data = {enemy_id, position}
+	if not (data is Dictionary):
+		return
+	var enemy = DataRegistry.get_data("enemies", str(data.get("enemy_id", "")))
+	if enemy == null or (enemy as Dictionary).is_empty():
+		return
+	var pos_v = data.get("position", null)
+	if pos_v is Vector3 and (pos_v as Vector3) != Vector3.ZERO:
+		_spawn_creature_at(enemy, pos_v)
+	else:
+		_spawn_creature(enemy, 4.0, 12.0)
 
 
 func _refresh_ecology_pool() -> void:

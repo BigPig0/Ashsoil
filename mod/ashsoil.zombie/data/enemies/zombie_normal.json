@@ -52,7 +52,7 @@
       1
     ],
     "status_damage": {
-      "status.infection": 2.0
+      "status.infection": 10.0
     }
   }
 ]

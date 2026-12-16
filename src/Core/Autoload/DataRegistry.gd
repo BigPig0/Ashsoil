@@ -161,13 +161,13 @@ func _disable_entry(logical_id: String, category: String) -> bool:
 	## 禁用条目：移除所有命名空间下同 category 的同名数据（含覆盖链），记录禁用名单
 	_disabled_entries["%s:%s" % [category, logical_id]] = true
 	var removed: int = 0
-	for ns in _registry.keys():
-		if not _registry[ns].has(category):
-			continue
-		var full_id: String = "%s:%s" % [ns, logical_id]
-		if _registry[ns][category].has(full_id):
-			_registry[ns][category].erase(full_id)
-			removed += 1
+	for cat in _registry.keys():
+		var cat_dict: Dictionary = _registry[cat]
+		for full_id in cat_dict.keys().duplicate():
+			# full_id 形如 "ns:逻辑ID"：按后缀匹配所有命名空间的同名条目（复制键数组再删，避免遍历中修改）
+			if String(full_id).ends_with(":" + logical_id):
+				cat_dict.erase(full_id)
+				removed += 1
 	if removed > 0:
 		push_warning("DataRegistry: 条目已禁用并移除 %s:%s（enabled=false）" % [category, logical_id])
 	return true

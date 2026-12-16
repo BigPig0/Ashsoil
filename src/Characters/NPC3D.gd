@@ -27,6 +27,7 @@ var hp: float = 50.0
 var move_speed: float = 1.5
 var damage: float = 10.0
 var damage_type: String = "physical"	## 近战攻击伤害类型（creature 数据 damage_type 字段，如辐射/毒）
+var status_damage: Dictionary = {}		## 命中附带状态增减（creature 数据 status_damage：{status_id: 数值}）
 var aggro_range: float = 12.0
 ## 昼夜与仇恨（V4.0 首日生存）：SpawnSystem3D 注入 time_system；白天主动攻击距离缩短，
 ## 受击拉仇恨后恢复完整追击距离；sunlight_damage > 0 的丧尸白天暴露在天空下持续掉血
@@ -105,6 +106,10 @@ func setup(data: Dictionary, world: TerrainWorld, p_player: Player3D) -> void:
 	damage = float(data.get("damage", 10))
 	armor = float(data.get("armor", 0))
 	damage_type = str(data.get("damage_type", "physical"))	## 攻击伤害类型（damage_types 配置 armor_scale 参与玩家减伤）
+	var sdm_v = data.get("status_damage", null)
+	if sdm_v is Dictionary:
+		for k in (sdm_v as Dictionary).keys():
+			status_damage[String(k)] = float((sdm_v as Dictionary)[k])	## 命中附带状态增减（如感染度）
 	aggro_range = float(data.get("aggro_range", 12))
 	day_aggro_range = float(data.get("day_aggro_range", -1.0))
 	hate_duration = maxf(0.0, float(data.get("hate_duration", 15.0)))
@@ -497,6 +502,10 @@ func _run_fsm(delta: float) -> void:
 						combat_system.deal_damage(self, player_ref, int(damage), damage_type)
 					else:
 						player_ref.take_damage(damage, self, damage_type)
+					# 状态伤害（creature 数据 status_damage，如感染度）：命中即按通用状态增减
+					for sid_v in status_damage.keys():
+						if player_ref.has_method("add_status_value"):
+							player_ref.add_status_value(String(sid_v), float(status_damage[sid_v]))
 					_apply_melee_buff(player_ref)
 	velocity.x = flat.x
 	velocity.z = flat.y
