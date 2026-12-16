@@ -189,6 +189,11 @@ func cliff_slope_paint_threshold() -> float:
 	return float(rules.get("slope_paint_threshold", -1.0))
 
 
+func cliff_slope_paint_name() -> String:
+	## 崖壁强制地表类型（空串 = 跟随所在地块类型，不强制改色）
+	return str(get_cliff_rules().get("slope_paint", ""))
+
+
 func cliff_paint_index() -> int:
 	return _paint_index(str(get_cliff_rules().get("slope_paint", "stone")))
 
@@ -452,15 +457,35 @@ func get_paint_index_at(wx: float, wz: float) -> int:
 
 # ---------- 地形笔刷（编辑面板驱动） ----------
 
-func apply_brush(center: Vector3, mode: String, radius: float, strength: float, paint_type: String = "", delta: float = 0.016) -> void:
+func apply_brush(center: Vector3, mode: String, radius: float, strength: float, paint_type: String = "", delta: float = 0.016, amount: float = 6.0) -> void:
 	## 对以 center.xz 为圆心、radius 为半径的顶点施加笔刷
-	## mode: raise / lower / smooth / paint；paint_type 仅 paint 模式使用
+	## mode: raise / lower / smooth / paint / raise_step / lower_step / ramp
+	## paint_type 仅 paint 模式使用；amount 为 step/ramp 一次性模式的高度（米）
 	var affected: Dictionary = {}		# chunk_coords → true
 	var cx: float = center.x
 	var cz: float = center.z
 	var min_chunk: Vector2i = _chunk_coords_at(cx - radius, cz - radius)
 	var max_chunk: Vector2i = _chunk_coords_at(cx + radius, cz + radius)
 	var type_index: int = _paint_index(paint_type) if paint_type != "" else -1
+	# ramp 预计算：笔刷范围内高度均值（悬崖 → 连接缓坡的插值目标）
+	var ramp_target: float = 0.0
+	if mode == "ramp":
+		var total: float = 0.0
+		var count: int = 0
+		for ccy in range(min_chunk.y, max_chunk.y + 1):
+			for ccx in range(min_chunk.x, max_chunk.x + 1):
+				var chunk: TerrainChunk = get_chunk(Vector2i(ccx, ccy))
+				if chunk == null:
+					continue
+				for vz in TerrainChunk.VERTS:
+					for vx in TerrainChunk.VERTS:
+						var wx: float = float(chunk.coords.x * CHUNK_SIZE + vx)
+						var wz: float = float(chunk.coords.y * CHUNK_SIZE + vz)
+						if Vector2(wx - cx, wz - cz).length() <= radius:
+							total += chunk.get_height_local(vx, vz)
+							count += 1
+		if count > 0:
+			ramp_target = total / float(count)
 	for ccy in range(min_chunk.y, max_chunk.y + 1):
 		for ccx in range(min_chunk.x, max_chunk.x + 1):
 			var chunk: TerrainChunk = get_chunk(Vector2i(ccx, ccy))
@@ -487,6 +512,16 @@ func apply_brush(center: Vector3, mode: String, radius: float, strength: float, 
 						"paint":
 							if falloff > 0.45:
 								chunk.set_paint_local(vx, vz, type_index)
+						"raise_step":
+							# 一次性整体抬升（平顶、圆形边界 = 竖直崖壁）：制造悬崖
+							chunk.set_height_local(vx, vz, minf(chunk.get_height_local(vx, vz) + amount, 30.0))
+						"lower_step":
+							# 一次性整体下陷
+							chunk.set_height_local(vx, vz, maxf(chunk.get_height_local(vx, vz) - amount, 1.0))
+						"ramp":
+							# 连接缓坡：向笔刷区域平均高度强插值（悬崖边缘 → 行走坡道）
+							var hr: float = chunk.get_height_local(vx, vz)
+							chunk.set_height_local(vx, vz, lerpf(hr, ramp_target, 0.85))
 	# 立即重建受影响区块并记录编辑数据（卸载后可恢复，存档可序列化）
 	for coords in affected:
 		var chunk: TerrainChunk = get_chunk(coords)

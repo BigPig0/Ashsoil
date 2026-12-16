@@ -33,6 +33,7 @@ var brush_tool: String = "raise"		# raise / lower / smooth / paint
 var brush_paint: String = "grass"		# 涂刷模式的地表类型
 var brush_radius: float = BRUSH_RADIUS_DEFAULT
 var brush_strength: float = BRUSH_STRENGTH_DEFAULT
+var brush_height: float = 6.0			## 抬升/下陷按钮的单次高度（米，制造悬崖）
 
 var _hint_label: Label = null
 var _edit_panel: PanelContainer = null
@@ -166,6 +167,7 @@ var _creative_check: CheckButton = null		## 调试面板：创意模式开关
 var _cam_title_label: Label = null
 var _cam_save_btn: Button = null
 var _brush_radius_label: Label = null
+var _brush_height_label: Label = null		## 演化高度标签（抬升/下陷单次幅度）
 var _brush_strength_label: Label = null
 var _fx_root: Node3D = null				## 战斗表现容器（伤害飘字等）
 
@@ -3500,8 +3502,55 @@ func _build_edit_panel(canvas: CanvasLayer) -> void:
 		strength_label.text = I18nManager.t("ui.debug.strength", {"strength": "%.1f" % v}))
 	strength_row.add_child(strength_slider)
 
+	# 演化高度（抬升/下陷按钮的单次幅度，制造悬崖用）
+	var height_row: HBoxContainer = HBoxContainer.new()
+	vbox.add_child(height_row)
+	var height_label: Label = Label.new()
+	_brush_height_label = height_label
+	height_label.text = I18nManager.t("ui.debug.height", {"height": int(brush_height)})
+	height_row.add_child(height_label)
+	var height_slider: HSlider = HSlider.new()
+	height_slider.min_value = 1.0
+	height_slider.max_value = 15.0
+	height_slider.step = 0.5
+	height_slider.value = brush_height
+	height_slider.custom_minimum_size = Vector2(180, 20)
+	height_slider.focus_mode = Control.FOCUS_NONE
+	height_slider.value_changed.connect(func(v: float) -> void:
+		brush_height = v
+		height_label.text = I18nManager.t("ui.debug.height", {"height": int(v)}))
+	height_row.add_child(height_slider)
+
+	# 一次性地形操作：抬升 / 下陷（平顶圆域，边界=竖直崖壁）/ 连接缓坡（悬崖 → 行走坡道）
+	var ops_row: HBoxContainer = HBoxContainer.new()
+	ops_row.add_theme_constant_override("separation", 6)
+	vbox.add_child(ops_row)
+	for op_def in [["raise_step", "ui.debug.op.raise"], ["lower_step", "ui.debug.op.lower"], ["ramp", "ui.debug.op.ramp"]]:
+		var btn: Button = Button.new()
+		btn.text = I18nManager.t(op_def[1])
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.pressed.connect(_apply_terrain_op.bind(op_def[0]))
+		ops_row.add_child(btn)
+
 	# 初始按钮状态
 	_refresh_tool_buttons()
+
+
+func _apply_terrain_op(mode: String) -> void:
+	## 调试面板一次性地形操作：在当前鼠标指向的地形位置施加（抬升/下陷/连接缓坡）
+	if player == null or terrain_world == null:
+		return
+	var camera: Camera3D = player.get_camera()
+	if camera == null:
+		return
+	var mouse_pos: Vector2 = get_viewport().get_mouse_position()
+	var origin: Vector3 = camera.project_ray_origin(mouse_pos)
+	var dir: Vector3 = camera.project_ray_normal(mouse_pos)
+	var hit: Dictionary = terrain_world.raycast_terrain(origin, dir, 200.0, player.get_rid())
+	if hit.is_empty():
+		_show_toast(I18nManager.t("ui.debug.no_terrain"))
+		return
+	terrain_world.apply_brush(hit["position"], mode, brush_radius, 1.0, "", 0.0, brush_height)
 
 
 func _refresh_tool_buttons() -> void:

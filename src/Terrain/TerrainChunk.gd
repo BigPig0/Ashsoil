@@ -64,9 +64,11 @@ func generate_data() -> void:
 			var h: float = terrain_world.get_base_height(wx, wz)
 			heights[_idx(x, z)] = h
 			paint[_idx(x, z)] = terrain_world.default_paint_for_height(h)
-	# 悬崖/陡坡着色（worldgen.cliffs.slope_paint）：相邻顶点高差超过阈值（近垂直崖壁）→ 岩壁地表
+	# 悬崖/陡坡着色（worldgen.cliffs.slope_paint）：相邻顶点高差超阈值 → 刷 slope_paint；
+	# slope_paint 为空 = 崖壁跟随所在地块类型（不强制改色）
 	var slope_threshold: float = terrain_world.cliff_slope_paint_threshold()
-	if slope_threshold > 0.0:
+	var slope_paint_name: String = terrain_world.cliff_slope_paint_name()
+	if slope_threshold > 0.0 and slope_paint_name != "":
 		var cliff_paint: int = terrain_world.cliff_paint_index()
 		for z in VERTS:
 			for x in VERTS:

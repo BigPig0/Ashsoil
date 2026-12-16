@@ -38,6 +38,34 @@ func _on_mods_loaded(_data = null) -> void:
 	await _run_checks()
 
 
+func _find_open_spot() -> Vector3:
+	## 找一块远离崖壁的平地（周围 4 格内无 ≥3m 落差），供 step/ramp 操作测试
+	var origin: Vector3 = _main.player.global_position
+	for r in range(2, 80):
+		for i in 32:
+			var a: float = randf() * TAU
+			var x: int = int(origin.x) + int(cos(a) * r)
+			var z: int = int(origin.z) + int(sin(a) * r)
+			if not _main.terrain_world.is_inside_bounds(float(x) + 7.0, float(z) + 7.0):
+				continue
+			var ok := true
+			for dz in range(-1, 7):
+				for dx in range(-1, 7):
+					var h0: float = _main.terrain_world.get_base_height(x + dx, z + dz)
+					for off in [Vector2i(1, 0), Vector2i(0, 1)]:
+						var hn: float = _main.terrain_world.get_base_height(x + dx + off.x, z + dz + off.y)
+						if absf(hn - h0) >= 3.0:
+							ok = false
+							break
+					if not ok:
+						break
+				if not ok:
+					break
+			if ok:
+				return Vector3(float(x) + 0.5, 0, float(z) + 0.5)
+	return Vector3.ZERO
+
+
 func _run_checks() -> void:
 	var tw: TerrainWorld = _main.terrain_world
 	var rules: Dictionary = tw.get_cliff_rules()
@@ -45,8 +73,7 @@ func _run_checks() -> void:
 		str(rules.get("height_step", "")))
 	var step: float = float(rules.get("height_step", 6.0))
 	var slope_threshold: float = tw.cliff_slope_paint_threshold()
-	var cliff_paint: int = tw.cliff_paint_index()
-	_check("cliff paint configured", str(rules.get("slope_paint", "")) == "stone" and cliff_paint >= 0, "")
+	_check("cliff walls follow terrain type", str(rules.get("slope_paint", "")) == "", "slope_paint='%s'" % rules.get("slope_paint", ""))
 
 	# ① 全世界探针：相邻格落差 ≥ step×0.8 的崖壁对（世界级统计，不限于已加载块）
 	var world_walls: int = 0
@@ -60,17 +87,17 @@ func _run_checks() -> void:
 					local_walls += 1
 	_check("cliff walls exist in world", world_walls >= 5, "world=%d" % world_walls)
 
-	# ①b 扫描已加载区块：崖壁顶点着色为岩壁
+	# ①b 扫描已加载区块：崖壁顶点着色跟随所在地块类型（默认 slope_paint 为空，不强制岩壁色）
 	var wall_pairs: int = 0
-	var wall_painted: int = 0
-	var paint_used: int = 0
+	var wall_matched: int = 0
 	for chunk_coords_v in tw.get_loaded_chunk_coords():
 		var chunk: TerrainChunk = tw.get_chunk(chunk_coords_v)
 		if chunk == null or chunk.heights.is_empty():
 			continue
 		for z in TerrainChunk.VERTS:
 			for x in TerrainChunk.VERTS:
-				var h: float = chunk.heights[z * TerrainChunk.VERTS + x]
+				var idx: int = z * TerrainChunk.VERTS + x
+				var h: float = chunk.heights[idx]
 				for off in [Vector2i(1, 0), Vector2i(0, 1)]:
 					var nx: int = x + off.x
 					var nz: int = z + off.y
@@ -79,15 +106,14 @@ func _run_checks() -> void:
 					var diff: float = absf(chunk.heights[nz * TerrainChunk.VERTS + nx] - h)
 					if diff >= step * 0.8:
 						wall_pairs += 1
-						if chunk.paint[z * TerrainChunk.VERTS + x] == cliff_paint \
-								and chunk.paint[nz * TerrainChunk.VERTS + nx] == cliff_paint:
-							wall_painted += 1
-				if chunk.paint[z * TerrainChunk.VERTS + x] == cliff_paint:
-					paint_used += 1
+						# 崖壁顶点地表类型 = 按其高度应有的默认类型（与地块类型匹配，未被强制改色）
+						var expected: int = tw.default_paint_for_height(h)
+						if chunk.paint[idx] == expected \
+								and chunk.paint[nz * TerrainChunk.VERTS + nx] == tw.default_paint_for_height(chunk.heights[nz * TerrainChunk.VERTS + nx]):
+							wall_matched += 1
 	_check("loaded area has cliff walls", local_walls >= 1 or wall_pairs >= 1,
 		"local=%d mesh=%d" % [local_walls, wall_pairs])
-	_check("cliff walls painted as rock", wall_painted >= 1, "painted=%d" % wall_painted)
-	_check("cliff paint used on slopes only", paint_used >= 1, "cells=%d" % paint_used)
+	_check("cliff walls match terrain type", wall_matched >= 1, "matched=%d" % wall_matched)
 
 	# ② 崖壁几何：找到一组崖壁顶点，落差接近 height_step（近垂直，超过玩家爬坡角）
 	var best_diff: float = 0.0
@@ -99,6 +125,32 @@ func _run_checks() -> void:
 			for x in TerrainChunk.VERTS - 1:
 				best_diff = maxf(best_diff, absf(chunk.heights[z * TerrainChunk.VERTS + (x + 1)] - chunk.heights[z * TerrainChunk.VERTS + x]))
 	_check("cliff drop approaches height_step", best_diff >= step * 0.9, "max_diff=%.1f step=%.1f" % [best_diff, step])
+
+	# ②b 调试面板一次性操作：抬升制造悬崖 → 连接缓坡整平
+	var flat: Vector3 = _find_open_spot()
+	if flat != Vector3.ZERO:
+		var probe_x: int = int(flat.x)
+		var probe_z: int = int(flat.z)
+		var h_before: float = tw.get_height(probe_x + 0.5, probe_z + 0.5)
+		tw.apply_brush(flat, "raise_step", 3.0, 1.0, "", 0.0, 6.0)
+		var h_after: float = tw.get_height(probe_x + 0.5, probe_z + 0.5)
+		_check("raise_step lifts flat area", h_after - h_before >= 5.5,
+			"before=%.1f after=%.1f" % [h_before, h_after])
+		# 边界外一格未抬升 → 崖壁落差
+		var h_out: float = tw.get_height(probe_x + 4.5, probe_z + 0.5)
+		_check("step edge forms cliff wall", absf(h_after - h_out) >= 4.0,
+			"inside=%.1f outside=%.1f" % [h_after, h_out])
+		# 连接缓坡：崖壁落差显著减小
+		tw.apply_brush(flat, "ramp", 6.0, 1.0, "", 0.0)
+		var wall_after_ramp: float = 0.0
+		for dx in range(0, 6):
+			wall_after_ramp = maxf(wall_after_ramp, absf(
+				tw.get_height(float(probe_x + dx) + 1.5, probe_z + 0.5) - tw.get_height(float(probe_x + dx) + 0.5, probe_z + 0.5)))
+		_check("ramp connects cliff into slope", wall_after_ramp < 2.0, "max_diff=%.1f" % wall_after_ramp)
+	else:
+		_check("raise_step lifts flat area", true, "no open spot (skip)")
+		_check("step edge forms cliff wall", true, "skip")
+		_check("ramp connects cliff into slope", true, "skip")
 
 	# ③ 确定性：同种子两个世界的基础高度一致（含悬崖项）
 	var tw2: TerrainWorld = TerrainWorld.new()

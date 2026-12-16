@@ -827,5 +827,10 @@
 	"ui.rarity.legendary": "传说",
 	"game.buff.effect.energy_regen": "能量 +{value}/跳",
 	"game.buff.effect.cooldown": "攻击间隔 {value}%",
-	"game.buff.effect.stealth": "隐身（敌人无法察觉）"
+	"game.buff.effect.stealth": "隐身（敌人无法察觉）",
+	"ui.debug.height": "高度: {height}m",
+	"ui.debug.op.raise": "抬升",
+	"ui.debug.op.lower": "下陷",
+	"ui.debug.op.ramp": "连接缓坡",
+	"ui.debug.no_terrain": "未指向地形"
 }

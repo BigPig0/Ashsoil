@@ -827,5 +827,10 @@
 	"ui.rarity.legendary": "Legendary",
 	"game.buff.effect.energy_regen": "Energy +{value}/tick",
 	"game.buff.effect.cooldown": "Attack interval {value}%",
-	"game.buff.effect.stealth": "Stealth (enemies can't see you)"
+	"game.buff.effect.stealth": "Stealth (enemies can't see you)",
+	"ui.debug.height": "Height: {height}m",
+	"ui.debug.op.raise": "Raise",
+	"ui.debug.op.lower": "Lower",
+	"ui.debug.op.ramp": "Ramp",
+	"ui.debug.no_terrain": "Not pointing at terrain"
 }
