@@ -570,6 +570,21 @@ func get_season_remaining_days() -> int:
 func get_current_season_int() -> int:
 	return _season_archive[_season_index].get("season", Season.SPRING)
 
+func set_weather(weather_name: String) -> void:
+	## 调试/测试用：强制天气（"clear/cloudy/rain/storm/snow/fog"），并广播变化
+	var target := -1
+	match weather_name:
+		"clear": target = Weather.CLEAR
+		"cloudy": target = Weather.CLOUDY
+		"rain": target = Weather.RAIN
+		"storm": target = Weather.STORM
+		"snow": target = Weather.SNOW
+		"fog": target = Weather.FOG
+	if target >= 0:
+		_current_weather = target
+		weather_changed.emit(get_weather_name())
+
+
 func get_weather_name() -> String:
 	match _current_weather:
 		Weather.CLEAR: return "clear"

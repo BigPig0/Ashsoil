@@ -301,5 +301,60 @@
     "peak_hour": 14.0,
     "weather_night_scale": 0.35,
     "smooth_seconds": 8.0
+  },
+  {
+    "id": "worldgen.terrain.rules",
+    "name": "地块状态与地形演化",
+    "description": "湿度/保水度/污染度动态与地形类型转换（如沼泽形成），全部数据驱动；MOD 可覆盖本条目改规则",
+    "days_per_month": 30,
+    "moisture": {
+      "max": 250.0,
+      "rain_gain_per_day": 30.0,
+      "snow_gain_per_day": 6.0,
+      "clear_evap_per_day": 6.0,
+      "hot_temperature_c": 28.0,
+      "hot_evap_per_day": 12.0,
+      "near_water_target": 130.0,
+      "near_water_radius": 2
+    },
+    "pollution": {
+      "max": 100.0,
+      "decay_per_day": 0.5
+    },
+    "tint": {
+      "moisture_full": 100.0,
+      "wet_color": [
+        0.62,
+        0.72,
+        0.78
+      ],
+      "pollution_full": 100.0,
+      "polluted_color": [
+        0.62,
+        0.74,
+        0.5
+      ]
+    },
+    "transitions": [
+      {
+        "id": "swamp_form",
+        "from": "terrain.dirt",
+        "to": "terrain.swamp",
+        "requires": {
+          "water_retention_min": 90.0,
+          "moisture_min": 100.0
+        },
+        "sustain_months": 6
+      },
+      {
+        "id": "swamp_dry",
+        "from": "terrain.swamp",
+        "to": "terrain.grass",
+        "requires": {
+          "moisture_max": 30.0
+        },
+        "sustain_months": 2
+      }
+    ]
   }
 ]

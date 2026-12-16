@@ -266,7 +266,8 @@
           "00000000": "narrow"
         }
       }
-    }
+    },
+    "water_retention": 92
   },
   {
     "id": "terrain.grass",
@@ -529,7 +530,8 @@
       "treat_as_same": [
         "dirt"
       ]
-    }
+    },
+    "water_retention": 65
   },
   {
     "id": "terrain.mud",
@@ -545,7 +547,8 @@
     "dig_drop": null,
     "plantable": true,
     "flammable": false,
-    "allow_water": false
+    "allow_water": false,
+    "water_retention": 98
   },
   {
     "id": "terrain.sand",
@@ -561,7 +564,8 @@
     "dig_drop": null,
     "plantable": true,
     "flammable": false,
-    "allow_water": false
+    "allow_water": false,
+    "water_retention": 25
   },
   {
     "id": "terrain.stone",
@@ -577,7 +581,8 @@
     "dig_drop": null,
     "plantable": false,
     "flammable": false,
-    "allow_water": false
+    "allow_water": false,
+    "water_retention": 10
   },
   {
     "id": "terrain.swamp",
@@ -593,7 +598,8 @@
     "dig_drop": null,
     "plantable": false,
     "flammable": false,
-    "allow_water": true
+    "allow_water": true,
+    "water_retention": 100
   },
   {
     "id": "terrain.water",
@@ -620,6 +626,7 @@
     "dig_drop": null,
     "plantable": false,
     "flammable": false,
-    "allow_water": false
+    "allow_water": false,
+    "water_retention": 100
   }
 ]

@@ -83,7 +83,11 @@ func rebuild_mesh() -> void:
 			verts.append(Vector3(x * CELL, heights[_idx(x, z)], z * CELL))
 			normals.append(_normal_at(x, z))
 			var type_index: int = paint[_idx(x, z)]
-			colors.append(terrain_world.get_paint_color(type_index))
+			var base_color: Color = terrain_world.get_paint_color(type_index)
+			# 状态着色：湿度（偏暗偏蓝）与污染（偏灰绿）由 MapGrid 格子属性驱动
+			var world_x: float = float(coords.x * QUADS + x)
+			var world_z: float = float(coords.y * QUADS + z)
+			colors.append(base_color * terrain_world.get_state_tint_at(world_x, world_z))
 
 	# 每个格子两个三角形；缠绕取 (a,c,d)/(a,b,c)：Godot CW 正面朝 +Y（与 voxel 版实证一致）
 	# 世界边界：界外格子不生成（避免边界外仍有地形网格/碰撞）

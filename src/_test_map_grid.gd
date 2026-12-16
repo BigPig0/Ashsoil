@@ -71,26 +71,35 @@ func _run_checks() -> void:
 	var player: Player3D = _main.player
 	_check("map grid exists", grid != null, "")
 
-	# ① 逐格属性（肥力/湿度在 0..1，确定性生成）
+	# ① 逐格属性（肥力 0-100 / 湿度 0-250 制 / 保水度 0-100 / 污染度，确定性生成）
 	var cell: Vector2i = Vector2i(18, 18)
 	var info: Dictionary = grid.get_cell_info(grid.cell_center_2d(cell).x, grid.cell_center_2d(cell).y)
 	var fert: float = float(info.get("fertility", -1.0))
 	var moist: float = float(info.get("moisture", -1.0))
-	_check("cell has fertility/moisture", fert >= 0.0 and fert <= 1.0 and moist >= 0.0 and moist <= 1.0,
-		"fert=%.2f moist=%.2f" % [fert, moist])
+	var ret: float = float(info.get("water_retention", -1.0))
+	var poll: float = float(info.get("pollution", -1.0))
+	_check("cell has full attributes", fert >= 0.0 and fert <= 100.0 and moist >= 0.0 and moist <= 250.0
+		and ret >= 0.0 and ret <= 100.0 and poll >= 0.0,
+		"fert=%.1f moist=%.1f ret=%.1f poll=%.1f" % [fert, moist, ret, poll])
 	_check("cell attributes deterministic", is_equal_approx(grid.get_fertility_cell(cell), fert)
-		and is_equal_approx(grid.get_moisture_cell(cell), moist), "")
+		and is_equal_approx(grid.get_moisture_cell(cell), moist)
+		and is_equal_approx(grid.get_water_retention_cell(cell), ret)
+		and is_equal_approx(grid.get_pollution_cell(cell), poll), "")
 
-	# ② 属性修改 + 快照往返
-	grid.set_fertility_cell(cell, 0.123)
-	grid.set_moisture_cell(cell, 0.456)
+	# ② 属性修改 + 快照往返（v2：含保水度/污染度）
+	grid.set_fertility_cell(cell, 12.3)
+	grid.set_moisture_cell(cell, 45.6)
+	grid.set_water_retention_cell(cell, 95.0)
+	grid.set_pollution_cell(cell, 7.5)
 	var snapshot: Dictionary = grid.get_save_snapshot()
 	_check("snapshot stores overrides", (snapshot.get("cells", []) as Array).size() >= 1, str(snapshot))
 	var grid2: MapGrid = MapGrid.new()
 	grid2.setup(_main.terrain_world, 7)
 	grid2.restore_from_snapshot(snapshot)
-	_check("override restored", is_equal_approx(grid2.get_fertility_cell(cell), 0.123)
-		and is_equal_approx(grid2.get_moisture_cell(cell), 0.456), "")
+	_check("override restored", is_equal_approx(grid2.get_fertility_cell(cell), 12.3)
+		and is_equal_approx(grid2.get_moisture_cell(cell), 45.6)
+		and is_equal_approx(grid2.get_water_retention_cell(cell), 95.0)
+		and is_equal_approx(grid2.get_pollution_cell(cell), 7.5), "")
 	grid2.free()
 
 	# ③ 建筑按网格占地：放置 → 占用；拆除 → 释放

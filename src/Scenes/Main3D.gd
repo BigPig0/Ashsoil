@@ -537,11 +537,12 @@ func _build_world_and_player() -> void:
 		terrain_world.world_bounds = Vector2i(int((size_val as Array)[0]), int((size_val as Array)[1]))
 	add_child(terrain_world)
 	_build_water()
-	# 地图网格系统：逐格肥力/湿度/建筑占用（建筑放置、种植、未来的格子属性功能共用）
+	# 地图网格系统：逐格肥力/湿度/保水度/污染度/建筑占用（种植、地形演化、建筑放置共用）
 	map_grid = MapGrid.new()
 	map_grid.name = "MapGrid"
 	map_grid.setup(terrain_world, world_seed)
 	add_child(map_grid)
+	terrain_world.map_grid = map_grid		# 状态着色（湿度/污染顶点色）与演化引擎读取格子属性
 
 	player = Player3D.new()
 	player.name = "Player3D"

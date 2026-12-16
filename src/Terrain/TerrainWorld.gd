@@ -37,6 +37,11 @@ var _mesh_task_queue: Array[Vector2i] = []
 var _follow_target: Node3D = null
 ## 战争迷雾：已探索格（Vector2i 格坐标 → true）；世界级持久化，与角色无关
 var _explored_cells: Dictionary = {}
+## 地图网格（1m 格子属性：湿度/保水度/污染度/肥力）；Main3D 创建后注入，供状态着色与地形演化
+var map_grid: MapGrid = null
+## 地形演化规则（worldgen.terrain.rules，懒加载缓存）
+var _terrain_rules: Dictionary = {}
+var _terrain_rules_loaded: bool = false
 
 
 # ---------- 世界边界 ----------
@@ -191,6 +196,84 @@ func get_paint_color(type_index: int) -> Color:
 	if type_index >= 0 and type_index < _paint_colors.size():
 		return _paint_colors[type_index]
 	return Color(0.5, 0.5, 0.5)
+
+
+# ---------- 地块状态着色 / 地形演化（数据驱动：worldgen.terrain.rules） ----------
+
+func get_terrain_rules() -> Dictionary:
+	## 地形演化规则配置（worldgen.terrain.rules；缺失回退空表）
+	if _terrain_rules_loaded:
+		return _terrain_rules
+	_terrain_rules_loaded = true
+	if DataRegistry.is_ready():
+		var v = DataRegistry.get_data("worldgen", "worldgen.terrain.rules")
+		if v is Dictionary:
+			_terrain_rules = v
+	return _terrain_rules
+
+
+func get_paint_type_at(wx: float, wz: float) -> String:
+	## 地表类型短名（如 "dirt"/"swamp"），供演化规则比对
+	var idx := get_paint_index_at(wx, wz)
+	if idx >= 0 and idx < PAINT_TYPES.size():
+		return PAINT_TYPES[idx]
+	return ""
+
+
+func set_paint_at(wx: float, wz: float, type_name: String) -> bool:
+	## 写入单点地表类型（演化引擎调用）：paint 落盘 + 记录编辑数据（存档/卸载恢复）+ 立即重建
+	var idx := _paint_index(type_name)
+	var chunk_coords := _chunk_coords_at(wx, wz)
+	var chunk := get_chunk(chunk_coords)
+	if chunk == null:
+		return false
+	var local_x: int = clampi(int(round(wx - float(chunk_coords.x * CHUNK_SIZE))), 0, TerrainChunk.VERTS - 1)
+	var local_z: int = clampi(int(round(wz - float(chunk_coords.y * CHUNK_SIZE))), 0, TerrainChunk.VERTS - 1)
+	chunk.set_paint_local(local_x, local_z, idx)
+	chunk.rebuild_mesh()
+	_edited_chunks[chunk_coords] = {
+		"heights": chunk.heights.duplicate(),
+		"paint": chunk.paint.duplicate(),
+	}
+	return true
+
+
+func mark_chunk_dirty_at(wx: float, wz: float) -> void:
+	## 状态变化（湿度/污染）后标脏对应区块，重建顶点色
+	var chunk := get_chunk(_chunk_coords_at(wx, wz))
+	if chunk != null:
+		chunk.dirty = true
+
+
+func get_loaded_chunk_coords() -> Array:
+	## 已加载区块坐标（演化引擎按块遍历格子，卸载区域不模拟）
+	return _chunks.keys()
+
+
+func get_state_tint_at(wx: float, wz: float) -> Color:
+	## 状态着色：湿度（湿 → 偏暗偏蓝）与污染（偏灰绿）按 worldgen.terrain.rules 的 tint 配置插值
+	var rules := get_terrain_rules()
+	var tint_cfg = rules.get("tint", {})
+	if not (tint_cfg is Dictionary) or map_grid == null:
+		return Color.WHITE
+	var tint: Dictionary = tint_cfg
+	var cell: Vector2i = map_grid.world_to_cell(Vector3(wx, 0, wz))
+	var wet_color: Color = Color(1, 1, 1)
+	var wet_cfg = tint.get("wet_color", null)
+	if wet_cfg is Array and (wet_cfg as Array).size() >= 3:
+		wet_color = Color(float(wet_cfg[0]), float(wet_cfg[1]), float(wet_cfg[2]))
+	var polluted_color: Color = Color(1, 1, 1)
+	var poll_cfg = tint.get("polluted_color", null)
+	if poll_cfg is Array and (poll_cfg as Array).size() >= 3:
+		polluted_color = Color(float(poll_cfg[0]), float(poll_cfg[1]), float(poll_cfg[2]))
+	var moist_full: float = maxf(float(tint.get("moisture_full", 100.0)), 1.0)
+	var poll_full: float = maxf(float(tint.get("pollution_full", 100.0)), 1.0)
+	var wet_t: float = clampf(map_grid.get_moisture_cell(cell) / moist_full, 0.0, 1.0)
+	var poll_t: float = clampf(map_grid.get_pollution_cell(cell) / poll_full, 0.0, 1.0)
+	return Color(
+		lerpf(1.0, wet_color.r, wet_t) * lerpf(1.0, polluted_color.r, poll_t),
+		lerpf(1.0, wet_color.g, wet_t) * lerpf(1.0, polluted_color.g, poll_t),
+		lerpf(1.0, wet_color.b, wet_t) * lerpf(1.0, polluted_color.b, poll_t))
 
 
 # ---------- Chunk 流式加载 ----------
