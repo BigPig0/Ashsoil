@@ -832,5 +832,7 @@
 	"ui.debug.op.raise": "Raise",
 	"ui.debug.op.lower": "Lower",
 	"ui.debug.op.ramp": "Ramp",
-	"ui.debug.no_terrain": "Not pointing at terrain"
+	"ui.debug.no_terrain": "Not pointing at terrain",
+	"ui.debug.terrain_tools": "Terrain Brush",
+	"ui.debug.ops": "One-shot Ops"
 }

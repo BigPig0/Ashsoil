@@ -168,6 +168,8 @@ var _cam_title_label: Label = null
 var _cam_save_btn: Button = null
 var _brush_radius_label: Label = null
 var _brush_height_label: Label = null		## 演化高度标签（抬升/下陷单次幅度）
+var _terrain_section_label: Label = null	## 调试面板：地形笔刷区标题
+var _ops_section_label: Label = null		## 调试面板：一次性操作区标题
 var _brush_strength_label: Label = null
 var _fx_root: Node3D = null				## 战斗表现容器（伤害飘字等）
 
@@ -434,6 +436,19 @@ func _refresh_i18n_texts() -> void:
 		_brush_radius_label.text = I18nManager.t("ui.debug.radius", {"radius": int(brush_radius)})
 	if _brush_strength_label != null:
 		_brush_strength_label.text = I18nManager.t("ui.debug.strength", {"strength": "%.1f" % brush_strength})
+	if _brush_height_label != null:
+		_brush_height_label.text = I18nManager.t("ui.debug.height", {"height": int(brush_height)})
+	if _terrain_section_label != null:
+		_terrain_section_label.text = I18nManager.t("ui.debug.terrain_tools")
+	if _ops_section_label != null:
+		_ops_section_label.text = I18nManager.t("ui.debug.ops")
+	var op_keys: Array = [
+		["raise_step", "ui.debug.op.raise"], ["lower_step", "ui.debug.op.lower"], ["ramp", "ui.debug.op.ramp"],
+	]
+	for entry in op_keys:
+		var op_btn: Button = _tool_buttons.get(String(entry[0]), null)
+		if is_instance_valid(op_btn):
+			op_btn.text = I18nManager.t(String(entry[1]))
 	if player != null:
 		_sync_cam_labels()
 	_refresh_hint_text()
@@ -3356,20 +3371,35 @@ func _finish_placement() -> void:
 
 func _build_edit_panel(canvas: CanvasLayer) -> void:
 	## 调试面板（Tab 开关：地形笔刷 + 相机调试 + 配置存取）
+	## 布局（game-ui-ux）：左侧锚定自适应高度列 + 滚动容器防溢出；UITheme3D 统一样式；
+	## 打开时聚焦首个控件（手柄可操作）；Tab 已由 _input 优先处理，焦点遍历不会吃掉切换键
 	_edit_panel = PanelContainer.new()
 	_edit_panel.name = "EditPanel"
-	_edit_panel.position = Vector2(24, 120)
+	_edit_panel.add_theme_stylebox_override("panel", UITheme3D.hud_panel_style(0.82))
+	_edit_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_edit_panel.anchor_bottom = 1.0
+	_edit_panel.offset_left = 16
+	_edit_panel.offset_top = 110
+	_edit_panel.offset_right = 372
+	_edit_panel.offset_bottom = -16
 	_edit_panel.visible = false
 	canvas.add_child(_edit_panel)
 
-	var vbox: VBoxContainer = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 8)
-	_edit_panel.add_child(vbox)
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.name = "Scroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_edit_panel.add_child(scroll)
 
-	var title: Label = Label.new()
-	title.text = I18nManager.t("ui.debug.title")
+	var vbox: VBoxContainer = VBoxContainer.new()
+	vbox.name = "Content"
+	vbox.add_theme_constant_override("separation", 8)
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(vbox)
+
+	var title: Label = UITheme3D.label(I18nManager.t("ui.debug.title"), UITheme3D.FONT_H2, UITheme3D.ACCENT)
 	_edit_panel_title = title
-	title.add_theme_font_size_override("font_size", 20)
 	vbox.add_child(title)
 
 	# ---- 创意模式开关（无限资源：制作/建造/耐久/状态均不消耗） ----
@@ -3378,28 +3408,28 @@ func _build_edit_panel(canvas: CanvasLayer) -> void:
 	creative_check.name = "CreativeCheck"
 	creative_check.text = I18nManager.t("ui.debug.creative")
 	creative_check.button_pressed = GameManager.is_creative()
-	creative_check.focus_mode = Control.FOCUS_NONE		# 防 Tab 焦点切换吃掉按键
 	creative_check.toggled.connect(_set_creative_mode)
 	vbox.add_child(creative_check)
 
 	# ---- 相机调试区 ----
-	var cam_title: Label = Label.new()
-	cam_title.text = I18nManager.t("ui.debug.camera")
+	var cam_title: Label = UITheme3D.label(I18nManager.t("ui.debug.camera"), UITheme3D.FONT_H2, UITheme3D.ACCENT)
 	_cam_title_label = cam_title
-	cam_title.add_theme_font_size_override("font_size", 16)
 	vbox.add_child(cam_title)
 	var dist_row: HBoxContainer = HBoxContainer.new()
 	vbox.add_child(dist_row)
-	var dist_label: Label = Label.new()
+	var dist_label: Label = UITheme3D.label("", UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
 	_dist_label = dist_label
+	dist_label.custom_minimum_size = Vector2(120, 0)
+	dist_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	dist_row.add_child(dist_label)
 	var dist_slider: HSlider = HSlider.new()
 	_dist_slider = dist_slider
 	dist_slider.min_value = 4.0
 	dist_slider.max_value = 24.0
 	dist_slider.step = 0.5
-	dist_slider.custom_minimum_size = Vector2(200, 20)
-	dist_slider.focus_mode = Control.FOCUS_NONE
+	dist_slider.custom_minimum_size = Vector2(180, 20)
+	dist_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dist_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	dist_slider.value_changed.connect(func(v: float) -> void:
 		player.cam_distance = v
 		player._apply_camera_mode()
@@ -3407,16 +3437,19 @@ func _build_edit_panel(canvas: CanvasLayer) -> void:
 	dist_row.add_child(dist_slider)
 	var pitch_row: HBoxContainer = HBoxContainer.new()
 	vbox.add_child(pitch_row)
-	var pitch_label: Label = Label.new()
+	var pitch_label: Label = UITheme3D.label("", UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
 	_pitch_deg_label = pitch_label
+	pitch_label.custom_minimum_size = Vector2(120, 0)
+	pitch_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	pitch_row.add_child(pitch_label)
 	var pitch_slider: HSlider = HSlider.new()
 	_pitch_slider = pitch_slider
 	pitch_slider.min_value = 25.0
 	pitch_slider.max_value = 80.0
 	pitch_slider.step = 1.0
-	pitch_slider.custom_minimum_size = Vector2(200, 20)
-	pitch_slider.focus_mode = Control.FOCUS_NONE
+	pitch_slider.custom_minimum_size = Vector2(180, 20)
+	pitch_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pitch_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	pitch_slider.value_changed.connect(func(v: float) -> void:
 		player.cam_base_pitch = -deg_to_rad(v)
 		player._cam_pitch = player.cam_base_pitch
@@ -3424,29 +3457,29 @@ func _build_edit_panel(canvas: CanvasLayer) -> void:
 		_sync_cam_labels())
 	pitch_row.add_child(pitch_slider)
 	_pitch_deg_label.text = I18nManager.t("ui.debug.pitch", {"deg": 45})
-	var cam_height_label: Label = Label.new()
+	var cam_height_label: Label = UITheme3D.label(
+		I18nManager.t("ui.debug.camera_height", {"height": "9.4"}), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
 	cam_height_label.name = "CamHeight"
-	cam_height_label.add_theme_font_size_override("font_size", 14)
-	cam_height_label.text = I18nManager.t("ui.debug.camera_height", {"height": "9.4"})
 	vbox.add_child(cam_height_label)
-	var cam_save_btn: Button = Button.new()
-	cam_save_btn.text = I18nManager.t("ui.debug.save_camera")
+	var cam_save_btn: Button = UITheme3D.ghost_button(I18nManager.t("ui.debug.save_camera"), Vector2(220, 36))
 	_cam_save_btn = cam_save_btn
-	cam_save_btn.focus_mode = Control.FOCUS_NONE
 	cam_save_btn.pressed.connect(_save_camera_config)
 	vbox.add_child(cam_save_btn)
 	_cam_height_label = cam_height_label
 	_dist_label = dist_label
 
+	vbox.add_child(UITheme3D.divider(320.0))
+
 	# ---- 地形笔刷区 ----
+	var terrain_section: Label = UITheme3D.label(I18nManager.t("ui.debug.terrain_tools"), UITheme3D.FONT_H2, UITheme3D.ACCENT)
+	_terrain_section_label = terrain_section
+	vbox.add_child(terrain_section)
 	var tools_row: HBoxContainer = HBoxContainer.new()
 	tools_row.add_theme_constant_override("separation", 6)
 	vbox.add_child(tools_row)
 	for tool_def in [["raise", "ui.debug.tool.raise"], ["lower", "ui.debug.tool.lower"], ["smooth", "ui.debug.tool.smooth"], ["paint", "ui.debug.tool.paint"]]:
-		var btn: Button = Button.new()
-		btn.text = I18nManager.t(tool_def[1])
+		var btn: Button = UITheme3D.ghost_button(I18nManager.t(tool_def[1]), Vector2(74, 34))
 		btn.toggle_mode = true
-		btn.focus_mode = Control.FOCUS_NONE		# 防 Tab 焦点切换吃掉按键
 		btn.pressed.connect(_on_tool_pressed.bind(tool_def[0]))
 		tools_row.add_child(btn)
 		_tool_buttons[tool_def[0]] = btn
@@ -3456,10 +3489,8 @@ func _build_edit_panel(canvas: CanvasLayer) -> void:
 	paint_row.add_theme_constant_override("separation", 6)
 	vbox.add_child(paint_row)
 	for paint_def in [["grass", "ui.debug.paint.grass"], ["dirt", "ui.debug.paint.dirt"], ["sand", "ui.debug.paint.sand"], ["stone", "ui.debug.paint.stone"]]:
-		var btn: Button = Button.new()
-		btn.text = I18nManager.t(paint_def[1])
+		var btn: Button = UITheme3D.ghost_button(I18nManager.t(paint_def[1]), Vector2(74, 34))
 		btn.toggle_mode = true
-		btn.focus_mode = Control.FOCUS_NONE
 		btn.pressed.connect(_on_paint_pressed.bind(paint_def[0]))
 		paint_row.add_child(btn)
 		_tool_buttons[paint_def[0]] = btn
@@ -3467,9 +3498,11 @@ func _build_edit_panel(canvas: CanvasLayer) -> void:
 	# 笔刷半径
 	var radius_row: HBoxContainer = HBoxContainer.new()
 	vbox.add_child(radius_row)
-	var radius_label: Label = Label.new()
+	var radius_label: Label = UITheme3D.label("", UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
 	radius_label.text = I18nManager.t("ui.debug.radius", {"radius": int(brush_radius)})
 	_brush_radius_label = radius_label
+	radius_label.custom_minimum_size = Vector2(120, 0)
+	radius_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	radius_row.add_child(radius_label)
 	var radius_slider: HSlider = HSlider.new()
 	radius_slider.min_value = 2.0
@@ -3477,7 +3510,8 @@ func _build_edit_panel(canvas: CanvasLayer) -> void:
 	radius_slider.step = 1.0
 	radius_slider.value = brush_radius
 	radius_slider.custom_minimum_size = Vector2(180, 20)
-	radius_slider.focus_mode = Control.FOCUS_NONE
+	radius_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	radius_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	radius_slider.value_changed.connect(func(v: float) -> void:
 		brush_radius = v
 		radius_label.text = I18nManager.t("ui.debug.radius", {"radius": int(v)}))
@@ -3486,9 +3520,11 @@ func _build_edit_panel(canvas: CanvasLayer) -> void:
 	# 笔刷强度
 	var strength_row: HBoxContainer = HBoxContainer.new()
 	vbox.add_child(strength_row)
-	var strength_label: Label = Label.new()
+	var strength_label: Label = UITheme3D.label("", UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
 	strength_label.text = I18nManager.t("ui.debug.strength", {"strength": "%.1f" % brush_strength})
 	_brush_strength_label = strength_label
+	strength_label.custom_minimum_size = Vector2(120, 0)
+	strength_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	strength_row.add_child(strength_label)
 	var strength_slider: HSlider = HSlider.new()
 	strength_slider.min_value = 0.1
@@ -3496,7 +3532,8 @@ func _build_edit_panel(canvas: CanvasLayer) -> void:
 	strength_slider.step = 0.05
 	strength_slider.value = brush_strength
 	strength_slider.custom_minimum_size = Vector2(180, 20)
-	strength_slider.focus_mode = Control.FOCUS_NONE
+	strength_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	strength_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	strength_slider.value_changed.connect(func(v: float) -> void:
 		brush_strength = v
 		strength_label.text = I18nManager.t("ui.debug.strength", {"strength": "%.1f" % v}))
@@ -3505,9 +3542,11 @@ func _build_edit_panel(canvas: CanvasLayer) -> void:
 	# 演化高度（抬升/下陷按钮的单次幅度，制造悬崖用）
 	var height_row: HBoxContainer = HBoxContainer.new()
 	vbox.add_child(height_row)
-	var height_label: Label = Label.new()
+	var height_label: Label = UITheme3D.label("", UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
 	_brush_height_label = height_label
 	height_label.text = I18nManager.t("ui.debug.height", {"height": int(brush_height)})
+	height_label.custom_minimum_size = Vector2(120, 0)
+	height_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	height_row.add_child(height_label)
 	var height_slider: HSlider = HSlider.new()
 	height_slider.min_value = 1.0
@@ -3515,22 +3554,38 @@ func _build_edit_panel(canvas: CanvasLayer) -> void:
 	height_slider.step = 0.5
 	height_slider.value = brush_height
 	height_slider.custom_minimum_size = Vector2(180, 20)
-	height_slider.focus_mode = Control.FOCUS_NONE
+	height_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	height_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	height_slider.value_changed.connect(func(v: float) -> void:
 		brush_height = v
 		height_label.text = I18nManager.t("ui.debug.height", {"height": int(v)}))
 	height_row.add_child(height_slider)
 
-	# 一次性地形操作：抬升 / 下陷（平顶圆域，边界=竖直崖壁）/ 连接缓坡（悬崖 → 行走坡道）
+	vbox.add_child(UITheme3D.divider(320.0))
+
+	# ---- 一次性地形操作（当前鼠标指向处施加） ----
+	var ops_section: Label = UITheme3D.label(I18nManager.t("ui.debug.ops"), UITheme3D.FONT_H2, UITheme3D.ACCENT)
+	_ops_section_label = ops_section
+	vbox.add_child(ops_section)
 	var ops_row: HBoxContainer = HBoxContainer.new()
 	ops_row.add_theme_constant_override("separation", 6)
 	vbox.add_child(ops_row)
 	for op_def in [["raise_step", "ui.debug.op.raise"], ["lower_step", "ui.debug.op.lower"], ["ramp", "ui.debug.op.ramp"]]:
-		var btn: Button = Button.new()
-		btn.text = I18nManager.t(op_def[1])
-		btn.focus_mode = Control.FOCUS_NONE
+		var btn: Button = UITheme3D.ghost_button(I18nManager.t(op_def[1]), Vector2(100, 34))
 		btn.pressed.connect(_apply_terrain_op.bind(op_def[0]))
 		ops_row.add_child(btn)
+		_tool_buttons[op_def[0]] = btn
+
+	# 焦点环（手柄/键盘导航可见性）
+	for btn_v in _tool_buttons.values():
+		if btn_v is Button:
+			(btn_v as Button).add_theme_stylebox_override("focus", UITheme3D.focus_ring())
+	for btn_v in [cam_save_btn, creative_check]:
+		if btn_v is Control:
+			(btn_v as Control).add_theme_stylebox_override("focus", UITheme3D.focus_ring())
+	for btn_v in ops_row.get_children():
+		if btn_v is Button:
+			(btn_v as Button).add_theme_stylebox_override("focus", UITheme3D.focus_ring())
 
 	# 初始按钮状态
 	_refresh_tool_buttons()
@@ -4356,8 +4411,13 @@ func _set_edit_mode(enabled: bool) -> void:
 	player.input_enabled = not enabled
 	if enabled:
 		player.cancel_move()
+		# 打开即聚焦首个控件（手柄/键盘可导航；Tab 已由 _input 优先处理）
+		if _creative_check != null:
+			_creative_check.grab_focus()
 		_refresh_hint_text()
 	else:
+		if _creative_check != null and _creative_check.has_focus():
+			_creative_check.release_focus()
 		_refresh_hint_text()
 
 

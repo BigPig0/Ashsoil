@@ -832,5 +832,7 @@
 	"ui.debug.op.raise": "抬升",
 	"ui.debug.op.lower": "下陷",
 	"ui.debug.op.ramp": "连接缓坡",
-	"ui.debug.no_terrain": "未指向地形"
+	"ui.debug.no_terrain": "未指向地形",
+	"ui.debug.terrain_tools": "地形笔刷",
+	"ui.debug.ops": "一次性操作"
 }

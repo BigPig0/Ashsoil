@@ -170,5 +170,16 @@ func _run_checks() -> void:
 		_main._hud_canvas.visible = true
 	_check("hold left button auto attacks", swings >= 3, "swings=%d" % swings)
 
+	# ⑥ 调试面板（game-ui-ux）：打开聚焦首个控件（手柄可导航），关闭释放焦点；滚动容器防溢出
+	_main._set_edit_mode(true)
+	await get_tree().process_frame
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	_check("debug panel focuses on open", focused != null and focused.is_inside_tree()
+		and _main._edit_panel.is_ancestor_of(focused), str(focused))
+	_check("debug panel scroll container", _main._edit_panel.get_node_or_null("Scroll") != null, "")
+	_main._set_edit_mode(false)
+	await get_tree().process_frame
+	_check("debug panel releases focus on close", get_viewport().gui_get_focus_owner() == null, "")
+
 	print("RESULT: %s (%d fails)" % ["ALL PASS" if _fails == 0 else "HAS FAILS", _fails])
 	get_tree().quit(0 if _fails == 0 else 1)
