@@ -122,6 +122,7 @@ func can_override(ns: String, target_full_id: String) -> bool:
 func register_data(ns: String, id: String, data: Dictionary, category: String = "") -> bool:
 	## 在指定命名空间注册新数据
 	## 如果全限定 ID 已存在且未声明 override，返回 false（报错）
+	## `enabled: false` 的条目视为「禁用声明」：移除所有命名空间的同名条目（MOD 关闭 core 内容的通用方式）
 	if not data.has("id") and id == "":
 		push_error("DataRegistry: 数据缺少 id 字段")
 		return false
@@ -131,6 +132,11 @@ func register_data(ns: String, id: String, data: Dictionary, category: String = 
 	if cat == "":
 		push_error("DataRegistry: 数据缺少 category，id=%s" % logical_id)
 		return false
+
+	if data.has("enabled") and not bool(data.get("enabled", true)):
+		return _disable_entry(logical_id, cat)
+	if bool(data.get("enabled", true)) and is_disabled(cat, logical_id):
+		_disabled_entries.erase("%s:%s" % [cat, logical_id])		# 显式 enabled=true 重新启用
 
 	var full_id: String = "%s:%s" % [ns, logical_id]
 
@@ -149,6 +155,26 @@ func register_data(ns: String, id: String, data: Dictionary, category: String = 
 	_registry[cat][full_id] = entry
 	data_registered.emit(cat, full_id)
 	return true
+
+
+func _disable_entry(logical_id: String, category: String) -> bool:
+	## 禁用条目：移除所有命名空间下同 category 的同名数据（含覆盖链），记录禁用名单
+	_disabled_entries["%s:%s" % [category, logical_id]] = true
+	var removed: int = 0
+	for ns in _registry.keys():
+		if not _registry[ns].has(category):
+			continue
+		var full_id: String = "%s:%s" % [ns, logical_id]
+		if _registry[ns][category].has(full_id):
+			_registry[ns][category].erase(full_id)
+			removed += 1
+	if removed > 0:
+		push_warning("DataRegistry: 条目已禁用并移除 %s:%s（enabled=false）" % [category, logical_id])
+	return true
+
+
+func is_disabled(category: String, logical_id: String) -> bool:
+	return _disabled_entries.has("%s:%s" % [category, logical_id])
 
 func override_data(ns: String, target_full_id: String, data: Dictionary, fields: Array = []) -> bool:
 	## 显式覆盖目标全限定 ID 的数据
@@ -184,6 +210,9 @@ func override_data(ns: String, target_full_id: String, data: Dictionary, fields:
 
 	entry.apply_override(ns, data, fields)
 	data_overridden.emit(cat, target_full_id, ns)
+	# 通用禁用：覆盖载荷声明 enabled=false → 移除该条目（MOD 关闭 core 内容的标准方式）
+	if entry.data.has("enabled") and not bool(entry.data.get("enabled", true)):
+		_disable_entry(target_id, cat)
 	return true
 
 # ============================================================
@@ -343,10 +372,16 @@ func get_count(category: String) -> int:
 func register(category: String, data: Dictionary) -> void:
 	## 旧接口兼容：在 core 命名空间注册数据
 	## 注意：旧接口不报 ID 冲突，重复注册视为覆盖（保持向后兼容）
+	## `enabled: false` 视为禁用声明：移除已存在的同名条目
 	if not data.has("id"):
 		push_error("DataRegistry: 数据缺少 id 字段，category=%s" % category)
 		return
 	var logical_id: String = String(data["id"])
+	if data.has("enabled") and not bool(data.get("enabled", true)):
+		_disable_entry(logical_id, category)
+		return
+	if bool(data.get("enabled", true)) and is_disabled(category, logical_id):
+		_disabled_entries.erase("%s:%s" % [category, logical_id])		# 显式 enabled=true 重新启用
 	var full_id: String = "%s:%s" % [DEFAULT_NS, logical_id]
 	if not _registry.has(category):
 		_registry[category] = {}
@@ -475,6 +510,7 @@ func get_core(id: String):
 
 
 var _rarity_levels: Dictionary = {}		## level → {name_key, color}（core.json config.rarity_levels，懒加载）
+var _disabled_entries: Dictionary = {}	## 已禁用条目（category:id → true；enabled=false 声明）
 
 
 func get_rarity_label(item_data: Dictionary) -> String:

@@ -30,6 +30,10 @@
       "dps": 2.0,
       "buff": "buff.radiation_sick",
       "buff_chance_per_sec": 0.03
+    },
+    "pollution": {
+      "radius": 3.0,
+      "per_day": 1.5
     }
   }
 ]

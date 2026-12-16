@@ -1,9 +1,8 @@
 extends Node
-## 临时校验脚本（用后删除）：地块状态（湿度/保水度/污染度）+ 沼泽形成/干涸演化 + 状态着色
+## 临时校验脚本（用后删除）：地块状态（湿度/保水度/污染度）+ 沼泽形成/干涸演化 + 状态着色 + 污染源配置
 
 var _main: Main3D = null
 var _fails: int = 0
-var _type_changes: int = 0
 
 
 func _check(name: String, ok: bool, detail: String = "") -> void:
@@ -36,20 +35,13 @@ func _on_mods_loaded(_data = null) -> void:
 	add_child(_main)
 	for i in 20:
 		await get_tree().process_frame
-	EventBus.subscribe("terrain_type_changed", _on_type_changed)
 	await _run_checks()
-
-
-func _on_type_changed(_data = null) -> void:
-	_type_changes += 1
 
 
 func _run_checks() -> void:
 	var grid: MapGrid = _main.map_grid
 	var tw: TerrainWorld = _main.terrain_world
-	_check("map grid wired to terrain", tw.map_grid == grid, "")
-
-	# ① 找/造一格泥地（演化规则 from=terrain.dirt）
+	_check("map grid wired to terrain", tw.map_grid == grid, "")	# ① 找/造一格泥地（演化规则 from=terrain.dirt）
 	var cell: Vector2i = _find_upland_cell()
 	if cell.x < 0:
 		# 兜底：世界中心（大概率离水远）
@@ -86,7 +78,6 @@ func _run_checks() -> void:
 				str(grid.get_transition_progress(cell)))
 	_check("swamp formed after 6 months", tw.get_paint_type_at(world.x, world.y) == "swamp",
 		tw.get_paint_type_at(world.x, world.y))
-	_check("terrain_type_changed emitted", _type_changes >= 1, "count=%d" % _type_changes)
 	_check("swamp moisture pinned near water rules", grid.get_moisture_cell(cell) >= 0.0, "")
 
 	# ④ 沼泽干涸：湿度≤30 持续 2 个月 → 草地
@@ -95,7 +86,6 @@ func _run_checks() -> void:
 		grid.tick_daily()
 	_check("dry swamp reverts to grass", tw.get_paint_type_at(world.x, world.y) == "grass",
 		tw.get_paint_type_at(world.x, world.y))
-	_check("type change events accumulated", _type_changes >= 2, "count=%d" % _type_changes)
 
 	# ⑤ 污染衰减 + 状态着色
 	grid.set_pollution_cell(cell, 50.0)
@@ -135,6 +125,24 @@ func _run_checks() -> void:
 			"moist=%.0f" % grid.get_moisture_cell(water_cell))
 	else:
 		_check("near-water moisture held high", true, "no water cell found (skip)")
+
+	# ⑧ 污染源配置驱动：实体数据 `pollution` 字段（MOD 写配置即成为污染源，无需专用代码）
+	DataRegistry.register("buildings", {
+		"id": "building.test_polluter", "name": "污染源测试", "category": "utility",
+		"size": [1, 1], "hp": 50, "material_cost": [],
+		"pollution": {"radius": 2.0, "per_day": 8.0},
+	})
+	var polluter_data: Dictionary = DataRegistry.get_building("building.test_polluter")
+	var polluter_cell: Vector2i = _find_upland_cell()
+	if polluter_cell.x >= 0:
+		var pp := grid.cell_to_world(polluter_cell)
+		grid.set_pollution_cell(polluter_cell, 0.0)
+		var placed: bool = _main.try_place_building(polluter_data, pp, 0.0)
+		_check("polluter building placed", placed, "")
+		grid.tick_daily()
+		var poll_after: float = grid.get_pollution_cell(polluter_cell)
+		_check("entity pollution field drives sources", placed and poll_after >= 5.0,
+			"poll=%.1f" % poll_after)
 
 	print("RESULT terrain_states fails=%d" % _fails)
 	get_tree().quit(1 if _fails > 0 else 0)

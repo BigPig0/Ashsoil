@@ -21,7 +21,6 @@ class_name MapGrid
 ## - 建筑占用为稀疏字典；世界实体恢复时由 Main3D 重建，不写入存档
 
 signal cell_attribute_changed(cell: Vector2i, field: String, value: float)
-signal terrain_type_changed(cell: Vector2i, from_type: String, to_type: String)
 
 const CHUNK_SIZE: int = 32				## 每块 32×32 格
 const CELL_SIZE: float = 1.0			## 一格 1m（与地形地块/建筑 size 对齐）
@@ -164,14 +163,12 @@ func set_water_retention_cell(cell: Vector2i, value: float) -> void:
 	_write_field(cell, "ret", value)
 
 
-func add_pollution_cell(cell: Vector2i, amount: float) -> void:
-	## 污染注入（MOD/环境效果接入点）；由规则配置衰减
-	var max_poll: float = _pollution_max()
-	_write_field(cell, "poll", clampf(get_pollution_cell(cell) + amount, 0.0, max_poll))
-
-
 func set_pollution_cell(cell: Vector2i, value: float) -> void:
 	_write_field(cell, "poll", value)
+
+
+## 污染源：读取实体数据通用字段 `pollution`（{radius, per_day}）——MOD 给任意
+## 物件/建筑/植物数据加该字段即可成为污染源，无需专用代码（见 _collect_pollution_sources）
 
 
 func set_fertility(wx: float, wz: float, value: float) -> void:
@@ -294,6 +291,58 @@ func tick_daily() -> void:
 					_write_field(cell, "poll", maxf(0.0, poll - poll_decay))
 				# ③ 转换规则
 				_apply_transitions(cell, world, rules)
+	# ④ 污染源（实体数据 pollution 字段，通用：物件/建筑/植物/放置物均可配置）
+	_apply_pollution_sources(1.0)
+
+
+func _collect_pollution_sources() -> Array:
+	## 收集场景中带 `pollution` 字段的实体（物件/建筑/营火/放置物），返回 [{pos, radius, per_day}]
+	var out: Array = []
+	for group in ["world_props", "buildings3d", "placed_items3d"]:
+		for node in get_tree().get_nodes_in_group(group):
+			if not is_instance_valid(node):
+				continue
+			var data_v = node.get("object_data")
+			if not (data_v is Dictionary):
+				data_v = node.get("building_data")
+			if not (data_v is Dictionary):
+				data_v = node.get("item_data")
+			if not (data_v is Dictionary):
+				continue
+			var poll_v = (data_v as Dictionary).get("pollution", null)
+			if not (poll_v is Dictionary):
+				continue
+			var cfg: Dictionary = poll_v
+			var radius: float = float(cfg.get("radius", 0.0))
+			var per_day: float = float(cfg.get("per_day", 0.0))
+			if radius <= 0.0 or per_day <= 0.0:
+				continue
+			out.append({"pos": (node as Node3D).global_position, "radius": radius, "per_day": per_day})
+	return out
+
+
+func _apply_pollution_sources(days: float) -> void:
+	## 污染源结算：源实体半径内格子按 per_day×天数 累积（上限由 pollution.max 配置）
+	var sources := _collect_pollution_sources()
+	if sources.is_empty():
+		return
+	var poll_max: float = _pollution_max()
+	for src_v in sources:
+		var src: Dictionary = src_v
+		var center_cell: Vector2i = world_to_cell(src["pos"])
+		var radius_cells: int = int(ceilf(float(src["radius"])))
+		for dz in range(-radius_cells, radius_cells + 1):
+			for dx in range(-radius_cells, radius_cells + 1):
+				var cell: Vector2i = center_cell + Vector2i(dx, dz)
+				var world := cell_center_2d(cell)
+				if _terrain != null and not _terrain.is_inside_bounds(world.x, world.y):
+					continue
+				var dist: float = Vector2(world.x - src["pos"].x, world.y - src["pos"].z).length()
+				if dist > float(src["radius"]):
+					continue
+				var falloff: float = 1.0 - dist / maxf(float(src["radius"]), 0.1)
+				var gain: float = float(src["per_day"]) * days * falloff
+				_write_field(cell, "poll", clampf(_read_field(cell, "poll") + gain, 0.0, poll_max))
 
 
 func _is_near_water(cell: Vector2i, world: Vector2, radius: int) -> bool:
@@ -345,11 +394,6 @@ func _apply_transitions(cell: Vector2i, world: Vector2, rules: Dictionary) -> bo
 				if _terrain.set_paint_at(world.x, world.y, to_type):
 					progress.erase(tid)
 					changed = true
-					terrain_type_changed.emit(cell, from_type, to_type)
-					EventBus.emit("terrain_type_changed", {
-						"cell": cell, "from": from_type, "to": to_type,
-						"position": cell_to_world(cell),
-					})
 			else:
 				progress[tid] = acc
 		else:
