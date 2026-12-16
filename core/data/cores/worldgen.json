@@ -356,5 +356,19 @@
         "sustain_months": 2
       }
     ]
+  },
+  {
+    "id": "worldgen.cliffs",
+    "name": "悬崖生成",
+    "enabled": true,
+    "description": "噪声掩膜抬升形成高原崖壁（相邻格落差=height_step，近垂直）；坡度超阈值的顶点着色为 slope_paint 岩壁；MOD 可覆盖本条目调密度/落差/关闭",
+    "mask_seed_offset": 1337,
+    "mask_frequency": 0.03,
+    "mask_threshold": 0.42,
+    "height_step": 6.0,
+    "min_base_height": 8.6,
+    "max_base_height": 30.0,
+    "slope_paint_threshold": 1.1,
+    "slope_paint": "stone"
   }
 ]

@@ -157,6 +157,42 @@ func set_world_seed(seed_value: int) -> void:
 	_setup_noise()
 
 
+# ---------- 悬崖生成（worldgen.cliffs 数据驱动：噪声掩膜落差 → 近垂直崖壁） ----------
+
+var _cliff_noise: FastNoiseLite = null
+var _cliff_rules_loaded: bool = false
+var _cliff_rules: Dictionary = {}
+
+
+func get_cliff_rules() -> Dictionary:
+	## 悬崖生成规则（worldgen.cliffs；未配置或 enabled=false 时无悬崖）
+	if _cliff_rules_loaded:
+		return _cliff_rules
+	_cliff_rules_loaded = true
+	if DataRegistry.is_ready():
+		var v = DataRegistry.get_data("worldgen", "worldgen.cliffs")
+		if v is Dictionary and bool(v.get("enabled", true)):
+			_cliff_rules = v
+			_cliff_noise = FastNoiseLite.new()
+			_cliff_noise.noise_type = FastNoiseLite.TYPE_PERLIN
+			_cliff_noise.seed = world_seed + int(_cliff_rules.get("mask_seed_offset", 1337))
+			_cliff_noise.frequency = float(_cliff_rules.get("mask_frequency", 0.018))
+			_cliff_noise.fractal_octaves = 2
+	return _cliff_rules
+
+
+func cliff_slope_paint_threshold() -> float:
+	## 顶点最大邻差超过该值（米/格）→ 崖壁着色为 slope_paint；<0 关闭着色
+	var rules := get_cliff_rules()
+	if rules.is_empty():
+		return -1.0
+	return float(rules.get("slope_paint_threshold", -1.0))
+
+
+func cliff_paint_index() -> int:
+	return _paint_index(str(get_cliff_rules().get("slope_paint", "stone")))
+
+
 func _load_palette() -> void:
 	## 从 DataRegistry「terrains」取配色；缺失回退内置色
 	_paint_colors.resize(PAINT_TYPES.size())
@@ -176,7 +212,17 @@ func _load_palette() -> void:
 func get_base_height(wx: int, wz: int) -> float:
 	var n: float = _noise.get_noise_2d(wx, wz)
 	# 归一化噪声 [-1,1] → 高度 [3, 14]，海平面 8：低洼成水域，高处为丘陵
-	return clampf(8.0 + n * 6.0, 2.0, 30.0)
+	var h: float = clampf(8.0 + n * 6.0, 2.0, 30.0)
+	# 悬崖（worldgen.cliffs 数据驱动）：掩膜 |noise|>阈值 的区域整体抬升 height_step，
+	# 掩膜边界在 1m 格内形成近乎垂直的崖壁（相邻顶点落差 = height_step）
+	var rules := get_cliff_rules()
+	if not rules.is_empty():
+		var m: float = absf(_cliff_noise.get_noise_2d(float(wx), float(wz)))
+		if m > float(rules.get("mask_threshold", 0.6)) \
+				and h >= float(rules.get("min_base_height", 0.0)) \
+				and h <= float(rules.get("max_base_height", 30.0)):
+			h = minf(h + float(rules.get("height_step", 6.0)), 30.0)
+	return h
 
 
 func default_paint_for_height(h: float) -> int:

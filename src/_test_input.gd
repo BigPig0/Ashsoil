@@ -33,8 +33,37 @@ func _inject_key(physical_keycode: int, pressed: bool = true) -> void:
 	Input.parse_input_event(ev)
 
 
+func _find_open_pos(origin: Vector3) -> Vector3:
+	## 找一块坡度平缓、且沿 Z 轴前后各 6 格都可通行的长跑道格（悬崖/水域旁不干扰移动测试）
+	var wall: Dictionary = DataRegistry.get_data("buildings", "building.wall")
+	for r in range(2, 45):
+		for i in 24:
+			var a: float = randf() * TAU
+			var x: float = floorf(origin.x + cos(a) * r) + 0.5
+			var z: float = floorf(origin.z + sin(a) * r) + 0.5
+			var pos: Vector3 = Vector3(x, 0, z)
+			var runway_ok: bool = true
+			for dz in range(-6, 7):
+				if not _main._can_place_at(Vector3(x, 0, z + float(dz)), wall, 0.0):
+					runway_ok = false
+					break
+			if runway_ok and _main._can_place_at(pos, wall, 0.0):
+				pos.y = _main.terrain_world.get_height(x, z) + 0.2
+				return pos
+	return Vector3.ZERO
+
+
 func _run_checks() -> void:
 	var player: Player3D = _main.player
+
+	# ⓪ 传送到开阔平地（悬崖/水域不影响移动与滚动测试），并等相机锚点收敛
+	var open_pos: Vector3 = _find_open_pos(player.global_position)
+	if open_pos != Vector3.ZERO:
+		player.global_position = open_pos
+		player.velocity = Vector3.ZERO
+		player._cam_anchor_ready = false
+		for i in 15:
+			await get_tree().physics_frame
 
 	# ① 相机基准：固定 45° 俯视（rotation.x ≈ -π/4）
 	var pitch: float = player._cam_pitch
@@ -52,12 +81,12 @@ func _run_checks() -> void:
 	_check("wasd moves player", moved.length() > 1.0, "moved=%.2f" % moved.length())
 
 	# ③ 边缘滚动：走到屏幕上缘并继续向外 → 锚点平滑滚动，角色停在死区边界，无跳变/闪动
-	player.global_position = pos_before
+	player.global_position = open_pos if open_pos != Vector3.ZERO else pos_before
 	player._cam_anchor_ready = false
 	player.cancel_move()
 	player.velocity = Vector3.ZERO
-	await get_tree().process_frame
-	await get_tree().physics_frame
+	for i in 3:
+		await get_tree().physics_frame
 	var anchor_before: Vector3 = player._cam_anchor
 	_inject_key(KEY_W, true)
 	var max_step: float = 0.0
