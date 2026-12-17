@@ -74,10 +74,12 @@ func _on_mods_loaded(_data = null) -> void:
 	_check("npc clamped inside bounds", world.is_inside_bounds(npc.global_position.x, npc.global_position.z), str(npc.global_position))
 	npc.queue_free()
 
-	# ④ 战争迷雾：出生点已探索、远处未探索
+	# ④ 战争迷雾：出生点已探索、远处未探索（取远离降临点的角落，避免随机降临点落在角落附近）
 	var spawn_pos: Vector3 = player.global_position
 	_check("spawn area explored", world.is_explored(spawn_pos.x, spawn_pos.z), "")
-	_check("far area unexplored", not world.is_explored(180.0, 180.0), "")
+	var far_x: float = 185.0 if spawn_pos.x < 100.0 else 15.0
+	var far_z: float = 185.0 if spawn_pos.z < 100.0 else 15.0
+	_check("far area unexplored", not world.is_explored(far_x, far_z), "far=(%.0f,%.0f) spawn=%s" % [far_x, far_z, str(spawn_pos)])
 	world.reveal_around(Vector3(100, 0, 100), 16.0)
 	_check("reveal marks explored", world.is_explored(100.0, 100.0), "")
 

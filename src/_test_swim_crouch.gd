@@ -39,8 +39,8 @@ func _find_deep_water(center: Vector3, min_depth: float) -> Vector3:
 
 func _find_land(center: Vector3) -> Vector3:
 	## 随机探测**平缓**陆地（高差 <1m/2m）；半径逐步扩大（60→150→300），避免深海外围找不到陆地时误回 (0,0,0)
-	for radius: float in [60.0, 150.0, 300.0]:
-		for i in 800:
+	for radius: float in [60.0, 150.0, 300.0, 450.0, 600.0]:
+		for i in 1600:
 			var p: Vector3 = center + Vector3(randf_range(-radius, radius), 0, randf_range(-radius, radius))
 			if not _main.terrain_world.is_inside_bounds(p.x, p.z):
 				continue
@@ -54,6 +54,12 @@ func _find_land(center: Vector3) -> Vector3:
 					flat = false
 					break
 			if flat:
+				# 落点可能远离已加载区块：同步生成周围 3×3 区块保证落地碰撞
+				var lc: Vector2i = Vector2i(int(floor(p.x / float(TerrainWorld.CHUNK_SIZE))),
+					int(floor(p.z / float(TerrainWorld.CHUNK_SIZE))))
+				for ldz in range(-1, 2):
+					for ldx in range(-1, 2):
+						_main.terrain_world.create_chunk(lc + Vector2i(ldx, ldz))
 				return Vector3(p.x, h + 0.8, p.z)		# +0.8 防嵌入三角网格碰撞面
 	return Vector3.ZERO
 
@@ -113,7 +119,11 @@ func _run_checks() -> void:
 	var land: Vector3 = _find_land(_player.global_position)
 	_player.global_position = land
 	_player.velocity = Vector3.ZERO
-	for i in 20:
+	for i in 60:
+		await get_tree().physics_frame
+		if _player.is_on_floor():
+			break
+	for i in 10:
 		await get_tree().physics_frame
 	_check("land stops swimming", not _player.is_swimming, "depth=%.1f" % _player._water_depth)
 	_player.stamina = 100.0
@@ -129,13 +139,15 @@ func _run_checks() -> void:
 	var land2: Vector3 = _find_land(_player.global_position)
 	_player.global_position = land2
 	_player.velocity = Vector3.ZERO
-	for i in 15:
+	for i in 90:
 		await get_tree().physics_frame
+		if _player.is_on_floor():
+			break
 	var base_speed: float = _player.get_move_speed_multiplier()
 	Input.action_press("descend")
 	for i in 30:
 		await get_tree().physics_frame
-	_check("alt crouches on ground", _player.is_crouching, "")
+	_check("alt crouches on ground", _player.is_crouching, "floor=%s pos=%s" % [_player.is_on_floor(), str(_player.global_position)])
 	var crouch_speed: float = _player.get_move_speed_multiplier()
 	_check("crouch slows movement", crouch_speed < base_speed * 0.7,
 		"%.2f vs %.2f" % [crouch_speed, base_speed])

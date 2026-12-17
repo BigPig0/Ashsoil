@@ -31,15 +31,31 @@ func _run_checks() -> void:
 	var wall: Dictionary = DataRegistry.get_data("buildings", "building.wall")
 	for r in range(2, 60):
 		var runway_ok := true
-		for dx in range(0, 14):
+		var h_start: float = _main.terrain_world.get_base_height(
+			int(floor(player.global_position.x + float(r))), int(floor(player.global_position.z)))
+		if h_start < TerrainWorld.SEA_LEVEL + 1.0:
+			continue
+		for dx in range(0, 15):
 			var cp: Vector3 = player.global_position + Vector3(float(r + dx), 0, 0)
 			if not _main._can_place_at(cp, wall, 0.0):
 				runway_ok = false
 				break
+			if absf(_main.terrain_world.get_base_height(int(floor(cp.x)), int(floor(cp.z))) - h_start) > 1.0:
+				runway_ok = false		# 弹道跑道需沿 +X 平坦（1×1 _can_place_at 检不出坡度）
+				break
 		if runway_ok:
-			player.global_position = player.global_position + Vector3(float(r), 0, 0)
-			player.global_position.y = _main.terrain_world.get_height(player.global_position.x, player.global_position.z) + 0.2
+			var tp: Vector3 = player.global_position + Vector3(float(r), 0, 0)
+			# 跑道可能超出已加载区块：同步生成周围 3×3 区块保证碰撞
+			var pc: Vector2i = Vector2i(int(floor(tp.x / float(TerrainWorld.CHUNK_SIZE))),
+				int(floor(tp.z / float(TerrainWorld.CHUNK_SIZE))))
+			for dz2 in range(-1, 2):
+				for dx2 in range(-1, 2):
+					_main.terrain_world.create_chunk(pc + Vector2i(dx2, dz2))
+			tp.y = _main.terrain_world.get_height(tp.x, tp.z) + 0.8
+			player.global_position = tp
 			player.velocity = Vector3.ZERO
+			for i2 in 20:
+				await get_tree().physics_frame
 			break
 	var world: TerrainWorld = _main.terrain_world
 

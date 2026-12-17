@@ -146,9 +146,11 @@ var _cooking_recipe: Dictionary = {}				## 篝火烹饪中的配方（空=空闲
 var _cooking_campfire: CampfireProp = null		## 烹饪所依赖的篝火
 var _cooking_timer: float = 0.0					## 烹饪剩余秒数
 var _world_flags: Dictionary = {}				## 世界级标记（Boss 首杀等，随世界态持久化）
-var arrival_point_type: String = ""				## 降临点类型（worldgen.arrival.types.id：city/village/forest/hills/desert/island）
-var arrival_point_position: Vector3 = Vector3.ZERO	## 降临点世界坐标（首次进入生成，随世界态持久化）
-static var _arrival_cache: Dictionary = {}		## 降临点选择缓存（同种子/边界/配置 → 同结果，避免每次启动全图重扫）
+var arrival_point_type: String = ""				## 降临点类型（worldgen.arrival.types.id：city/village/forest/hills/desert/island；角色进入世界时随机记录到角色×世界状态）
+var arrival_point_position: Vector3 = Vector3.ZERO	## 降临点世界坐标（本次进入随机；随角色×世界状态持久化）
+var _entry_is_new: bool = false					## 本次进入是否为新角色首次进入（随机降临点 + 补给箱）
+var _entry_needs_arrival_record: bool = false	## 本次进入需把降临点补记到角色×世界状态（首次进入或旧存档无记录）
+static var _arrival_roster_cache: Dictionary = {}	## 降临点候选池缓存（同世界种子/边界/配置共享；每次进入从池中随机抽类型与点位）
 
 ## i18n：静态文字控件引用（语言切换时刷新）
 var _energy_title_label: Label = null
@@ -579,10 +581,40 @@ func _build_world_and_player() -> void:
 	for plant in DataRegistry.get_all("plants"):
 		if plant is Dictionary and str((plant as Dictionary).get("seed_item", "")) != "":
 			_plant_by_seed[str((plant as Dictionary).get("seed_item", ""))] = plant
-	# 降临点（worldgen.arrival）：世界生成后角色首次进入时的落点；类型+位置记录（以后人物/地图界面展示），随世界态持久化
-	var arrival: Dictionary = _select_arrival_point(Vector3(16.5, 0, 16.5))
-	arrival_point_type = str(arrival.get("type", "forest"))
-	arrival_point_position = arrival.get("position", Vector3(16.5, 0, 16.5))
+	# 降临点（worldgen.arrival）：**角色进入世界时**随机生成（不是世界创建时确定；换角色进入同一世界会重新随机）
+	# 记录在 角色×世界 状态（arrival），供人物/地图界面展示；世界态不保存单一降临点
+	var entry_char_id: String = ""
+	if GameManager.current_character is Dictionary:
+		entry_char_id = str((GameManager.current_character as Dictionary).get("char_id", ""))
+	var entry_state: Dictionary = {}
+	if entry_char_id != "":
+		entry_state = SaveSystem.load_world_character(_world_id(), entry_char_id)
+	_entry_is_new = false
+	_entry_needs_arrival_record = false
+	var saved_arrival_v = entry_state.get("arrival", null)
+	if saved_arrival_v is Dictionary and str((saved_arrival_v as Dictionary).get("type", "")) != "":
+		# 该角色已来过此世界：沿用其记录（位置由角色世界态恢复）
+		arrival_point_type = str((saved_arrival_v as Dictionary).get("type", "forest"))
+		var sap: Array = (saved_arrival_v as Dictionary).get("position", [])
+		arrival_point_position = Vector3(float(sap[0]), float(sap[1]), float(sap[2])) \
+			if sap is Array and sap.size() == 3 else Vector3(16.5, 0, 16.5)
+	elif entry_state.get("position", null) is Array and (entry_state["position"] as Array).size() == 3:
+		# 旧存档兼容：无降临点记录但已有位置 → 以该处为降临点，类型按地形规则重判并补记
+		var lp: Array = entry_state["position"]
+		arrival_point_position = Vector3(float(lp[0]), 0.0, float(lp[2]))
+		var ts_v = _load_arrival_cfg().get("types", [])
+		var legacy_type: String = _classify_arrival_at(arrival_point_position.x, arrival_point_position.z,
+			terrain_world.get_base_height(int(floor(arrival_point_position.x)), int(floor(arrival_point_position.z))),
+			ts_v if ts_v is Array else [])
+		arrival_point_type = legacy_type if legacy_type != "" else "forest"
+		_entry_needs_arrival_record = true
+	else:
+		# 新角色首次进入：随机抽取降临点类型与点位（换角色重新随机）
+		var arrival: Dictionary = _select_arrival_point(Vector3(16.5, 0, 16.5))
+		arrival_point_type = str(arrival.get("type", "forest"))
+		arrival_point_position = arrival.get("position", Vector3(16.5, 0, 16.5))
+		_entry_is_new = true
+		_entry_needs_arrival_record = true
 	var spawn: Vector3 = arrival_point_position
 	# 同步生成降临点周围 3×3 区块，保证落地有碰撞（其余区块由流式加载补全）
 	var arrival_chunk: Vector2i = Vector2i(
@@ -773,7 +805,11 @@ func _build_world_and_player() -> void:
 	var has_live_entities: bool = _load_world_live()
 	if not has_live_entities:
 		_scatter_gather_props(spawn)
+	elif _entry_is_new:
+		_create_arrival_chests(spawn)		# 已有世界的新角色进入：只为其降临点生成补给箱（世界内容保留）
 	_load_current_character_world_state()
+	if _entry_needs_arrival_record and entry_char_id != "":
+		_persist_char_arrival(entry_char_id)	# 首次进入立即记录降临点（人物/地图界面展示用）
 	if portrait_view != null:
 		portrait_view.refresh_visuals()
 	# 恢复人物背包/快捷栏后刷新快捷栏图标与手持（否则沿用开局技能占位，需切换选择才恢复）
@@ -1760,8 +1796,9 @@ func _scatter_gather_props(spawn: Vector3) -> void:
 	var cfg: Dictionary = cfg_v
 	# ④⑤ 区域内容先行：道路铺设（散布物避让）+ 城市锚点建筑
 	_generate_district_content(spawn, cfg)
-	# 降临点补给箱（1~3，场景工具 + 初始物资）：先占格，采集物散布避让
-	_create_arrival_chests(spawn)
+	# 降临点补给箱（1~3，场景工具 + 初始物资）：先占格，采集物散布避让（仅新角色首次进入时）
+	if _entry_is_new:
+		_create_arrival_chests(spawn)
 	var gather_v = cfg.get("gather", null)
 	if not (gather_v is Dictionary):
 		return
@@ -2492,96 +2529,103 @@ func _arrival_type_cfg(type_id: String) -> Dictionary:
 	return {}
 
 
-func _select_arrival_point(origin: Vector3) -> Dictionary:
-	## 降临点：全图扫描各类可用区域 → 按权重（种子确定性）选类型 → 取该类型最平坦候选点
-	## 地图大小/地形决定哪些类型存在（可能只有部分类型）；同种子+同配置结果确定
+func _select_arrival_point(origin: Vector3, rng_override: RandomNumberGenerator = null) -> Dictionary:
+	## 降临点（角色进入世界时调用）：候选池按世界缓存（全图扫描各类型最平坦的若干候选），
+	## 本次进入随机抽类型（按 weight 加权）与点位 → 换角色重新进入会重新随机
 	var cfg: Dictionary = _load_arrival_cfg()
 	var types_v = cfg.get("types", null)
 	if not (types_v is Array) or (types_v as Array).is_empty():
-		var fb0: Vector3 = _find_dry_spawn(origin)
-		return {"type": "forest", "position": fb0}
+		return {"type": "forest", "position": _find_dry_spawn(origin)}
 	var types: Array = types_v
 	var cache_key: int = hash([terrain_world.world_seed, terrain_world.world_bounds, cfg])
-	if _arrival_cache.has(cache_key):
-		var hit: Dictionary = _arrival_cache[cache_key]
-		return {"type": str(hit.get("type", "forest")), "position": hit.get("position", origin)}
-	var step: float = maxf(float(cfg.get("scan_step", 16.0)), 4.0)
-	var flat_v = cfg.get("flat_check", {})
-	var flat: Dictionary = flat_v if flat_v is Dictionary else {}
-	var near_r: float = float(flat.get("near_radius", 1.5))
-	var near_max: float = float(flat.get("near_max_diff", 0.8))
-	var far_r: float = float(flat.get("far_radius", 3.0))
-	var far_max: float = float(flat.get("far_max_diff", 1.5))
-	var best: Dictionary = {}
-	for t in types:
-		if t is Dictionary:
-			best[str((t as Dictionary).get("id", ""))] = {}
-	var x0: float
-	var x1: float
-	var z0: float
-	var z1: float
-	if terrain_world.has_bounds():
-		x0 = step * 0.5
-		x1 = float(terrain_world.world_bounds.x)
-		z0 = step * 0.5
-		z1 = float(terrain_world.world_bounds.y)
-	else:
-		var ext: float = float(cfg.get("scan_extent", 256.0))
-		x0 = origin.x - ext
-		x1 = origin.x + ext
-		z0 = origin.z - ext
-		z1 = origin.z + ext
-	var z: float = z0
-	while z < z1:
-		var x: float = x0
-		while x < x1:
-			if terrain_world.is_inside_bounds(x, z):
-				var h: float = terrain_world.get_base_height(int(floor(x)), int(floor(z)))
-				if h >= TerrainWorld.SEA_LEVEL + 0.8:
-					var tid: String = _classify_arrival_at(x, z, h, types)
-					if tid != "" and best.has(tid):
-						var score: float = _arrival_flat_score(x, z, near_r, near_max, far_r, far_max)
-						if score >= 0.0:
-							var cur: Dictionary = best[tid]
-							if cur.is_empty() or score < float(cur.get("score", INF)):
-								best[tid] = {"pos": Vector3(x, 0, z), "score": score}
-			x += step
-		z += step
-	# 类型加权抽取（确定性 RNG：种子 + seed_offset）
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = terrain_world.world_seed + int(cfg.get("seed_offset", 3701))
+	var roster: Dictionary = {}
+	if _arrival_roster_cache.has(cache_key):
+		roster = _arrival_roster_cache[cache_key]
+	if roster.is_empty():
+		var step: float = maxf(float(cfg.get("scan_step", 16.0)), 4.0)
+		var flat_v = cfg.get("flat_check", {})
+		var flat: Dictionary = flat_v if flat_v is Dictionary else {}
+		var near_r: float = float(flat.get("near_radius", 1.5))
+		var near_max: float = float(flat.get("near_max_diff", 0.8))
+		var far_r: float = float(flat.get("far_radius", 3.0))
+		var far_max: float = float(flat.get("far_max_diff", 1.5))
+		var max_cands: int = maxi(1, int(cfg.get("max_candidates_per_type", 6)))
+		var cands: Dictionary = {}
+		for t in types:
+			if t is Dictionary:
+				cands[str((t as Dictionary).get("id", ""))] = []
+		var x0: float
+		var x1: float
+		var z0: float
+		var z1: float
+		if terrain_world.has_bounds():
+			x0 = step * 0.5
+			x1 = float(terrain_world.world_bounds.x)
+			z0 = step * 0.5
+			z1 = float(terrain_world.world_bounds.y)
+		else:
+			var ext: float = float(cfg.get("scan_extent", 256.0))
+			x0 = origin.x - ext
+			x1 = origin.x + ext
+			z0 = origin.z - ext
+			z1 = origin.z + ext
+		var z: float = z0
+		while z < z1:
+			var x: float = x0
+			while x < x1:
+				if terrain_world.is_inside_bounds(x, z):
+					var h: float = terrain_world.get_base_height(int(floor(x)), int(floor(z)))
+					if h >= TerrainWorld.SEA_LEVEL + 0.8:
+						var tid: String = _classify_arrival_at(x, z, h, types)
+						if tid != "" and cands.has(tid):
+							var score: float = _arrival_flat_score(x, z, near_r, near_max, far_r, far_max)
+							if score >= 0.0:
+								(cands[tid] as Array).append({"pos": Vector3(x, 0.0, z), "score": score})
+				x += step
+			z += step
+		for tid_key in cands.keys():
+			var lst: Array = cands[tid_key]
+			if lst.is_empty():
+				cands.erase(tid_key)
+				continue
+			lst.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+				return float(a.get("score", 0.0)) < float(b.get("score", 0.0)))
+			if lst.size() > max_cands:
+				lst.resize(max_cands)
+		roster = cands
+		if not roster.is_empty():
+			_arrival_roster_cache[cache_key] = roster
+	var rng: RandomNumberGenerator = rng_override if rng_override != null else RandomNumberGenerator.new()
+	if rng_override == null:
+		rng.randomize()
 	var avail: Array = []
 	var total: float = 0.0
 	for t in types:
 		if not (t is Dictionary):
 			continue
 		var tid2: String = str((t as Dictionary).get("id", ""))
-		if (best.get(tid2, {}) as Dictionary).is_empty():
+		var lv = roster.get(tid2, [])
+		if not (lv is Array) or (lv as Array).is_empty():
 			continue
 		var w: float = maxf(float((t as Dictionary).get("weight", 1.0)), 0.0)
 		if w <= 0.0:
 			continue
 		avail.append([tid2, w])
 		total += w
-	var chosen: String = ""
-	if total > 0.0:
-		var roll: float = rng.randf() * total
-		for item in avail:
-			roll -= float(item[1])
-			if roll <= 0.0:
-				chosen = str(item[0])
-				break
-		if chosen == "":
-			chosen = str(avail[avail.size() - 1][0])
-	var result: Dictionary = {}
-	if chosen == "":
+	if total <= 0.0:
 		var fb: Vector3 = _find_dry_spawn(origin)
 		var ft: String = _classify_arrival_at(fb.x, fb.z, terrain_world.get_height(fb.x, fb.z), types)
-		result = {"type": ft if ft != "" else "forest", "position": fb}
-	else:
-		result = {"type": chosen, "position": (best[chosen] as Dictionary).get("pos", origin)}
-	_arrival_cache[cache_key] = {"type": result["type"], "position": result["position"]}
-	return result
+		return {"type": ft if ft != "" else "forest", "position": fb}
+	var chosen: String = str(avail[avail.size() - 1][0])
+	var roll: float = rng.randf() * total
+	for item in avail:
+		roll -= float(item[1])
+		if roll <= 0.0:
+			chosen = str(item[0])
+			break
+	var cands_chosen: Array = roster.get(chosen, [])
+	var pick: Dictionary = cands_chosen[rng.randi() % maxi(cands_chosen.size(), 1)]
+	return {"type": chosen, "position": pick.get("pos", origin)}
 
 
 func _classify_arrival_at(x: float, z: float, h: float, types: Array) -> String:
@@ -2687,7 +2731,7 @@ func _create_arrival_chests(spawn: Vector3) -> int:
 	var min_c: int = int(cnt_cfg.get("min", 1))
 	var max_c: int = maxi(min_c, int(cnt_cfg.get("max", 3)))
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = terrain_world.world_seed + int(cfg.get("seed_offset", 3701)) + 17
+	rng.randomize()		# 每次角色进入随机（箱子数量/偏移/内容）
 	var count: int = rng.randi_range(min_c, max_c)
 	var obj_id: String = str(cfg.get("chest_object_id", "object.arrival_chest"))
 	var obj_v = DataRegistry.get_data("objects", obj_id)
@@ -2773,6 +2817,23 @@ func _roll_arrival_chest_loot(type_cfg: Dictionary, chest_index: int, rng: Rando
 		var cmax: int = maxi(cmin, int(pick.get("count_max", cmin)))
 		loot.append({"id": str(pick.get("id", "")), "count": rng.randi_range(cmin, cmax), "chance": 1.0})
 	return loot
+
+
+func _persist_char_arrival(char_id: String) -> void:
+	## 立即把本次进入的降临点记录到 角色×世界 状态（人物/地图界面展示用；不覆盖既有位置/复活点）
+	if char_id.is_empty() or player == null:
+		return
+	var state: Dictionary = SaveSystem.load_world_character(_world_id(), char_id)
+	if state.is_empty():
+		state = {
+			"position": [player.global_position.x, player.global_position.y, player.global_position.z],
+			"respawn_point": [player.respawn_point.x, player.respawn_point.y, player.respawn_point.z],
+		}
+	state["arrival"] = {
+		"type": arrival_point_type,
+		"position": [arrival_point_position.x, arrival_point_position.y, arrival_point_position.z],
+	}
+	SaveSystem.save_world_character(_world_id(), char_id, state)
 
 
 func get_arrival_info() -> Dictionary:
@@ -4324,10 +4385,6 @@ func _save_world_live() -> void:
 		"grid": map_grid.get_save_snapshot() if map_grid != null else {},
 		"entities": _collect_entities_snapshot(),
 		"flags": _world_flags.duplicate(true),
-		"arrival": {
-			"type": arrival_point_type,
-			"position": [arrival_point_position.x, arrival_point_position.y, arrival_point_position.z],
-		},
 	}
 	SaveSystem.save_world_live(_world_id(), state)
 	_touch_world_meta()
@@ -4380,12 +4437,6 @@ func _load_world_live() -> bool:
 	var flags_v = live.get("flags", {})
 	if flags_v is Dictionary:
 		_world_flags = flags_v
-	var arrival_v = live.get("arrival", null)
-	if arrival_v is Dictionary and str((arrival_v as Dictionary).get("type", "")) != "":
-		arrival_point_type = str((arrival_v as Dictionary).get("type", arrival_point_type))
-		var ap: Array = (arrival_v as Dictionary).get("position", [])
-		if ap.size() == 3:
-			arrival_point_position = Vector3(float(ap[0]), float(ap[1]), float(ap[2]))
 	return _restore_entities(live.get("entities", {}))
 
 
@@ -4590,6 +4641,10 @@ func _save_current_character_world_state() -> void:
 	SaveSystem.save_world_character(_world_id(), char_id, {
 		"position": [player.global_position.x, player.global_position.y, player.global_position.z],
 		"respawn_point": [player.respawn_point.x, player.respawn_point.y, player.respawn_point.z],
+		"arrival": {
+			"type": arrival_point_type,
+			"position": [arrival_point_position.x, arrival_point_position.y, arrival_point_position.z],
+		},
 	})
 	var world_name: String = ""
 	if GameManager.current_world_meta is Dictionary:

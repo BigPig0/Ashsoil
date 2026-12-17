@@ -167,22 +167,24 @@ func _run_checks() -> void:
 	else:
 		_check("arrival chest supplies-only for %s" % arr_type, not saw_tool, "")
 
-	# ⑤ 确定性与世界态：新实例同种子 → 同类型/同位置；世界态记录 arrival 与宝箱内容
-	var main2: Main3D = Main3D.new()
-	add_child(main2)
-	for i in 8:
-		await get_tree().process_frame
-	_check("arrival deterministic by seed", main2.arrival_point_type == arr_type
-		and main2.arrival_point_position.is_equal_approx(arr_pos),
-		"%s@%s vs %s@%s" % [main2.arrival_point_type, str(main2.arrival_point_position), arr_type, str(arr_pos)])
-	main2.queue_free()
-	await get_tree().process_frame
+	# ⑤ 进入时随机（换角色重新随机）+ 记录在角色×世界状态（世界态不存单一降临点）+ 补给箱持久化
+	var distinct_rolls: Dictionary = {}
+	for s_i in 8:
+		var rng_t: RandomNumberGenerator = RandomNumberGenerator.new()
+		rng_t.seed = 101 + s_i
+		var roll: Dictionary = _main._select_arrival_point(Vector3(16.5, 0, 16.5), rng_t)
+		distinct_rolls[str(roll.get("type", "")) + "@" + str(roll.get("position", Vector3.ZERO))] = true
+	_check("arrival roll is random per entry (roster picked randomly)", distinct_rolls.size() >= 2,
+		"%d distinct of 8" % distinct_rolls.size())
+	var char_a_id: String = str(GameManager.current_character.get("char_id", ""))
+	var state_a: Dictionary = SaveSystem.load_world_character("world_arr_test", char_a_id)
+	var arr_a_v = state_a.get("arrival", null)
+	_check("arrival recorded in character×world state", arr_a_v is Dictionary
+		and str((arr_a_v as Dictionary).get("type", "")) == arr_type
+		and ((arr_a_v as Dictionary).get("position", []) as Array).size() == 3, str(arr_a_v))
 	_main._save_world_live()
 	var live: Dictionary = SaveSystem.load_world_live("world_arr_test")
-	var arr_live_v = live.get("arrival", null)
-	_check("arrival persisted in world live", arr_live_v is Dictionary
-		and str((arr_live_v as Dictionary).get("type", "")) == arr_type
-		and ((arr_live_v as Dictionary).get("position", []) as Array).size() == 3, str(arr_live_v))
+	_check("world live has no single arrival point", not live.has("arrival"), str(live.keys()))
 	var saved_chest_loot: bool = false
 	for ent in (live.get("entities", {}) as Dictionary).get("props", []):
 		if ent is Dictionary and str((ent as Dictionary).get("object_id", "")) == "object.arrival_chest":
@@ -190,6 +192,42 @@ func _run_checks() -> void:
 			if od_v is Dictionary and ((od_v as Dictionary).get("fixed_loot", []) as Array).size() > 0:
 				saved_chest_loot = true
 	_check("arrival chest loot persisted in entities snapshot", saved_chest_loot, "")
+
+	# ⑤b 换角色进入同一世界：新角色重新随机降临点；原角色记录保留；原角色再进入沿用其记录
+	SaveSystem.save_character({
+		"char_id": "char_arr_test_b", "name": "降临测试乙", "created_at": 2,
+		"appearance": {}, "attributes": {"strength": 10, "agility": 10, "speed": 10}, "skills": [],
+	})
+	GameManager.current_character = SaveSystem.load_character("char_arr_test_b")
+	var main_b: Main3D = Main3D.new()
+	add_child(main_b)
+	for i in 12:
+		await get_tree().process_frame
+	var b_type: String = main_b.arrival_point_type
+	var b_pos: Vector3 = main_b.arrival_point_position
+	var state_b: Dictionary = SaveSystem.load_world_character("world_arr_test", "char_arr_test_b")
+	var arr_b_v = state_b.get("arrival", null)
+	_check("new character entering same world rolls own arrival", type_ids.has(b_type)
+		and arr_b_v is Dictionary and str((arr_b_v as Dictionary).get("type", "")) == b_type
+		and tw.get_height(b_pos.x, b_pos.z) >= TerrainWorld.SEA_LEVEL + 0.5
+		and Vector2(main_b.player.global_position.x, main_b.player.global_position.z).distance_to(Vector2(b_pos.x, b_pos.z)) < 1.0,
+		"type=%s pos=%s" % [b_type, str(b_pos)])
+	_check("character A arrival record unchanged",
+		str((SaveSystem.load_world_character("world_arr_test", char_a_id).get("arrival", {}) as Dictionary).get("type", "")) == arr_type, "")
+	main_b.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	GameManager.current_character = SaveSystem.load_character(char_a_id)
+	var main_a2: Main3D = Main3D.new()
+	add_child(main_a2)
+	for i in 12:
+		await get_tree().process_frame
+	_check("same character re-entry keeps recorded arrival", main_a2.arrival_point_type == arr_type
+		and main_a2.arrival_point_position.is_equal_approx(arr_pos) and not main_a2._entry_is_new,
+		"%s@%s vs %s@%s" % [main_a2.arrival_point_type, str(main_a2.arrival_point_position), arr_type, str(arr_pos)])
+	main_a2.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
 
 	# ⑥ 势力单位统计：caps 来自 factions.json unit_cap；存活计数按阵营；上限拒绝生成
 	var cap_wild: int = ss.get_faction_unit_cap("faction.wildlife")

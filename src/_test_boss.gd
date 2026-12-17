@@ -186,6 +186,12 @@ func _run_checks() -> void:
 			_player.add_item("item.totem_abyss", 1)
 			# 复盘：Boss 战后玩家可能被击退/坠崖远离原召唤点——第二次召唤在玩家附近重新找高地（同实战）
 			var high2: Vector3 = _find_high(_player.global_position, 5.0)
+			if high2 == Vector3.ZERO:
+				high2 = _find_high(high, 5.0)
+			if high2 == Vector3.ZERO:
+				high2 = high
+			_player.global_position = high2 + Vector3(2, 0, 0)
+			_player.velocity = Vector3.ZERO
 			var ok2: bool = _main._try_summon_boss("item.totem_abyss", high2)
 			var boss2: NPC3D = _find_boss("creature.abyss_guardian")
 			_check("second summon is repeat kill", ok2 and boss2 != null and not boss2.is_first_kill)

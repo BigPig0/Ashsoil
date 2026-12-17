@@ -39,32 +39,35 @@ func _on_mods_loaded(_data = null) -> void:
 
 
 func _find_open_spot() -> Vector3:
-	## 找一块远离崖壁的平地（周围 4 格内无 ≥3m 落差），供 step/ramp 操作测试
+	## 找一块 13×13 内无陡坡/崖壁、高度 ≤20m（抬升 6m 不触顶 30）的平地，供 step/ramp 操作测试
 	var origin: Vector3 = _main.player.global_position
-	for r in range(2, 80):
-		for i in 32:
-			var a: float = randf() * TAU
-			var x: int = int(origin.x) + int(cos(a) * r)
-			var z: int = int(origin.z) + int(sin(a) * r)
-			if not _main.terrain_world.is_inside_bounds(float(x) + 7.0, float(z) + 7.0):
+	for ring in range(0, 45):
+		for a in 24:
+			var ang: float = TAU * float(a) / 24.0
+			var cx: int = int(origin.x + cos(ang) * float(ring * 4)) + 6
+			var cz: int = int(origin.z + sin(ang) * float(ring * 4)) + 6
+			if not _main.terrain_world.is_inside_bounds(float(cx) + 7.0, float(cz) + 7.0):
 				continue
-			if _main.terrain_world.get_base_height(x, z) > 22.0:
-				continue		# 预留抬升空间（高度上限 30，raise_step 6m 不能贴顶）
+			if not _main.terrain_world.is_inside_bounds(float(cx) - 7.0, float(cz) - 7.0):
+				continue
+			var h0: float = _main.terrain_world.get_base_height(cx + 3, cz + 3)
+			if h0 < TerrainWorld.SEA_LEVEL + 1.0 or h0 > 20.0:
+				continue
 			var ok := true
-			for dz in range(-1, 7):
-				for dx in range(-1, 7):
-					var h0: float = _main.terrain_world.get_base_height(x + dx, z + dz)
-					for off in [Vector2i(1, 0), Vector2i(0, 1)]:
-						var hn: float = _main.terrain_world.get_base_height(x + dx + off.x, z + dz + off.y)
-						if absf(hn - h0) >= 3.0:
-							ok = false
-							break
-					if not ok:
+			for dz in range(-6, 7):
+				for dx in range(-6, 7):
+					var h: float = _main.terrain_world.get_base_height(cx + dx, cz + dz)
+					if absf(h - h0) > 1.5:
+						ok = false
+						break
+					if absf(_main.terrain_world.get_base_height(cx + dx + 1, cz + dz) - h) >= 1.0 \
+							or absf(_main.terrain_world.get_base_height(cx + dx, cz + dz + 1) - h) >= 1.0:
+						ok = false
 						break
 				if not ok:
 					break
 			if ok:
-				return Vector3(float(x) + 0.5, 0, float(z) + 0.5)
+				return Vector3(float(cx) + 0.5, 0, float(cz) + 0.5)
 	return Vector3.ZERO
 
 

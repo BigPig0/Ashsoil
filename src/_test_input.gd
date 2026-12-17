@@ -33,9 +33,54 @@ func _inject_key(physical_keycode: int, pressed: bool = true) -> void:
 	Input.parse_input_event(ev)
 
 
+func _runway_ok(x: float, z: float) -> bool:
+	## 沿 -Z 30m、宽 ±2m：干燥、每 1m 高差 ≤0.6m、无占格（建筑/篝火/补给箱）
+	var tw: TerrainWorld = _main.terrain_world
+	if not tw.is_inside_bounds(x, z) or not tw.is_inside_bounds(x, z - 30.0):
+		return false
+	var prev_h: float = tw.get_base_height(int(floor(x)), int(floor(z)))
+	if prev_h < TerrainWorld.SEA_LEVEL + 0.8:
+		return false
+	for dz in range(0, 31):
+		var cz: float = z - float(dz)
+		var ch: float = tw.get_base_height(int(floor(x)), int(floor(cz)))
+		if ch < TerrainWorld.SEA_LEVEL + 0.6 or absf(ch - prev_h) > 0.6:
+			return false
+		for dx in [-2.0, 0.0, 2.0]:
+			var sh: float = tw.get_base_height(int(floor(x + dx)), int(floor(cz)))
+			if absf(sh - ch) > 0.6:
+				return false
+			if _main.map_grid != null and _main.map_grid.is_occupied(_main.map_grid.world_to_cell(Vector3(x + dx, 0, cz))):
+				return false
+		prev_h = ch
+	return true
+
+
+func _find_runway(origin: Vector3) -> Vector3:
+	## 找长 30m 的可行走平坦条带（随机降临点可能在山坡/小岛/海岸，不保证降临点旁可走）
+	var tw: TerrainWorld = _main.terrain_world
+	if tw.has_bounds():
+		var gx: float = 4.0
+		while gx < float(tw.world_bounds.x) - 4.0:
+			var gz: float = 34.0
+			while gz < float(tw.world_bounds.y) - 4.0:
+				if _runway_ok(gx, gz):
+					return Vector3(gx, 0, gz)
+				gz += 6.0
+			gx += 6.0
+	else:
+		for r in range(0, 260, 6):
+			for a in 12:
+				var ang: float = TAU * float(a) / 12.0
+				var px: float = origin.x + cos(ang) * float(r)
+				var pz: float = origin.z + sin(ang) * float(r)
+				if _runway_ok(px, pz):
+					return Vector3(px, 0, pz)
+	return Vector3.ZERO
+
+
 func _clear_walk_corridor(origin: Vector3) -> void:
-	## 清出 -Z 方向 35m 走廊（±2.5m）内的散布物：出生点已在村庄整平带内部（确定性平坦），
-	## 不再搜索跑道（密集散布下无可建直线跑道，搜索必然失败）
+	## 清出 -Z 方向 35m 走廊（±2.5m）内的散布物
 	for node in get_tree().get_nodes_in_group("world_props"):
 		if node is WorldProp:
 			var wp: Vector3 = (node as WorldProp).global_position
@@ -46,8 +91,18 @@ func _clear_walk_corridor(origin: Vector3) -> void:
 func _run_checks() -> void:
 	var player: Player3D = _main.player
 
-	# ⓪ 清走廊 + 贴地站立（出生点=村庄整平带内部，平坦确定性），等相机锚点收敛
-	var open_pos: Vector3 = player.global_position
+	# ⓪ 找平坦跑道 + 清走廊 + 贴地站立（随机降临点不保证平坦），等相机锚点收敛
+	var open_pos: Vector3 = _find_runway(player.global_position)
+	if open_pos == Vector3.ZERO:
+		open_pos = player.global_position
+	else:
+		# 跑道可能远离已加载区块：同步生成周围 3×3 区块保证碰撞
+		var rc: Vector2i = Vector2i(
+			int(floor(open_pos.x / float(TerrainWorld.CHUNK_SIZE))),
+			int(floor(open_pos.z / float(TerrainWorld.CHUNK_SIZE))))
+		for dz in range(-1, 2):
+			for dx in range(-1, 2):
+				_main.terrain_world.create_chunk(rc + Vector2i(dx, dz))
 	_clear_walk_corridor(open_pos)
 	open_pos.y = _main.terrain_world.get_height(open_pos.x, open_pos.z) + 0.8
 	player.global_position = open_pos
