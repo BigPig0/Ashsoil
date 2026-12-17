@@ -54,7 +54,7 @@ func _find_land(center: Vector3) -> Vector3:
 					flat = false
 					break
 			if flat:
-				return Vector3(p.x, h + 0.1, p.z)
+				return Vector3(p.x, h + 0.8, p.z)		# +0.8 防嵌入三角网格碰撞面
 	return Vector3.ZERO
 
 

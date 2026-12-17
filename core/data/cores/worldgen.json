@@ -243,7 +243,7 @@
       "count": 2,
       "width": 2,
       "paint": "dirt",
-      "max_length": 60.0
+      "max_length": 256.0
     },
     "city_buildings": [
       {
@@ -466,6 +466,347 @@
       "flatten_strength": 1.0,
       "band_edge": 0.15,
       "gain": 1.6
+    },
+    "climate": {
+      "seed_offset": 977,
+      "frequency": 0.0035,
+      "octaves": 2,
+      "desert_threshold": 0.22
     }
+  },
+  {
+    "id": "worldgen.population",
+    "name": "势力单位统计与刷新",
+    "description": "按阵营统计存活单位数并限制上限（factions.json unit_cap）；周期刷新只补足未达上限的阵营，禁止按天固定刷单位",
+    "spawn_interval": 3.0,
+    "despawn_distance": 90.0,
+    "enemy_pool": [
+      "enemy.zombie.normal",
+      "enemy.zombie.runner",
+      "enemy.zombie.spitter",
+      "enemy.zombie.burster",
+      "enemy.zombie.giant"
+    ],
+    "enemy_spawn_min": 25.0,
+    "enemy_spawn_max": 40.0,
+    "ecology_spawn_min": 20.0,
+    "ecology_spawn_max": 40.0,
+    "animal_day_chance": 0.75,
+    "night_alpha_chance": 0.12,
+    "alpha_enemy_id": "enemy.zombie.alpha"
+  },
+  {
+    "id": "worldgen.arrival",
+    "name": "降临点",
+    "description": "世界生成后角色首次进入时的降临点：类型判定（match 规则按顺序匹配）、权重、特质（供人物/地图界面与后续系统使用）与初始宝箱",
+    "seed_offset": 3701,
+    "scan_step": 16.0,
+    "flat_check": {
+      "near_radius": 1.5,
+      "near_max_diff": 0.8,
+      "far_radius": 3.0,
+      "far_max_diff": 1.5
+    },
+    "starter_chest_count": {
+      "min": 1,
+      "max": 3
+    },
+    "chest_object_id": "object.arrival_chest",
+    "chest_min_dist": 3.5,
+    "chest_max_dist": 8.0,
+    "types": [
+      {
+        "id": "city",
+        "name_key": "arrival.type.city",
+        "weight": 1.0,
+        "match": {
+          "region": "city",
+          "interior": true
+        },
+        "traits": {
+          "buildings": "many",
+          "early_supplies": "rich",
+          "food_spoil": "fast",
+          "wood_stone": "scarce",
+          "farming": "poor",
+          "zombie_pressure": "high"
+        },
+        "starter_chests": {
+          "tool_items": [],
+          "supply_kinds_min": 2,
+          "supply_kinds_max": 3,
+          "supplies": [
+            {
+              "id": "item.bandage",
+              "count_min": 1,
+              "count_max": 2,
+              "weight": 3
+            },
+            {
+              "id": "item.berry",
+              "count_min": 2,
+              "count_max": 4,
+              "weight": 3
+            },
+            {
+              "id": "item.purified_water",
+              "count_min": 1,
+              "count_max": 2,
+              "weight": 2
+            },
+            {
+              "id": "item.wood",
+              "count_min": 2,
+              "count_max": 4,
+              "weight": 2
+            },
+            {
+              "id": "item.stone",
+              "count_min": 2,
+              "count_max": 4,
+              "weight": 2
+            },
+            {
+              "id": "item.bread",
+              "count_min": 1,
+              "count_max": 1,
+              "weight": 2
+            }
+          ]
+        }
+      },
+      {
+        "id": "village",
+        "name_key": "arrival.type.village",
+        "weight": 1.0,
+        "match": {
+          "region": "village",
+          "interior": true
+        },
+        "traits": {
+          "crops": "rich",
+          "farming": "good",
+          "animal_husbandry": "good",
+          "tech_items": "scarce"
+        },
+        "starter_chests": {
+          "tool_items": [],
+          "supply_kinds_min": 2,
+          "supply_kinds_max": 3,
+          "supplies": [
+            {
+              "id": "item.wheat_seed",
+              "count_min": 2,
+              "count_max": 4,
+              "weight": 3
+            },
+            {
+              "id": "item.carrot_seed",
+              "count_min": 2,
+              "count_max": 4,
+              "weight": 3
+            },
+            {
+              "id": "item.potato_seed",
+              "count_min": 2,
+              "count_max": 4,
+              "weight": 2
+            },
+            {
+              "id": "item.berry",
+              "count_min": 2,
+              "count_max": 4,
+              "weight": 3
+            },
+            {
+              "id": "item.bandage",
+              "count_min": 1,
+              "count_max": 1,
+              "weight": 2
+            },
+            {
+              "id": "item.wood",
+              "count_min": 2,
+              "count_max": 3,
+              "weight": 2
+            }
+          ]
+        }
+      },
+      {
+        "id": "island",
+        "name_key": "arrival.type.island",
+        "weight": 1.0,
+        "match": {
+          "island": true
+        },
+        "traits": {
+          "early_supplies": "scarce",
+          "difficulty": "hard",
+          "fish": "rich",
+          "water": "scarce"
+        },
+        "starter_chests": {
+          "tool_items": [
+            "tool.fishing_rod.wood"
+          ],
+          "supply_kinds_min": 1,
+          "supply_kinds_max": 2,
+          "supplies": [
+            {
+              "id": "item.bandage",
+              "count_min": 1,
+              "count_max": 1,
+              "weight": 2
+            },
+            {
+              "id": "item.berry",
+              "count_min": 1,
+              "count_max": 2,
+              "weight": 3
+            },
+            {
+              "id": "item.wood",
+              "count_min": 2,
+              "count_max": 4,
+              "weight": 3
+            },
+            {
+              "id": "item.purified_water",
+              "count_min": 1,
+              "count_max": 1,
+              "weight": 2
+            }
+          ]
+        }
+      },
+      {
+        "id": "desert",
+        "name_key": "arrival.type.desert",
+        "weight": 1.0,
+        "match": {
+          "climate": "desert"
+        },
+        "traits": {
+          "early_supplies": "scarce",
+          "difficulty": "hard",
+          "water": "scarce",
+          "sand": "rich"
+        },
+        "starter_chests": {
+          "tool_items": [
+            "item.waterskin"
+          ],
+          "supply_kinds_min": 1,
+          "supply_kinds_max": 2,
+          "supplies": [
+            {
+              "id": "item.bandage",
+              "count_min": 1,
+              "count_max": 1,
+              "weight": 2
+            },
+            {
+              "id": "item.berry",
+              "count_min": 1,
+              "count_max": 2,
+              "weight": 2
+            },
+            {
+              "id": "item.stone",
+              "count_min": 2,
+              "count_max": 3,
+              "weight": 2
+            }
+          ]
+        }
+      },
+      {
+        "id": "hills",
+        "name_key": "arrival.type.hills",
+        "weight": 1.0,
+        "match": {
+          "min_height_above_sea": 4.5
+        },
+        "traits": {
+          "early_supplies": "scarce",
+          "difficulty": "hard",
+          "ore": "rich",
+          "wood": "common"
+        },
+        "starter_chests": {
+          "tool_items": [
+            "tool.pickaxe.wood"
+          ],
+          "supply_kinds_min": 1,
+          "supply_kinds_max": 2,
+          "supplies": [
+            {
+              "id": "item.bandage",
+              "count_min": 1,
+              "count_max": 1,
+              "weight": 2
+            },
+            {
+              "id": "item.berry",
+              "count_min": 1,
+              "count_max": 2,
+              "weight": 2
+            },
+            {
+              "id": "item.stone",
+              "count_min": 3,
+              "count_max": 6,
+              "weight": 3
+            },
+            {
+              "id": "item.wood",
+              "count_min": 2,
+              "count_max": 4,
+              "weight": 2
+            }
+          ]
+        }
+      },
+      {
+        "id": "forest",
+        "name_key": "arrival.type.forest",
+        "weight": 1.0,
+        "match": {},
+        "traits": {
+          "early_supplies": "scarce",
+          "difficulty": "hard",
+          "wood": "rich",
+          "wildlife": "rich"
+        },
+        "starter_chests": {
+          "tool_items": [
+            "tool.axe.wood"
+          ],
+          "supply_kinds_min": 1,
+          "supply_kinds_max": 2,
+          "supplies": [
+            {
+              "id": "item.bandage",
+              "count_min": 1,
+              "count_max": 1,
+              "weight": 2
+            },
+            {
+              "id": "item.berry",
+              "count_min": 1,
+              "count_max": 3,
+              "weight": 3
+            },
+            {
+              "id": "item.wood",
+              "count_min": 3,
+              "count_max": 6,
+              "weight": 3
+            }
+          ]
+        }
+      }
+    ]
   }
 ]

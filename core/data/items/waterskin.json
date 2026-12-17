@@ -1,0 +1,16 @@
+{
+  "id": "item.waterskin",
+  "name": "水袋",
+  "type": "consumable",
+  "category": "consumable",
+  "description": "沙漠降临点补给：装满清水的皮水袋，可大幅解渴。",
+  "rarity": 1,
+  "max_stack": 1,
+  "sell_value": 6,
+  "weight": 0.4,
+  "food": {
+    "hunger": 0,
+    "thirst": 60,
+    "hp": 0
+  }
+}

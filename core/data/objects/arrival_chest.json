@@ -1,0 +1,28 @@
+{
+  "id": "object.arrival_chest",
+  "name": "降临点补给箱",
+  "layer": 2,
+  "hp": 1,
+  "hitbox": [
+    32,
+    32
+  ],
+  "blocks_movement": true,
+  "color": [
+    0.62,
+    0.5,
+    0.32
+  ],
+  "interactions": [
+    {
+      "attack_type": "harvest",
+      "drops": [],
+      "consume": true
+    },
+    {
+      "attack_type": "attack",
+      "drops": [],
+      "consume": true
+    }
+  ]
+}

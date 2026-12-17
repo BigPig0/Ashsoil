@@ -46,6 +46,7 @@ var _nav_agent: NavigationAgent3D = null
 ## 野生动物（P1 生存循环）：behavior = hostile / neutral / passive / skittish
 var is_animal: bool = false
 var behavior: String = "hostile"
+var faction_id: String = ""		## 所属阵营（setup 从数据 faction/race 解析；势力单位统计按此分组）
 var flee_range: float = 0.0
 var flee_speed_mult: float = 1.3
 var _provoked: bool = false				## 中立动物被攻击后进入反击
@@ -116,6 +117,9 @@ func setup(data: Dictionary, world: TerrainWorld, p_player: Player3D) -> void:
 	_sunlight_damage = maxf(0.0, float(data.get("sunlight_damage", 0.0)))
 	behavior = str(data.get("behavior", "hostile"))
 	is_animal = bool(data.get("wild", false)) or behavior != "hostile"
+	faction_id = str(data.get("faction", ""))
+	if faction_id.is_empty():
+		faction_id = FactionManager.get_faction_for_race(str(data.get("race", "")))
 	flee_range = float(data.get("flee_range", 0.0))
 	flee_speed_mult = float(data.get("flee_speed_mult", 1.3))
 	var cond_v = data.get("spawn_conditions", {})

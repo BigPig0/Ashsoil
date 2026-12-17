@@ -13,7 +13,8 @@
       0,
       0
     ],
-    "description": "Boss级敌人，与所有阵营敌对"
+    "description": "Boss级敌人，与所有阵营敌对",
+    "unit_cap": 8
   },
   {
     "id": "faction.demon",
@@ -29,7 +30,8 @@
       50,
       50
     ],
-    "description": "恶魔类怪物"
+    "description": "恶魔类怪物",
+    "unit_cap": 8
   },
   {
     "id": "faction.player",
@@ -45,7 +47,8 @@
       200,
       255
     ],
-    "description": "玩家和所有友方单位"
+    "description": "玩家和所有友方单位",
+    "unit_cap": 1
   },
   {
     "id": "faction.wildlife",
@@ -61,7 +64,8 @@
       220,
       100
     ],
-    "description": "中立野生动物，被攻击会反击"
+    "description": "中立野生动物，被攻击会反击",
+    "unit_cap": 24
   },
   {
     "id": "faction.zombie",
@@ -77,6 +81,7 @@
       180,
       80
     ],
-    "description": "丧尸类怪物"
+    "description": "丧尸类怪物",
+    "unit_cap": 16
   }
 ]

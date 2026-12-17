@@ -6,18 +6,8 @@ class_name SpawnSystem3D
 ## 规则：玩家周围按上限维持敌人数；夜晚生成上限提升（黑暗环境生成率提升，策划 §2.1.4）
 ## 范围：出生距离 25~40 m，超出 90 m 回收（不清理玩家身边战斗）
 
-const SPAWN_INTERVAL: float = 3.0
-const DAY_CAP: int = 4
-const NIGHT_CAP: int = 10
-const DAY_ANIMAL_CAP: int = 10
-const SPAWN_MIN_DIST: float = 25.0
-const SPAWN_MAX_DIST: float = 40.0
-const DESPAWN_DIST: float = 90.0
-
-const ENEMY_POOL_IDS: Array[String] = [
-	"enemy.zombie.normal", "enemy.zombie.runner", "enemy.zombie.spitter",
-	"enemy.zombie.burster", "enemy.zombie.giant",
-]
+const DEFAULT_SPAWN_INTERVAL: float = 3.0
+const DEFAULT_DESPAWN_DIST: float = 90.0
 
 var terrain_world: TerrainWorld = null
 var player: Player3D = null
@@ -28,7 +18,8 @@ var nav_region: NavigationRegion3D = null
 
 signal blood_moon_toast
 
-var _timer: float = SPAWN_INTERVAL
+var _timer: float = DEFAULT_SPAWN_INTERVAL
+var _pop_cfg: Dictionary = {}		## 刷新参数（worldgen.population：间隔/回收距离/敌人池/距离环等）
 
 func _blood_moon_notify() -> void:
 	blood_moon_toast.emit()
@@ -63,12 +54,69 @@ func _is_blood_moon_night() -> bool:
 func _ready() -> void:
 	add_to_group("spawn_system")		## 供状态环境触发（血月之夜）与 ModAPI.spawn_enemy 发现
 	EventBus.subscribe("request_enemy_spawn", _on_request_enemy_spawn)
+	_refresh_population_cfg()
 	_refresh_enemy_pool()
 	_refresh_animal_pool()
 	_refresh_event_data()
 	_refresh_elite_rule()
 	_refresh_ecology_pool()
 	_refresh_ecology_cfg()
+
+
+# ---------- 势力单位统计（按阵营统计存活 NPC3D，上限来自 factions.json unit_cap） ----------
+
+func _refresh_population_cfg() -> void:
+	if not _pop_cfg.is_empty():
+		return
+	var data = DataRegistry.get_data("worldgen", "worldgen.population")
+	if data is Dictionary and not (data as Dictionary).is_empty():
+		_pop_cfg = data
+
+
+func _pop_float(key: String, fallback: float) -> float:
+	_refresh_population_cfg()
+	var v = _pop_cfg.get(key, null)
+	return float(v) if (v is float or v is int) else fallback
+
+
+func _spawn_interval() -> float:
+	return maxf(_pop_float("spawn_interval", DEFAULT_SPAWN_INTERVAL), 0.1)
+
+
+func _faction_of_data(data: Dictionary) -> String:
+	var fid: String = str(data.get("faction", ""))
+	if fid.is_empty():
+		fid = FactionManager.get_faction_for_race(str(data.get("race", "")))
+	return fid
+
+
+func get_faction_unit_counts() -> Dictionary:
+	## 势力单位统计：当前世界存活单位按阵营计数（返回 {faction_id: count}）
+	var counts: Dictionary = {}
+	for node in get_tree().get_nodes_in_group("npc3d"):
+		if node is NPC3D and not (node as NPC3D).faction_id.is_empty():
+			var fid: String = (node as NPC3D).faction_id
+			counts[fid] = int(counts.get(fid, 0)) + 1
+	return counts
+
+
+func get_faction_unit_count(faction_id: String) -> int:
+	return int(get_faction_unit_counts().get(faction_id, 0))
+
+
+func get_faction_unit_cap(faction_id: String) -> int:
+	## 阵营单位上限（factions.json unit_cap；<=0 = 无上限）
+	var data: Dictionary = FactionManager.get_faction_data(faction_id)
+	var v = data.get("unit_cap", 0)
+	return int(v) if (v is int or v is float) else 0
+
+
+func can_spawn_faction(faction_id: String) -> bool:
+	## 刷新闸门：该阵营存活数未达上限才允许生成
+	var cap: int = get_faction_unit_cap(faction_id)
+	if cap <= 0:
+		return true
+	return get_faction_unit_count(faction_id) < cap
 
 
 func _exit_tree() -> void:
@@ -141,12 +189,19 @@ func _refresh_animal_pool() -> void:
 
 
 func _refresh_enemy_pool() -> void:
-	## 敌人池：enemies 数据驱动（按 spawn.time 过滤昼夜在生成时判断）
+	## 敌人池：worldgen.population.enemy_pool 数据驱动（按 spawn.time 过滤昼夜在生成时判断）
 	_enemy_pool.clear()
-	for enemy_id in ENEMY_POOL_IDS:
-		var result = DataRegistry.get_data("enemies", enemy_id)
-		if result is Dictionary and not result.is_empty():
+	_refresh_population_cfg()
+	var ids_v = _pop_cfg.get("enemy_pool", null)
+	for enemy_id in (ids_v as Array if ids_v is Array else []):
+		var result = DataRegistry.get_data("enemies", str(enemy_id))
+		if result is Dictionary and not (result as Dictionary).is_empty():
 			_enemy_pool.append(result)
+	if _enemy_pool.is_empty():
+		# 配置缺失兜底：enemies 类别全部可刷条目
+		for enemy in DataRegistry.get_all("enemies"):
+			if enemy is Dictionary and not (enemy as Dictionary).is_empty():
+				_enemy_pool.append(enemy)
 
 
 func _pick_enemy_data() -> Dictionary:
@@ -169,7 +224,7 @@ func _process(delta: float) -> void:
 	_timer -= delta
 	if _timer > 0.0:
 		return
-	_timer = SPAWN_INTERVAL
+	_timer = _spawn_interval()
 	_despawn_far()
 	if _enemy_pool.is_empty():
 		_refresh_enemy_pool()
@@ -190,11 +245,9 @@ func _try_spawn() -> void:
 		if _count_ecology() < int(_ecology_cfg.get("ecology_cap", 6)) and randf() < chance:
 			if _spawn_ecology(is_day):
 				return
-	if is_day and not _animal_pool.is_empty():
-		var animal_count: int = get_tree().get_nodes_in_group("creature3d").size()
-		if animal_count < DAY_ANIMAL_CAP and randf() < 0.75:
-			_spawn_animal()
-			return
+	if is_day and not _animal_pool.is_empty() and randf() < _pop_float("animal_day_chance", 0.75):
+		_spawn_animal()
+		return
 	_try_spawn_enemy()
 
 
@@ -236,22 +289,13 @@ func _ecology_candidates(band: String, is_day: bool) -> Array[Dictionary]:
 
 func _spawn_ecology(is_day: bool) -> bool:
 	## 先生成点、再定带、再抽生物；该带无可用生物时返回 false 交给后续逻辑
-	var pos: Vector3 = _pick_spawn_position(20.0, 40.0)
+	var pos: Vector3 = _pick_spawn_position(_pop_float("ecology_spawn_min", 20.0), _pop_float("ecology_spawn_max", 40.0))
 	var band: String = _band_at_height(terrain_world.get_height(pos.x, pos.z))
 	var candidates: Array[Dictionary] = _ecology_candidates(band, is_day)
 	if candidates.is_empty():
 		return false
 	var data: Dictionary = candidates[randi() % candidates.size()]
-	_spawn_creature_at(data, pos)
-	return true
-
-
-func _count_enemies() -> int:
-	var count: int = 0
-	for npc in get_tree().get_nodes_in_group("npc3d"):
-		if npc is NPC3D and not (npc as NPC3D).is_animal:
-			count += 1
-	return count
+	return _spawn_creature_at(data, pos) != null
 
 
 func _spawn_animal() -> void:
@@ -270,7 +314,9 @@ func _spawn_creature(data: Dictionary, min_dist: float, max_dist: float, loot_mu
 
 
 func _spawn_creature_at(data: Dictionary, pos: Vector3, loot_mult: float = 1.0) -> NPC3D:
-	## 在指定地表位置生成生物（生态分层先生成点再定带）
+	## 在指定地表位置生成生物（生态分层先生成点再定带）；受阵营单位上限约束（达上限返回 null）
+	if not can_spawn_faction(_faction_of_data(data)):
+		return null
 	pos.y = terrain_world.get_height(pos.x, pos.z) + 0.2
 	var npc: NPC3D = NPC3D.new()
 	npc.name = "Animal" if bool(data.get("wild", false)) else "EventEnemy"
@@ -476,23 +522,23 @@ func _end_event() -> void:
 
 
 func _try_spawn_enemy() -> void:
-	var cap: int = DAY_CAP if time_system == null or time_system.is_daytime() else NIGHT_CAP
+	## 敌对怪物刷新：只补足未达阵营上限的缺口（factions.json unit_cap），不做按天固定刷
 	if _is_blood_moon_night():
-		cap *= 2
 		if time_system != null and time_system.get_game_hour() > 19.0 and time_system.get_day() != _day_at_last_night:
 			_day_at_last_night = time_system.get_day()
 			EventBus.emit("blood_moon_started", {"day": time_system.get_day()})
 			_blood_moon_notify()
-	var count: int = _count_enemies()
-	if count >= cap:
-		return
 	var enemy_data: Dictionary = _pick_enemy_data()
 	# 夜晚小概率首领（alpha）夜袭
-	if not time_system.is_daytime() and randf() < 0.12:
-		var alpha_result = DataRegistry.get_data("enemies", "enemy.zombie.alpha")
-		if alpha_result is Dictionary and not alpha_result.is_empty():
+	if not enemy_data.is_empty() and (time_system == null or not time_system.is_daytime()) \
+			and randf() < _pop_float("night_alpha_chance", 0.12):
+		var alpha_id: String = str(_pop_cfg.get("alpha_enemy_id", "enemy.zombie.alpha"))
+		var alpha_result = DataRegistry.get_data("enemies", alpha_id)
+		if alpha_result is Dictionary and not (alpha_result as Dictionary).is_empty():
 			enemy_data = alpha_result
 	if enemy_data.is_empty():
+		return
+	if not can_spawn_faction(_faction_of_data(enemy_data)):
 		return
 	# 玩家周围随机方向生成于地表（严格限制在创建世界边界内；边界附近向内侧重试）
 	var pos: Vector3 = _pick_spawn_position()
@@ -508,8 +554,12 @@ func _try_spawn_enemy() -> void:
 	EventBus.emit("enemy_spawned", {"npc_id": npc.npc_id, "position": pos})
 
 
-func _pick_spawn_position(min_dist: float = SPAWN_MIN_DIST, max_dist: float = SPAWN_MAX_DIST) -> Vector3:
+func _pick_spawn_position(min_dist: float = -1.0, max_dist: float = -1.0) -> Vector3:
 	## 生成点：玩家周围 [min_dist, max_dist] 环带；有世界边界时只接受界内点，全部失败则钳制到界内
+	if min_dist < 0.0:
+		min_dist = _pop_float("enemy_spawn_min", 25.0)
+	if max_dist < 0.0:
+		max_dist = _pop_float("enemy_spawn_max", 40.0)
 	var fallback: Vector3 = player.global_position
 	for _attempt in 12:
 		var angle: float = randf() * TAU
@@ -533,5 +583,5 @@ func _despawn_far() -> void:
 		if terrain_world.has_bounds() and not terrain_world.is_inside_bounds(npc3d.global_position.x, npc3d.global_position.z):
 			npc3d.queue_free()
 			continue
-		if npc3d.global_position.distance_to(player.global_position) > DESPAWN_DIST:
+		if npc3d.global_position.distance_to(player.global_position) > _pop_float("despawn_distance", DEFAULT_DESPAWN_DIST):
 			npc3d.queue_free()

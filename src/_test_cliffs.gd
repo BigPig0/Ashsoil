@@ -48,6 +48,8 @@ func _find_open_spot() -> Vector3:
 			var z: int = int(origin.z) + int(sin(a) * r)
 			if not _main.terrain_world.is_inside_bounds(float(x) + 7.0, float(z) + 7.0):
 				continue
+			if _main.terrain_world.get_base_height(x, z) > 22.0:
+				continue		# 预留抬升空间（高度上限 30，raise_step 6m 不能贴顶）
 			var ok := true
 			for dz in range(-1, 7):
 				for dx in range(-1, 7):

@@ -47,6 +47,7 @@ var _continent_noise: FastNoiseLite = null
 var _island_noise: FastNoiseLite = null
 var _mountain_noise: FastNoiseLite = null
 var _district_noise: FastNoiseLite = null
+var _climate_noise: FastNoiseLite = null
 var _terrain_pipeline: Dictionary = {}
 var _terrain_pipeline_loaded: bool = false
 ## 演化批量写 paint 挂起的区块（flush_paint_edits 统一重建）
@@ -375,7 +376,56 @@ func get_terrain_pipeline() -> Dictionary:
 			_district_noise.noise_type = FastNoiseLite.TYPE_PERLIN
 			_district_noise.seed = world_seed + int(v.get("districts", {}).get("seed_offset", 821))
 			_district_noise.frequency = float(v.get("districts", {}).get("frequency", 0.02))
+			var cl_v = v.get("climate", null)
+			if cl_v is Dictionary:
+				_climate_noise = FastNoiseLite.new()
+				_climate_noise.noise_type = FastNoiseLite.TYPE_PERLIN
+				_climate_noise.seed = world_seed + int((cl_v as Dictionary).get("seed_offset", 977))
+				_climate_noise.frequency = float((cl_v as Dictionary).get("frequency", 0.0035))
+				_climate_noise.fractal_octaves = int((cl_v as Dictionary).get("octaves", 2))
 	return _terrain_pipeline
+
+
+func get_continent_t(wx: float, wz: float) -> float:
+	## 宏观大陆噪声值（0=外海 → 1=内陆；与 get_base_height 同公式，供群岛判定）
+	var pipeline := get_terrain_pipeline()
+	if pipeline.is_empty() or _continent_noise == null:
+		return 0.5
+	var cont_v = pipeline.get("continent", null)
+	var gain: float = float((cont_v as Dictionary).get("gain", 1.0)) if cont_v is Dictionary else 1.0
+	return clampf(0.5 + _continent_noise.get_noise_2d(wx, wz) * gain, 0.0, 1.0)
+
+
+func is_island_land(wx: float, wz: float) -> bool:
+	## 小岛：位于外海群岛带（continent t < islands.band_max）且露出海面的陆地
+	var pipeline := get_terrain_pipeline()
+	if pipeline.is_empty():
+		return false
+	var isl_v = pipeline.get("islands", null)
+	var band_max: float = float((isl_v as Dictionary).get("band_max", 0.34)) if isl_v is Dictionary else 0.34
+	return get_continent_t(wx, wz) < band_max and get_base_height(int(floor(wx)), int(floor(wz))) >= SEA_LEVEL + 0.8
+
+
+func get_climate_at(wx: float, wz: float) -> String:
+	## 气候带（worldgen.terrain.climate：干旱噪声 > desert_threshold → desert，其余 temperate）
+	var pipeline := get_terrain_pipeline()
+	var cl_v = pipeline.get("climate", null)
+	if pipeline.is_empty() or _climate_noise == null or not (cl_v is Dictionary):
+		return "temperate"
+	var th_v = (cl_v as Dictionary).get("desert_threshold", 0.22)
+	var th: float = float(th_v) if (th_v is float or th_v is int) else 0.22
+	return "desert" if _climate_noise.get_noise_2d(wx, wz) > th else "temperate"
+
+
+func default_paint_at(wx: float, wz: float, h: float) -> int:
+	## 初始地表类型（与高度/气候数据驱动）：水缘沙地 / 高地岩石 / 沙漠沙地 / 其余草地
+	if h < SEA_LEVEL + 0.6:
+		return _paint_index("sand")		# 水缘沙地
+	if h > SEA_LEVEL + 4.5:
+		return _paint_index("stone")	# 高地岩石
+	if get_climate_at(wx, wz) == "desert":
+		return _paint_index("sand")		# 沙漠
+	return _paint_index("grass")
 
 
 func default_paint_for_height(h: float) -> int:
@@ -619,7 +669,7 @@ func get_paint_index_at(wx: float, wz: float) -> int:
 	var chunk_coords: Vector2i = _chunk_coords_at(wx, wz)
 	var chunk: TerrainChunk = get_chunk(chunk_coords)
 	if chunk == null or chunk.paint.is_empty():
-		return default_paint_for_height(get_height(wx, wz))
+		return default_paint_at(wx, wz, get_height(wx, wz))
 	var local_x: int = clampi(int(round(wx - float(chunk_coords.x * CHUNK_SIZE))), 0, TerrainChunk.VERTS - 1)
 	var local_z: int = clampi(int(round(wz - float(chunk_coords.y * CHUNK_SIZE))), 0, TerrainChunk.VERTS - 1)
 	return int(chunk.paint[local_z * TerrainChunk.VERTS + local_x])
