@@ -130,9 +130,25 @@ func _run_checks() -> void:
 	target_npc.setup(DataRegistry.get_data("enemies", "enemy.zombie.normal"), world, player)
 	target_npc.combat_system = _main.combat_system
 	var tpos: Vector3 = player.global_position + Vector3(8, 0, 0)
+	# 沿 +X（箭矢弹道方向）找平缓落点（悬崖地形下箭矢可能被崖壁阻挡）
+	var found_flat := false
+	for dist_i in range(2, 12):
+		var cp: Vector3 = player.global_position + Vector3(float(dist_i), 0, 0)
+		var mid: Vector3 = player.global_position + Vector3(float(dist_i) * 0.5, 0, 0)
+		var h0: float = world.get_height(player.global_position.x, player.global_position.z)
+		if absf(world.get_height(cp.x, cp.z) - h0) < 0.8 \
+				and absf(world.get_height(mid.x, mid.z) - h0) < 1.5:
+			tpos = cp
+			found_flat = true
+			break
+	if not found_flat:
+		tpos = player.global_position + Vector3(6, 0, 0)
 	tpos.y = world.get_height(tpos.x, tpos.z)
 	target_npc.global_position = tpos
 	target_npc.aggro_range = 0.1
+	# 等物理把 NPC 落到真实碰撞面上（get_height 双线性与三角网格面存在差异），再瞄准
+	await get_tree().physics_frame
+	await get_tree().physics_frame
 	var ctx: Dictionary = player._attack_context(target_npc)
 	_check("bow consumes quiver arrow", bool(ctx.get("ranged", false))
 		and int(player.equipment.get("quiver", {}).get("quantity", 0)) == arrows - 1,
@@ -148,7 +164,6 @@ func _run_checks() -> void:
 		if target_npc.hp < float((DataRegistry.get_data("enemies", "enemy.zombie.normal") as Dictionary).get("hp", 50)):
 			arrow_hit = true
 			break
-	print("DBG arrow trace=", arrow_trace)
 	_check("arrow projectile hits", arrow_hit, "")
 
 	# ⑦ 耐久：1 耐久石斧挥击后损坏

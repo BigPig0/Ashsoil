@@ -42,6 +42,13 @@ var map_grid: MapGrid = null
 ## 地形演化规则（worldgen.terrain.rules，懒加载缓存）
 var _terrain_rules: Dictionary = {}
 var _terrain_rules_loaded: bool = false
+## 分阶段世界生成管线（worldgen.terrain 数据驱动：宏观形态→地貌→海平面→区域；细节丘陵沿用 _noise）
+var _continent_noise: FastNoiseLite = null
+var _island_noise: FastNoiseLite = null
+var _mountain_noise: FastNoiseLite = null
+var _district_noise: FastNoiseLite = null
+var _terrain_pipeline: Dictionary = {}
+var _terrain_pipeline_loaded: bool = false
 ## 演化批量写 paint 挂起的区块（flush_paint_edits 统一重建）
 var _pending_paint: Dictionary = {}
 
@@ -218,18 +225,157 @@ func _load_palette() -> void:
 
 func get_base_height(wx: int, wz: int) -> float:
 	var n: float = _noise.get_noise_2d(wx, wz)
-	# 归一化噪声 [-1,1] → 高度 [3, 14]，海平面 8：低洼成水域，高处为丘陵
-	var h: float = clampf(8.0 + n * 6.0, 2.0, 30.0)
+	var pipeline := get_terrain_pipeline()
+	if pipeline.is_empty():
+		# 无管线配置（worldgen.terrain 未启用）：回退旧单层噪声
+		return clampf(8.0 + n * 6.0, 2.0, 30.0)
+	# ① 宏观形态：大陆/海洋/群岛（低频连续噪声 → 高度曲线；gain 展开分布使海陆分明）
+	var gain: float = float(pipeline.get("continent", {}).get("gain", 1.0)) if pipeline.get("continent", null) is Dictionary else 1.0
+	var t: float = clampf(0.5 + _continent_noise.get_noise_2d(float(wx), float(wz)) * gain, 0.0, 1.0)
+	var h: float = _shape_curve_h(t)
+	# 群岛：外海带内的岛屿噪声抬升（露出海面）
+	var isl_v = pipeline.get("islands", {})
+	if isl_v is Dictionary:
+		var isl: Dictionary = isl_v
+		if t < float(isl.get("band_max", 0.34)):
+			var iv: float = (_island_noise.get_noise_2d(float(wx), float(wz)) + 1.0) * 0.5
+			var thr: float = float(isl.get("threshold", 0.62))
+			if iv > thr:
+				h = maxf(h, lerpf(TerrainWorld.SEA_LEVEL + 0.4, float(isl.get("height", 12.5)),
+					(iv - thr) / maxf(1.0 - thr, 0.001)))
+	# ② 地质地貌：丘陵细节 + 山脉（内陆地 ridge 噪声尖峰）
+	var hills_v = pipeline.get("hills", {})
+	if hills_v is Dictionary:
+		h += n * float((hills_v as Dictionary).get("amplitude", 3.0))
+	var m_v = pipeline.get("mountains", {})
+	if m_v is Dictionary and t >= float((m_v as Dictionary).get("band_min", 0.5)):
+		var m: Dictionary = m_v
+		var ridge: float = 1.0 - absf(_mountain_noise.get_noise_2d(float(wx), float(wz)))
+		var mthr: float = float(m.get("threshold", 0.62))
+		if ridge > mthr:
+			h += (ridge - mthr) / maxf(1.0 - mthr, 0.001) * float(m.get("amplitude", 9.0))
+	# ④ 区域整平（城市/乡村，仅在陆地带；带内全平 + 带外宽过渡 smoothstep 渐变，避免边缘崖壁）
+	var region_kind := "wild"
+	var d_v = pipeline.get("districts", {})
+	if d_v is Dictionary:
+		var d_cfg: Dictionary = d_v
+		if t >= float(d_cfg.get("band_min", 0.45)):
+			var d_gain: float = float(d_cfg.get("gain", 1.0))
+			var d: float = clampf(0.5 + _district_noise.get_noise_2d(float(wx), float(wz)) * d_gain, 0.0, 1.0)
+			var edge: float = maxf(float(d_cfg.get("band_edge", 0.15)), 0.001)
+			var best_influence: float = 0.0
+			var best_target: float = 0.0
+			var in_band := false
+			for band_def in [[d_cfg.get("city_band", null), float(d_cfg.get("city_height", 9.5)), "city"],
+					[d_cfg.get("village_band", null), float(d_cfg.get("village_height", 10.5)), "village"]]:
+				var band = band_def[0]
+				if not (band is Array) or (band as Array).size() < 2:
+					continue
+				var lo: float = float(band[0])
+				var hi: float = float(band[1])
+				var target: float = float(band_def[1])
+				var influence: float = 0.0
+				if d >= lo and d <= hi:
+					influence = 1.0
+					in_band = true
+					region_kind = str(band_def[2])
+				elif d > lo - edge and d < lo:
+					influence = smoothstep(0.0, 1.0, (d - (lo - edge)) / edge)
+				elif d >= hi and d < hi + edge:
+					influence = 1.0 - smoothstep(0.0, 1.0, (d - hi) / edge)
+				if influence > best_influence:
+					best_influence = influence
+					best_target = target
+			if best_influence > 0.0:
+				h = lerpf(h, best_target, clampf(float(d_cfg.get("flatten_strength", 0.85)) * best_influence, 0.0, 1.0))
+	# ③ 海平面（基准 8.0）：曲线与整平都以海平面为参照，最终钳制
+	h = clampf(h, 2.0, 30.0)
 	# 悬崖（worldgen.cliffs 数据驱动）：掩膜 |noise|>阈值 的区域整体抬升 height_step，
-	# 掩膜边界在 1m 格内形成近乎垂直的崖壁（相邻顶点落差 = height_step）
+	# 掩膜边界在 1m 格内形成近乎垂直的崖壁（相邻顶点落差 = height_step）；
+	# 城市/乡村区域不生成悬崖（保证整平带可建造、测试与玩法稳定）
 	var rules := get_cliff_rules()
-	if not rules.is_empty():
+	if not rules.is_empty() and region_kind != "city" and region_kind != "village":
 		var m: float = absf(_cliff_noise.get_noise_2d(float(wx), float(wz)))
 		if m > float(rules.get("mask_threshold", 0.6)) \
 				and h >= float(rules.get("min_base_height", 0.0)) \
 				and h <= float(rules.get("max_base_height", 30.0)):
 			h = minf(h + float(rules.get("height_step", 6.0)), 30.0)
 	return h
+
+
+func _shape_curve_h(t: float) -> float:
+	## 海平面高度曲线（shape_curve 分段线性：t 0=深海 → 1=内陆高地）
+	var curve_v = get_terrain_pipeline().get("shape_curve", null)
+	if not (curve_v is Array) or (curve_v as Array).is_empty():
+		return 8.0
+	var curve: Array = curve_v
+	if t <= float(curve[0].get("t", 0.0)):
+		return float(curve[0].get("h", 8.0))
+	for i in range(curve.size() - 1):
+		var a: Dictionary = curve[i]
+		var b: Dictionary = curve[i + 1]
+		if t >= float(a.get("t", 0.0)) and t <= float(b.get("t", 0.0)):
+			var f: float = (t - float(a.get("t", 0.0))) / maxf(float(b.get("t", 0.0)) - float(a.get("t", 0.0)), 0.0001)
+			return lerpf(float(a.get("h", 8.0)), float(b.get("h", 8.0)), f)
+	return float(curve[curve.size() - 1].get("h", 8.0))
+
+
+func get_region_at(wx: float, wz: float) -> String:
+	## 区域判定（世界生成 §④）：ocean / city / village / wild（确定性噪声，同种子一致）
+	var pipeline := get_terrain_pipeline()
+	if pipeline.is_empty():
+		return "wild"
+	var h := get_base_height(int(wx), int(wz))
+	if h < TerrainWorld.SEA_LEVEL - 0.2:
+		return "ocean"
+	var d_v = pipeline.get("districts", {})
+	if d_v is Dictionary:
+		var d_cfg: Dictionary = d_v
+		# 与 get_base_height 的整平门控一致：大陆 t < band_min 不算区域（否则报告 village 但未整平/仍生成悬崖）
+		var cont_v = pipeline.get("continent", {})
+		var gain: float = float((cont_v as Dictionary).get("gain", 1.0)) if cont_v is Dictionary else 1.0
+		var t: float = clampf(0.5 + _continent_noise.get_noise_2d(wx, wz) * gain, 0.0, 1.0)
+		if t < float(d_cfg.get("band_min", 0.45)):
+			return "wild"
+		var d: float = clampf(0.5 + _district_noise.get_noise_2d(wx, wz) * float(d_cfg.get("gain", 1.0)), 0.0, 1.0)
+		var city_band = d_cfg.get("city_band", null)
+		if city_band is Array and (city_band as Array).size() >= 2 \
+				and d >= float(city_band[0]) and d <= float(city_band[1]):
+			return "city"
+		var village_band = d_cfg.get("village_band", null)
+		if village_band is Array and (village_band as Array).size() >= 2 \
+				and d >= float(village_band[0]) and d <= float(village_band[1]):
+			return "village"
+	return "wild"
+
+
+func get_terrain_pipeline() -> Dictionary:
+	## 分阶段生成管线配置（worldgen.terrain；enabled=false 回退单层噪声）
+	if _terrain_pipeline_loaded:
+		return _terrain_pipeline
+	_terrain_pipeline_loaded = true
+	if DataRegistry.is_ready():
+		var v = DataRegistry.get_data("worldgen", "worldgen.terrain")
+		if v is Dictionary and bool(v.get("enabled", true)):
+			_terrain_pipeline = v
+			_continent_noise = FastNoiseLite.new()
+			_continent_noise.noise_type = FastNoiseLite.TYPE_PERLIN
+			_continent_noise.seed = world_seed + int(v.get("continent", {}).get("seed_offset", 401))
+			_continent_noise.frequency = float(v.get("continent", {}).get("frequency", 0.004))
+			_continent_noise.fractal_octaves = int(v.get("continent", {}).get("octaves", 3))
+			_island_noise = FastNoiseLite.new()
+			_island_noise.noise_type = FastNoiseLite.TYPE_PERLIN
+			_island_noise.seed = world_seed + int(v.get("islands", {}).get("seed_offset", 577))
+			_island_noise.frequency = float(v.get("islands", {}).get("frequency", 0.012))
+			_mountain_noise = FastNoiseLite.new()
+			_mountain_noise.noise_type = FastNoiseLite.TYPE_PERLIN
+			_mountain_noise.seed = world_seed + int(v.get("mountains", {}).get("seed_offset", 613))
+			_mountain_noise.frequency = float(v.get("mountains", {}).get("frequency", 0.010))
+			_district_noise = FastNoiseLite.new()
+			_district_noise.noise_type = FastNoiseLite.TYPE_PERLIN
+			_district_noise.seed = world_seed + int(v.get("districts", {}).get("seed_offset", 821))
+			_district_noise.frequency = float(v.get("districts", {}).get("frequency", 0.02))
+	return _terrain_pipeline
 
 
 func default_paint_for_height(h: float) -> int:
@@ -278,7 +424,9 @@ func set_paint_at(wx: float, wz: float, type_name: String, rebuild: bool = true)
 	## rebuild=true 立即重建并记录编辑数据（单点）；false 仅标脏挂起，由 flush_paint_edits 批量重建（演化成片）
 	var idx := _paint_index(type_name)
 	var chunk_coords := _chunk_coords_at(wx, wz)
-	var chunk := get_chunk(chunk_coords)
+	var chunk: TerrainChunk = get_chunk(chunk_coords)
+	if chunk == null:
+		chunk = create_chunk(chunk_coords)		# 演化/道路可写入未加载区块（生成期铺路），写入即常驻
 	if chunk == null:
 		return false
 	var local_x: int = clampi(int(round(wx - float(chunk_coords.x * CHUNK_SIZE))), 0, TerrainChunk.VERTS - 1)

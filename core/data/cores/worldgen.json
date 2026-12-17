@@ -238,7 +238,27 @@
           "weight": 30
         }
       ]
-    }
+    },
+    "roads": {
+      "count": 2,
+      "width": 2,
+      "paint": "dirt",
+      "max_length": 60.0
+    },
+    "city_buildings": [
+      {
+        "id": "building.workbench",
+        "count": 1
+      },
+      {
+        "id": "building.campfire",
+        "count": 1
+      },
+      {
+        "id": "building.stove",
+        "count": 1
+      }
+    ]
   },
   {
     "id": "worldgen.temperature.default",
@@ -370,5 +390,82 @@
     "max_base_height": 30.0,
     "slope_paint_threshold": 1.1,
     "slope_paint": ""
+  },
+  {
+    "id": "worldgen.terrain",
+    "name": "分阶段世界生成",
+    "enabled": true,
+    "description": "泰拉瑞亚/我的世界式分阶段生成：①宏观形态（低频大陆噪声→海洋/海岸/平原/内陆高度曲线 + 外海群岛）→②地质地貌（丘陵细节 + 内陆山脉脊线）→③海平面（曲线高度以 SEA_LEVEL 8 为基准）→④区域划分（城市/乡村/野外噪声带，区域内整平保证可建造）→⑤内容散布（道路/城市建筑/植物/动物/矿物按区域分布）。enabled=false 回退旧单层噪声。MOD 覆盖本条目即可改世界形态",
+    "continent": {
+      "seed_offset": 401,
+      "frequency": 0.009,
+      "octaves": 3,
+      "gain": 2.2
+    },
+    "shape_curve": [
+      {
+        "t": 0.0,
+        "h": 3.0
+      },
+      {
+        "t": 0.3,
+        "h": 5.5
+      },
+      {
+        "t": 0.4,
+        "h": 7.6
+      },
+      {
+        "t": 0.5,
+        "h": 9.5
+      },
+      {
+        "t": 0.62,
+        "h": 12.0
+      },
+      {
+        "t": 0.78,
+        "h": 16.0
+      },
+      {
+        "t": 1.0,
+        "h": 24.0
+      }
+    ],
+    "islands": {
+      "seed_offset": 577,
+      "frequency": 0.012,
+      "threshold": 0.62,
+      "height": 12.5,
+      "band_max": 0.34
+    },
+    "hills": {
+      "amplitude": 3.0
+    },
+    "mountains": {
+      "seed_offset": 613,
+      "frequency": 0.014,
+      "threshold": 0.62,
+      "amplitude": 9.0,
+      "band_min": 0.5
+    },
+    "districts": {
+      "seed_offset": 821,
+      "frequency": 0.006,
+      "band_min": 0.45,
+      "city_band": [
+        0.68,
+        0.84
+      ],
+      "city_height": 9.5,
+      "village_band": [
+        0.42,
+        0.58
+      ],
+      "village_height": 10.5,
+      "flatten_strength": 1.0,
+      "band_edge": 0.15,
+      "gain": 1.6
+    }
   }
 ]

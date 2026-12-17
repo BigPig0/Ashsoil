@@ -33,37 +33,28 @@ func _inject_key(physical_keycode: int, pressed: bool = true) -> void:
 	Input.parse_input_event(ev)
 
 
-func _find_open_pos(origin: Vector3) -> Vector3:
-	## 找一块坡度平缓、且沿 Z 轴前后各 6 格都可通行的长跑道格（悬崖/水域旁不干扰移动测试）
-	var wall: Dictionary = DataRegistry.get_data("buildings", "building.wall")
-	for r in range(2, 45):
-		for i in 24:
-			var a: float = randf() * TAU
-			var x: float = floorf(origin.x + cos(a) * r) + 0.5
-			var z: float = floorf(origin.z + sin(a) * r) + 0.5
-			var pos: Vector3 = Vector3(x, 0, z)
-			var runway_ok: bool = true
-			for dz in range(-6, 7):
-				if not _main._can_place_at(Vector3(x, 0, z + float(dz)), wall, 0.0):
-					runway_ok = false
-					break
-			if runway_ok and _main._can_place_at(pos, wall, 0.0):
-				pos.y = _main.terrain_world.get_height(x, z) + 0.2
-				return pos
-	return Vector3.ZERO
+func _clear_walk_corridor(origin: Vector3) -> void:
+	## 清出 -Z 方向 35m 走廊（±2.5m）内的散布物：出生点已在村庄整平带内部（确定性平坦），
+	## 不再搜索跑道（密集散布下无可建直线跑道，搜索必然失败）
+	for node in get_tree().get_nodes_in_group("world_props"):
+		if node is WorldProp:
+			var wp: Vector3 = (node as WorldProp).global_position
+			if absf(wp.x - origin.x) < 2.5 and wp.z < origin.z + 5.0 and wp.z > origin.z - 35.0:
+				(node as WorldProp).queue_free()
 
 
 func _run_checks() -> void:
 	var player: Player3D = _main.player
 
-	# ⓪ 传送到开阔平地（悬崖/水域不影响移动与滚动测试），并等相机锚点收敛
-	var open_pos: Vector3 = _find_open_pos(player.global_position)
-	if open_pos != Vector3.ZERO:
-		player.global_position = open_pos
-		player.velocity = Vector3.ZERO
-		player._cam_anchor_ready = false
-		for i in 15:
-			await get_tree().physics_frame
+	# ⓪ 清走廊 + 贴地站立（出生点=村庄整平带内部，平坦确定性），等相机锚点收敛
+	var open_pos: Vector3 = player.global_position
+	_clear_walk_corridor(open_pos)
+	open_pos.y = _main.terrain_world.get_height(open_pos.x, open_pos.z) + 0.8
+	player.global_position = open_pos
+	player.velocity = Vector3.ZERO
+	player._cam_anchor_ready = false
+	for i in 15:
+		await get_tree().physics_frame
 
 	# ① 相机基准：固定 45° 俯视（rotation.x ≈ -π/4）
 	var pitch: float = player._cam_pitch
@@ -81,7 +72,7 @@ func _run_checks() -> void:
 	_check("wasd moves player", moved.length() > 1.0, "moved=%.2f" % moved.length())
 
 	# ③ 边缘滚动：走到屏幕上缘并继续向外 → 锚点平滑滚动，角色停在死区边界，无跳变/闪动
-	player.global_position = open_pos if open_pos != Vector3.ZERO else pos_before
+	player.global_position = open_pos
 	player._cam_anchor_ready = false
 	player.cancel_move()
 	player.velocity = Vector3.ZERO
@@ -98,9 +89,6 @@ func _run_checks() -> void:
 		if step > 0.001:
 			scrolled = true
 		max_step = maxf(max_step, step)
-		if i % 60 == 0:
-			var ps: Vector2 = _main.player.get_camera().unproject_position(player.global_position + Vector3(0, 1.0, 0))
-			print("DBG scroll i=%d anchor=%s player_screen_y=%.0f player_pos=%s" % [i, str(player._cam_anchor), ps.y, str(player.global_position)])
 	_inject_key(KEY_W, false)
 	await get_tree().process_frame
 	_check("edge scroll activates", scrolled, "")

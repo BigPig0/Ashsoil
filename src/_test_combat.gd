@@ -34,8 +34,8 @@ func _on_mods_loaded(_data = null) -> void:
 	_player = Player3D.new()
 	add_child(_player)
 	_player.set_combat_system(_combat)
-	var spawn: Vector3 = Vector3(16.5, 0, 16.5)
-	spawn.y = _world.get_height(spawn.x, spawn.z) + 0.2
+	var spawn: Vector3 = _find_flat_origin(Vector3(16.5, 0, 16.5))
+	spawn.y = _world.get_height(spawn.x, spawn.z) + 0.8
 	_player.global_position = spawn
 	var data_result = DataRegistry.get_data("enemies", "enemy.zombie.normal")
 	_npc = NPC3D.new()
@@ -47,6 +47,27 @@ func _on_mods_loaded(_data = null) -> void:
 	for i in 5:
 		await get_tree().physics_frame
 	_run_chase_checks()
+
+
+func _find_flat_origin(center: Vector3) -> Vector3:
+	## 找一块 x∈[-2,+8] 沿 +X 等高（NPC 在 +4.5 处追击不被山坡挡住）的干燥平地
+	for r in range(0, 40, 2):
+		for a in 8:
+			var ang: float = TAU * float(a) / 8.0 if r > 0 else 0.0
+			var p: Vector3 = Vector3(center.x + cos(ang) * float(r), 0, center.z + sin(ang) * float(r))
+			if absf(p.x) > 40.0 or absf(p.z) > 40.0:
+				continue
+			var h0: float = _world.get_height(p.x, p.z)
+			if h0 < TerrainWorld.SEA_LEVEL + 1.0:
+				continue
+			var flat: bool = true
+			for dx in range(-2, 9):
+				if absf(_world.get_height(p.x + float(dx), p.z) - h0) > 0.6:
+					flat = false
+					break
+			if flat:
+				return p
+	return center
 
 
 func _run_chase_checks() -> void:

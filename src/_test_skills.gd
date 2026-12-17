@@ -27,6 +27,20 @@ func _on_mods_loaded(_data = null) -> void:
 
 func _run_checks() -> void:
 	var player: Player3D = _main.player
+	# 传送到沿 +X 的开阔平地跑道（悬崖地形下保证弹道/技能落点测试稳定）
+	var wall: Dictionary = DataRegistry.get_data("buildings", "building.wall")
+	for r in range(2, 60):
+		var runway_ok := true
+		for dx in range(0, 14):
+			var cp: Vector3 = player.global_position + Vector3(float(r + dx), 0, 0)
+			if not _main._can_place_at(cp, wall, 0.0):
+				runway_ok = false
+				break
+		if runway_ok:
+			player.global_position = player.global_position + Vector3(float(r), 0, 0)
+			player.global_position.y = _main.terrain_world.get_height(player.global_position.x, player.global_position.z) + 0.2
+			player.velocity = Vector3.ZERO
+			break
 	var world: TerrainWorld = _main.terrain_world
 
 	# ① 起始技能在快捷栏 0（火球）
@@ -46,6 +60,19 @@ func _run_checks() -> void:
 	npc_a.setup(data_result if data_result is Dictionary else {}, world, player)
 	npc_a.combat_system = _main.combat_system
 	var target_pos: Vector3 = player.global_position + Vector3(4, 0, 0)
+	# 沿 +X（弹道方向）找一块平缓落点（悬崖地形下固定偏移可能被崖壁阻挡/中断弹道）
+	var found_flat := false
+	for dist_i in range(2, 9):
+		var cp: Vector3 = player.global_position + Vector3(float(dist_i), 0, 0)
+		var mid: Vector3 = player.global_position + Vector3(float(dist_i) * 0.5, 0, 0)
+		var h0: float = world.get_height(player.global_position.x, player.global_position.z)
+		if absf(world.get_height(cp.x, cp.z) - h0) < 0.6 \
+				and absf(world.get_height(mid.x, mid.z) - h0) < 1.5:
+			target_pos = cp
+			found_flat = true
+			break
+	if not found_flat:
+		target_pos = player.global_position + Vector3(3, 0, 0)
 	target_pos.y = world.get_height(target_pos.x, target_pos.z)
 	npc_a.global_position = target_pos
 	# 把自爆者钉在原地（避免游荡/自爆/近战干扰弹道断言）

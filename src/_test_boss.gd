@@ -48,14 +48,17 @@ func _count_minions(creature_id: String) -> int:
 
 
 func _find_high(center: Vector3, min_h: float) -> Vector3:
-	for i in 800:
-		var p: Vector3 = center + Vector3(randf_range(-80, 80), 0, randf_range(-80, 80))
-		if not _main.terrain_world.is_inside_bounds(p.x, p.z):
-			continue
-		var h: float = _main.terrain_world.get_height(p.x, p.z)
-		if h >= min_h:
-			p.y = h
-			return p
+	## 在玩家附近（半径 4~14m，保证召唤距离 ≤15）找**干燥**高地（水下/过远会导致召唤 too_far 或水下生成）
+	for radius: float in [4.0, 7.0, 10.0, 14.0]:
+		for step in 16:
+			var angle: float = TAU * float(step) / 16.0
+			var p: Vector3 = center + Vector3(cos(angle) * radius, 0, sin(angle) * radius)
+			if not _main.terrain_world.is_inside_bounds(p.x, p.z):
+				continue
+			var h: float = _main.terrain_world.get_height(p.x, p.z)
+			if h >= maxf(min_h, TerrainWorld.SEA_LEVEL + 0.8):
+				p.y = h
+				return p
 	return Vector3.ZERO
 
 
@@ -161,6 +164,7 @@ func _run_checks() -> void:
 			boss._boss_skill_cd[1] = 0.0
 			boss._update_boss_skills(0.01)
 			_check("ground slam telegraph starts", not boss._pending_skill.is_empty() and boss._telegraph_node != null)
+			_player.hp = _player.max_hp		# Boss 战中恢复满血（防止低血被震地打死复活干扰断言）
 			var hp_before_slam: float = _player.hp
 			boss._update_boss_skills(1.0)
 			_check("ground slam damages player", _player.hp < hp_before_slam,
@@ -180,7 +184,9 @@ func _run_checks() -> void:
 			await get_tree().process_frame
 			await get_tree().process_frame
 			_player.add_item("item.totem_abyss", 1)
-			var ok2: bool = _main._try_summon_boss("item.totem_abyss", high)
+			# 复盘：Boss 战后玩家可能被击退/坠崖远离原召唤点——第二次召唤在玩家附近重新找高地（同实战）
+			var high2: Vector3 = _find_high(_player.global_position, 5.0)
+			var ok2: bool = _main._try_summon_boss("item.totem_abyss", high2)
 			var boss2: NPC3D = _find_boss("creature.abyss_guardian")
 			_check("second summon is repeat kill", ok2 and boss2 != null and not boss2.is_first_kill)
 

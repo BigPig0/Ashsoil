@@ -38,14 +38,22 @@ func _find_deep_water(center: Vector3, min_depth: float) -> Vector3:
 
 
 func _find_land(center: Vector3) -> Vector3:
-	## 随机探测陆地；半径逐步扩大（60→150→300），避免深海外围找不到陆地时误回 (0,0,0)
+	## 随机探测**平缓**陆地（高差 <1m/2m）；半径逐步扩大（60→150→300），避免深海外围找不到陆地时误回 (0,0,0)
 	for radius: float in [60.0, 150.0, 300.0]:
 		for i in 800:
 			var p: Vector3 = center + Vector3(randf_range(-radius, radius), 0, randf_range(-radius, radius))
 			if not _main.terrain_world.is_inside_bounds(p.x, p.z):
 				continue
 			var h: float = _main.terrain_world.get_height(p.x, p.z)
-			if h > TerrainWorld.SEA_LEVEL + 1.5:
+			if h < TerrainWorld.SEA_LEVEL + 1.5:
+				continue
+			# 平缓检查：四向 1.5m 高差 <1.0（悬崖/陡坡不适合下蹲与行走测试）
+			var flat: bool = true
+			for off in [Vector2(1.5, 0), Vector2(-1.5, 0), Vector2(0, 1.5), Vector2(0, -1.5)]:
+				if absf(_main.terrain_world.get_height(p.x + off.x, p.z + off.y) - h) > 1.0:
+					flat = false
+					break
+			if flat:
 				return Vector3(p.x, h + 0.1, p.z)
 	return Vector3.ZERO
 

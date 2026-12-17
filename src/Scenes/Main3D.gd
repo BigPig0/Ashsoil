@@ -34,6 +34,8 @@ var brush_paint: String = "grass"		# 涂刷模式的地表类型
 var brush_radius: float = BRUSH_RADIUS_DEFAULT
 var brush_strength: float = BRUSH_STRENGTH_DEFAULT
 var brush_height: float = 6.0			## 抬升/下陷按钮的单次高度（米，制造悬崖）
+var _road_cells: Dictionary = {}		## 道路格（世界生成时铺设，散布物避开）
+var _gen_rng: RandomNumberGenerator = RandomNumberGenerator.new()	## 世界生成专用确定性随机（同种子同世界）
 
 var _hint_label: Label = null
 var _edit_panel: PanelContainer = null
@@ -547,6 +549,7 @@ func _build_world_and_player() -> void:
 	if world_seed <= 0:
 		world_seed = WORLD_SEED
 	terrain_world.set_world_seed(world_seed)
+	_gen_rng.seed = world_seed + 909		# 世界生成确定性随机（道路/散布同种子一致）
 	# 世界边界（创建世界大小：1 tile = 1 m；兼容 Vector2 / [x, y]）
 	var size_val: Variant = world_meta.get("world_size", null)
 	if size_val is Vector2:
@@ -578,7 +581,9 @@ func _build_world_and_player() -> void:
 		for dx in range(-1, 2):
 			terrain_world.create_chunk(Vector2i(dx, dz))
 	var spawn: Vector3 = _find_dry_spawn(Vector3(16.5, 0, 16.5))
-	spawn.y = terrain_world.get_height(spawn.x, spawn.z) + 0.2
+	# +0.8：网格碰撞每格两三角形（对角线），格心碰撞面可比双线性 get_height 高 ~0.3m，
+	# +0.2 会把玩家嵌进碰撞面 → 被挤到面下坠入虚空（死亡复活循环）
+	spawn.y = terrain_world.get_height(spawn.x, spawn.z) + 0.8
 	player.global_position = spawn
 	player.velocity = Vector3.ZERO
 	_build_move_marker()
@@ -1743,10 +1748,101 @@ func _scatter_gather_props(spawn: Vector3) -> void:
 		push_warning("[Main3D] 未找到 worldgen.scatter.default，跳过采集物散布")
 		return
 	var cfg: Dictionary = cfg_v
+	# ④⑤ 区域内容先行：道路铺设（散布物避让）+ 城市锚点建筑
+	_generate_district_content(spawn, cfg)
 	var gather_v = cfg.get("gather", null)
 	if not (gather_v is Dictionary):
 		return
-	var gather: Dictionary = gather_v
+	_scatter_gather(spawn, cfg, gather_v)
+
+
+func _generate_district_content(spawn: Vector3, cfg: Dictionary) -> void:
+	## ④⑤ 区域内容（泰拉瑞亚/我的世界式分阶段生成的第 5 步）：
+	## 道路连接出生点与城市区（地表涂刷 + 散布避让），城市锚点放置配置建筑（无材料消耗，世界内容）
+	var roads_cfg = cfg.get("roads", {})
+	if not (roads_cfg is Dictionary) or bool((roads_cfg as Dictionary).get("enabled", true)) == false:
+		return
+	var roads: Dictionary = roads_cfg
+	var count := int(roads.get("count", 2))
+	var width := int(roads.get("width", 2))
+	var paint := str(roads.get("paint", "dirt"))
+	var max_length := float(roads.get("max_length", 60.0))
+	var city_buildings_v = cfg.get("city_buildings", [])
+	var city_buildings: Array = city_buildings_v if city_buildings_v is Array else []
+	# 城市锚点：从出生点向外环形扫描，取最近 count 个城市格（彼此≥16m 去重）
+	# （旧实现只沿 count 条直线走 max_length；区域改成大块噪声后直线常打不到城市 → 无道路）
+	var anchors: Array = []
+	var scan_r: int = 4
+	while scan_r <= int(max_length) and anchors.size() < count:
+		for step in 16:
+			if anchors.size() >= count:
+				break
+			var ang: float = TAU * float(step) / 16.0
+			var px: float = spawn.x + cos(ang) * float(scan_r)
+			var pz: float = spawn.z + sin(ang) * float(scan_r)
+			if not terrain_world.is_inside_bounds(px, pz):
+				continue
+			if terrain_world.get_region_at(px, pz) != "city":
+				continue
+			var dup: bool = false
+			for av in anchors:
+				if (av as Vector3).distance_to(Vector3(px, 0, pz)) < 16.0:
+					dup = true
+					break
+			if not dup:
+				anchors.append(Vector3(px, 0, pz))
+		scan_r += 4
+	for anchor_v in anchors:
+		var anchor: Vector3 = anchor_v
+		var dir: float = atan2(anchor.z - spawn.z, anchor.x - spawn.x)
+		# 道路：出生点 → 城市锚点的 Bresenham 直线，宽 width 格（地表涂刷 + 记录避让格）
+		var cells: Array = map_grid.line_cells(map_grid.world_to_cell(spawn), map_grid.world_to_cell(anchor), int(max_length) + 8)
+		var perp := Vector2(-sin(dir), cos(dir))
+		for c_v in cells:
+			var c: Vector2i = c_v
+			var center := map_grid.cell_to_world(c)
+			for w in width:
+				var off: float = (float(w) - float(width - 1) * 0.5)
+				var wx: float = center.x + perp.x * off
+				var wz: float = center.y + perp.y * off
+				if not terrain_world.is_inside_bounds(wx, wz):
+					continue
+				if terrain_world.get_height(wx, wz) <= TerrainWorld.SEA_LEVEL + 0.3:
+					continue		# 道路不入水域
+				terrain_world.set_paint_at(wx, wz, paint, false)
+				_road_cells[Vector2i(int(round(wx)), int(round(wz)))] = true
+		# 城市建筑：锚点环形找空地放置（无材料消耗，世界内容）
+		for b_v in city_buildings:
+			if not (b_v is Dictionary):
+				continue
+			var data_v = DataRegistry.get_building(str((b_v as Dictionary).get("id", "")))
+			if not (data_v is Dictionary) or (data_v as Dictionary).is_empty():
+				continue
+			var data: Dictionary = data_v
+			for attempt in int((b_v as Dictionary).get("count", 1)):
+				var placed := false
+				for rr in range(2, 10):
+					for aa in range(0, 12):
+						var ang: float = TAU * float(aa) / 12.0
+						var bpos: Vector3 = anchor + Vector3(cos(ang) * float(rr + attempt * 1.5), 0, sin(ang) * float(rr + attempt * 1.5))
+						bpos.y = terrain_world.get_height(bpos.x, bpos.z) + 0.2
+						if _can_place_at(bpos, data, 0.0):
+							_spawn_building_entity(data, bpos, 0.0)
+							placed = true
+							break
+					if placed:
+						break
+	terrain_world.flush_paint_edits()
+	_world_live_save_debounce = 3.0
+
+
+func _is_road_cell(pos: Vector3) -> bool:
+	## 该格是否为生成的道路（按最近顶点判定，与道路涂刷顶点一致）
+	return _road_cells.has(Vector2i(int(round(pos.x)), int(round(pos.z))))
+
+
+func _scatter_gather(spawn: Vector3, cfg: Dictionary, gather: Dictionary) -> void:
+	## 采集物散布本体（树/石 + 矿/植物/宝箱），由 _scatter_gather_props 调用；道路格与建筑占格避让
 	var tree_data_v = DataRegistry.get_data("objects", str(gather.get("tree_id", "object.tree.oak")))
 	var rock_data_v = DataRegistry.get_data("objects", str(gather.get("rock_id", "object.rock")))
 	var tree_data: Dictionary = tree_data_v if tree_data_v is Dictionary else {}
@@ -1762,11 +1858,14 @@ func _scatter_gather_props(spawn: Vector3) -> void:
 	var placed_rocks: int = 0
 	while (placed_trees < tree_count or placed_rocks < rock_count) and attempts < max_attempts:
 		attempts += 1
-		var angle: float = randf() * TAU
-		var dist: float = randf_range(min_dist, max_dist)
+		var angle: float = _gen_rng.randf() * TAU
+		var dist: float = _gen_rng.randf_range(min_dist, max_dist)
 		var pos: Vector3 = spawn + Vector3(cos(angle) * dist, 0, sin(angle) * dist)
 		# 世界边界外不散布（避免界外出现采集物/单位）
 		if not terrain_world.is_inside_bounds(pos.x, pos.z):
+			continue
+		# 道路格与建筑占格避让（道路/城市区不被树石阻挡）
+		if _is_road_cell(pos) or map_grid.is_occupied(map_grid.world_to_cell(pos)):
 			continue
 		var h: float = terrain_world.get_height(pos.x, pos.z)
 		if h < TerrainWorld.SEA_LEVEL + 0.4:
@@ -1816,10 +1915,12 @@ func _scatter_ores(spawn: Vector3, cfg: Dictionary) -> void:
 		while placed < target and attempts < max_attempts:
 			attempts += 1
 			var relaxed: bool = attempts > int(float(max_attempts) * relax_ratio)
-			var angle: float = randf() * TAU
-			var dist: float = randf_range(min_dist, ore_max_dist)
+			var angle: float = _gen_rng.randf() * TAU
+			var dist: float = _gen_rng.randf_range(min_dist, ore_max_dist)
 			var pos: Vector3 = spawn + Vector3(cos(angle) * dist, 0, sin(angle) * dist)
 			if not terrain_world.is_inside_bounds(pos.x, pos.z):
+				continue
+			if _is_road_cell(pos) or map_grid.is_occupied(map_grid.world_to_cell(pos)):
 				continue
 			var h: float = terrain_world.get_height(pos.x, pos.z)
 			if h < TerrainWorld.SEA_LEVEL + 0.4:
@@ -1971,10 +2072,12 @@ func _scatter_small_objects(spawn: Vector3, cfg: Dictionary, key: String, kind: 
 		while placed < target and attempts < max_attempts:
 			attempts += 1
 			var relaxed: bool = attempts > int(float(max_attempts) * 0.6)
-			var angle: float = randf() * TAU
-			var dist: float = randf_range(min_dist, max_dist)
+			var angle: float = _gen_rng.randf() * TAU
+			var dist: float = _gen_rng.randf_range(min_dist, max_dist)
 			var pos: Vector3 = spawn + Vector3(cos(angle) * dist, 0, sin(angle) * dist)
 			if not terrain_world.is_inside_bounds(pos.x, pos.z):
+				continue
+			if _is_road_cell(pos) or map_grid.is_occupied(map_grid.world_to_cell(pos)):
 				continue
 			var h: float = terrain_world.get_height(pos.x, pos.z)
 			if h < TerrainWorld.SEA_LEVEL + 0.4:
@@ -2361,12 +2464,12 @@ func _harvest_crop(prop: WorldProp) -> void:
 
 
 func _find_dry_spawn(origin: Vector3) -> Vector3:
-	## 出生点避水：从默认点向外找海拔高于海平面 +0.8m 的干燥地面（避免一出生就在水里游泳）
+	## 出生点三级搜索（2026-12-16 悬崖/区域地形）：①城市/乡村整平带内部（完全平坦+无崖壁+无水）
+	## ②平缓+干燥（坡度<1.2m/2m） ③任意干燥格（旧行为）
 	if terrain_world == null:
 		return origin
 	var target_h: float = TerrainWorld.SEA_LEVEL + 0.8
-	if terrain_world.get_height(origin.x, origin.z) >= target_h:
-		return origin
+	# ① 城市/乡村整平带**内部**（候选点周围 10m 同区域且等高：无崖壁/陡坡/水域，留足行走空间）
 	for radius in range(4, 97, 4):
 		for step in 12:
 			var angle: float = TAU * float(step) / 12.0
@@ -2374,7 +2477,46 @@ func _find_dry_spawn(origin: Vector3) -> Vector3:
 			var z: float = origin.z + sin(angle) * float(radius)
 			if terrain_world.has_bounds() and not terrain_world.is_inside_bounds(x, z):
 				continue
-			if terrain_world.get_height(x, z) >= target_h:
+			var region: String = terrain_world.get_region_at(x, z)
+			if region != "city" and region != "village":
+				continue
+			var hs: float = terrain_world.get_height(x, z)
+			var interior: bool = true
+			# 8 方向每 3m 采样到 15m：需超过相机死区远界（约 10~13m）且无中途山包/断带
+			for dir_i in 8:
+				var dir_ang: float = TAU * float(dir_i) / 8.0
+				for step_d in [3.0, 6.0, 9.0, 12.0, 15.0]:
+					var sx: float = x + cos(dir_ang) * float(step_d)
+					var sz: float = z + sin(dir_ang) * float(step_d)
+					if terrain_world.get_region_at(sx, sz) != region \
+							or absf(terrain_world.get_height(sx, sz) - hs) > 0.8:
+						interior = false
+						break
+				if not interior:
+					break
+			if interior:
+				return Vector3(x, 0, z)
+	# ② 平缓 + 干燥 / ③ 任意干燥
+	for pass_flat in [true, false]:
+		for radius in range(4, 97, 4):
+			for step in 12:
+				var angle: float = TAU * float(step) / 12.0
+				var x: float = origin.x + cos(angle) * float(radius)
+				var z: float = origin.z + sin(angle) * float(radius)
+				if terrain_world.has_bounds() and not terrain_world.is_inside_bounds(x, z):
+					continue
+				var h: float = terrain_world.get_height(x, z)
+				if h < target_h:
+					continue
+				if pass_flat:
+					# 平缓检查：东西南北 1.5m 内高差 < 1.2m（悬崖/陡坡不适合出生）
+					var steep: bool = false
+					for off in [Vector2(1.5, 0), Vector2(-1.5, 0), Vector2(0, 1.5), Vector2(0, -1.5)]:
+						if absf(terrain_world.get_height(x + off.x, z + off.y) - h) > 1.2:
+							steep = true
+							break
+					if steep:
+						continue
 				return Vector3(x, 0, z)
 	return origin
 

@@ -109,7 +109,9 @@ func _on_mods_loaded(_data = null) -> void:
 	var player_b: Player3D = main_b.player
 	var b_height: float = main_b.terrain_world.get_height(20.0, 20.0)
 	_check("char B sees char A's terrain edits", absf(b_height - edited_height) < 0.5, "h=%.2f" % b_height)
-	_check("char B starts at spawn (own char state)", absf(player_b.global_position.x - 16.5) < 3.0, str(player_b.global_position))
+	_check("char B starts at spawn (own char state)",
+		absf(player_b.global_position.x - main_b._find_dry_spawn(Vector3(16.5, 0, 16.5)).x) < 3.0,
+		str(player_b.global_position))
 	_check("char B has own talents (2, fresh)", player_b.talents.size() == 2, "count=%d" % player_b.talents.size())
 
 	# ⑤ 世界边界：区块界外不生成

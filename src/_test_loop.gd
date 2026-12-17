@@ -49,6 +49,10 @@ func _run_checks() -> void:
 	_check("axe equipped", axe_slot == 5, "")
 	player.inv.hotbar_index = axe_slot
 	player.set_attack_target(tree)
+	# 传送到树旁（悬崖地形下自动寻路可能被崖壁阻挡）
+	var tree_pos: Vector3 = tree.global_position
+	player.global_position = tree_pos + Vector3(1.2, 0.3, 0)
+	player.velocity = Vector3.ZERO
 	var destroyed: bool = false
 	for i in 1200:
 		await get_tree().physics_frame

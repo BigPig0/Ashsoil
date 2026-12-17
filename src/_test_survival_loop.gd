@@ -113,7 +113,22 @@ func _run_checks() -> void:
 	_check("bandage restores data-driven hp", is_equal_approx(player.hp, 70.0), "hp=%.1f" % player.hp)
 
 	# 徒手可采草/灌木（harvest），但不能砍树
-	var sample_herb: WorldProp = herb_props[0]
+	var sample_herb: WorldProp = null
+	for prop in herb_props:
+		# 优先选带保底掉落（chance≥1.0）的采集物，避免概率性空掉落造成断言抖动
+		for it in prop.object_data.get("interactions", []):
+			if not (it is Dictionary):
+				continue
+			for dr in (it as Dictionary).get("drops", []):
+				if dr is Dictionary and float(dr.get("chance", 1.0)) >= 1.0:
+					sample_herb = prop
+					break
+			if sample_herb != null:
+				break
+		if sample_herb != null:
+			break
+	if sample_herb == null:
+		sample_herb = herb_props[0]
 	var ctx: Dictionary = player._attack_context(sample_herb)
 	var ctx_types: Array = ctx.get("attack_types", [])
 	_check("bare hand can harvest herb", bool(ctx.get("ok", false)) and not ctx_types.is_empty() and str((ctx_types[0] as Dictionary).get("attack_type", "")) == "harvest", str(ctx.get("reason", "")))
@@ -130,6 +145,8 @@ func _run_checks() -> void:
 		+ player.inv.count_item("item.berry") + player.inv.count_item("item.mushroom") + player.inv.count_item("item.frost_herb")
 	sample_herb.hit_by_tool([{"attack_type": "harvest"}], 5.0, player)
 	await get_tree().process_frame
+	print("DBG herb id=", str(sample_herb.object_data.get("id")), " drops=", str(sample_herb.get_drops()),
+		" destroyed=", sample_herb.destroyed, " inv_fiber=", player.inv.count_item("item.fiber"))
 	var after_count: int = player.inv.count_item("item.heal_herb") + player.inv.count_item("item.fiber") \
 		+ player.inv.count_item("item.berry") + player.inv.count_item("item.mushroom") + player.inv.count_item("item.frost_herb")
 	_check("harvest drops into inventory", after_count > before_count, "%d→%d" % [before_count, after_count])
