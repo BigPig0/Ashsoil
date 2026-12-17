@@ -85,9 +85,11 @@ func calculate_damage(attacker: Node, target: Node, weapon_data: Dictionary, met
 
 ## §2.11.2 属性公式：不同攻击方式（attack_methods 配置）使用不同公式计算力量对伤害的影响
 ## 攻击方式通过 formula_type 声明公式类型，formula_params 提供参数（MOD 可覆盖）
-func apply_strength_formula(base_damage: int, strength: int, method_id: String) -> float:
+func apply_strength_formula(base_damage: int, strength: int, method_id: String, method_data: Dictionary = {}) -> float:
 	## 公开：按攻击方式（attack_methods 配置）计算力量对伤害的影响，供实战伤害路径调用
-	var method_data: Dictionary = DataRegistry.get_data("attack_methods", "attack_method." + method_id)
+	## method_data 可传入调用方已取到的配置（避免重复查询）；缺失时按 method_id 查询
+	if method_data.is_empty():
+		method_data = DataRegistry.get_data("attack_methods", "attack_method." + method_id)
 	var formula_type: String = String(method_data.get("formula_type", method_data.get("formula", "mult_percent")))
 	var params: Dictionary = method_data.get("formula_params", {})
 	var divisor: float = float(params.get("divisor", 100.0))

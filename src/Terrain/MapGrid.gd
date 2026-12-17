@@ -209,6 +209,9 @@ func _terrain_rules() -> Dictionary:
 
 
 func _write_field(cell: Vector2i, field: String, value: float) -> void:
+	# 值未变化时不写入、不发信号（每日结算遍历全格，避免无效信号与脏重建）
+	if is_equal_approx(_read_field(cell, field), value):
+		return
 	var ov: Dictionary = _overrides.get(cell, {})
 	if field == "ret":
 		# 保水度不落块缓存（派生值）：显式写入即为覆盖
@@ -291,6 +294,8 @@ func tick_daily() -> void:
 					_write_field(cell, "poll", maxf(0.0, poll - poll_decay))
 				# ③ 转换规则
 				_apply_transitions(cell, world, rules)
+	# 转换批量完成后统一重建受影响区块（避免逐格全量重建卡顿）
+	_terrain.flush_paint_edits()
 	# ④ 污染源（实体数据 pollution 字段，通用：物件/建筑/植物/放置物均可配置）
 	_apply_pollution_sources(1.0)
 
@@ -391,9 +396,12 @@ func _apply_transitions(cell: Vector2i, world: Vector2, rules: Dictionary) -> bo
 			var acc: float = float(progress.get(tid, 0.0)) + 1.0
 			if acc >= need:
 				var to_type := str(rule.get("to", "")).trim_prefix("terrain.")
-				if _terrain.set_paint_at(world.x, world.y, to_type):
+				# 批量模式：写 paint + 挂起，由 tick_daily 末尾 flush_paint_edits 统一重建
+				if type_now != to_type and _terrain.set_paint_at(world.x, world.y, to_type, false):
 					progress.erase(tid)
 					changed = true
+				else:
+					progress[tid] = acc
 			else:
 				progress[tid] = acc
 		else:

@@ -453,9 +453,8 @@ func register_from_directory(category: String, dir_path: String) -> int:
 # Backward Compatibility - 旧查询接口
 # ============================================================
 func get_data(category: String, id: String):
-	## 旧接口：获取单条数据，不存在返回 null
-	var result: Dictionary = get_data_by_id(id, category)
-	return result if not result.is_empty() else null
+	## 旧接口：获取单条数据。查无数据返回空 Dictionary（统一 is_empty 判断，杜绝 null 误用崩溃）
+	return get_data_by_id(id, category)
 
 func get_all(category: String) -> Array:
 	## 获取某分类下所有数据（跨命名空间）

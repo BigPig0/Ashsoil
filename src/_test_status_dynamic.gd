@@ -156,6 +156,17 @@ func _run_checks() -> void:
 	_check("infection resets after zombify", _player.get_status_value("status.infection") <= 5.0,
 		"infect=%.0f" % _player.get_status_value("status.infection"))
 
+	# ⑧ 复活回归：复活把会衰减的状态重置为默认值（防饿死/渴死复活即再死的死亡循环，审计 #1/#5）
+	_player.add_status_value("status.satiety", -_player.get_status_value("status.satiety"))
+	_player.add_status_value("status.thirst", -_player.get_status_value("status.thirst"))
+	_player.revive_at(_player.global_position)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_check("revive resets satiety/thirst", _player.get_status_value("status.satiety") >= 99.0
+		and _player.get_status_value("status.thirst") >= 99.0 and _player.hp > 0.0,
+		"hp=%.0f satiety=%.0f thirst=%.0f" % [_player.hp,
+		_player.get_status_value("status.satiety"), _player.get_status_value("status.thirst")])
+
 	# ⑧ attack_methods 不再有 motion（动作表现单轨由 poses/actions 承载）
 	var am: Dictionary = DataRegistry.get_data("attack_methods", "attack_method.magic")
 	_check("attack_methods motion removed", not (am as Dictionary).has("motion"), "")

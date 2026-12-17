@@ -39,7 +39,7 @@ func _run_checks() -> void:
 		for interaction in (data as Dictionary).get("interactions", []):
 			for drop in (interaction as Dictionary).get("drops", []):
 				var did: String = str((drop as Dictionary).get("id", ""))
-				if DataRegistry.get_item(did) == null and DataRegistry.get_data("tools", did) == null:
+				if DataRegistry.get_item(did).is_empty() and DataRegistry.get_data("tools", did).is_empty():
 					drop_bad.append(did)
 	_check("2 chest objects exist", chest_bad.is_empty(), str(chest_bad))
 	_check("chest drops resolve to items", drop_bad.is_empty(), str(drop_bad))
@@ -61,7 +61,7 @@ func _run_checks() -> void:
 		var pool_seed: bool = false
 		for entry in loot.get("pool", []):
 			var eid: String = str((entry as Dictionary).get("id", ""))
-			if DataRegistry.get_item(eid) == null and DataRegistry.get_data("tools", eid) == null:
+			if DataRegistry.get_item(eid).is_empty() and DataRegistry.get_data("tools", eid).is_empty():
 				loot_bad.append("pool-id:" + eid)
 			if eid in seed_ids:
 				pool_seed = true

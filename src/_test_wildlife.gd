@@ -48,12 +48,12 @@ func _run_checks() -> void:
 		var data: Dictionary = DataRegistry.get_data("creatures", str(cid))
 		for drop in (data.get("drops", []) as Array):
 			var iid: String = str((drop as Dictionary).get("id", ""))
-			if DataRegistry.get_item(iid) == null:
+			if DataRegistry.get_item(iid).is_empty():
 				drop_bad.append(iid)
 	_check("creature drops resolve to items", drop_bad.is_empty(), str(drop_bad))
 	var item_bad: Array = []
 	for iid in ["item.raw_meat", "item.leather", "item.bone", "item.feather"]:
-		if DataRegistry.get_item(str(iid)) == null:
+		if DataRegistry.get_item(str(iid)).is_empty():
 			item_bad.append(str(iid))
 	_check("hunting material items exist", item_bad.is_empty(), str(item_bad))
 

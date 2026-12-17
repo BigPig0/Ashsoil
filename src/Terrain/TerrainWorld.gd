@@ -42,6 +42,8 @@ var map_grid: MapGrid = null
 ## 地形演化规则（worldgen.terrain.rules，懒加载缓存）
 var _terrain_rules: Dictionary = {}
 var _terrain_rules_loaded: bool = false
+## 演化批量写 paint 挂起的区块（flush_paint_edits 统一重建）
+var _pending_paint: Dictionary = {}
 
 
 # ---------- 世界边界 ----------
@@ -271,8 +273,9 @@ func get_paint_type_at(wx: float, wz: float) -> String:
 	return ""
 
 
-func set_paint_at(wx: float, wz: float, type_name: String) -> bool:
-	## 写入单点地表类型（演化引擎调用）：paint 落盘 + 记录编辑数据（存档/卸载恢复）+ 立即重建
+func set_paint_at(wx: float, wz: float, type_name: String, rebuild: bool = true) -> bool:
+	## 写入单点地表类型（演化引擎调用）：paint 落盘；
+	## rebuild=true 立即重建并记录编辑数据（单点）；false 仅标脏挂起，由 flush_paint_edits 批量重建（演化成片）
 	var idx := _paint_index(type_name)
 	var chunk_coords := _chunk_coords_at(wx, wz)
 	var chunk := get_chunk(chunk_coords)
@@ -281,12 +284,31 @@ func set_paint_at(wx: float, wz: float, type_name: String) -> bool:
 	var local_x: int = clampi(int(round(wx - float(chunk_coords.x * CHUNK_SIZE))), 0, TerrainChunk.VERTS - 1)
 	var local_z: int = clampi(int(round(wz - float(chunk_coords.y * CHUNK_SIZE))), 0, TerrainChunk.VERTS - 1)
 	chunk.set_paint_local(local_x, local_z, idx)
-	chunk.rebuild_mesh()
-	_edited_chunks[chunk_coords] = {
-		"heights": chunk.heights.duplicate(),
-		"paint": chunk.paint.duplicate(),
-	}
+	if rebuild:
+		chunk.rebuild_mesh()
+		_edited_chunks[chunk_coords] = {
+			"heights": chunk.heights.duplicate(),
+			"paint": chunk.paint.duplicate(),
+		}
+	else:
+		chunk.dirty = true
+		_pending_paint[chunk_coords] = true
 	return true
+
+
+func flush_paint_edits() -> void:
+	## 演化引擎批量写完 paint 后统一重建受影响区块并记录编辑数据（避免逐格全量重建卡顿）
+	for coords_v in _pending_paint.keys():
+		var coords: Vector2i = coords_v
+		var chunk: TerrainChunk = get_chunk(coords)
+		if chunk == null:
+			continue
+		chunk.rebuild_mesh()
+		_edited_chunks[coords] = {
+			"heights": chunk.heights.duplicate(),
+			"paint": chunk.paint.duplicate(),
+		}
+	_pending_paint.clear()
 
 
 func mark_chunk_dirty_at(wx: float, wz: float) -> void:

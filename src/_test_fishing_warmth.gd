@@ -41,7 +41,7 @@ func _run_checks() -> void:
 	# ① 鱼类与钓竿数据
 	var item_bad: Array = []
 	for iid in ["item.fish_big", "item.fish_deep"]:
-		if DataRegistry.get_item(str(iid)) == null:
+		if DataRegistry.get_item(str(iid)).is_empty():
 			item_bad.append(str(iid))
 	_check("fish items exist", item_bad.is_empty(), str(item_bad))
 	var rod_bad: Array = []
@@ -55,7 +55,7 @@ func _run_checks() -> void:
 		var tool: Dictionary = DataRegistry.get_data("tools", str(rid))
 		for entry in (tool.get("fishing", {}) as Dictionary).get("pool", []):
 			var pid: String = str((entry as Dictionary).get("id", ""))
-			if DataRegistry.get_item(pid) == null:
+			if DataRegistry.get_item(pid).is_empty():
 				pool_bad.append(pid)
 	_check("rod fish pools resolve", pool_bad.is_empty(), str(pool_bad))
 

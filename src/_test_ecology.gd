@@ -74,8 +74,8 @@ func _run_checks() -> void:
 	_check("elite guaranteed accessory material",
 		rule is Dictionary and str(((rule as Dictionary).get("guaranteed_drop", {}) as Dictionary).get("id", "")) == "item.leather")
 	# 新素材与配方
-	_check("abyss shard item registered", DataRegistry.get_item("item.abyss_shard") != null)
-	_check("carapace item registered", DataRegistry.get_item("item.carapace") != null)
+	_check("abyss shard item registered", not DataRegistry.get_item("item.abyss_shard").is_empty())
+	_check("carapace item registered", not DataRegistry.get_item("item.carapace").is_empty())
 	var recipe = DataRegistry.get_recipe("recipe.abyss_shard")
 	_check("abyss shard refine recipe", recipe is Dictionary
 		and str((recipe as Dictionary).get("result", {}).get("id", "")) == "item.abyss_crystal")

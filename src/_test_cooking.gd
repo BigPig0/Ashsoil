@@ -36,7 +36,7 @@ func _run_checks() -> void:
 	# ① 物品/配方/建筑数据
 	var data_bad: Array = []
 	for iid in ["item.cooked_meat", "item.grilled_fish", "item.fish_small", "item.mushroom_soup", "item.warm_tea"]:
-		if DataRegistry.get_item(str(iid)) == null:
+		if DataRegistry.get_item(str(iid)).is_empty():
 			data_bad.append(str(iid))
 	_check("cooking items exist", data_bad.is_empty(), str(data_bad))
 	var recipe_bad: Array = []

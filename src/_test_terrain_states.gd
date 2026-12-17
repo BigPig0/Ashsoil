@@ -148,20 +148,6 @@ func _run_checks() -> void:
 	get_tree().quit(1 if _fails > 0 else 0)
 
 
-func _find_dirt_cell() -> Vector2i:
-	var origin: Vector3 = _main.player.global_position
-	for r in range(2, 90):
-		for i in 24:
-			var a: float = randf() * TAU
-			var x: int = int(origin.x) + int(cos(a) * r)
-			var z: int = int(origin.z) + int(sin(a) * r)
-			if not _main.terrain_world.is_inside_bounds(float(x), float(z)):
-				continue
-			if _main.terrain_world.get_paint_type_at(float(x) + 0.5, float(z) + 0.5) == "dirt":
-				return Vector2i(x, z)
-	return Vector2i(-1, -1)
-
-
 func _find_upland_cell() -> Vector2i:
 	## 找一块“非临水”的陆格（与演化引擎 _is_near_water 同一判定，保证测试确定性）
 	var origin: Vector3 = _main.player.global_position

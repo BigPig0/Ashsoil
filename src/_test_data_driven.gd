@@ -86,7 +86,7 @@ func _run_checks() -> void:
 			loadout_bad.append("not_dict")
 			continue
 		var iid: String = str((entry as Dictionary).get("id", ""))
-		if DataRegistry.get_item(iid) == null and DataRegistry.get_data("tools", iid) == null:
+		if DataRegistry.get_item(iid).is_empty() and DataRegistry.get_data("tools", iid).is_empty():
 			loadout_bad.append(iid)
 	_check("loadout ids resolvable", loadout_bad.is_empty(), str(loadout_bad))
 
@@ -110,7 +110,7 @@ func _run_checks() -> void:
 					wg_bad.append("ore_not_dict")
 					continue
 				var oid: String = str((spec as Dictionary).get("id", ""))
-				if DataRegistry.get_data("objects", oid) == null:
+				if DataRegistry.get_data("objects", oid).is_empty():
 					wg_bad.append(oid)
 	_check("worldgen scatter config", wg_bad.is_empty(), str(wg_bad))
 

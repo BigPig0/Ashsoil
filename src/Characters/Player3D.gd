@@ -598,7 +598,8 @@ func apply_debuff(buff_id: String, duration: float = -1.0) -> bool:
 	## 施加负面状态（通用容器）：数据来自 buffs JSON（type=negative），供敌人 buff_apply/环境效果接入
 	## duration ≤ 0 时取数据 duration；不可叠加仅刷新时长，可叠加按 max_stacks 累层
 	var data_v = DataRegistry.get_buff(buff_id)
-	if not (data_v is Dictionary):
+	# get_data 查无返回空 Dictionary：视为未知 buff 拒绝施加
+	if not (data_v is Dictionary) or (data_v as Dictionary).is_empty():
 		return false
 	var data: Dictionary = data_v
 	var total: float = duration
@@ -1115,13 +1116,20 @@ func take_damage(amount: float, source: Node = null, damage_type: String = "phys
 
 
 func revive_at(pos: Vector3) -> void:
-	## 复活（Phase 3 简化版：回出生点满血；正式死亡机制 §2.12 于 Phase 4/5 接通）
+	## 复活：回出生点满血 + 重置会衰减的状态为默认值（防饿死/渴死复活即再死的死亡循环）
 	hp = max_hp
 	global_position = pos
 	velocity = Vector3.ZERO
 	_attack_target = null
 	clear_debuffs()
 	cancel_move()
+	for sid_v in _status_cfgs.keys():
+		var cfg: Dictionary = _status_cfgs[sid_v]
+		var bind: String = str(cfg.get("bind", ""))
+		if bind == "hp" or bind == "body_temperature":
+			continue		# HP 本函数已满血；体温由环境系统重新收敛
+		_set_status_value(String(sid_v), float(cfg.get("default_value", _status_max(String(sid_v)))))
+	status_changed.emit()
 	hp_changed.emit(hp, max_hp)
 
 
@@ -1355,12 +1363,12 @@ func _attack_context_forward() -> Dictionary:
 	}
 	# §2.11.2 力量公式接回实战路径（attack_methods 配置按攻击方式决定公式）
 	var strength_total: int = int(attributes.get("strength", 0)) + int(get_talent_stat_bonus().get("strength", 0))
+	var am_cfg = DataRegistry.get_data("attack_methods", "attack_method." + method)
 	if combat_system != null:
-		ctx["damage"] = combat_system.apply_strength_formula(damage, strength_total, method) \
+		ctx["damage"] = combat_system.apply_strength_formula(damage, strength_total, method, am_cfg) \
 			* _status_damage_mult * _attribute_effect_mult("damage_mod")
 	ctx["cooldown"] = cooldown * _status_cooldown_mult / maxf(_attribute_effect_mult("attack_speed_mod"), 0.05)
 	# is_ranged 由 attack_methods 配置驱动（缺失时回退 id 前缀判断）
-	var am_cfg = DataRegistry.get_data("attack_methods", "attack_method." + method)
 	var is_ranged: bool = false
 	if am_cfg is Dictionary and not (am_cfg as Dictionary).is_empty():
 		is_ranged = bool((am_cfg as Dictionary).get("is_ranged", false))
@@ -2108,7 +2116,7 @@ func get_talent_stat_bonus() -> Dictionary:
 	var total: Dictionary = {"strength": 0, "agility": 0, "speed": 0, "max_health": 0, "armor": 0, "defense": 0, "intelligence": 0, "ability": 0, "charisma": 0, "luck": 0}
 	for t in talents:
 		var data_v = DataRegistry.get_talent(str((t as Dictionary).get("id", "")))
-		if not (data_v is Dictionary):
+		if not (data_v is Dictionary) or (data_v as Dictionary).is_empty():
 			continue
 		var data: Dictionary = data_v
 		var origin: String = str(data.get("origin", ""))
@@ -2978,6 +2986,10 @@ func _active_stage_effects(cfg: Dictionary) -> Dictionary:
 
 func _update_statuses(delta: float) -> void:
 	## 衰减（decay_per=minute/second，按 疾跑/战斗/采集/普通 取倍率）+ 回复 + 阶段效果
+	## （事件驱动：状态值有变化才广播 status_changed）
+	var before: Dictionary = {}
+	for sid_v in _status_cfgs.keys():
+		before[String(sid_v)] = get_status_value(String(sid_v))
 	var moving: bool = Vector2(velocity.x, velocity.z).length() > 0.3
 	var sprinting: bool = _sprint_timer > 0.0
 	var combatting: bool = _attack_timer > 0.0 or is_action_busy()
@@ -3019,7 +3031,11 @@ func _update_statuses(delta: float) -> void:
 	if not _status_bind.values().has("energy") and not _status_cfgs.has("status.energy"):
 		energy = minf(ENERGY_MAX, energy + ENERGY_REGEN * delta)
 		energy_changed.emit(energy, ENERGY_MAX)
-	status_changed.emit()
+	# 事件驱动：任一状态值变化才广播（HUD/面板按需刷新）
+	for sid_v in _status_cfgs.keys():
+		if not is_equal_approx(float(before[String(sid_v)]), get_status_value(String(sid_v))):
+			status_changed.emit()
+			return
 
 
 func _ambient_trigger_met(trig: Dictionary) -> bool:

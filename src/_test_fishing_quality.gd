@@ -63,7 +63,7 @@ func _run_checks() -> void:
 		for key in ["fish_pool", "treasure_pool"]:
 			for entry in f.get(key, []):
 				var eid: String = str((entry as Dictionary).get("id", ""))
-				if DataRegistry.get_item(eid) == null:
+				if DataRegistry.get_item(eid).is_empty():
 					resolve_bad.append(eid)
 	_check("fish & treasure pools resolve", resolve_bad.is_empty(), str(resolve_bad))
 

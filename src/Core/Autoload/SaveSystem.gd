@@ -42,6 +42,7 @@ func use_test_storage(tag: String = "default") -> void:
 	SAVE_ROOT = "user://test_saves_%s" % tag
 	CHARACTERS_DIR = SAVE_ROOT + "/characters"
 	WORLDS_LIVE_DIR = "user://test_worlds_%s" % tag
+	_world_live_hash.clear()
 	_delete_dir_recursive(SAVE_ROOT)
 	_delete_dir_recursive(WORLDS_LIVE_DIR)
 	_ensure_directories()
@@ -209,6 +210,7 @@ func delete_world(world_id: String) -> bool:
 	_delete_dir_recursive(world_dir)
 	var live_dir: String = "%s/%s" % [WORLDS_LIVE_DIR, world_id]
 	_delete_dir_recursive(live_dir)
+	_world_live_hash.erase(world_id)		# 删除世界后允许同名世界重新写入
 	return not DirAccess.dir_exists_absolute(world_dir)
 
 func generate_world_id() -> String:
@@ -249,17 +251,22 @@ func _read_json(path: String) -> Dictionary:
 # 世界持久层（V4.0 泰拉瑞亚式：世界态与角色态分离，跨会话保持修改）
 # ============================================================
 var WORLDS_LIVE_DIR: String = "user://worlds"
+var _world_live_hash: Dictionary = {}		## 上次写入的数据 hash（内容未变化时跳过序列化与写盘，消除自动存档卡顿）
 
 func save_world_live(world_id: String, data: Dictionary) -> bool:
-	## 世界态持久化：地形编辑 + 游戏时间 + 季节档案（与角色无关）
+	## 世界态持久化：地形编辑 + 游戏时间 + 季节档案（与角色无关）；数据未变化时跳过写盘
 	var dir: String = "%s/%s" % [WORLDS_LIVE_DIR, world_id]
 	DirAccess.make_dir_recursive_absolute(dir)
 	var path: String = dir + "/world_live.dat"
+	var data_hash: int = hash(data)
+	if _world_live_hash.get(world_id, -1) == data_hash and FileAccess.file_exists(path):
+		return true
 	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
 		return false
 	file.store_string(JSON.stringify(data, "\t"))
 	file.close()
+	_world_live_hash[world_id] = data_hash
 	return true
 
 
