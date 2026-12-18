@@ -1,0 +1,13 @@
+{
+  "id": "item.seashell",
+  "name": "贝壳",
+  "type": "material",
+  "category": "material",
+  "description": "海岛沙滩拾到的扇贝贝壳，可作装饰与手工材料。",
+  "rarity": 0,
+  "max_stack": 50,
+  "sell_value": 2,
+  "weight": 0.1,
+  "model": "models/objects/seashell.glb",
+  "icon": "textures/objects/seashell.png"
+}

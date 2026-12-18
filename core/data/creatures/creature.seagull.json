@@ -1,0 +1,48 @@
+{
+  "id": "creature.seagull",
+  "model": "models/units/seagull.glb",
+  "icon": "textures/units/seagull.png",
+  "name": "海鸥",
+  "race": "race.herbivore",
+  "faction": "faction.wildlife",
+  "wild": true,
+  "behavior": "skittish",
+  "body_type": "bird",
+  "body_color": [
+    0.92,
+    0.92,
+    0.9
+  ],
+  "body_size": [
+    0.35,
+    0.3,
+    0.55
+  ],
+  "hp": 5,
+  "speed": 5.0,
+  "damage": 0,
+  "armor": 0,
+  "aggro_range": 0,
+  "flee_range": 9.0,
+  "flee_speed_mult": 1.6,
+  "experience": 3,
+  "drops": [
+    {
+      "id": "item.feather",
+      "count": 1,
+      "chance": 1.0
+    },
+    {
+      "id": "item.raw_meat",
+      "count": 1,
+      "chance": 0.4
+    }
+  ],
+  "spawn_conditions": {
+    "band": "surface",
+    "time": "day",
+    "min_dist": 10.0,
+    "max_dist": 26.0,
+    "island": true
+  }
+}

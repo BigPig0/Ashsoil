@@ -2104,6 +2104,11 @@ QUAD_RECIPES = {
 					  head=(0.08, 0.11, 0.08), snout=0.09, ears=(0.09, 0.06, 0.2),
 					  tail=(0.45, 0.018, 0.04), tex_size=128,
 					  legs=dict(r0=0.036, r1=0.028, x=0.60, front=0.55, back=0.55)),
+	"fox": dict(color=(0.74, 0.38, 0.16), color_dark=(0.52, 0.24, 0.10), style="fur",
+			   body=(0.19, 0.44, 0.22), body_z=0.56, neck=0.18, neck_r=0.075,
+			   head=(0.10, 0.15, 0.09), snout=0.11, ears=(0.10, 0.055, 0.30),
+			   tail=(0.55, 0.045, -0.05), tail_tuft=1.0, tex_size=160,
+			   legs=dict(r0=0.045, r1=0.032, x=0.60, front=0.55, back=0.55)),
 	"abyss_guardian": dict(color=(0.32, 0.20, 0.45), color_dark=(0.22, 0.13, 0.32), style="skin",
 						   body=(0.45, 0.85, 0.48), body_z=1.08, neck=0.34, neck_r=0.18,
 						   head=(0.19, 0.28, 0.20), snout=0.16, ears=(0.10, 0.05, 0.5),
@@ -2119,6 +2124,9 @@ BIRD_RECIPES = {
 	"bird": dict(color=(0.42, 0.52, 0.66), color_dark=(0.30, 0.38, 0.50),
 				 beak=(0.58, 0.46, 0.20), body=(0.10, 0.17, 0.10), body_z=0.24,
 				 beak_len=0.065, tail=True, tex_size=128),
+	"seagull": dict(color=(0.92, 0.92, 0.90), color_dark=(0.66, 0.69, 0.72),
+				  beak=(0.92, 0.66, 0.18), body=(0.18, 0.26, 0.18), body_z=0.26,
+				  beak_len=0.08, tail=True, tex_size=128),
 }
 
 ZOMBIE_VARIANTS = {
@@ -3063,6 +3071,288 @@ def build_crop(cfg, key):
 
 # ---------------------------------------------------------------- 建筑 / 物件配方
 
+def build_market_stall(cfg, key):
+	"""集市摊位：木制柜台 + 四柱 + 条纹遮阳篷 + 货箱 + 吊灯 + 招牌。"""
+	size = int(cfg.get("tex_size", 160))
+	m_wood = _bmat(key + "_wood", cfg.get("wood", (0.46, 0.33, 0.20)), "wood", size)
+	m_wood_d = _bmat(key + "_wood_d", (0.34, 0.24, 0.14), "wood", max(96, size // 2))
+	m_cloth_a = _bmat(key + "_cloth_a", cfg.get("cloth_a", (0.66, 0.22, 0.16)), "cloth", size)
+	m_cloth_b = _bmat(key + "_cloth_b", cfg.get("cloth_b", (0.86, 0.80, 0.68)), "cloth", size)
+	m_produce = _bmat(key + "_produce", (0.78, 0.52, 0.20), "skin", 96, False)
+	m_green = _bmat(key + "_green", (0.36, 0.56, 0.26), "fur", 96, False)
+	m_glow = _emit(key + "_lamp", (1.0, 0.78, 0.36), 1.8)
+	root = empty("ModelRoot", (0, 0, 0))
+	counter = box("stall_counter", (2.6, 0.82, 0.92), (0, 0, 0.46), m_wood, bevel=0.017, bevel_segments=2)
+	parent_to(counter, root)
+	top = box("stall_top", (2.78, 1.0, 0.07), (0, 0, 0.955), m_wood_d, bevel=0.012, bevel_segments=2)
+	parent_to(top, root)
+	for i in range(6):
+		x = -1.1 + i * 0.44
+		plank = box("stall_plank_%d" % i, (0.055, 0.86, 0.86), (x, 0, 0.47), m_wood_d, bevel=0.008)
+		parent_to(plank, root)
+	for sx in (-1.0, 1.0):
+		for sy in (-1.0, 1.0):
+			post = box("stall_post_%d_%d" % (int(sx), int(sy)), (0.11, 0.11, 2.45),
+					   (sx * 1.25, sy * 0.42, 1.225), m_wood, bevel=0.012, bevel_segments=2)
+			parent_to(post, root)
+	stripes = 8
+	width = 2.95
+	for i in range(stripes):
+		x = -width * 0.5 + width * (i + 0.5) / stripes
+		mat = m_cloth_a if i % 2 == 0 else m_cloth_b
+		strip = box("stall_awning_%d" % i, (width / stripes + 0.01, 1.55, 0.035),
+					(x, 0.08, 2.30), mat, rot=(0.34, 0, 0), bevel=0.004, smooth=True)
+		parent_to(strip, root)
+	front_drop = box("stall_awning_front", (width + 0.06, 0.05, 0.32), (0, 0.82, 1.98), m_cloth_a, bevel=0.004)
+	parent_to(front_drop, root)
+	crate = box("stall_crate", (0.62, 0.5, 0.36), (-0.78, -0.05, 1.12), m_wood_d, bevel=0.012)
+	parent_to(crate, root)
+	for i in range(4):
+		a = i * 1.57 + 0.4
+		item = ellipsoid("stall_goods_%d" % i, 1.0,
+						 (-0.78 + math.cos(a) * 0.14, -0.05 + math.sin(a) * 0.10, 1.36),
+						 m_produce if i % 2 == 0 else m_green,
+						 scale=(0.13, 0.13, 0.11), segments=12, rings=8)
+		parent_to(item, root)
+	basket = cylinder("stall_basket", 0.22, 0.28, 0.22, (0.62, 0.02, 1.15), m_wood_d, segments=14)
+	parent_to(basket, root)
+	for i in range(5):
+		a = math.tau * i / 5.0
+		g = ellipsoid("stall_basket_goods_%d" % i, 1.0,
+					  (0.62 + math.cos(a) * 0.11, 0.02 + math.sin(a) * 0.11, 1.29),
+					  m_green, scale=(0.09, 0.09, 0.085), segments=10, rings=6)
+		parent_to(g, root)
+	lamp_rope = cylinder("stall_lamp_rope", 0.012, 0.012, 0.35, (0.3, 0.15, 2.28), m_wood_d, segments=6)
+	parent_to(lamp_rope, root)
+	lamp = ellipsoid("stall_lamp", 1.0, (0.3, 0.15, 2.06), m_glow, scale=(0.09, 0.09, 0.11), segments=12, rings=8)
+	parent_to(lamp, root)
+	sign_board = box("stall_sign", (1.0, 0.045, 0.34), (0, -0.49, 1.82), m_wood_d, bevel=0.01)
+	parent_to(sign_board, root)
+	return root
+
+
+def build_cactus(cfg, key):
+	"""仙人掌：主柱 + 侧臂 + 棱脊/刺 + 花。"""
+	size = int(cfg.get("tex_size", 128))
+	m_green = _bmat(key + "_green", cfg.get("color", (0.26, 0.46, 0.28)), "fur", size)
+	m_rib = _bmat(key + "_rib", (0.18, 0.34, 0.20), "fur", max(96, size // 2))
+	m_spine = _bmat(key + "_spine", (0.86, 0.78, 0.52), "plain", 64, False)
+	m_flower = _emit(key + "_flower", (0.92, 0.42, 0.52), 0.25)
+	root = empty("ModelRoot", (0, 0, 0))
+	h = cfg.get("height", 2.0)
+	r = cfg.get("radius", 0.24)
+	trunk = cylinder("cactus_trunk", r * 1.1, r, h, (0, 0, h * 0.5), m_green, segments=18, smooth=True)
+	parent_to(trunk, root)
+	ribs = 8
+	for i in range(ribs):
+		a = math.tau * i / ribs
+		rb = capsule_between("cactus_rib_%d" % i, (math.cos(a) * r * 0.98, math.sin(a) * r * 0.98, 0.08),
+							 (math.cos(a) * r * 0.92, math.sin(a) * r * 0.92, h * 0.96),
+							 r * 0.24, m_rib, segments=8, rings=6)
+		parent_to(rb, root)
+		for j in range(4):
+			z = h * (0.18 + j * 0.22)
+			sp = capsule_between("cactus_spine_%d_%d" % (i, j),
+								 (math.cos(a) * r, math.sin(a) * r, z),
+								 (math.cos(a) * (r + 0.16), math.sin(a) * (r + 0.16), z + 0.03),
+								 0.018, m_spine, segments=5, rings=4)
+			parent_to(sp, root)
+	for side in (-1.0, 1.0):
+		arm_z = h * (0.45 if side < 0 else 0.62)
+		side_tube = capsule_between("cactus_arm_h_%d" % int(side),
+									(side * r * 0.8, 0, arm_z),
+									(side * (r + 0.36), 0, arm_z), r * 0.50, m_green, segments=12, rings=8)
+		parent_to(side_tube, root)
+		arm_h = h * (0.22 if side < 0 else 0.30)
+		up_tube = cylinder("cactus_arm_v_%d" % int(side), r * 0.54, r * 0.45, arm_h,
+						   (side * (r + 0.40), 0, arm_z + arm_h * 0.5), m_green, segments=14, smooth=True)
+		parent_to(up_tube, root)
+		cap_ball = ellipsoid("cactus_arm_cap_%d" % int(side), r * 0.45,
+							 (side * (r + 0.40), 0, arm_z + arm_h), m_green, scale=(1, 1, 0.45),
+							 segments=12, rings=8)
+		parent_to(cap_ball, root)
+	for i in range(3):
+		a = math.tau * i / 3.0
+		fl = ellipsoid("cactus_flower_%d" % i, 1.0,
+					   (math.cos(a) * 0.10, math.sin(a) * 0.10, h + 0.02),
+					   m_flower, scale=(0.09, 0.09, 0.055), segments=12, rings=8)
+		parent_to(fl, root)
+	return root
+
+
+def build_palm_tree(cfg, key):
+	"""棕榈/椰子树：弧形分节树干 + 羽状叶冠 + 椰子。"""
+	size = int(cfg.get("tex_size", 128))
+	m_bark = _bmat(key + "_bark", cfg.get("bark", (0.44, 0.34, 0.22)), "wood", size)
+	m_bark_d = _bmat(key + "_bark_d", (0.30, 0.23, 0.15), "wood", max(96, size // 2))
+	m_leaf = _bmat(key + "_leaf", cfg.get("leaf", (0.22, 0.44, 0.20)), "fur", size)
+	m_coco = _bmat(key + "_coconut", (0.36, 0.24, 0.14), "wood", 96, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	h = cfg.get("height", 4.6)
+	segs = 10
+	pts = []
+	for i in range(segs + 1):
+		t = i / float(segs)
+		pts.append(Vector((math.sin(t * 1.15) * 0.55, 0, h * t)))
+	for i in range(segs):
+		a, b = pts[i], pts[i + 1]
+		r0 = 0.20 * (1.0 - i / float(segs) * 0.45) + 0.05
+		r1 = 0.20 * (1.0 - (i + 1) / float(segs) * 0.45) + 0.05
+		seg = limb("palm_trunk_%d" % i, a, b, r0, r1, m_bark if i % 2 == 0 else m_bark_d, segments=12)
+		parent_to(seg, root)
+		ring = torus("palm_ring_%d" % i, r1 * 1.02, 0.026, (b.x, b.y, b.z), m_bark_d, major_seg=14, minor_seg=5)
+		parent_to(ring, root)
+	top = pts[-1]
+	for i in range(9):
+		a = math.tau * i / 9.0
+		droop = 0.45 + 0.25 * (i % 3)
+		length = 2.1 + 0.25 * ((i * 7) % 3)
+		tip = Vector((top.x + math.cos(a) * length, top.y + math.sin(a) * length, top.z + 0.35 - droop))
+		rachis = capsule_between("palm_rachis_%d" % i, (top.x, top.y, top.z + 0.15),
+								 (tip.x, tip.y, tip.z), 0.035, m_leaf, segments=8, rings=6)
+		parent_to(rachis, root)
+		for k in range(1, 7):
+			t = k / 7.0
+			p = top.lerp(tip, t) + Vector((0, 0, math.sin(t * math.pi) * 0.28))
+			side_dir = Vector((-math.sin(a), math.cos(a), 0))
+			leaflet_len = 0.62 * (1.0 - t * 0.55)
+			for sd in (-1.0, 1.0):
+				end = p + side_dir * sd * leaflet_len + Vector((0, 0, -0.16 - t * 0.18))
+				lf = ellipsoid("palm_leaflet_%d_%d_%d" % (i, k, int(sd)), 1.0,
+							   ((p.x + end.x) * 0.5, (p.y + end.y) * 0.5, (p.z + end.z) * 0.5),
+							   m_leaf, scale=(0.06, leaflet_len * 0.55, 0.025),
+							   rot=(0.0, 0.35, a + sd * 1.2), segments=8, rings=5)
+				parent_to(lf, root)
+	for i in range(3):
+		a = math.tau * i / 3.0 + 0.4
+		coco = ellipsoid("palm_coconut_%d" % i, 1.0,
+						 (top.x + math.cos(a) * 0.26, top.y + math.sin(a) * 0.26, top.z - 0.12),
+						 m_coco, scale=(0.13, 0.13, 0.17), segments=12, rings=8)
+		parent_to(coco, root)
+	return root
+
+
+def build_pine_tree(cfg, key):
+	"""松树：锥形树干 + 多层针叶树冠。"""
+	size = int(cfg.get("tex_size", 128))
+	m_bark = _bmat(key + "_bark", (0.33, 0.24, 0.16), "wood", size)
+	m_needle = _bmat(key + "_needle", cfg.get("leaf", (0.16, 0.34, 0.20)), "fur", size)
+	m_needle_d = _bmat(key + "_needle_d", cfg.get("leaf_dark", (0.11, 0.26, 0.16)), "fur", max(96, size // 2))
+	root = empty("ModelRoot", (0, 0, 0))
+	h = cfg.get("height", 5.4)
+	trunk = cylinder("pine_trunk", 0.22, 0.10, h * 0.92, (0, 0, h * 0.46), m_bark, segments=12, smooth=True)
+	parent_to(trunk, root)
+	tiers = cfg.get("tiers", 6)
+	for i in range(tiers):
+		t = i / float(max(tiers - 1, 1))
+		z = h * (0.26 + t * 0.68)
+		r0 = 1.30 * (1.0 - t * 0.78)
+		tier_h = 1.10 * (1.0 - t * 0.35)
+		m = m_needle if i % 2 == 0 else m_needle_d
+		cone = cylinder("pine_tier_%d" % i, r0, 0.05, tier_h, (0, 0, z), m, segments=16,
+						bevel=0.0, smooth=False)
+		parent_to(cone, root)
+		for k in range(7):
+			a = math.tau * (k / 7.0 + i * 0.13)
+			blob = ellipsoid("pine_tier_blob_%d_%d" % (i, k), 1.0,
+							 (math.cos(a) * r0 * 0.72, math.sin(a) * r0 * 0.72, z - tier_h * 0.46),
+							 m, scale=(r0 * 0.30, r0 * 0.30, tier_h * 0.30),
+							 segments=10, rings=7)
+			parent_to(blob, root)
+	return root
+
+
+def build_ore_rock(cfg, key):
+	"""金属矿脉：基岩块 + 金属矿结核。"""
+	base = build_rock({"color": cfg.get("rock", (0.36, 0.35, 0.36)),
+					   "color_dark": cfg.get("rock_dark", (0.27, 0.26, 0.27)),
+					   "scale": cfg.get("scale", 1.35), "count": 4, "tex_size": 144}, key)
+	ore_col = cfg.get("ore", (0.78, 0.44, 0.20))
+	m_ore = make_material(key + "_ore", ore_col, 0.34, 0.78, emission=ore_col, emission_strength=0.25)
+	m_ore2 = make_material(key + "_ore2", (0.55, 0.30, 0.14), 0.42, 0.65)
+	rnd = random.Random(_hash_seed(key) + 13)
+	for i in range(9):
+		a = rnd.random() * math.tau
+		rr = 0.25 + rnd.random() * 0.42
+		z = 0.18 + rnd.random() * 0.65
+		n = ellipsoid("ore_nodule_%d" % i, 1.0,
+					  (math.cos(a) * rr, math.sin(a) * rr, z),
+					  m_ore if i % 3 != 0 else m_ore2,
+					  scale=(0.10 + rnd.random() * 0.06, 0.09 + rnd.random() * 0.05, 0.08 + rnd.random() * 0.06),
+					  segments=10, rings=7)
+		parent_to(n, base)
+	return base
+
+
+def build_seashell(cfg, key):
+	"""扇贝贝壳：扇形外壳 + 放射肋 + 铰合部。"""
+	size = int(cfg.get("tex_size", 128))
+	m_shell = _bmat(key + "_shell", cfg.get("color", (0.90, 0.78, 0.68)), "stone", size)
+	m_rib = _bmat(key + "_rib", cfg.get("rib", (0.80, 0.60, 0.52)), "stone", 96, False)
+	m_in = _bmat(key + "_in", (0.96, 0.90, 0.84), "skin", 96, False)
+	root = empty("ModelRoot", (0, 0, 0))
+	s = cfg.get("scale", 1.0)
+	hull = ellipsoid("shell_body", 1.0, (0, 0, 0.10 * s), m_shell,
+					 scale=(0.34 * s, 0.16 * s, 0.30 * s), segments=20, rings=12)
+	parent_to(hull, root)
+	for i in range(7):
+		a = -0.95 + 1.9 * i / 6.0
+		rib = capsule_between("shell_rib_%d" % i, (0, 0, 0.05 * s),
+							  (math.sin(a) * 0.34 * s, math.cos(a) * 0.11 * s,
+							   0.10 * s + math.cos(a) * 0.26 * s),
+							  0.026 * s, m_rib, segments=8, rings=5)
+		parent_to(rib, root)
+	hinge = ellipsoid("shell_hinge", 1.0, (0, 0, 0.05 * s), m_rib,
+					  scale=(0.11 * s, 0.10 * s, 0.07 * s), segments=12, rings=8)
+	parent_to(hinge, root)
+	return root
+
+
+def build_scorpion(cfg, key):
+	"""沙漠蝎：甲壳躯干 + 双螯 + 8 步足 + 卷曲尾刺。"""
+	size = int(cfg.get("tex_size", 128))
+	m_body = _bmat(key + "_body", cfg.get("color", (0.32, 0.26, 0.20)), "stone", size)
+	m_dark = _bmat(key + "_dark", (0.20, 0.17, 0.14), "stone", 96, False)
+	m_sting = _emit(key + "_sting", (0.80, 0.45, 0.12), 0.6)
+	root = empty("ModelRoot", (0, 0, 0))
+	body = ellipsoid("scorp_body", 1.0, (0, 0, 0.17), m_body, scale=(0.16, 0.24, 0.11), segments=18, rings=12)
+	parent_to(body, root)
+	head = ellipsoid("scorp_head", 1.0, (0, 0.24, 0.14), m_dark, scale=(0.12, 0.12, 0.08), segments=14, rings=10)
+	parent_to(head, root)
+	for side in (-1.0, 1.0):
+		arm = capsule_between("scorp_arm_%d" % int(side), (side * 0.12, 0.22, 0.14),
+							  (side * 0.28, 0.42, 0.12), 0.045, m_body, segments=10, rings=6)
+		parent_to(arm, root)
+		claw = ellipsoid("scorp_claw_%d" % int(side), 1.0, (side * 0.32, 0.55, 0.12), m_dark,
+						 scale=(0.10, 0.14, 0.07), rot=(0, 0, side * -0.5), segments=14, rings=8)
+		parent_to(claw, root)
+		for f in range(2):
+			pincer = capsule_between("scorp_pincer_%d_%d" % (int(side), f),
+									 (side * (0.32 + f * 0.05), 0.62, 0.12),
+									 (side * (0.28 + f * 0.08), 0.74, 0.11),
+									 0.026, m_dark, segments=8, rings=5)
+			parent_to(pincer, root)
+	for side in (-1.0, 1.0):
+		for i in range(4):
+			y = -0.12 + i * 0.11
+			foot = Vector((side * (0.34 + 0.02 * i), y - 0.02, 0.02))
+			seg = capsule_between("scorp_leg_%d_%d" % (int(side), i),
+								  (side * 0.12, y, 0.14), foot, 0.028, m_dark, segments=8, rings=5)
+			parent_to(seg, root)
+	tail_pts = [(0, -0.24, 0.16), (0, -0.36, 0.24), (0, -0.44, 0.36), (0, -0.46, 0.50),
+				(0, -0.40, 0.62), (0, -0.28, 0.68)]
+	for i in range(len(tail_pts) - 1):
+		a = Vector(tail_pts[i])
+		b = Vector(tail_pts[i + 1])
+		seg = limb("scorp_tail_%d" % i, a, b, 0.075 - i * 0.007, 0.068 - i * 0.007,
+				   m_body if i % 2 == 0 else m_dark, segments=12)
+		parent_to(seg, root)
+	sting = capsule_between("scorp_sting", (0, -0.28, 0.68), (0, -0.16, 0.80), 0.028, m_sting,
+							segments=8, rings=5)
+	parent_to(sting, root)
+	return root
+
+
 BUILDING_RECIPES = {
 	"campfire": (build_campfire, {}),
 	"chest": (build_chest, {}),
@@ -3092,7 +3382,11 @@ BUILDING_RECIPES = {
 	"sheep_pen": (build_pen, dict(size=(4.0, 4.0), wall=(0.46, 0.35, 0.22))),
 	"silo": (build_silo, dict(radius=1.10, height=3.6, wall=(0.52, 0.50, 0.46),
 							  roof=(0.32, 0.33, 0.35), trim=(0.32, 0.32, 0.32))),
-	"well": (build_well, {}),
+	"house": (build_house, dict(size=(5.0, 3.4, 4.6), wall=(0.62, 0.55, 0.44),
+							   roof=(0.36, 0.20, 0.14), trim=(0.34, 0.25, 0.16), roof_h=1.8,
+							   door=(1.2, 2.1), windows=3, chimney=True, awning=True, tex_size=192)),
+	"market_stall": (build_market_stall, dict(tex_size=160)),
+	"well": (build_well, dict(tex_size=160)),
 	"defense_wall": (build_panel, dict(size=(0.98, 2.6, 0.40), wall=(0.34, 0.36, 0.37),
 									   style="stone", spikes=4)),
 	"greenhouse": (build_greenhouse, dict(size=(4.2, 2.4, 5.0))),
@@ -3137,6 +3431,11 @@ OBJECT_RECIPES = {
 	"mushroom": (build_mushroom, dict(height=0.20, cap=(0.62, 0.30, 0.18))),
 	"poison_mushroom": (build_mushroom, dict(height=0.24, cap=(0.42, 0.22, 0.50),
 											spot=(0.55, 0.80, 0.45))),
+	"cactus": (build_cactus, dict(height=2.0, radius=0.24, tex_size=128)),
+	"palm_tree": (build_palm_tree, dict(height=4.6, tex_size=128)),
+	"pine_tree": (build_pine_tree, dict(height=5.4, tiers=6, tex_size=128)),
+	"ore_copper": (build_ore_rock, dict(scale=1.35, tex_size=144)),
+	"seashell": (build_seashell, dict(scale=1.0, tex_size=96)),
 }
 
 PLANT_RECIPES = {
@@ -4365,6 +4664,13 @@ _reg("wool", item_hide, dict(color=(0.82, 0.80, 0.74), layers=2, fluff=True))
 _reg("chitin", item_hide, dict(color=(0.42, 0.36, 0.24)))
 _reg("void_fiber", item_hide, dict(color=(0.26, 0.22, 0.32), style="fur"))
 _reg("bone", item_bone, dict())
+_reg("cactus_flesh", item_produce, dict(shape="sphere", color=(0.36, 0.62, 0.30),
+									  r=0.11, rz=0.12, style="fur"))
+_reg("coconut", item_produce, dict(shape="sphere", color=(0.36, 0.25, 0.15),
+								   r=0.15, rz=0.16, style="wood", stem=True))
+_reg("pine_resin", item_gel, dict(color=(0.80, 0.52, 0.16), glow=0.18))
+_reg("copper_ore", item_ore, dict(rock=(0.36, 0.35, 0.36), ore=(0.76, 0.45, 0.20),
+								   veins=5, metal=0.4))
 
 ELEMENT_COLORS = {
 	"body": (0.78, 0.42, 0.38), "earth": (0.56, 0.42, 0.24), "fire": (0.95, 0.35, 0.12),
@@ -5458,6 +5764,8 @@ BUILDERS["abyss_worm"] = lambda: build_worm(
 	dict(color=(0.30, 0.22, 0.36), length=1.30, radius=0.22, arch=0.55), "abyss_worm")
 BUILDERS["doom_eye"] = lambda: build_eye_monster(
 	dict(color=(0.28, 0.12, 0.40), radius=0.55, body_z=1.05, tentacles=7), "doom_eye")
+BUILDERS["desert_scorpion"] = lambda: build_scorpion(
+	dict(color=(0.32, 0.26, 0.20)), "desert_scorpion")
 for _n, (_f, _c) in BUILDING_RECIPES.items():
 	BUILDERS[_n] = (lambda f=_f, c=_c, n=_n: f(c, n))
 for _n, (_f, _c) in OBJECT_RECIPES.items():
@@ -5536,7 +5844,7 @@ MODEL_HOME = {
 	"barn": [FARM_BUILDINGS], "chicken_coop": [FARM_BUILDINGS], "fence": [FARM_BUILDINGS],
 	"kitchen": [FARM_BUILDINGS], "mill": [FARM_BUILDINGS], "pigsty": [FARM_BUILDINGS],
 	"rabbit_hutch": [FARM_BUILDINGS], "scarecrow": [FARM_BUILDINGS],
-	"sheep_pen": [FARM_BUILDINGS], "silo": [FARM_BUILDINGS], "well": [FARM_BUILDINGS],
+	"sheep_pen": [FARM_BUILDINGS], "silo": [FARM_BUILDINGS],
 	"defense_wall": [APOC_BUILDINGS], "greenhouse": [APOC_BUILDINGS],
 	"mood_lamp": [APOC_BUILDINGS], "purification_station": [APOC_BUILDINGS],
 	"shelter": [APOC_BUILDINGS],
@@ -5546,6 +5854,12 @@ MODEL_HOME = {
 	"barbed_wire": [ZOMBIE_BUILDINGS], "barricade": [ZOMBIE_BUILDINGS],
 	"lab_table": [ZOMBIE_BUILDINGS], "spike_trap": [ZOMBIE_BUILDINGS],
 	"turret": [ZOMBIE_BUILDINGS],
+	"house": [CORE_BUILDINGS], "market_stall": [CORE_BUILDINGS], "well": [FARM_BUILDINGS, CORE_BUILDINGS],
+	"fox": [CORE_UNITS], "desert_scorpion": [CORE_UNITS], "seagull": [CORE_UNITS],
+	"cactus": [CORE_OBJECTS], "palm_tree": [CORE_OBJECTS], "pine_tree": [CORE_OBJECTS],
+	"ore_copper": [CORE_OBJECTS], "seashell": [CORE_OBJECTS],
+	"cactus_flesh": [CORE_ITEMS], "coconut": [CORE_ITEMS], "pine_resin": [CORE_ITEMS],
+	"copper_ore": [CORE_ITEMS],
 	"tree": [CORE_OBJECTS], "apple_tree": [CORE_OBJECTS], "tree_stump": [CORE_OBJECTS],
 	"chopped_log": [CORE_OBJECTS], "stone_large": [CORE_OBJECTS],
 	"stone_small": [CORE_OBJECTS], "water_stone_small": [CORE_OBJECTS],
@@ -5620,6 +5934,21 @@ ICON_HOME = {
 	"fiber": "core/assets/textures/items",
 	"fence_wood": "core/assets/textures/buildings",
 	"fiber_bush": "core/assets/textures/objects",
+	"house": "core/assets/textures/buildings",
+	"market_stall": "core/assets/textures/buildings",
+	"well": "core/assets/textures/buildings",
+	"cactus": "core/assets/textures/objects",
+	"palm_tree": "core/assets/textures/objects",
+	"pine_tree": "core/assets/textures/objects",
+	"ore_copper": "core/assets/textures/objects",
+	"seashell": "core/assets/textures/objects",
+	"fox": "core/assets/textures/units",
+	"desert_scorpion": "core/assets/textures/units",
+	"seagull": "core/assets/textures/units",
+	"cactus_flesh": "core/assets/textures/items",
+	"coconut": "core/assets/textures/items",
+	"pine_resin": "core/assets/textures/items",
+	"copper_ore": "core/assets/textures/items",
 }
 # 图标画面内滚转角度（细长武器斜放更易辨识）
 ICON_ROLL = {
@@ -5689,8 +6018,8 @@ def render_icon(path, roll_deg=0.0):
 		scene.cycles.use_denoising = True
 	except Exception:
 		pass
-	scene.render.resolution_x = 256
-	scene.render.resolution_y = 256
+	scene.render.resolution_x = 512
+	scene.render.resolution_y = 512
 	scene.render.resolution_percentage = 100
 	scene.render.film_transparent = True
 	scene.render.image_settings.file_format = 'PNG'

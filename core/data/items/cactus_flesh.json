@@ -1,0 +1,18 @@
+{
+  "id": "item.cactus_flesh",
+  "name": "仙人掌果肉",
+  "type": "food",
+  "category": "food",
+  "description": "沙漠仙人掌中剖出的多汁果肉，解渴效果好。",
+  "rarity": 0,
+  "max_stack": 30,
+  "sell_value": 3,
+  "weight": 0.2,
+  "model": "models/items/cactus_flesh.glb",
+  "icon": "textures/items/cactus_flesh.png",
+  "food": {
+    "hunger": 4,
+    "thirst": 16,
+    "hp": 0
+  }
+}

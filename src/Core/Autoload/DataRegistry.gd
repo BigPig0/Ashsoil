@@ -222,6 +222,10 @@ func get_data_by_id(id: String, category: String = "") -> Dictionary:
 	## 短引用查询：按命名空间优先级查找第一个匹配的逻辑 ID
 	## 优先级: 调用方命名空间未知，按 ns 字母序 + core 优先
 	## 若指定 category，只在该类别中查找
+	## 全限定格式（ns:id）按精确命名空间查找（供本体配置引用 MOD 内容）
+	if id.contains(":"):
+		var entry: Entry = _find_entry(category, id)
+		return entry.data if entry != null else {}
 	var categories: Array = [category] if category != "" else _registry.keys()
 	for cat in categories:
 		if not _registry.has(cat):

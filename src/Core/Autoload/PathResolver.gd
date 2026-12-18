@@ -267,6 +267,11 @@ func model_path_for_data(data: Dictionary) -> String:
 	## 解析顺序：数据所属命名空间（含覆盖链）→ core → 各 MOD；均不存在返回空串
 	var rel: String = String(data.get("model", ""))
 	if _normalize_asset_rel(rel) == "":
+		# 兼容对象数据的 sprite.model 内嵌写法（core objects 既有数据格式）
+		var sprite_v = data.get("sprite", null)
+		if sprite_v is Dictionary:
+			rel = String((sprite_v as Dictionary).get("model", ""))
+	if _normalize_asset_rel(rel) == "":
 		return ""
 	var category: String = String(data.get("category", ""))
 	var data_id: String = String(data.get("id", ""))

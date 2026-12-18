@@ -1,0 +1,13 @@
+{
+  "id": "item.pine_resin",
+  "name": "松脂",
+  "type": "material",
+  "category": "material",
+  "description": "松树分泌的金色树脂，易燃，是制作火把与药膏的材料。",
+  "rarity": 0,
+  "max_stack": 50,
+  "sell_value": 4,
+  "weight": 0.15,
+  "model": "models/items/pine_resin.glb",
+  "icon": "textures/items/pine_resin.png"
+}

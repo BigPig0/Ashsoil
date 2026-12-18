@@ -257,8 +257,120 @@
       {
         "id": "building.stove",
         "count": 1
+      },
+      {
+        "id": "building.house",
+        "count": 3
+      },
+      {
+        "id": "building.market_stall",
+        "count": 1
+      },
+      {
+        "id": "building.well",
+        "count": 1
       }
-    ]
+    ],
+    "village_anchor_count": 1,
+    "village_buildings": [
+      {
+        "id": "ashsoil.farming:building.barn",
+        "count": 1
+      },
+      {
+        "id": "ashsoil.farming:building.chicken_coop",
+        "count": 1
+      },
+      {
+        "id": "ashsoil.farming:building.silo",
+        "count": 1
+      },
+      {
+        "id": "ashsoil.farming:building.kitchen",
+        "count": 1
+      },
+      {
+        "id": "ashsoil.farming:building.scarecrow",
+        "count": 2
+      },
+      {
+        "id": "building.well",
+        "count": 1
+      }
+    ],
+    "arrival_profiles": {
+      "city": {
+        "tree_count": 8,
+        "rock_count": 4
+      },
+      "village": {
+        "tree_count": 18,
+        "rock_count": 8
+      },
+      "forest": {
+        "tree_id": "object.pine_tree",
+        "tree_count": 40,
+        "rock_count": 10,
+        "extra_props": [
+          {
+            "id": "object.raspberry_bush",
+            "kind": "herb",
+            "count": 6,
+            "min_dist": 10.0,
+            "max_dist": 50.0
+          }
+        ]
+      },
+      "hills": {
+        "tree_id": "object.pine_tree",
+        "tree_count": 14,
+        "rock_count": 22,
+        "extra_props": [
+          {
+            "id": "object.ore_copper",
+            "kind": "rock",
+            "count": 8,
+            "min_dist": 12.0,
+            "max_dist": 60.0
+          }
+        ]
+      },
+      "desert": {
+        "tree_id": "object.cactus",
+        "tree_count": 12,
+        "rock_count": 6,
+        "extra_props": [
+          {
+            "id": "object.cactus",
+            "kind": "herb",
+            "count": 6,
+            "min_dist": 10.0,
+            "max_dist": 50.0
+          },
+          {
+            "id": "object.ore_copper",
+            "kind": "rock",
+            "count": 4,
+            "min_dist": 18.0,
+            "max_dist": 65.0
+          }
+        ]
+      },
+      "island": {
+        "tree_id": "object.palm_tree",
+        "tree_count": 12,
+        "rock_count": 6,
+        "extra_props": [
+          {
+            "id": "object.seashell",
+            "kind": "herb",
+            "count": 12,
+            "min_dist": 5.0,
+            "max_dist": 32.0
+          }
+        ]
+      }
+    }
   },
   {
     "id": "worldgen.temperature.default",
@@ -529,7 +641,8 @@
           "food_spoil": "fast",
           "wood_stone": "scarce",
           "farming": "poor",
-          "zombie_pressure": "high"
+          "zombie_pressure": "high",
+          "scatter_profile": "city"
         },
         "starter_chests": {
           "tool_items": [],
@@ -587,7 +700,8 @@
           "crops": "rich",
           "farming": "good",
           "animal_husbandry": "good",
-          "tech_items": "scarce"
+          "tech_items": "scarce",
+          "scatter_profile": "village"
         },
         "starter_chests": {
           "tool_items": [],
@@ -644,7 +758,8 @@
           "early_supplies": "scarce",
           "difficulty": "hard",
           "fish": "rich",
-          "water": "scarce"
+          "water": "scarce",
+          "scatter_profile": "island"
         },
         "starter_chests": {
           "tool_items": [
@@ -691,7 +806,8 @@
           "early_supplies": "scarce",
           "difficulty": "hard",
           "water": "scarce",
-          "sand": "rich"
+          "sand": "rich",
+          "scatter_profile": "desert"
         },
         "starter_chests": {
           "tool_items": [
@@ -732,7 +848,8 @@
           "early_supplies": "scarce",
           "difficulty": "hard",
           "ore": "rich",
-          "wood": "common"
+          "wood": "common",
+          "scatter_profile": "hills"
         },
         "starter_chests": {
           "tool_items": [
@@ -777,7 +894,8 @@
           "early_supplies": "scarce",
           "difficulty": "hard",
           "wood": "rich",
-          "wildlife": "rich"
+          "wildlife": "rich",
+          "scatter_profile": "forest"
         },
         "starter_chests": {
           "tool_items": [

@@ -149,7 +149,6 @@ var _world_flags: Dictionary = {}				## 世界级标记（Boss 首杀等，随�
 var arrival_point_type: String = ""				## 降临点类型（worldgen.arrival.types.id：city/village/forest/hills/desert/island；角色进入世界时随机记录到角色×世界状态）
 var arrival_point_position: Vector3 = Vector3.ZERO	## 降临点世界坐标（本次进入随机；随角色×世界状态持久化）
 var _entry_is_new: bool = false					## 本次进入是否为新角色首次进入（随机降临点 + 补给箱）
-var _entry_needs_arrival_record: bool = false	## 本次进入需把降临点补记到角色×世界状态（首次进入或旧存档无记录）
 static var _arrival_roster_cache: Dictionary = {}	## 降临点候选池缓存（同世界种子/边界/配置共享；每次进入从池中随机抽类型与点位）
 
 ## i18n：静态文字控件引用（语言切换时刷新）
@@ -590,7 +589,6 @@ func _build_world_and_player() -> void:
 	if entry_char_id != "":
 		entry_state = SaveSystem.load_world_character(_world_id(), entry_char_id)
 	_entry_is_new = false
-	_entry_needs_arrival_record = false
 	var saved_arrival_v = entry_state.get("arrival", null)
 	if saved_arrival_v is Dictionary and str((saved_arrival_v as Dictionary).get("type", "")) != "":
 		# 该角色已来过此世界：沿用其记录（位置由角色世界态恢复）
@@ -598,23 +596,12 @@ func _build_world_and_player() -> void:
 		var sap: Array = (saved_arrival_v as Dictionary).get("position", [])
 		arrival_point_position = Vector3(float(sap[0]), float(sap[1]), float(sap[2])) \
 			if sap is Array and sap.size() == 3 else Vector3(16.5, 0, 16.5)
-	elif entry_state.get("position", null) is Array and (entry_state["position"] as Array).size() == 3:
-		# 旧存档兼容：无降临点记录但已有位置 → 以该处为降临点，类型按地形规则重判并补记
-		var lp: Array = entry_state["position"]
-		arrival_point_position = Vector3(float(lp[0]), 0.0, float(lp[2]))
-		var ts_v = _load_arrival_cfg().get("types", [])
-		var legacy_type: String = _classify_arrival_at(arrival_point_position.x, arrival_point_position.z,
-			terrain_world.get_base_height(int(floor(arrival_point_position.x)), int(floor(arrival_point_position.z))),
-			ts_v if ts_v is Array else [])
-		arrival_point_type = legacy_type if legacy_type != "" else "forest"
-		_entry_needs_arrival_record = true
 	else:
-		# 新角色首次进入：随机抽取降临点类型与点位（换角色重新随机）
+		# 首次进入：随机抽取降临点类型与点位（换角色重新随机；旧存档不兼容，直接按新流程重来）
 		var arrival: Dictionary = _select_arrival_point(Vector3(16.5, 0, 16.5))
 		arrival_point_type = str(arrival.get("type", "forest"))
 		arrival_point_position = arrival.get("position", Vector3(16.5, 0, 16.5))
 		_entry_is_new = true
-		_entry_needs_arrival_record = true
 	var spawn: Vector3 = arrival_point_position
 	# 同步生成降临点周围 3×3 区块，保证落地有碰撞（其余区块由流式加载补全）
 	var arrival_chunk: Vector2i = Vector2i(
@@ -808,7 +795,7 @@ func _build_world_and_player() -> void:
 	elif _entry_is_new:
 		_create_arrival_chests(spawn)		# 已有世界的新角色进入：只为其降临点生成补给箱（世界内容保留）
 	_load_current_character_world_state()
-	if _entry_needs_arrival_record and entry_char_id != "":
+	if _entry_is_new and entry_char_id != "":
 		_persist_char_arrival(entry_char_id)	# 首次进入立即记录降临点（人物/地图界面展示用）
 	if portrait_view != null:
 		portrait_view.refresh_visuals()
@@ -1806,8 +1793,8 @@ func _scatter_gather_props(spawn: Vector3) -> void:
 
 
 func _generate_district_content(spawn: Vector3, cfg: Dictionary) -> void:
-	## ④⑤ 区域内容（泰拉瑞亚/我的世界式分阶段生成的第 5 步）：
-	## 道路连接出生点与城市区（地表涂刷 + 散布避让），城市锚点放置配置建筑（无材料消耗，世界内容）
+	## ④⑤ 区域内容（分阶段生成第 5 步）：道路连接降临点与城市锚点（地表涂刷 + 散布避让）；
+	## 城市锚点放置 city_buildings、乡村锚点放置 village_buildings（无材料消耗，世界内容）
 	var roads_cfg = cfg.get("roads", {})
 	if not (roads_cfg is Dictionary) or bool((roads_cfg as Dictionary).get("enabled", true)) == false:
 		return
@@ -1818,33 +1805,12 @@ func _generate_district_content(spawn: Vector3, cfg: Dictionary) -> void:
 	var max_length := float(roads.get("max_length", 60.0))
 	var city_buildings_v = cfg.get("city_buildings", [])
 	var city_buildings: Array = city_buildings_v if city_buildings_v is Array else []
-	# 城市锚点：从出生点向外环形扫描，取最近 count 个城市格（彼此≥16m 去重）
-	# （旧实现只沿 count 条直线走 max_length；区域改成大块噪声后直线常打不到城市 → 无道路）
-	var anchors: Array = []
-	var scan_r: int = 4
-	while scan_r <= int(max_length) and anchors.size() < count:
-		for step in 16:
-			if anchors.size() >= count:
-				break
-			var ang: float = TAU * float(step) / 16.0
-			var px: float = spawn.x + cos(ang) * float(scan_r)
-			var pz: float = spawn.z + sin(ang) * float(scan_r)
-			if not terrain_world.is_inside_bounds(px, pz):
-				continue
-			if terrain_world.get_region_at(px, pz) != "city":
-				continue
-			var dup: bool = false
-			for av in anchors:
-				if (av as Vector3).distance_to(Vector3(px, 0, pz)) < 16.0:
-					dup = true
-					break
-			if not dup:
-				anchors.append(Vector3(px, 0, pz))
-		scan_r += 4
+	# 城市锚点：从降临点向外环形扫描，取最近 count 个平坦城市格（彼此≥16m 去重）
+	var anchors: Array = _scan_region_anchors("city", spawn, max_length, count)
 	for anchor_v in anchors:
 		var anchor: Vector3 = anchor_v
 		var dir: float = atan2(anchor.z - spawn.z, anchor.x - spawn.x)
-		# 道路：出生点 → 城市锚点的 Bresenham 直线，宽 width 格（地表涂刷 + 记录避让格）
+		# 道路：降临点 → 城市锚点的 Bresenham 直线，宽 width 格（地表涂刷 + 记录避让格）
 		var cells: Array = map_grid.line_cells(map_grid.world_to_cell(spawn), map_grid.world_to_cell(anchor), int(max_length) + 8)
 		var perp := Vector2(-sin(dir), cos(dir))
 		for c_v in cells:
@@ -1860,29 +1826,79 @@ func _generate_district_content(spawn: Vector3, cfg: Dictionary) -> void:
 					continue		# 道路不入水域
 				terrain_world.set_paint_at(wx, wz, paint, false)
 				_road_cells[Vector2i(int(round(wx)), int(round(wz)))] = true
-		# 城市建筑：锚点环形找空地放置（无材料消耗，世界内容）
-		for b_v in city_buildings:
-			if not (b_v is Dictionary):
-				continue
-			var data_v = DataRegistry.get_building(str((b_v as Dictionary).get("id", "")))
-			if not (data_v is Dictionary) or (data_v as Dictionary).is_empty():
-				continue
-			var data: Dictionary = data_v
-			for attempt in int((b_v as Dictionary).get("count", 1)):
-				var placed := false
-				for rr in range(2, 10):
-					for aa in range(0, 12):
-						var ang: float = TAU * float(aa) / 12.0
-						var bpos: Vector3 = anchor + Vector3(cos(ang) * float(rr + attempt * 1.5), 0, sin(ang) * float(rr + attempt * 1.5))
-						bpos.y = terrain_world.get_height(bpos.x, bpos.z) + 0.2
-						if _can_place_at(bpos, data, 0.0):
-							_spawn_building_entity(data, bpos, 0.0)
-							placed = true
-							break
-					if placed:
-						break
+		_place_buildings_around_anchor(anchor, city_buildings)
+	# 乡村建筑：乡村锚点放置 village_buildings（如谷仓/鸡舍/筒仓/厨房/稻草人/水井）
+	var village_buildings_v = cfg.get("village_buildings", [])
+	var village_buildings: Array = village_buildings_v if village_buildings_v is Array else []
+	var village_count := int(cfg.get("village_anchor_count", 1))
+	if not village_buildings.is_empty() and village_count > 0:
+		for vanchor_v in _scan_region_anchors("village", spawn, max_length, village_count):
+			_place_buildings_around_anchor(vanchor_v as Vector3, village_buildings)
 	terrain_world.flush_paint_edits()
 	_world_live_save_debounce = 3.0
+
+
+func _scan_region_anchors(region: String, spawn: Vector3, max_length: float, count: int) -> Array:
+	## 环形扫描指定区域的平坦锚点（距已选锚点≥16m；要求菱形 4m 内高差≤1.5m 保证建筑可放置）
+	var anchors: Array = []
+	var scan_r: int = 4
+	while scan_r <= int(max_length) and anchors.size() < count:
+		for step in 16:
+			if anchors.size() >= count:
+				break
+			var ang: float = TAU * float(step) / 16.0
+			var px: float = spawn.x + cos(ang) * float(scan_r)
+			var pz: float = spawn.z + sin(ang) * float(scan_r)
+			if not terrain_world.is_inside_bounds(px, pz):
+				continue
+			if terrain_world.get_region_at(px, pz) != region:
+				continue
+			var h0: float = terrain_world.get_base_height(int(floor(px)), int(floor(pz)))
+			var flat: bool = true
+			for off in [Vector2(4, 0), Vector2(-4, 0), Vector2(0, 4), Vector2(0, -4)]:
+				var sx: float = px + off.x
+				var sz: float = pz + off.y
+				if not terrain_world.is_inside_bounds(sx, sz) \
+						or absf(terrain_world.get_base_height(int(floor(sx)), int(floor(sz))) - h0) > 1.5:
+					flat = false
+					break
+			if not flat:
+				continue
+			var dup: bool = false
+			for av in anchors:
+				if (av as Vector3).distance_to(Vector3(px, 0, pz)) < 16.0:
+					dup = true
+					break
+			if not dup:
+				anchors.append(Vector3(px, 0, pz))
+		scan_r += 4
+	return anchors
+
+
+func _place_buildings_around_anchor(anchor: Vector3, building_specs: Array) -> void:
+	## 锚点环形找空地放置配置建筑（无材料消耗，世界内容）
+	for b_v in building_specs:
+		if not (b_v is Dictionary):
+			continue
+		var data_v = DataRegistry.get_building(str((b_v as Dictionary).get("id", "")))
+		if not (data_v is Dictionary) or (data_v as Dictionary).is_empty():
+			continue
+		var data: Dictionary = data_v
+		for attempt in int((b_v as Dictionary).get("count", 1)):
+			var placed := false
+			var base_ang: float = _gen_rng.randf() * TAU
+			for rr in range(2, 16):
+				for aa in range(0, 12):
+					var ang: float = base_ang + TAU * float(aa) / 12.0
+					var dist: float = float(rr) + float(attempt) * 1.5
+					var bpos: Vector3 = anchor + Vector3(cos(ang) * dist, 0, sin(ang) * dist)
+					bpos.y = terrain_world.get_height(bpos.x, bpos.z) + 0.2
+					if _can_place_at(bpos, data, 0.0):
+						_spawn_building_entity(data, bpos, 0.0)
+						placed = true
+						break
+				if placed:
+					break
 
 
 func _is_road_cell(pos: Vector3) -> bool:
@@ -1892,12 +1908,20 @@ func _is_road_cell(pos: Vector3) -> bool:
 
 func _scatter_gather(spawn: Vector3, cfg: Dictionary, gather: Dictionary) -> void:
 	## 采集物散布本体（树/石 + 矿/植物/宝箱），由 _scatter_gather_props 调用；道路格与建筑占格避让
-	var tree_data_v = DataRegistry.get_data("objects", str(gather.get("tree_id", "object.tree.oak")))
-	var rock_data_v = DataRegistry.get_data("objects", str(gather.get("rock_id", "object.rock")))
+	# 降临点类型专属散布配置（worldgen.scatter.default.arrival_profiles）：城市木石稀缺、森林松树、
+	# 山丘铜矿、沙漠仙人掌、小岛椰子树与贝壳；缺失时沿用通用 gather 配置
+	var profile: Dictionary = {}
+	var profiles_v = cfg.get("arrival_profiles", null)
+	if profiles_v is Dictionary:
+		var pv = (profiles_v as Dictionary).get(arrival_point_type, null)
+		if pv is Dictionary:
+			profile = pv
+	var tree_data_v = DataRegistry.get_data("objects", str(profile.get("tree_id", gather.get("tree_id", "object.tree.oak"))))
+	var rock_data_v = DataRegistry.get_data("objects", str(profile.get("rock_id", gather.get("rock_id", "object.rock"))))
 	var tree_data: Dictionary = tree_data_v if tree_data_v is Dictionary else {}
 	var rock_data: Dictionary = rock_data_v if rock_data_v is Dictionary else {}
-	var tree_count: int = int(gather.get("tree_count", 0))
-	var rock_count: int = int(gather.get("rock_count", 0))
+	var tree_count: int = int(profile.get("tree_count", gather.get("tree_count", 0)))
+	var rock_count: int = int(profile.get("rock_count", gather.get("rock_count", 0)))
 	var min_dist: float = float(gather.get("min_dist", 10.0))
 	var max_dist: float = float(gather.get("max_dist", 60.0))
 	var tree_ratio: float = float(gather.get("tree_ratio", 0.7))
@@ -1920,7 +1944,7 @@ func _scatter_gather(spawn: Vector3, cfg: Dictionary, gather: Dictionary) -> voi
 		if h < TerrainWorld.SEA_LEVEL + 0.4:
 			continue	# 水里不放置
 		pos.y = h
-		var tree_first: bool = placed_trees < tree_count and (placed_rocks >= rock_count or randf() < tree_ratio)
+		var tree_first: bool = placed_trees < tree_count and (placed_rocks >= rock_count or _gen_rng.randf() < tree_ratio)
 		var data: Dictionary = tree_data if tree_first else rock_data
 		if data.is_empty():
 			continue
@@ -1933,9 +1957,56 @@ func _scatter_gather(spawn: Vector3, cfg: Dictionary, gather: Dictionary) -> voi
 			placed_trees += 1
 		else:
 			placed_rocks += 1
+	_scatter_extra_props(spawn, profile.get("extra_props", []))
 	_scatter_ores(spawn, cfg)
 	_scatter_plants(spawn, cfg)
 	_scatter_chests(spawn, cfg)
+
+
+func _scatter_extra_props(spawn: Vector3, extra: Variant) -> void:
+	## 降临点类型专属散布物（extra_props：{id, kind: herb/tree/rock/chest, count, min_dist, max_dist}）
+	if not (extra is Array):
+		return
+	for spec_v in (extra as Array):
+		if not (spec_v is Dictionary):
+			continue
+		var spec: Dictionary = spec_v
+		var data_v = DataRegistry.get_data("objects", str(spec.get("id", "")))
+		if not (data_v is Dictionary) or (data_v as Dictionary).is_empty():
+			continue
+		var kind: int = WorldProp.Kind.HERB
+		match str(spec.get("kind", "herb")):
+			"tree":
+				kind = WorldProp.Kind.TREE
+			"rock":
+				kind = WorldProp.Kind.ROCK
+			"chest":
+				kind = WorldProp.Kind.CHEST
+		var target: int = int(spec.get("count", 0))
+		var min_dist: float = float(spec.get("min_dist", 8.0))
+		var max_dist: float = float(spec.get("max_dist", 50.0))
+		var placed: int = 0
+		var attempts: int = 0
+		var max_attempts: int = maxi(target * 60, 60)
+		while placed < target and attempts < max_attempts:
+			attempts += 1
+			var angle: float = _gen_rng.randf() * TAU
+			var dist: float = _gen_rng.randf_range(min_dist, max_dist)
+			var pos: Vector3 = spawn + Vector3(cos(angle) * dist, 0, sin(angle) * dist)
+			if not terrain_world.is_inside_bounds(pos.x, pos.z):
+				continue
+			if _is_road_cell(pos) or map_grid.is_occupied(map_grid.world_to_cell(pos)):
+				continue
+			var h: float = terrain_world.get_height(pos.x, pos.z)
+			if h < TerrainWorld.SEA_LEVEL + 0.4:
+				continue
+			pos.y = h
+			var prop: WorldProp = WorldProp.new()
+			prop.setup_object(data_v as Dictionary, kind)
+			prop.prop_destroyed.connect(_on_prop_destroyed)
+			add_child(prop)
+			prop.global_position = pos
+			placed += 1
 
 
 func _scatter_ores(spawn: Vector3, cfg: Dictionary) -> void:

@@ -1,0 +1,13 @@
+{
+  "id": "item.copper_ore",
+  "name": "铜矿石",
+  "type": "material",
+  "category": "material",
+  "description": "山丘矿脉产出的铜矿石，可冶炼为铜材。",
+  "rarity": 0,
+  "max_stack": 99,
+  "sell_value": 3,
+  "weight": 0.6,
+  "model": "models/items/copper_ore.glb",
+  "icon": "textures/items/copper_ore.png"
+}

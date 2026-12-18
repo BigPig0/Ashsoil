@@ -270,8 +270,31 @@ func _time_allows(cond: Dictionary, is_day: bool) -> bool:
 	return t == "any" or (t == "night" and not is_day) or (t == "day" and is_day)
 
 
-func _ecology_candidates(band: String, is_day: bool) -> Array[Dictionary]:
-	## 某地貌带 + 当前时间可生成的生态生物（测试可直接调用）
+func _spawn_conditions_match(data: Dictionary, pos: Vector3, is_day: bool) -> bool:
+	## 生成条件过滤（数据驱动 spawn_conditions）：
+	## time / region（get_region_at）/ climate（沙漠等）/ island（群岛陆地）/ 海拔上下限
+	var cond_v = data.get("spawn_conditions", {})
+	if not (cond_v is Dictionary):
+		return true
+	var cond: Dictionary = cond_v
+	if not _time_allows(cond, is_day):
+		return false
+	if cond.has("region") and terrain_world.get_region_at(pos.x, pos.z) != str(cond["region"]):
+		return false
+	if cond.has("climate") and terrain_world.get_climate_at(pos.x, pos.z) != str(cond["climate"]):
+		return false
+	if cond.has("island") and terrain_world.is_island_land(pos.x, pos.z) != bool(cond["island"]):
+		return false
+	var h: float = terrain_world.get_height(pos.x, pos.z)
+	if cond.has("min_height_above_sea") and h < TerrainWorld.SEA_LEVEL + float(cond["min_height_above_sea"]):
+		return false
+	if cond.has("max_height_above_sea") and h > TerrainWorld.SEA_LEVEL + float(cond["max_height_above_sea"]):
+		return false
+	return true
+
+
+func _ecology_candidates(band: String, is_day: bool, pos: Variant = null) -> Array[Dictionary]:
+	## 某地貌带 + 当前时间可生成的生态生物（测试可直接调用）；传入 pos 时额外按地域/气候/群岛/海拔过滤
 	var out: Array[Dictionary] = []
 	var day: int = time_system.get_day() if time_system != null else 1
 	for data in _ecology_pool:
@@ -283,6 +306,8 @@ func _ecology_candidates(band: String, is_day: bool) -> Array[Dictionary]:
 			continue
 		if not _time_allows(cond, is_day):
 			continue
+		if pos is Vector3 and not _spawn_conditions_match(data, pos as Vector3, is_day):
+			continue
 		out.append(data)
 	return out
 
@@ -291,7 +316,7 @@ func _spawn_ecology(is_day: bool) -> bool:
 	## 先生成点、再定带、再抽生物；该带无可用生物时返回 false 交给后续逻辑
 	var pos: Vector3 = _pick_spawn_position(_pop_float("ecology_spawn_min", 20.0), _pop_float("ecology_spawn_max", 40.0))
 	var band: String = _band_at_height(terrain_world.get_height(pos.x, pos.z))
-	var candidates: Array[Dictionary] = _ecology_candidates(band, is_day)
+	var candidates: Array[Dictionary] = _ecology_candidates(band, is_day, pos)
 	if candidates.is_empty():
 		return false
 	var data: Dictionary = candidates[randi() % candidates.size()]
@@ -299,13 +324,19 @@ func _spawn_ecology(is_day: bool) -> bool:
 
 
 func _spawn_animal() -> void:
-	## 野生动物：按 spawn_conditions 的距离区间在玩家周围生成
-	var data: Dictionary = _animal_pool[randi() % _animal_pool.size()]
-	var cond_v = data.get("spawn_conditions", {})
-	var cond: Dictionary = cond_v if cond_v is Dictionary else {}
-	var npc: NPC3D = _spawn_creature(data, float(cond.get("min_dist", 12.0)), float(cond.get("max_dist", 30.0)))
-	if npc != null:
-		EventBus.emit("animal_spawned", {"npc_id": npc.npc_id, "position": npc.global_position})
+	## 野生动物：按 spawn_conditions（距离区间 + time/region/climate/island/海拔）在玩家周围生成
+	var is_day: bool = time_system == null or time_system.is_daytime()
+	for _attempt in 12:
+		var data: Dictionary = _animal_pool[randi() % _animal_pool.size()]
+		var cond_v = data.get("spawn_conditions", {})
+		var cond: Dictionary = cond_v if cond_v is Dictionary else {}
+		var pos: Vector3 = _pick_spawn_position(float(cond.get("min_dist", 12.0)), float(cond.get("max_dist", 30.0)))
+		if not _spawn_conditions_match(data, pos, is_day):
+			continue
+		var npc: NPC3D = _spawn_creature_at(data, pos)
+		if npc != null:
+			EventBus.emit("animal_spawned", {"npc_id": npc.npc_id, "position": npc.global_position})
+		return
 
 
 func _spawn_creature(data: Dictionary, min_dist: float, max_dist: float, loot_mult: float = 1.0) -> NPC3D:

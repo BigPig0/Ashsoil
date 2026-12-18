@@ -1,0 +1,51 @@
+{
+  "id": "creature.desert_scorpion",
+  "model": "models/units/desert_scorpion.glb",
+  "icon": "textures/units/desert_scorpion.png",
+  "name": "沙漠蝎",
+  "race": "race.carnivore",
+  "faction": "faction.wildlife",
+  "wild": true,
+  "behavior": "neutral",
+  "body_type": "quadruped",
+  "body_color": [
+    0.32,
+    0.26,
+    0.2
+  ],
+  "body_size": [
+    0.5,
+    0.3,
+    0.8
+  ],
+  "hp": 18,
+  "speed": 3.2,
+  "damage": 7,
+  "armor": 2,
+  "aggro_range": 6.0,
+  "flee_range": 0.0,
+  "flee_speed_mult": 1.0,
+  "day_aggro_range": 2.5,
+  "hate_duration": 10.0,
+  "experience": 7,
+  "drops": [
+    {
+      "id": "item.bone",
+      "count": 1,
+      "chance": 1.0
+    },
+    {
+      "id": "item.raw_meat",
+      "count": 1,
+      "chance": 0.5
+    }
+  ],
+  "spawn_conditions": {
+    "band": "surface",
+    "time": "any",
+    "min_dist": 14.0,
+    "max_dist": 32.0,
+    "region": "wild",
+    "climate": "desert"
+  }
+}

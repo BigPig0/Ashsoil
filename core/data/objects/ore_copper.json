@@ -1,0 +1,42 @@
+{
+  "id": "object.ore_copper",
+  "name": "铜矿脉",
+  "model": "models/objects/ore_copper.glb",
+  "icon": "textures/objects/ore_copper.png",
+  "layer": 2,
+  "hp": 32,
+  "hitbox": [
+    32,
+    32
+  ],
+  "blocks_movement": true,
+  "mine_tier": 1,
+  "color": [
+    0.74,
+    0.44,
+    0.2
+  ],
+  "interactions": [
+    {
+      "attack_type": "mine",
+      "drops": [
+        {
+          "id": "item.copper_ore",
+          "count": 1,
+          "chance": 1.0
+        },
+        {
+          "id": "item.copper_ore",
+          "count": 1,
+          "chance": 0.5
+        },
+        {
+          "id": "item.stone",
+          "count": 1,
+          "chance": 0.4
+        }
+      ],
+      "consume": true
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "id": "object.pine_tree",
+  "name": "松树",
+  "model": "models/objects/pine_tree.glb",
+  "icon": "textures/objects/pine_tree.png",
+  "layer": 2,
+  "hp": 30,
+  "hitbox": [
+    32,
+    32
+  ],
+  "blocks_movement": true,
+  "color": [
+    0.2,
+    0.34,
+    0.2
+  ],
+  "interactions": [
+    {
+      "attack_type": "chop",
+      "drops": [
+        {
+          "id": "item.wood",
+          "count": 3,
+          "chance": 1.0
+        },
+        {
+          "id": "item.wood",
+          "count": 2,
+          "chance": 0.5
+        },
+        {
+          "id": "item.pine_resin",
+          "count": 1,
+          "chance": 0.6
+        }
+      ],
+      "transform_to": "object.tree_stump"
+    }
+  ]
+}

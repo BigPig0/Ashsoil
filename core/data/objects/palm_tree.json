@@ -1,0 +1,42 @@
+{
+  "id": "object.palm_tree",
+  "name": "椰子树",
+  "model": "models/objects/palm_tree.glb",
+  "icon": "textures/objects/palm_tree.png",
+  "layer": 2,
+  "hp": 26,
+  "hitbox": [
+    32,
+    32
+  ],
+  "blocks_movement": true,
+  "color": [
+    0.44,
+    0.34,
+    0.22
+  ],
+  "interactions": [
+    {
+      "attack_type": "chop",
+      "drops": [
+        {
+          "id": "item.wood",
+          "count": 2,
+          "chance": 1.0
+        },
+        {
+          "id": "item.wood",
+          "count": 2,
+          "chance": 0.5
+        },
+        {
+          "id": "item.coconut",
+          "count_min": 1,
+          "count_max": 3,
+          "chance": 1.0
+        }
+      ],
+      "transform_to": "object.tree_stump"
+    }
+  ]
+}

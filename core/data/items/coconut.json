@@ -1,0 +1,18 @@
+{
+  "id": "item.coconut",
+  "name": "椰子",
+  "type": "food",
+  "category": "food",
+  "description": "海岛棕榈的果实，果肉充饥、椰汁解渴。",
+  "rarity": 0,
+  "max_stack": 20,
+  "sell_value": 4,
+  "weight": 0.4,
+  "model": "models/items/coconut.glb",
+  "icon": "textures/items/coconut.png",
+  "food": {
+    "hunger": 10,
+    "thirst": 14,
+    "hp": 0
+  }
+}

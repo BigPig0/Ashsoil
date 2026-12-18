@@ -1,0 +1,42 @@
+{
+  "id": "object.cactus",
+  "name": "沙地仙人掌",
+  "model": "models/objects/cactus.glb",
+  "icon": "textures/objects/cactus.png",
+  "layer": 2,
+  "hp": 6,
+  "hitbox": [
+    32,
+    32
+  ],
+  "blocks_movement": true,
+  "color": [
+    0.28,
+    0.48,
+    0.3
+  ],
+  "respawn_days": 4,
+  "interactions": [
+    {
+      "attack_type": "harvest",
+      "drops": [
+        {
+          "id": "item.cactus_flesh",
+          "count": 1,
+          "chance": 1.0
+        },
+        {
+          "id": "item.cactus_flesh",
+          "count": 1,
+          "chance": 0.5
+        },
+        {
+          "id": "item.fiber",
+          "count": 1,
+          "chance": 0.6
+        }
+      ],
+      "consume": true
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "id": "building.market_stall",
+  "model": "models/buildings/market_stall.glb",
+  "icon": "textures/buildings/market_stall.png",
+  "name": "集市摊位",
+  "category": "utility",
+  "layer": 2,
+  "hp": 120,
+  "size": [
+    3,
+    2
+  ],
+  "material_cost": [
+    {
+      "id": "item.wood",
+      "count": 16
+    },
+    {
+      "id": "item.stone",
+      "count": 4
+    }
+  ],
+  "function": "",
+  "interactable": false,
+  "max_placed": -1,
+  "light_radius": 0,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": false,
+  "destructible": true,
+  "salvage": [
+    {
+      "id": "item.wood",
+      "count": 4,
+      "chance": 1.0
+    }
+  ]
+}

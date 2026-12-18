@@ -1,0 +1,44 @@
+{
+  "id": "building.well",
+  "model": "models/buildings/well.glb",
+  "icon": "textures/buildings/well.png",
+  "name": "水井",
+  "category": "utility",
+  "layer": 2,
+  "hp": 160,
+  "size": [
+    2,
+    2
+  ],
+  "material_cost": [
+    {
+      "id": "item.wood",
+      "count": 8
+    },
+    {
+      "id": "item.stone",
+      "count": 12
+    }
+  ],
+  "function": "",
+  "interactable": false,
+  "max_placed": -1,
+  "light_radius": 0,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": false,
+  "destructible": true,
+  "salvage": [
+    {
+      "id": "item.wood",
+      "count": 3,
+      "chance": 1.0
+    },
+    {
+      "id": "item.stone",
+      "count": 4,
+      "chance": 1.0
+    }
+  ]
+}
