@@ -21,7 +21,7 @@ const BASE_HEAD_Y: float = 1.66
 const MODEL_RELATIVE_PATH: String = "models/units/player.glb"
 
 const VARIANT_GROUPS: Array = [
-	"Face", "Hair", "Eyes", "Brows", "Nose", "Mouth",
+	"Torso", "Face", "Hair", "Eyes", "Brows", "Nose", "Mouth",
 	"Top", "Bottom", "Shoes", "Helm",
 ]
 
@@ -90,6 +90,7 @@ var _base_positions: Dictionary = {}			## 节点 → 初始局部位置（身高
 var _custom_parts: Array[Node3D] = []			## 所有变体网格（测试/调试用）
 var _part_materials: Array[StandardMaterial3D] = []
 var _variant_meshes: Dictionary = {}			## 组名 → { 样式 int → Array[MeshInstance3D] }
+var _torso_feet: Dictionary = {}				## 躯干样式 → 默认脚网格（NPC/无鞋回退用）
 var _catalog: Dictionary = {}					## kind → [entry...]（按 style 升序）
 var _catalog_loaded: bool = false
 var _equipment_visuals: Dictionary = {}			## 装备覆盖层（颜色 + outfit 样式），不写入 appearance
@@ -256,7 +257,9 @@ func _register_mesh(mi: MeshInstance3D) -> void:
 			by_style[style] = []
 		(by_style[style] as Array).append(mi)
 		_custom_parts.append(mi)
-		if group == "Top":
+		if group == "Torso":
+			_register_torso_mesh(mi, style)
+		elif group == "Top":
 			# 上衣衣身随身高/体重，袖子（含前臂袖）随手臂
 			if _is_arm_chain(mi):
 				_arm_meshes.append(mi)
@@ -289,6 +292,35 @@ func _register_mesh(mi: MeshInstance3D) -> void:
 			or _is_under(mi, "Head") or _is_under(mi, "HipRoot")):
 		_body_meshes.append(mi)
 	if not _base_positions.has(mi):
+		_base_positions[mi] = mi.position
+
+
+func _register_torso_mesh(mi: MeshInstance3D, style: int) -> void:
+	## 躯干变体 = 除头外整套身体（颈/躯干/四肢/手脚/髋部装备），按关节链归入对应变换层
+	var n: String = mi.name
+	if n.contains("BodyTorso"):
+		_torso_mesh = mi
+		_body_meshes.append(mi)
+		_base_positions[mi] = mi.position
+	elif n.contains("Foot"):
+		if not _torso_feet.has(style):
+			_torso_feet[style] = []
+		(_torso_feet[style] as Array).append(mi)
+	elif _is_arm_chain(mi):
+		_arm_meshes.append(mi)
+		if n.contains("ArmUpper") or n.contains("ArmDeltoid"):
+			_upper_arm_meshes.append(mi)
+		elif n.contains("ArmFore") or n.contains("ElbowBall"):
+			_fore_arm_meshes.append(mi)
+		elif n.contains("HandMesh") or n.contains("GloveFinger") or n.contains("GloveThumb"):
+			_hand_meshes.append(mi)
+	elif _is_under(mi, "LegScaleL") or _is_under(mi, "LegScaleR"):
+		if n.contains("LegMesh") or n.contains("Knee"):
+			_leg_meshes.append(mi)
+	elif _is_under(mi, "HipRoot"):
+		pass	## 随 HipRoot 缩放/位移
+	else:
+		_body_meshes.append(mi)
 		_base_positions[mi] = mi.position
 
 
@@ -390,7 +422,7 @@ func _setup_hair_group() -> void:
 		for mesh_v in by_style[style_key]:
 			var mi: MeshInstance3D = mesh_v
 			mi.reparent(hair_node)
-	for node in [head_node, arm_left, arm_right, _hip_root]:
+	for node in [head_node, arm_left, arm_right, _hip_root, leg_left, leg_right]:
 		if node is Node3D:
 			_base_positions[node] = (node as Node3D).position
 
@@ -629,10 +661,14 @@ func _apply_body_metrics() -> void:
 	var shoulder_dx: float = _torso_shoulder_offset()
 	_leg_len = BASE_LEG_LEN * height
 	_body_shift = _leg_len - BASE_LEG_LEN
+	var hip_scale: float = _torso_hip_x_scale()
+	var shoulder_scale: float = _torso_shoulder_scale()
 	if leg_left != null:
-		leg_left.position.y = _leg_len
+		var base_leg_l: Vector3 = _base_positions.get(leg_left, leg_left.position)
+		leg_left.position = Vector3(base_leg_l.x * weight * hip_scale, _leg_len, base_leg_l.z)
 	if leg_right != null:
-		leg_right.position.y = _leg_len
+		var base_leg_r: Vector3 = _base_positions.get(leg_right, leg_right.position)
+		leg_right.position = Vector3(base_leg_r.x * weight * hip_scale, _leg_len, base_leg_r.z)
 	for scale_node in _leg_scales:
 		scale_node.scale = Vector3(weight, height, weight)
 	if head_node != null:
@@ -645,7 +681,7 @@ func _apply_body_metrics() -> void:
 			continue
 		var base_arm: Vector3 = _base_positions.get(arm, arm.position)
 		# 躯干加宽时肩枢轴同步外移（手臂/袖子/持握随肩移动）
-		arm.position = Vector3(base_arm.x * torso.x + signf(base_arm.x) * shoulder_dx,
+		arm.position = Vector3(base_arm.x * weight * shoulder_scale + signf(base_arm.x) * shoulder_dx,
 							   base_arm.y + _body_shift, base_arm.z)
 	for mi in _body_meshes:
 		if mi == null:
@@ -679,6 +715,20 @@ func _torso_shoulder_offset() -> float:
 	return clampf(float(entry.get("shoulder_dx", 0.0)), -0.03, 0.03)
 
 
+func _torso_shoulder_scale() -> float:
+	## 肩关节横向倍率（4 体型在 Blender 中烘焙，肩枢轴随模型肩宽对齐）
+	var entry: Dictionary = _catalog_entry("torso", _effective_int("torso_style", 0))
+	var value: Variant = entry.get("shoulder_scale", null)
+	return clampf(float(value), 0.7, 1.3) if value != null else 1.0
+
+
+func _torso_hip_x_scale() -> float:
+	## 髋关节横向倍率（腿部枢轴随体型髋宽对齐）
+	var entry: Dictionary = _catalog_entry("torso", _effective_int("torso_style", 0))
+	var value: Variant = entry.get("hip_x_scale", null)
+	return clampf(float(value), 0.7, 1.3) if value != null else 1.0
+
+
 func _face_head_scale() -> Vector3:
 	var entry: Dictionary = _catalog_entry("face", _effective_int("face_style", 0))
 	var value: Variant = entry.get("head_scale", null)
@@ -689,6 +739,12 @@ func _face_head_scale() -> Vector3:
 
 
 func _refresh_variants() -> void:
+	var torso_style: int = _effective_int("torso_style", 0)
+	_show_group("Torso", torso_style, true)
+	if _torso_feet.has(torso_style):
+		_default_shoes.clear()
+		for foot_v in _torso_feet[torso_style]:
+			_default_shoes.append(foot_v as MeshInstance3D)
 	var face_style: int = _effective_int("face_style", 0)
 	_show_group("Face", face_style, true)
 	var head_gear: int = _effective_int("outfit_head", -1)
@@ -700,9 +756,11 @@ func _refresh_variants() -> void:
 	_show_group("Brows", _effective_int("brow_style", 0), details)
 	_show_group("Nose", _effective_int("nose_style", 0), details)
 	_show_group("Mouth", _effective_int("mouth_style", 0), details)
-	_show_group("Top", _effective_int("outfit_top", 0), details)
-	_show_group("Bottom", _effective_int("outfit_bottom", 0), details)
-	_show_group("Shoes", _effective_int("outfit_shoes", 0), details)
+	# 服装变体键 = 体型*4 + 款式（每套体型独立裁剪，避免穿模）
+	var outfit_base: int = torso_style * 4
+	_show_group("Top", outfit_base + _effective_int("outfit_top", 0), details)
+	_show_group("Bottom", outfit_base + _effective_int("outfit_bottom", 0), details)
+	_show_group("Shoes", outfit_base + _effective_int("outfit_shoes", 0), details)
 	_show_group("Helm", head_gear, details and head_gear >= 0)
 	for foot in _default_shoes:
 		foot.visible = not details
@@ -713,11 +771,33 @@ func _show_group(group: String, style: int, enabled: bool) -> void:
 	if not (by_style_v is Dictionary):
 		return
 	var by_style: Dictionary = by_style_v
+	var face_style: int = _effective_int("face_style", 0)
+	var facial_group: bool = group in ["Eyes", "Brows", "Nose", "Mouth"]
 	for style_key in by_style.keys():
 		var on: bool = enabled and int(style_key) == style
 		for mesh_v in by_style[style_key]:
 			var mi: MeshInstance3D = mesh_v
-			mi.visible = on
+			var vis: bool = on
+			if vis and facial_group:
+				vis = _face_style_compatible(mi.name, face_style)
+			elif vis and group == "Torso" and customization_enabled:
+				vis = not _is_covered_torso_part(mi.name)
+			mi.visible = vis
+
+
+func _face_style_compatible(node_name: String, face_style: int) -> bool:
+	## 五官对象按脸型后缀 `_f1.._f3` 区分贴合版本（脸型 0 无后缀）
+	for i in [1, 2, 3]:
+		if node_name.ends_with("_f%d" % i):
+			return face_style == i
+	return face_style == 0
+
+
+func _is_covered_torso_part(node_name: String) -> bool:
+	## 玩家着衣模式下隐藏被服装/下装皮肤件接替的基础身体部位，杜绝皮肤从衣服下露出
+	return node_name.contains("BodyTorso") or node_name.contains("LegMesh") \
+		or node_name.contains("Knee") or node_name.contains("Foot") \
+		or node_name.contains("ArmDeltoid")
 
 
 # ---------------------------------------------------------------- 存档往返

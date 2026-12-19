@@ -24,10 +24,10 @@ func _on_mods_loaded(_data = null) -> void:
 		if entry_v is Dictionary:
 			var kind: String = str((entry_v as Dictionary).get("kind", ""))
 			kinds[kind] = int(kinds.get(kind, 0)) + 1
-	_check("customization_kinds", int(kinds.get("hair", 0)) == 20 and int(kinds.get("torso", 0)) == 5
-		and int(kinds.get("face", 0)) == 20
-		and int(kinds.get("eyes", 0)) == 20 and int(kinds.get("brows", 0)) == 20
-		and int(kinds.get("nose", 0)) == 20 and int(kinds.get("mouth", 0)) == 20
+	_check("customization_kinds", int(kinds.get("hair", 0)) == 20 and int(kinds.get("torso", 0)) == 4
+		and int(kinds.get("face", 0)) == 4
+		and int(kinds.get("eyes", 0)) == 4 and int(kinds.get("brows", 0)) == 4
+		and int(kinds.get("nose", 0)) == 4 and int(kinds.get("mouth", 0)) == 4
 		and int(kinds.get("outfit_top", 0)) == 4
 		and int(kinds.get("outfit_bottom", 0)) == 4 and int(kinds.get("outfit_shoes", 0)) == 4,
 		str(kinds))
@@ -39,6 +39,38 @@ func _on_mods_loaded(_data = null) -> void:
 	_check("custom_parts_built", model._custom_parts.size() >= 10, "parts=%d" % model._custom_parts.size())
 	_check("hair_parts_built", model.hair_node.get_child_count() > 0, "hair=%d" % model.hair_node.get_child_count())
 	_check("default_shoes_hidden", model._default_shoes.size() == 2 and not (model._default_shoes[0] as MeshInstance3D).visible, "")
+	# 玩家着衣模式：被服装接替的基础皮肤件必须隐藏（防衣下露肤）
+	var covered_hidden: bool = true
+	for mesh_v in ((model._variant_meshes.get("Torso", {}) as Dictionary).get(0, []) as Array):
+		var tmesh: MeshInstance3D = mesh_v
+		if model._is_covered_torso_part(tmesh.name) and tmesh.visible:
+			covered_hidden = false
+	_check("covered base body hidden while dressed", covered_hidden, "")
+	var b1_skin: int = 0
+	for mesh_v in ((model._variant_meshes.get("Bottom", {}) as Dictionary).get(1, []) as Array):
+		if (mesh_v as MeshInstance3D).name.contains("kneeskin"):
+			b1_skin += 1
+	var b2_skin: int = 0
+	for mesh_v in ((model._variant_meshes.get("Bottom", {}) as Dictionary).get(2, []) as Array):
+		if (mesh_v as MeshInstance3D).name.contains("legskin"):
+			b2_skin += 1
+	_check("exposed skin meshes under bottoms present", b1_skin == 2 and b2_skin == 2,
+		"shorts=%d skirt=%d" % [b1_skin, b2_skin])
+	# 4 体型 = 完整身体变体；服装按 体型*4+款式 生成；玩家模式隐藏被服装接替的基础身体部件
+	for t in 4:
+		_check("torso %d has 2 feet + full body parts" % t,
+			(model._torso_feet.get(t, []) as Array).size() == 2
+			and (model._variant_meshes.get("Torso", {}) as Dictionary).has(t)
+			and ((model._variant_meshes.get("Torso", {}) as Dictionary)[t] as Array).size() >= 30,
+			"parts=%d" % (((model._variant_meshes.get("Torso", {}) as Dictionary).get(t, [])) as Array).size())
+	_check("outfit variants per torso (16)",
+		(model._variant_meshes.get("Top", {}) as Dictionary).size() == 16
+		and (model._variant_meshes.get("Bottom", {}) as Dictionary).size() == 16
+		and (model._variant_meshes.get("Shoes", {}) as Dictionary).size() == 16,
+		"top=%d bottom=%d shoes=%d" % [
+			(model._variant_meshes.get("Top", {}) as Dictionary).size(),
+			(model._variant_meshes.get("Bottom", {}) as Dictionary).size(),
+			(model._variant_meshes.get("Shoes", {}) as Dictionary).size()])
 
 	# 旧存档外观（#RRGGBB）→ 新样式键兼容
 	model.import_2d_appearance({
@@ -51,6 +83,15 @@ func _on_mods_loaded(_data = null) -> void:
 	})
 	_check("appearance_styles_applied", int(model.appearance.get("face_style", -1)) == 3
 		and int(model.appearance.get("outfit_top", -1)) == 3, "")
+	var fs3_visible: bool = false
+	var fs0_hidden: bool = true
+	for mesh_v in ((model._variant_meshes.get("Eyes", {}) as Dictionary).get(2, []) as Array):
+		var em: MeshInstance3D = mesh_v
+		if em.name.ends_with("_f3") and em.visible:
+			fs3_visible = true
+		if not em.name.ends_with("_f3") and em.visible:
+			fs0_hidden = false
+	_check("facial features follow selected face style", fs3_visible and fs0_hidden, "")
 	_check("height_leg_len", absf(model._leg_len - 0.975) < 0.01, "%.3f" % model._leg_len)
 	_check("height_shoulder_shift", absf(model.arm_right.position.y - 1.455) < 0.01, "%.3f" % model.arm_right.position.y)
 	_check("weight_torso", absf(model._torso_mesh.scale.x - 1.15) < 0.01, "%.3f" % model._torso_mesh.scale.x)

@@ -33,14 +33,41 @@ func _run_checks() -> void:
 		and creation._style_tiles.has("face") and creation._style_tiles.has("eyes")
 		and creation._style_tiles.has("outfit_top") and creation._style_tiles.has("outfit_shoes"),
 		"styles=%d" % creation._style_tiles.size())
-	_check("creation facial 20 styles", creation._style_tiles.has("face") and creation._style_tiles["face"].size() == 20
-		and creation._style_tiles["eyes"].size() == 20 and creation._style_tiles["brows"].size() == 20
-		and creation._style_tiles["nose"].size() == 20 and creation._style_tiles["mouth"].size() == 20,
+	_check("creation facial 4 styles", creation._style_tiles.has("face") and creation._style_tiles["face"].size() == 4
+		and creation._style_tiles["eyes"].size() == 4 and creation._style_tiles["brows"].size() == 4
+		and creation._style_tiles["nose"].size() == 4 and creation._style_tiles["mouth"].size() == 4,
 		"face=%d" % creation._style_tiles.get("face", {}).size())
 	_check("creation hair/torso styles", creation._style_tiles.has("hair") and creation._style_tiles["hair"].size() == 20
-		and creation._style_tiles.has("torso") and creation._style_tiles["torso"].size() == 5,
+		and creation._style_tiles.has("torso") and creation._style_tiles["torso"].size() == 4,
 		"hair=%d torso=%d" % [creation._style_tiles.get("hair", {}).size(), creation._style_tiles.get("torso", {}).size()])
 	_check("innate offers rolled", creation._offers.size() >= 4, "offers=%d" % creation._offers.size())
+	# 随机属性按钮：不包含异能等非创建属性；重掷属性点并刷新先天候选
+	var attr_ids: Array[String] = []
+	for cfg_v in creation._configured_attrs():
+		attr_ids.append(str((cfg_v as Dictionary).get("id", "")))
+	_check("creation attrs exclude mod ability attrs", attr_ids.size() == 3
+		and not attr_ids.has("attr.affinity") and not attr_ids.has("attr.ability_proficiency"),
+		str(attr_ids))
+	var sum_a: int = 0
+	for v in creation._attributes.values():
+		sum_a += int(v)
+	_check("random attrs budget valid", sum_a == 30 and creation._attributes.size() == 3, str(creation._attributes))
+	var changed_attr: bool = false
+	for attempt in 12:
+		var prev: Dictionary = creation._attributes.duplicate(true)
+		creation._attr_rand_btn.pressed.emit()
+		if creation._attributes != prev:
+			changed_attr = true
+			break
+	_check("random attributes button changes values", changed_attr, str(creation._attributes))
+	_check("random attributes rerolls innate offers", creation._offers.size() >= 4
+		and creation._offer_buttons.size() == creation._offers.size()
+		and creation._selected_innate.is_empty(), "offers=%d" % creation._offers.size())
+	var label_ok: bool = true
+	for k in creation._attributes:
+		if creation._attr_labels.has(k) and (creation._attr_labels[k] as Label).text != str(int(creation._attributes[k])):
+			label_ok = false
+	_check("attribute labels refreshed", label_ok, "")
 
 	# ② 操作：设置姓名/外观/属性/先天 → 确认 → 数据签名正确
 	creation._name_input.text = "3D旅人"

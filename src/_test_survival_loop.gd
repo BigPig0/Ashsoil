@@ -115,6 +115,9 @@ func _run_checks() -> void:
 	# 徒手可采草/灌木（harvest），但不能砍树
 	var sample_herb: WorldProp = null
 	for prop in herb_props:
+		# 只选既有回归植物（新地域可采物 cactus/seashell 不在本用例物品统计内）
+		if not plant_expect.has(str(prop.object_data.get("id", ""))):
+			continue
 		# 优先选带保底掉落（chance≥1.0）的采集物，避免概率性空掉落造成断言抖动
 		for it in prop.object_data.get("interactions", []):
 			if not (it is Dictionary):

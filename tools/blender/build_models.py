@@ -4719,7 +4719,6 @@ for _elem, _col in ELEMENT_COLORS.items():
 
 # ---------------------------------------------------------------- 模型：玩家（分件 GLB：捏脸/服装变体）
 
-
 PLAYER_SHOULDER_X = 0.178
 PLAYER_SHOULDER_Y = 1.40
 PLAYER_UPPER_LEN = 0.26
@@ -4727,6 +4726,73 @@ PLAYER_FORE_LEN = 0.24
 PLAYER_HIP_X = 0.090
 PLAYER_LEG_LEN = 0.92
 PLAYER_HEAD_Z = 1.66
+
+HEAD_CENTER = (0.0, 0.008, PLAYER_HEAD_Z)
+FACE_BASE = (0.083, 0.103, 0.118)
+
+# 4 躯干/全身体型（2 男 2 女，卡通夸张轮廓）：除头以外的身体、手、脚、服装均由该档案统一驱动
+TORSO_PROFILES = [
+	dict(key="burly", shoulder=1.17, chest=1.16, waist=1.08, hip=1.02, bust=0.0, butt=0.0,
+		 arm=1.22, forearm=1.16, thigh=1.16, calf=1.18, neck=1.10,
+		 shoulder_scale=1.17, hip_x_scale=1.02),
+	dict(key="lean", shoulder=0.94, chest=0.93, waist=0.86, hip=0.92, bust=0.0, butt=0.0,
+		 arm=0.86, forearm=0.86, thigh=0.88, calf=0.86, neck=0.95,
+		 shoulder_scale=0.94, hip_x_scale=0.95),
+	dict(key="curvy", shoulder=0.86, chest=1.00, waist=0.74, hip=1.22, bust=1.00, butt=1.00,
+		 arm=0.82, forearm=0.82, thigh=1.14, calf=0.98, neck=0.86,
+		 shoulder_scale=0.86, hip_x_scale=1.10),
+	dict(key="slim", shoulder=0.83, chest=0.90, waist=0.80, hip=1.08, bust=0.52, butt=0.52,
+		 arm=0.78, forearm=0.78, thigh=0.92, calf=0.84, neck=0.82,
+		 shoulder_scale=0.83, hip_x_scale=1.03),
+]
+
+# 4 脸型（2 男 2 女）：头骨/下颌/颧骨/眉弓/眼窝/下巴在雕刻函数中统一变形，五官按同一变形面贴合
+FACE_STYLES = [
+	dict(key="hero", jaw_w=1.15, chin_narrow=0.18, face_len=1.02, cheek=0.18, hollow=0.05,
+		 brow=1.00, socket=0.55, muzzle=0.30, chin=0.90, chin_drop=0.020,
+		 sx=1.02, sy=1.00, sz=1.00),
+	dict(key="sharp", jaw_w=0.97, chin_narrow=0.36, face_len=1.06, cheek=0.04, hollow=0.85,
+		 brow=0.85, socket=0.72, muzzle=0.16, chin=0.70, chin_drop=0.012,
+		 sx=0.94, sy=0.99, sz=1.04),
+	dict(key="soft", jaw_w=0.86, chin_narrow=0.28, face_len=0.94, cheek=0.82, hollow=0.00,
+		 brow=0.25, socket=0.42, muzzle=0.36, chin=0.35, chin_drop=-0.016,
+		 sx=1.03, sy=1.00, sz=0.95),
+	dict(key="oval", jaw_w=0.82, chin_narrow=0.46, face_len=1.03, cheek=0.40, hollow=0.10,
+		 brow=0.22, socket=0.48, muzzle=0.30, chin=0.42, chin_drop=0.008,
+		 sx=0.93, sy=1.00, sz=1.03),
+]
+
+EYE_STYLES = [
+	dict(w=0.185, h=0.068, tilt=9.0, iris=0.66, lash=0.30, flick=False, sparkle=False),
+	dict(w=0.165, h=0.086, tilt=0.0, iris=0.62, lash=0.25, flick=False, sparkle=False),
+	dict(w=0.172, h=0.126, tilt=-2.0, iris=0.72, lash=0.22, flick=False, sparkle=True),
+	dict(w=0.192, h=0.094, tilt=12.0, iris=0.64, lash=0.27, flick=True, sparkle=True),
+]
+
+BROW_STYLES = [
+	dict(lat0=-0.215, lat1=0.175, base_v=0.205, slope=0.115, arch=0.010, thick=0.060, taper=0.72),
+	dict(lat0=-0.200, lat1=0.165, base_v=0.220, slope=0.018, arch=0.008, thick=0.052, taper=0.70),
+	dict(lat0=-0.185, lat1=0.165, base_v=0.225, slope=0.005, arch=0.075, thick=0.034, taper=0.42),
+	dict(lat0=-0.175, lat1=0.190, base_v=0.240, slope=0.020, arch=0.105, thick=0.026, taper=0.34),
+]
+
+NOSE_STYLES = [
+	dict(z_top=0.10, z_bot=-0.35, w_top=0.046, w_tip=0.118, wing=0.030, height=0.0175,
+		 peak=0.78, hook=0.00, upturn=0.000, base_off=0.004),
+	dict(z_top=0.11, z_bot=-0.37, w_top=0.044, w_tip=0.124, wing=0.026, height=0.0200,
+		 peak=0.76, hook=0.34, upturn=-0.010, base_off=0.004),
+	dict(z_top=0.09, z_bot=-0.31, w_top=0.040, w_tip=0.104, wing=0.036, height=0.0110,
+		 peak=0.83, hook=0.00, upturn=0.012, base_off=0.004),
+	dict(z_top=0.10, z_bot=-0.32, w_top=0.036, w_tip=0.088, wing=0.024, height=0.0090,
+		 peak=0.80, hook=0.00, upturn=0.010, base_off=0.004),
+]
+
+MOUTH_STYLES = [
+	dict(half_w=0.255, upper=0.032, lower=0.046, smile=0.004, bow=0.22, pout=0.0024, beard=1),
+	dict(half_w=0.310, upper=0.038, lower=0.054, smile=0.028, bow=0.16, pout=0.0026, beard=2),
+	dict(half_w=0.255, upper=0.055, lower=0.070, smile=0.016, bow=0.48, pout=0.0036, beard=0),
+	dict(half_w=0.175, upper=0.042, lower=0.056, smile=0.008, bow=0.32, pout=0.0038, beard=0),
+]
 
 
 def _player_materials():
@@ -4776,7 +4842,12 @@ def _band(name, sections, material, segments=28, jag=0.0, thickness=0.006, seed=
 		ring = []
 		for i in range(segments):
 			a = 2.0 * math.pi * i / segments
-			zz = z - (rnd.random() * jag if (jag > 0.0 and si == last) else 0.0)
+			if jag > 0.0 and si == last:
+				# 平滑多波段撕裂，避免单顶点尖刺（衣摆中央垂出长舌）
+				wave = 0.55 + 0.45 * math.sin(a * 3.0 + seed * 1.3)
+				zz = z - jag * clampf(wave, 0.0, 1.0)
+			else:
+				zz = z
 			ring.append(len(verts))
 			verts.append((math.cos(a) * rx, yc + math.sin(a) * ry, zz))
 		rings.append(ring)
@@ -4815,330 +4886,770 @@ def _strap(name, a, b, width, thick, material, bevel=0.003):
 	return ob
 
 
-def _local_limb(name, z_top, z_bottom, r_top, r_bottom, material, segments=18):
-	"""关节局部空间的锥形圆柱（z_top 向上、z_bottom 向下），对象原点留在关节处。"""
-	depth = max(abs(z_top - z_bottom), 0.001)
-	ob = cylinder(name, r_bottom, r_top, depth, (0.0, 0.0, (z_top + z_bottom) * 0.5),
-				  material, segments=segments, smooth=True)
-	_bake_rs(ob)
-	return ob
-
-
 def _player_foot(name, material):
 	return ellipsoid(name, 1.0, (0.0, 0.050, -0.886), material,
 					 scale=(0.050, 0.100, 0.028), segments=16, rings=9)
 
 
-def _player_eye_pair(m, head, style, sclera_scale, iris_scale, x=0.031, y=0.1035, z=1.6625,
-					 iris_y=0.1072, rot_z=0.0):
-	"""窄眼裂 + 上眼睑压边：降低卡通感，贴近成年拾荒者气质。"""
-	for side, sx in (("l", -1.0), ("r", 1.0)):
-		white = ellipsoid("Eyes_%d_white_%s" % (style, side), 1.0,
-						  (sx * x, y, z), m["sclera"], scale=sclera_scale,
-						  rot=(0.0, 0.0, rot_z * sx), segments=16, rings=10)
-		parent_to(white, head)
-		iris = ellipsoid("Eyes_%d_iris_%s" % (style, side), 1.0,
-						 (sx * x, iris_y, z), m["eye"], scale=iris_scale,
-						 rot=(0.0, 0.0, rot_z * sx), segments=12, rings=8)
-		parent_to(iris, head)
-		pupil = ellipsoid("Eyes_%d_pupil_%s" % (style, side), 1.0,
-						  (sx * x, iris_y + 0.0012, z), m["pupil"],
-						  scale=(iris_scale[0] * 0.42, iris_scale[1] * 0.55, iris_scale[2] * 0.46),
-						  segments=10, rings=6)
-		parent_to(pupil, head)
-		lid = ellipsoid("Eyes_%d_lid_%s" % (style, side), 1.0,
-						(sx * x, y + 0.0012, z + sclera_scale[2] * 0.70), m["skin"],
-						scale=(sclera_scale[0] * 1.06, 0.0040, sclera_scale[2] * 0.40),
-						rot=(0.0, 0.0, rot_z * sx), segments=12, rings=6)
-		parent_to(lid, head)
-		lash = ellipsoid("Eyes_%d_lash_%s" % (style, side), 1.0,
-						 (sx * x, y + 0.0022, z + sclera_scale[2] * 0.92), m["hair"],
-						 scale=(sclera_scale[0] * 0.96, 0.0026, sclera_scale[2] * 0.13),
-						 rot=(0.0, 0.0, rot_z * sx), segments=10, rings=5)
-		parent_to(lash, head)
+# ---------------------------------------------------------------- 卡通贴面五官工具
 
 
-def _player_brow(m, head, style, radius, inner, outer, y, z, tilt):
-	for side, sx in (("l", -1.0), ("r", 1.0)):
-		a = (sx * inner, y, z - tilt)
-		b = (sx * outer, y - 0.006, z + tilt)
-		brow = capsule_between("Brows_%d_%s" % (style, side), a, b, radius * 1.35, m["hair"],
-							   segments=12, rings=7)
-		parent_to(brow, head)
+def _lerp(a, b, t):
+	return a + (b - a) * t
 
 
-def build_player():
-	"""玩家分件低模：灰烬末日拾荒者。
+def _smoothstep(a, b, x):
+	if a == b:
+		return 0.0 if x < a else 1.0
+	t = clampf((x - a) / (b - a), 0.0, 1.0)
+	return t * t * (3.0 - 2.0 * t)
 
-	美术方向：做旧分层衣物 + 皮革束带/口袋 + 护腕手套 + 厚底靴/绑腿 + 撕裂下摆；
-	肩部用斜坡肩线 + 肩章/披肩遮住袖身与躯干接缝，避免球关节观感。
-	节点契约（Godot CharacterModel / PlayerActionRig 依赖，勿改）：
-	  ModelRoot → ArmL/ArmR → ElbowL/R → HandL/R（0.26 / 0.24 m）
-	  LegL/R → LegScaleL/R；Head；HipRoot
-	"""
-	m = _player_materials()
-	root = empty("ModelRoot", (0, 0, 0))
 
-	# ---------- 裸身基础（被服装覆盖；NPC 关闭定制时作为身体直接染色） ----------
-	torso = loft_z("BodyTorso", [
-		(0.86, 0.134, 0.094, 0.000),
-		(0.92, 0.142, 0.100, 0.002),
-		(1.00, 0.124, 0.090, 0.004),
-		(1.08, 0.128, 0.094, 0.006),
-		(1.16, 0.140, 0.102, 0.008),
-		(1.24, 0.156, 0.114, 0.010),
-		(1.31, 0.174, 0.124, 0.012),
-		(1.36, 0.188, 0.130, 0.012),
-		(1.40, 0.196, 0.132, 0.012),
-		(1.425, 0.194, 0.128, 0.012),
-		(1.450, 0.158, 0.112, 0.014),
-		(1.466, 0.102, 0.086, 0.016),
+def _deform_head(x, y, z, p):
+	"""把单位球面点雕成风格化头骨（脸型参数驱动，五官用同一函数贴面）。"""
+	# 下颌宽度与下巴收窄
+	if z < 0.0:
+		t = min(1.0, -z)
+		jaw_env = math.exp(-0.5 * ((t - 0.52) / 0.28) ** 2)
+		x *= 1.0 + (p["jaw_w"] - 1.0) * jaw_env
+		chin_env = max(0.0, (t - 0.52) / 0.48)
+		x *= 1.0 - p["chin_narrow"] * chin_env * chin_env
+		z *= p["face_len"]
+		# 下巴前突 + 下巴长度
+		ch = math.exp(-0.5 * (x / 0.36) ** 2) * math.exp(-0.5 * ((t - 0.78) / 0.17) ** 2)
+		y += p["chin"] * 0.085 * ch
+		z -= p["chin_drop"] * ch
+		# 颧骨/脸颊体量
+		for sx in (-1.0, 1.0):
+			ck = math.exp(-0.5 * ((x - sx * 0.50) / 0.24) ** 2
+						  - 0.5 * ((y - 0.66) / 0.34) ** 2
+						  - 0.5 * ((z + 0.12) / 0.20) ** 2)
+			x += sx * p["cheek"] * 0.14 * ck
+			y += p["cheek"] * 0.045 * ck
+			hl = math.exp(-0.5 * ((x - sx * 0.50) / 0.20) ** 2
+						  - 0.5 * ((y - 0.68) / 0.30) ** 2
+						  - 0.5 * ((z + 0.38) / 0.15) ** 2)
+			x -= sx * p["hollow"] * 0.075 * hl
+			y -= p["hollow"] * 0.040 * hl
+	if y > 0.0:
+		# 眉弓
+		for sx in (-1.0, 1.0):
+			br = math.exp(-0.5 * ((x - sx * 0.30) / 0.30) ** 2
+						  - 0.5 * ((y - 0.82) / 0.30) ** 2
+						  - 0.5 * ((z - 0.25) / 0.11) ** 2)
+			y += p["brow"] * 0.070 * br
+			# 眼窝
+			sk = math.exp(-0.5 * ((x - sx * 0.35) / 0.22) ** 2
+						  - 0.5 * ((y - 0.90) / 0.24) ** 2
+						  - 0.5 * ((z - 0.07) / 0.13) ** 2)
+			y -= p["socket"] * 0.055 * sk
+		# 口鼻区（muzzle）前突
+		mz = math.exp(-0.5 * (x / 0.38) ** 2
+					  - 0.5 * ((y - 0.82) / 0.30) ** 2
+					  - 0.5 * ((z + 0.47) / 0.14) ** 2)
+		y += p["muzzle"] * 0.070 * mz
+		# 额头饱满度
+		fh = math.exp(-0.5 * (x / 0.55) ** 2 - 0.5 * ((y - 0.72) / 0.30) ** 2
+					  - 0.5 * ((z - 0.48) / 0.20) ** 2)
+		y += 0.018 * fh
+	return x, y, z
+
+
+def _face_dir_point(direction, p, offset=0.0):
+	"""方向 → 变形颅骨表面世界坐标；offset 为单位球径向抬升（0.01≈1mm）。"""
+	v = Vector(direction)
+	if v.length < 1e-6:
+		v = Vector((0, 1, 0))
+	v.normalize()
+	x, y, z = _deform_head(v.x, v.y, v.z, p)
+	if offset != 0.0:
+		k = 1.0 + offset
+		x *= k
+		y *= k
+		z *= k
+	return Vector((x * FACE_BASE[0] * p["sx"],
+				   HEAD_CENTER[1] + y * FACE_BASE[1] * p["sy"],
+				   HEAD_CENTER[2] + z * FACE_BASE[2] * p["sz"]))
+
+
+def _face_frame(center_dir):
+	c = Vector(center_dir).normalized()
+	u = Vector((c.y, -c.x, 0.0))
+	if u.length < 1e-5:
+		u = Vector((1, 0, 0))
+	u.normalize()
+	v = u.cross(c).normalized()
+	return c, u, v
+
+
+def _surface_object(name, verts, faces, material, outward=None, smooth=True):
+	"""由顶点/面创建贴面或薄壳对象；outward 给定时自动修正面绕序。"""
+	me = bpy.data.meshes.new(name)
+	me.from_pydata(verts, [], faces)
+	me.update()
+	if outward is not None and len(faces) > 0 and len(faces[0]) >= 3:
+		p0 = Vector(verts[faces[0][0]])
+		p1 = Vector(verts[faces[0][1]])
+		p2 = Vector(verts[faces[0][2]])
+		n = (p1 - p0).cross(p2 - p0)
+		if n.x * outward[0] + n.y * outward[1] + n.z * outward[2] < 0.0:
+			bm = bmesh.new()
+			bm.from_mesh(me)
+			bmesh.ops.reverse_faces(bm, faces=bm.faces)
+			bm.to_mesh(me)
+			bm.free()
+			me.update()
+	for poly in me.polygons:
+		poly.use_smooth = smooth
+	ob = bpy.data.objects.new(name, me)
+	bpy.context.scene.collection.objects.link(ob)
+	me.materials.append(material)
+	return ob
+
+
+def _face_patch(name, center_dir, p, half_w, half_h, tilt_deg, material, offset,
+				sx=1.0, segs=24, rings=3, shape_power=1.0):
+	"""贴着头骨曲面的椭圆/杏仁形薄片（眼白/虹膜/瞳孔/高光等）。"""
+	c, u, v = _face_frame(center_dir)
+	ang = -math.radians(tilt_deg) * sx
+	ca, sa = math.cos(ang), math.sin(ang)
+	u2 = u * ca + v * sa
+	v2 = -u * sa + v * ca
+
+	def wpt(uu, vv):
+		d = (c + u2 * uu + v2 * vv).normalized()
+		return _face_dir_point(d, p, offset)
+
+	verts = [wpt(0.0, 0.0)]
+	ring_start = []
+	for ri in range(1, rings + 1):
+		fr = ri / rings
+		ring_start.append(len(verts))
+		for j in range(segs):
+			th = 2.0 * math.pi * j / segs
+			cu = math.cos(th)
+			sv = math.sin(th)
+			if shape_power != 1.0:
+				cu = math.copysign(abs(cu) ** shape_power, cu)
+				sv = math.copysign(abs(sv) ** shape_power, sv)
+			verts.append(wpt(cu * fr * half_w, sv * fr * half_h))
+	faces = []
+	first = ring_start[0]
+	for j in range(segs):
+		faces.append((0, first + j, first + (j + 1) % segs))
+	for ri in range(rings - 1):
+		a = ring_start[ri]
+		b = ring_start[ri + 1]
+		for j in range(segs):
+			j2 = (j + 1) % segs
+			faces.append((a + j, b + j, b + j2, a + j2))
+	out = wpt(0.0, 0.0) - Vector(HEAD_CENTER)
+	return _surface_object(name, verts, faces, material, (out.x, out.y, out.z))
+
+
+def _face_curve_band(name, c, u, v, p, coords_fn, thickness, material, offset, segs=20, taper=0.7):
+	"""coords_fn(t) -> (u, v) 贴面曲线；沿 v 方向生成带宽（眉毛/胡须）。"""
+	verts = []
+	faces = []
+	for i in range(segs + 1):
+		t = i / segs
+		uu, vv = coords_fn(t)
+		th = thickness * (taper + (1.0 - taper) * max(0.0, math.sin(math.pi * t)) ** 0.5)
+		for sign in (-0.5, 0.5):
+			d = (c + u * uu + v * (vv + sign * th)).normalized()
+			verts.append(_face_dir_point(d, p, offset))
+		if i > 0:
+			a = (i - 1) * 2
+			faces.append((a, a + 2, a + 3, a + 1))
+	mid = coords_fn(0.5)
+	out = _face_dir_point((c + u * mid[0] + v * mid[1]).normalized(), p, offset) - Vector(HEAD_CENTER)
+	return _surface_object(name, verts, faces, material, (out.x, out.y, out.z))
+
+
+# ---------------------------------------------------------------- 头部与五官（4 套脸型/眼睛/眉毛/鼻子/嘴）
+
+def _build_face_style(m, head, style):
+	p = FACE_STYLES[style]
+	# 头骨：单位球 UV 细分后按同一雕刻函数变形
+	bpy.ops.mesh.primitive_uv_sphere_add(segments=56, ring_count=30, radius=1.0, location=(0, 0, 0))
+	face = bpy.context.active_object
+	face.name = "Face_%d" % style
+	me = face.data
+	for v in me.vertices:
+		x, y, z = _deform_head(v.co.x, v.co.y, v.co.z, p)
+		v.co = Vector((x * FACE_BASE[0] * p["sx"], y * FACE_BASE[1] * p["sy"],
+					   z * FACE_BASE[2] * p["sz"]))
+	me.update()
+	for poly in me.polygons:
+		poly.use_smooth = True
+	me.materials.append(m["skin"])
+	face.location = HEAD_CENTER
+	parent_to(face, head)
+	# 耳朵（贴合头侧）
+	for side, sx in (("L", -1.0), ("R", 1.0)):
+		side_pt = _face_dir_point((sx * 1.0, 0.02, 0.02), p, 0.0)
+		ear = ellipsoid("Ear" + side, 0.020, (side_pt.x * 0.99, 0.004, 1.650), m["skin"],
+						scale=(0.42, 0.78, 0.96), segments=16, rings=10)
+		parent_to(ear, head)
+		helix = torus("EarHelix" + side, 0.0146, 0.0042, (side_pt.x * 1.01, 0.006, 1.656),
+					  m["skin"], rot=(0.0, math.radians(90.0 * sx), math.radians(10.0 * sx)),
+					  major_seg=16, minor_seg=6)
+		parent_to(helix, head)
+		lobe = ellipsoid("EarLobe" + side, 0.009, (side_pt.x * 0.99, 0.006, 1.630), m["skin"],
+						 scale=(0.55, 0.80, 0.85), segments=12, rings=8)
+		parent_to(lobe, head)
+	# 眼睛/眉毛/鼻子/嘴由 build_player 统一按 0..3 号生成
+
+
+def _top_style(m, root, arms, elbows, key, style):
+	"""单套上衣（按躯干 key 生成，袖子/下摆/配件齐全）。"""
+	prefix = "Top_%d_" % key
+
+	def N(s):
+		return prefix + s
+
+	def _sleeve_cap(side, sx, material, scale=(1.0, 0.98, 1.0), r=0.076):
+		owner = arms["L" if sx < 0.0 else "R"]
+		cap = ellipsoid(N("sleevecap_%s" % side), r, (-sx * 0.006, 0.002, -0.020),
+						material, scale=scale, segments=22, rings=12)
+		_parent_local(cap, owner)
+
+	def _sleeve(side, sx, z_hem, r_top, r_hem, material, ragged=0.0, seed=1):
+		owner = arms["L" if sx < 0.0 else "R"]
+		sl = tube(N("sleeve_%s" % side), z_hem, -0.010, r_hem, r_top,
+				  (0.0, 0.0, 0.0), material, segments=20, jag_bottom=ragged,
+				  thickness=0.008, seed=seed)
+		_parent_local(sl, owner)
+
+	def _fore_sleeve(side, sx, z_hem, r_top, r_hem, material, ragged=0.0, seed=1):
+		owner = elbows["L" if sx < 0.0 else "R"]
+		cov = ellipsoid(N("elbowsleeve_%s" % side), 0.047, (0.0, 0.002, 0.0),
+						material, scale=(1.0, 1.04, 1.0), segments=16, rings=9)
+		_parent_local(cov, owner)
+		sl = tube(N("foresleeve_%s" % side), z_hem, 0.006, r_hem, r_top,
+				  (0.0, 0.0, 0.0), material, segments=18, jag_bottom=ragged,
+				  thickness=0.007, seed=seed)
+		_parent_local(sl, owner)
+		cuff = torus(N("wristcuff_%s" % side), r_hem + 0.002, 0.007,
+					 (0.0, 0.0, z_hem), m["trim"], major_seg=14, minor_seg=5)
+		_parent_local(cuff, owner)
+
+	def _epaulette(sx, material):
+		side = "l" if sx < 0.0 else "r"
+		ep = box(N("epaulette_%s" % side), (0.052, 0.115, 0.010),
+				 (sx * 0.150, 0.004, 1.452), material, rot=(0.0, sx * 0.12, 0.0),
+				 bevel=0.005, bevel_segments=2)
+		parent_to(ep, root)
+		btn = cylinder(N("epbutton_%s" % side), 0.007, 0.007, 0.007,
+					   (sx * 0.176, 0.004, 1.446), m["metal"], segments=10)
+		parent_to(btn, root)
+
+	if style == 0:
+		parent_to(loft_z(N("body"), [
+			(0.955, 0.154, 0.109, 0.002), (1.010, 0.152, 0.106, 0.004),
+			(1.090, 0.150, 0.104, 0.006), (1.170, 0.162, 0.112, 0.008),
+			(1.250, 0.180, 0.122, 0.010), (1.320, 0.198, 0.134, 0.012),
+			(1.375, 0.216, 0.144, 0.012), (1.415, 0.218, 0.146, 0.012),
+			(1.445, 0.190, 0.132, 0.014), (1.463, 0.134, 0.106, 0.016),
+			(1.476, 0.082, 0.076, 0.016), (1.492, 0.070, 0.062, 0.016),
+		], m["upper"], segments=32), root)
+		parent_to(_band(N("collar"), [(1.486, 0.074, 0.068, 0.012),
+									 (1.528, 0.080, 0.074, 0.010)],
+						m["upper"], segments=26, thickness=0.008, seed=32), root)
+		for sx in (-1.0, 1.0):
+			side = "l" if sx < 0 else "r"
+			_epaulette(sx, m["upper"])
+			parent_to(_strap(N("strap_lo_%s" % side), (sx * 0.105, 0.086, 1.020),
+							 (sx * 0.134, 0.093, 1.240), 0.034, 0.009, m["trim"]), root)
+			parent_to(_strap(N("strap_hi_%s" % side), (sx * 0.134, 0.093, 1.240),
+							 (sx * 0.150, 0.094, 1.446), 0.034, 0.009, m["trim"]), root)
+			parent_to(box(N("strapring_%s" % side), (0.020, 0.008, 0.022),
+						  (sx * 0.134, 0.097, 1.240), m["metal"], bevel=0.003), root)
+			_sleeve_cap(side, sx, m["upper"])
+			_sleeve(side, sx, -0.252, 0.062, 0.055, m["upper"], seed=33)
+			cuff = torus(N("sleevecuff_%s" % side), 0.057, 0.010, (0.0, 0.0, -0.250),
+						 m["upper"], major_seg=16, minor_seg=5)
+			_parent_local(cuff, arms["L" if sx < 0 else "R"])
+		parent_to(box(N("patch"), (0.048, 0.006, 0.052), (-0.058, 0.135, 1.272),
+					  m["trim"], rot=(0.0, 0.0, 0.18), bevel=0.004), root)
+		parent_to(box(N("chestpouch"), (0.056, 0.026, 0.074), (0.128, 0.108, 1.236),
+					  m["trim"], rot=(0.0, -0.25, 0.0), bevel=0.006), root)
+		parent_to(box(N("chestflap"), (0.060, 0.030, 0.018), (0.128, 0.108, 1.276),
+					  m["trim"], rot=(0.0, -0.25, 0.0), bevel=0.004), root)
+	elif style == 1:
+		parent_to(loft_z(N("body"), [
+			(0.665, 0.198, 0.142, 0.004), (0.760, 0.186, 0.133, 0.004),
+			(0.860, 0.172, 0.123, 0.004), (0.960, 0.158, 0.114, 0.004),
+			(1.040, 0.152, 0.108, 0.006), (1.120, 0.160, 0.112, 0.008),
+			(1.200, 0.172, 0.120, 0.010), (1.280, 0.190, 0.130, 0.012),
+			(1.340, 0.208, 0.140, 0.012), (1.390, 0.216, 0.146, 0.012),
+			(1.425, 0.218, 0.146, 0.012), (1.452, 0.190, 0.133, 0.014),
+			(1.466, 0.134, 0.107, 0.016), (1.478, 0.082, 0.076, 0.016),
+			(1.492, 0.070, 0.062, 0.016),
+		], m["upper"], segments=32), root)
+		parent_to(_band(N("hem"), [(0.668, 0.200, 0.144, 0.004),
+								  (0.632, 0.205, 0.148, 0.004),
+								  (0.608, 0.202, 0.146, 0.004)],
+						m["upper"], segments=32, jag=0.016, thickness=0.008, seed=34), root)
+		parent_to(_band(N("cape"), [(1.468, 0.100, 0.089, 0.014),
+								   (1.436, 0.160, 0.124, 0.012),
+								   (1.372, 0.232, 0.156, 0.012)],
+						m["upper"], segments=30, jag=0.016, thickness=0.009, seed=35), root)
+		parent_to(_band(N("collar"), [(1.486, 0.076, 0.070, 0.012),
+									 (1.538, 0.084, 0.078, 0.010)],
+						m["upper"], segments=26, jag=0.008, thickness=0.008, seed=36), root)
+		for sx in (-1.0, 1.0):
+			side = "l" if sx < 0 else "r"
+			_epaulette(sx, m["upper"])
+			_sleeve_cap(side, sx, m["upper"], scale=(0.98, 0.97, 0.98), r=0.076)
+			_sleeve(side, sx, -0.245, 0.064, 0.057, m["upper"], seed=37)
+			_fore_sleeve(side, sx, -0.205, 0.048, 0.044, m["upper"], seed=38)
+		parent_to(_belt(N("belt"), 1.020, 0.164, 0.122, 0.006, 0.012, m["trim"]), root)
+		parent_to(box(N("buckle"), (0.052, 0.014, 0.038), (0.0, 0.132, 1.020),
+					  m["metal"], bevel=0.004), root)
+		for i, (pz, py) in enumerate(((0.790, 0.136), (1.070, 0.122), (1.330, 0.146))):
+			parent_to(box(N("placket_%d" % i), (0.026, 0.008, 0.280), (0.0, py, pz),
+						  m["trim"], bevel=0.003), root)
+		for i, (pz, py) in enumerate(((0.980, 0.126), (1.120, 0.126), (1.260, 0.140))):
+			parent_to(box(N("button_%d" % i), (0.018, 0.010, 0.018), (0.052, py, pz),
+						  m["metal"], bevel=0.003), root)
+	elif style == 2:
+		parent_to(loft_z(N("body"), [
+			(0.950, 0.150, 0.106, 0.002), (1.020, 0.146, 0.102, 0.004),
+			(1.100, 0.150, 0.105, 0.006), (1.180, 0.162, 0.113, 0.008),
+			(1.260, 0.178, 0.123, 0.010), (1.330, 0.194, 0.133, 0.012),
+			(1.385, 0.204, 0.142, 0.012), (1.420, 0.206, 0.142, 0.012),
+			(1.445, 0.180, 0.130, 0.014), (1.462, 0.126, 0.102, 0.016),
+			(1.474, 0.076, 0.070, 0.016), (1.490, 0.068, 0.060, 0.016),
+		], m["upper"], segments=32), root)
+		for sx in (-1.0, 1.0):
+			side = "l" if sx < 0 else "r"
+			owner = arms["L" if sx < 0 else "R"]
+			cap = ellipsoid(N("sleevecap_%s" % side), 0.076, (-sx * 0.003, 0.002, -0.022),
+							m["lower"], scale=(0.98, 0.96, 0.98), segments=22, rings=12)
+			_parent_local(cap, owner)
+			_sleeve(side, sx, -0.145, 0.062, 0.059, m["lower"], ragged=0.018, seed=40)
+			parent_to(_strap(N("strap_%s" % side), (sx * 0.112, 0.120, 1.330),
+							 (sx * 0.150, 0.096, 1.448), 0.032, 0.008, m["trim"]), root)
+		for i, sx in enumerate((-1.0, 1.0)):
+			parent_to(box(N("pocket_%d" % i), (0.058, 0.024, 0.064),
+						  (sx * 0.074, 0.122, 1.230), m["upper"], bevel=0.005), root)
+			parent_to(box(N("flap_%d" % i), (0.062, 0.028, 0.016),
+						  (sx * 0.074, 0.122, 1.270), m["trim"], bevel=0.004), root)
+		sling_pts = [(0.120, 0.124, 1.350), (0.020, 0.130, 1.220),
+					 (-0.100, 0.090, 1.080), (-0.135, 0.052, 0.990)]
+		for i in range(len(sling_pts) - 1):
+			parent_to(_strap(N("sling_%d" % i), sling_pts[i], sling_pts[i + 1],
+							 0.030, 0.008, m["trim"]), root)
+	else:
+		parent_to(loft_z(N("body"), [
+			(0.885, 0.174, 0.122, 0.002), (0.960, 0.174, 0.122, 0.002),
+			(1.040, 0.164, 0.116, 0.006), (1.120, 0.168, 0.118, 0.008),
+			(1.200, 0.182, 0.128, 0.010), (1.280, 0.198, 0.138, 0.012),
+			(1.340, 0.214, 0.146, 0.012), (1.392, 0.220, 0.150, 0.012),
+			(1.425, 0.226, 0.150, 0.012), (1.452, 0.196, 0.136, 0.014),
+			(1.468, 0.136, 0.108, 0.016), (1.478, 0.084, 0.078, 0.016),
+			(1.492, 0.072, 0.064, 0.016),
+		], m["upper"], segments=32), root)
+		parent_to(_band(N("hem"), [(0.888, 0.176, 0.124, 0.002),
+								  (0.858, 0.182, 0.128, 0.002),
+								  (0.838, 0.178, 0.125, 0.002)],
+						m["upper"], segments=32, jag=0.016, thickness=0.008, seed=41), root)
+		parent_to(_band(N("cape"), [(1.470, 0.102, 0.090, 0.014),
+								   (1.438, 0.166, 0.128, 0.012),
+								   (1.368, 0.244, 0.162, 0.012)],
+						m["upper"], segments=30, jag=0.020, thickness=0.010, seed=42), root)
+		parent_to(_band(N("collar"), [(1.486, 0.078, 0.072, 0.012),
+									 (1.542, 0.090, 0.082, 0.010)],
+						m["upper"], segments=26, jag=0.012, thickness=0.009, seed=43), root)
+		for sx in (-1.0, 1.0):
+			side = "l" if sx < 0 else "r"
+			_sleeve_cap(side, sx, m["upper"], scale=(0.99, 0.97, 0.99), r=0.077)
+			_sleeve(side, sx, -0.250, 0.066, 0.059, m["upper"], ragged=0.010, seed=44)
+			_fore_sleeve(side, sx, -0.210, 0.050, 0.045, m["upper"], seed=45)
+		parent_to(box(N("kangaroo"), (0.146, 0.028, 0.100), (0.0, 0.142, 1.030),
+					  m["upper"], bevel=0.008), root)
+		parent_to(box(N("kangarooflap"), (0.150, 0.032, 0.018), (0.0, 0.142, 1.086),
+					  m["trim"], bevel=0.005), root)
+		for sx in (-1.0, 1.0):
+			side = "l" if sx < 0 else "r"
+			parent_to(_strap(N("draw_%s" % side), (sx * 0.045, 0.140, 1.432),
+							 (sx * 0.052, 0.152, 1.320), 0.012, 0.012, m["trim"],
+							 bevel=0.004), root)
+			parent_to(cylinder(N("drawtip_%s" % side), 0.009, 0.009, 0.020,
+							   (sx * 0.052, 0.152, 1.310), m["metal"], segments=8), root)
+
+
+def _bottom_style(m, root, leg_scales, hip_root, key, style):
+	prefix = "Bottom_%d_" % key
+
+	def N(s):
+		return prefix + s
+
+	for side, sx in (("l", 1.0), ("r", -1.0)):
+		owner = leg_scales["L" if side == "l" else "R"]
+		if style == 0:
+			_parent_local(_band(N("leg_%s" % side), [
+				(0.020, 0.090, 0.096, 0.0), (-0.120, 0.094, 0.100, 0.0),
+				(-0.260, 0.088, 0.094, 0.0), (-0.380, 0.073, 0.078, 0.0),
+				(-0.460, 0.067, 0.072, 0.0), (-0.580, 0.067, 0.073, -0.004),
+				(-0.700, 0.059, 0.065, 0.0), (-0.848, 0.052, 0.058, 0.0),
+			], m["lower"], segments=22, jag=0.016, thickness=0.006, seed=50), owner)
+			_parent_local(_band(N("knee_%s" % side), [
+				(-0.385, 0.075, 0.080, 0.0), (-0.495, 0.073, 0.078, 0.0),
+			], m["trim"], segments=20, thickness=0.004, seed=51), owner)
+			_parent_local(box(N("pocket_%s" % side), (0.034, 0.066, 0.082),
+							  (sx * 0.082, 0.012, -0.250), m["trim"], bevel=0.006), owner)
+			_parent_local(box(N("pocketflap_%s" % side), (0.036, 0.070, 0.020),
+							  (sx * 0.082, 0.012, -0.204), m["trim"], bevel=0.004), owner)
+			if side == "l":
+				_parent_local(box(N("thighpouch_%s" % side), (0.058, 0.032, 0.082),
+								  (0.028, 0.088, -0.245), m["trim"], bevel=0.007), owner)
+				_parent_local(box(N("thighflap_%s" % side), (0.062, 0.036, 0.018),
+								  (0.028, 0.088, -0.200), m["trim"], bevel=0.004), owner)
+		elif style == 1:
+			_parent_local(_band(N("leg_%s" % side), [
+				(0.020, 0.092, 0.098, 0.0), (-0.100, 0.100, 0.106, 0.0),
+				(-0.220, 0.102, 0.108, 0.0), (-0.300, 0.098, 0.104, 0.0),
+			], m["lower"], segments=22, jag=0.020, thickness=0.007, seed=52), owner)
+			_parent_local(box(N("pocket_%s" % side), (0.034, 0.060, 0.070),
+							  (sx * 0.090, 0.010, -0.170), m["trim"], bevel=0.006), owner)
+			_parent_local(_band(N("wrap_%s" % side), [
+				(-0.470, 0.060, 0.065, 0.0), (-0.580, 0.056, 0.061, 0.0),
+				(-0.700, 0.051, 0.056, 0.0), (-0.858, 0.045, 0.050, 0.0),
+			], m["trim"], segments=18, jag=0.010, thickness=0.006, seed=53), owner)
+			_parent_local(torus(N("ridge_%s_0" % side), 0.054, 0.005,
+								(0.0, 0.0, -0.620), m["trim"], major_seg=14, minor_seg=5), owner)
+			_parent_local(torus(N("ridge_%s_1" % side), 0.050, 0.005,
+								(0.0, 0.0, -0.745), m["trim"], major_seg=14, minor_seg=5), owner)
+			# 裸露膝部皮肤（取代会穿模的整条基础腿）
+			_parent_local(loft_z(N("kneeskin_%s" % side), [
+				(-0.220, 0.070, 0.076, 0.0), (-0.300, 0.066, 0.072, 0.0),
+				(-0.400, 0.060, 0.066, 0.0), (-0.490, 0.052, 0.058, 0.0),
+			], m["skin"], segments=18), owner)
+		elif style == 3:
+			_parent_local(_band(N("leg_%s" % side), [
+				(0.020, 0.094, 0.100, 0.0), (-0.140, 0.102, 0.110, 0.0),
+				(-0.300, 0.098, 0.106, 0.0), (-0.460, 0.090, 0.098, 0.0),
+				(-0.580, 0.080, 0.088, 0.0), (-0.660, 0.072, 0.080, 0.0),
+			], m["lower"], segments=22, jag=0.014, thickness=0.006, seed=54), owner)
+			_parent_local(box(N("kneepad_%s" % side), (0.078, 0.030, 0.090),
+							  (0.0, 0.078, -0.440), m["trim"], bevel=0.010), owner)
+			_parent_local(_band(N("wrap_%s" % side), [
+				(-0.640, 0.062, 0.068, 0.0), (-0.720, 0.055, 0.061, 0.0),
+				(-0.858, 0.048, 0.054, 0.0),
+			], m["trim"], segments=18, thickness=0.006, seed=55), owner)
+			_parent_local(torus(N("ridge_%s" % side), 0.053, 0.005,
+								(0.0, 0.0, -0.740), m["trim"], major_seg=14, minor_seg=5), owner)
+	if style == 2:
+		_parent_local(_band(N("skirt"), [
+			(-0.020, 0.160, 0.112, 0.0), (-0.160, 0.180, 0.126, 0.0),
+			(-0.300, 0.200, 0.140, 0.0),
+		], m["lower"], segments=28, jag=0.024, thickness=0.006, seed=56), hip_root)
+		_parent_local(_band(N("under"), [
+			(-0.260, 0.190, 0.133, 0.0), (-0.420, 0.196, 0.137, 0.0),
+		], m["trim"], segments=26, jag=0.020, thickness=0.005, seed=57), hip_root)
+		# 裙腰不加外凸腰带，避免穿长外套时从两侧顶出
+		for side, sx in (("l", 1.0), ("r", -1.0)):
+			owner = leg_scales["L" if side == "l" else "R"]
+			_parent_local(loft_z(N("legskin_%s" % side), [
+				(-0.360, 0.068, 0.075, 0.0), (-0.440, 0.060, 0.066, 0.0),
+				(-0.550, 0.056, 0.062, 0.0), (-0.660, 0.050, 0.056, 0.0),
+				(-0.775, 0.044, 0.050, 0.0), (-0.860, 0.040, 0.046, 0.0),
+			], m["skin"], segments=18), owner)
+
+
+def _shoe_style(m, root, leg_scales, key, style):
+	prefix = "Shoes_%d_" % key
+
+	def N(s):
+		return prefix + s
+
+	for side, sx in (("l", 1.0), ("r", -1.0)):
+		owner = leg_scales["L" if side == "l" else "R"]
+		if style == 0:
+			_parent_local(box(N("body_%s" % side), (0.096, 0.220, 0.078),
+							  (0.0, 0.055, -0.874), m["shoe"], bevel=0.018,
+							  bevel_segments=3), owner)
+			_parent_local(box(N("sole_%s" % side), (0.104, 0.228, 0.020),
+							  (0.0, 0.058, -0.909), m["trim"], bevel=0.006), owner)
+			for i, py in enumerate((0.040, 0.090)):
+				_parent_local(box(N("strap_%s_%d" % (side, i)), (0.098, 0.014, 0.009),
+								  (0.0, py, -0.845), m["trim"], bevel=0.003), owner)
+			_parent_local(tube(N("shaft_%s" % side), -0.858, -0.720, 0.050, 0.056,
+							   (0.0, 0.0, 0.0), m["shoe"], segments=16, thickness=0.007,
+							   seed=64), owner)
+			_parent_local(torus(N("top_%s" % side), 0.057, 0.009, (0.0, 0.0, -0.718),
+								m["trim"], major_seg=14, minor_seg=5), owner)
+		elif style == 1:
+			_parent_local(tube(N("shaft_%s" % side), -0.858, -0.600, 0.058, 0.064,
+							   (0.0, 0.0, 0.0), m["shoe"], segments=18, thickness=0.008,
+							   seed=60), owner)
+			_parent_local(torus(N("top_%s" % side), 0.067, 0.011, (0.0, 0.0, -0.598),
+								m["trim"], major_seg=16, minor_seg=6), owner)
+			_parent_local(box(N("body_%s" % side), (0.098, 0.222, 0.082),
+							  (0.0, 0.055, -0.872), m["shoe"], bevel=0.018,
+							  bevel_segments=3), owner)
+			_parent_local(box(N("sole_%s" % side), (0.106, 0.232, 0.024),
+							  (0.0, 0.058, -0.906), m["trim"], bevel=0.006), owner)
+			for i, pz in enumerate((-0.660, -0.735)):
+				_parent_local(torus(N("strap_%s_%d" % (side, i)), 0.063, 0.007,
+									(0.0, 0.0, pz), m["trim"], major_seg=16, minor_seg=5), owner)
+				_parent_local(box(N("buckle_%s_%d" % (side, i)), (0.018, 0.012, 0.016),
+								  (sx * 0.060, 0.030, pz), m["metal"], bevel=0.003), owner)
+		elif style == 2:
+			_parent_local(box(N("body_%s" % side), (0.102, 0.228, 0.084),
+							  (0.0, 0.055, -0.870), m["shoe"], bevel=0.018,
+							  bevel_segments=3), owner)
+			_parent_local(box(N("toe_%s" % side), (0.086, 0.050, 0.040),
+							  (0.0, 0.158, -0.890), m["metal"], bevel=0.012,
+							  bevel_segments=2), owner)
+			_parent_local(box(N("sole_%s" % side), (0.110, 0.238, 0.028),
+							  (0.0, 0.058, -0.904), m["trim"], bevel=0.007), owner)
+			_parent_local(tube(N("shaft_%s" % side), -0.858, -0.700, 0.060, 0.064,
+							   (0.0, 0.0, 0.0), m["shoe"], segments=16, thickness=0.008,
+							   seed=61), owner)
+			_parent_local(torus(N("top_%s" % side), 0.066, 0.009, (0.0, 0.0, -0.698),
+								m["trim"], major_seg=14, minor_seg=5), owner)
+			for i, py in enumerate((0.090, 0.130)):
+				_parent_local(box(N("lace_%s_%d" % (side, i)), (0.100, 0.014, 0.009),
+								  (0.0, py, -0.856), m["trim"], bevel=0.003), owner)
+			for i, px in enumerate((-0.026, 0.0, 0.026)):
+				_parent_local(ellipsoid(N("rivet_%s_%d" % (side, i)), 0.006,
+										(px, 0.184, -0.884), m["metal"],
+										segments=8, rings=5), owner)
+		else:
+			_parent_local(box(N("body_%s" % side), (0.088, 0.205, 0.070),
+							  (0.0, 0.050, -0.880), m["shoe"], bevel=0.016,
+							  bevel_segments=2), owner)
+			_parent_local(box(N("sole_%s" % side), (0.096, 0.215, 0.018),
+							  (0.0, 0.058, -0.906), m["trim"], bevel=0.005), owner)
+			for i, py in enumerate((0.030, 0.075, 0.115)):
+				_parent_local(box(N("wrap_%s_%d" % (side, i)), (0.106, 0.016, 0.010),
+								  (0.0, py, -0.844), m["trim"], bevel=0.003), owner)
+			_parent_local(torus(N("cuff_%s" % side), 0.050, 0.007, (0.0, 0.0, -0.822),
+								m["trim"], major_seg=14, minor_seg=5), owner)
+			_parent_local(tube(N("ankle_%s" % side), -0.862, -0.812, 0.047, 0.050,
+							   (0.0, 0.0, 0.0), m["trim"], segments=16, thickness=0.006,
+							   seed=63), owner)
+
+
+# ---------------------------------------------------------------- 体型/服装轮廓变形（统一驱动全身与服装）
+
+def _profile_scale(prof, z):
+	keys = [(0.78, prof["hip"]), (0.94, prof["hip"]), (1.14, prof["waist"]),
+			(1.32, prof["chest"]), (1.42, prof["shoulder"]), (1.50, prof["neck"])]
+	if z <= keys[0][0]:
+		return keys[0][1]
+	if z >= keys[-1][0]:
+		return keys[-1][1]
+	for i in range(len(keys) - 1):
+		z0, f0 = keys[i]
+		z1, f1 = keys[i + 1]
+		if z <= z1:
+			return _lerp(f0, f1, _smoothstep(z0, z1, z))
+	return keys[-1][1]
+
+
+def _torso_warp_world(w, prof):
+	x, y, z = w.x, w.y, w.z
+	f = _profile_scale(prof, z)
+	x *= f
+	y = 0.010 + (y - 0.010) * f
+	if prof["bust"] > 0.0 and y > 0.0:
+		front = _smoothstep(0.005, 0.060, y)
+		for sx in (-1.0, 1.0):
+			b = math.exp(-0.5 * ((x - sx * 0.073) / 0.060) ** 2
+						 - 0.5 * ((z - 1.292) / 0.066) ** 2)
+			y += prof["bust"] * 0.058 * b * front
+	if prof["butt"] > 0.0 and y < 0.0:
+		back = _smoothstep(0.005, 0.055, -y)
+		for sx in (-1.0, 1.0):
+			b = math.exp(-0.5 * ((x - sx * 0.064) / 0.058) ** 2
+						 - 0.5 * ((z - 0.955) / 0.060) ** 2)
+			y -= prof["butt"] * 0.040 * b * back
+	return Vector((x, y, z))
+
+
+def _leg_scale(prof, z):
+	thigh = prof["thigh"]
+	calf = prof["calf"]
+	keys = [(0.06, thigh), (-0.22, thigh * 0.96), (-0.42, (thigh + calf) * 0.5),
+			(-0.60, calf), (-0.80, calf * 0.90), (-0.96, calf * 0.84)]
+	if z >= keys[0][0]:
+		return keys[0][1]
+	if z <= keys[-1][0]:
+		return keys[-1][1]
+	for i in range(len(keys) - 1):
+		z0, f0 = keys[i]
+		z1, f1 = keys[i + 1]
+		if z >= z1:
+			t = (z0 - z) / (z0 - z1)
+			return _lerp(f0, f1, t * t * (3.0 - 2.0 * t))
+	return keys[-1][1]
+
+
+def _capture_begin():
+	bpy.context.view_layer.update()
+	return set(bpy.data.objects)
+
+
+def _capture_meshes(before):
+	bpy.context.view_layer.update()
+	return [o for o in bpy.data.objects if o not in before and o.type == 'MESH']
+
+
+def _warp_objects(objs, prof):
+	bpy.context.view_layer.update()
+	for ob in objs:
+		if ob.type != 'MESH':
+			continue
+		# 祖先定位
+		cur = ob.parent
+		joint = None
+		zone = "root"
+		center = (0.0, 0.0)
+		while cur is not None:
+			nm = cur.name
+			if nm in ("HandL", "HandR"):
+				joint = cur
+				zone = "hand"
+				break
+			if nm in ("ElbowL", "ElbowR"):
+				joint = cur
+				zone = "elbow"
+				break
+			if nm in ("ArmL", "ArmR"):
+				joint = cur
+				zone = "arm"
+				break
+			if nm in ("LegScaleL", "LegScaleR"):
+				joint = cur
+				zone = "leg"
+				break
+			cur = cur.parent
+		mw = ob.matrix_world.copy()
+		inv = mw.inverted()
+		if zone == "root":
+			for v in ob.data.vertices:
+				v.co = inv @ _torso_warp_world(mw @ v.co, prof)
+		else:
+			jw = joint.matrix_world.copy()
+			jinv = jw.inverted()
+			if zone == "leg":
+				for v in ob.data.vertices:
+					p = jinv @ (mw @ v.co)
+					f = _leg_scale(prof, p.z)
+					p.x *= f
+					p.y *= f
+					v.co = inv @ (jw @ p)
+			else:
+				f = prof["arm"] if zone == "arm" else prof["forearm"]
+				for v in ob.data.vertices:
+					p = jinv @ (mw @ v.co)
+					p.x *= f
+					p.y -= center[1]
+					p.y *= f
+					p.y += center[1]
+					v.co = inv @ (jw @ p)
+		ob.data.update()
+
+
+def _build_torso_variant(m, t, prof, root, arms, elbows, hands, legs, leg_scales, hip_root, head):
+	prefix = "Torso_%d_" % t
+
+	def N(s):
+		return prefix + s
+
+	# 基础躯干（玩家模式由上衣覆盖隐藏，NPC 模式作身体着色）
+	torso = loft_z(N("BodyTorso"), [
+		(0.86, 0.134, 0.094, 0.000), (0.92, 0.142, 0.100, 0.002),
+		(1.00, 0.124, 0.090, 0.004), (1.08, 0.128, 0.094, 0.006),
+		(1.16, 0.140, 0.102, 0.008), (1.24, 0.156, 0.114, 0.010),
+		(1.31, 0.174, 0.124, 0.012), (1.36, 0.188, 0.130, 0.012),
+		(1.40, 0.196, 0.132, 0.012), (1.425, 0.194, 0.128, 0.012),
+		(1.450, 0.158, 0.112, 0.014), (1.466, 0.102, 0.086, 0.016),
 		(1.474, 0.064, 0.058, 0.016),
 	], m["torso"], segments=32)
 	parent_to(torso, root)
-
-	neck = cylinder("BodyNeck", 0.057, 0.052, 0.125, (0.0, 0.012, 1.503), m["skin"], segments=18)
-	parent_to(neck, root)
-
-	# 颈间围巾：两层布卷 + 背后垂尾，压住高领口接缝
+	parent_to(cylinder(N("BodyNeck"), 0.057, 0.052, 0.125, (0.0, 0.012, 1.503),
+					   m["skin"], segments=18), root)
 	for i, (sz, sr, sy) in enumerate(((1.496, 0.078, 0.004), (1.508, 0.072, 0.003))):
-		scarf_wrap = torus("GearScarf_%d" % i, sr, 0.010, (0.0, sy, sz), m["trim"],
-						   major_seg=22, minor_seg=6)
-		scarf_wrap.scale = (1.0, 0.88, 1.0)
-		_bake_rs(scarf_wrap)
-		parent_to(scarf_wrap, root)
-	scarf_tail = capsule_between("GearScarfTail", (0.030, -0.072, 1.500),
-								 (0.056, -0.108, 1.352), 0.015, m["trim"],
-								 segments=10, rings=6)
-	parent_to(scarf_tail, root)
+		w = torus(N("GearScarf_%d" % i), sr, 0.010, (0.0, sy, sz), m["trim"],
+				  major_seg=22, minor_seg=6)
+		w.scale = (1.0, 0.88, 1.0)
+		_bake_rs(w)
+		parent_to(w, root)
+	parent_to(capsule_between(N("GearScarfTail"), (0.030, -0.072, 1.500),
+							  (0.056, -0.108, 1.352), 0.015, m["trim"], segments=10, rings=6), root)
 
-	# ---------- 手臂：肩→肘 0.26 / 肘→手 0.24（二骨 IK 契约） ----------
-	# A-pose：肩枢轴绕前向轴外张 18°，避免双臂紧贴身体（游戏中由 PlayerActionRig IK 覆盖）
+	# 手臂
 	for side, sx in (("L", -1.0), ("R", 1.0)):
-		arm = empty("Arm" + side, (sx * PLAYER_SHOULDER_X, 0.0, PLAYER_SHOULDER_Y),
-					rot=(0.0, math.radians(-18.0 * sx), 0.0))
-		parent_to(arm, root)
-		# 三角肌纵向拉长、顶点收进衣肩斜坡内，抬臂时轮廓稳定
-		delt = ellipsoid("ArmDeltoid" + side, 1.0, (0.0, 0.002, -0.040), m["arm"],
+		arm = arms[side]
+		elbow = elbows[side]
+		hand = hands[side]
+		delt = ellipsoid(N("ArmDeltoid" + side), 1.0, (0.0, 0.002, -0.040), m["arm"],
 						 scale=(0.058, 0.060, 0.070), segments=22, rings=12)
 		_parent_local(delt, arm)
-		upper = loft_z("ArmUpper" + side, [
-			(0.020, 0.053, 0.056, 0.001),
-			(-0.070, 0.051, 0.054, 0.002),
-			(-0.150, 0.046, 0.048, 0.001),
-			(-0.230, 0.040, 0.042, 0.0),
+		upper = loft_z(N("ArmUpper" + side), [
+			(0.020, 0.053, 0.056, 0.001), (-0.070, 0.051, 0.054, 0.002),
+			(-0.150, 0.046, 0.048, 0.001), (-0.230, 0.040, 0.042, 0.0),
 			(-0.258, 0.038, 0.040, 0.0),
 		], m["arm"], segments=20)
 		_parent_local(upper, arm)
-		elbow = empty("Elbow" + side, (0.0, 0.0, -PLAYER_UPPER_LEN))
-		_parent_local(elbow, arm)
-		ball = ellipsoid("ElbowBall" + side, 0.041, (0.0, 0.002, 0.0), m["skin"],
+		ball = ellipsoid(N("ElbowBall" + side), 0.041, (0.0, 0.002, 0.0), m["skin"],
 						 scale=(1.0, 1.05, 1.0), segments=16, rings=9)
 		_parent_local(ball, elbow)
-		fore = loft_z("ArmFore" + side, [
-			(0.012, 0.043, 0.045, 0.0),
-			(-0.060, 0.046, 0.048, 0.0),
-			(-0.140, 0.038, 0.040, 0.0),
-			(-0.200, 0.032, 0.034, 0.0),
+		fore = loft_z(N("ArmFore" + side), [
+			(0.012, 0.043, 0.045, 0.0), (-0.060, 0.046, 0.048, 0.0),
+			(-0.140, 0.038, 0.040, 0.0), (-0.200, 0.032, 0.034, 0.0),
 			(-0.238, 0.029, 0.031, 0.0),
 		], m["skin"], segments=18)
 		_parent_local(fore, elbow)
 		for wi, wz in enumerate((-0.150, -0.196)):
-			wrap = torus("GearWristWrap%s_%d" % (side, wi), 0.038 - wi * 0.003, 0.006,
+			wrap = torus(N("GearWristWrap%s_%d" % (side, wi)), 0.038 - wi * 0.003, 0.006,
 						 (0.0, 0.0, wz), m["trim"], major_seg=14, minor_seg=5)
 			_parent_local(wrap, elbow)
-		hand = empty("Hand" + side, (0.0, 0.0, -PLAYER_FORE_LEN))
-		_parent_local(hand, elbow)
-		cuff = torus("GearGloveCuff" + side, 0.035, 0.008, (0.0, 0.0, -0.006),
+		cuff = torus(N("GearGloveCuff" + side), 0.035, 0.008, (0.0, 0.0, -0.006),
 					 m["trim"], major_seg=14, minor_seg=6)
 		_parent_local(cuff, hand)
-		palm = ellipsoid("HandMesh" + side, 1.0, (0.0, 0.004, -0.052), m["trim"],
+		palm = ellipsoid(N("HandMesh" + side), 1.0, (0.0, 0.004, -0.052), m["trim"],
 						 scale=(0.040, 0.044, 0.058), segments=16, rings=10)
 		_parent_local(palm, hand)
 		for fi in range(4):
 			fx = (fi - 1.5) * 0.020
-			finger = capsule_between("GloveFinger%s_%d" % (side, fi),
+			finger = capsule_between(N("GloveFinger%s_%d" % (side, fi)),
 									 (fx, 0.008, -0.092), (fx, 0.018, -0.128),
 									 0.0095, m["trim"], segments=10, rings=6)
 			_parent_local(finger, hand)
-		thumb = capsule_between("GloveThumb" + side, (-sx * 0.028, 0.024, -0.042),
+		thumb = capsule_between(N("GloveThumb" + side), (-sx * 0.028, 0.024, -0.042),
 								(-sx * 0.040, 0.044, -0.078), 0.011, m["trim"],
 								segments=10, rings=6)
 		_parent_local(thumb, hand)
 
-	# ---------- 腿（Leg → LegScale → 腿/膝/脚，LegScale 承担身高拉伸） ----------
+	# 腿与脚（基础腿在玩家模式隐藏，由下装及裸露皮肤件接替）
 	for side, sx in (("L", 1.0), ("R", -1.0)):
-		leg = empty("Leg" + side, (sx * PLAYER_HIP_X, 0.0, PLAYER_LEG_LEN))
-		parent_to(leg, root)
-		leg_scale = empty("LegScale" + side, (0, 0, 0))
-		_parent_local(leg_scale, leg)
-		limb = loft_z("LegMesh" + side, [
-			(0.020, 0.080, 0.086, 0.0),
-			(-0.100, 0.074, 0.080, 0.0),
-			(-0.240, 0.065, 0.071, 0.0),
-			(-0.380, 0.056, 0.061, 0.0),
-			(-0.440, 0.052, 0.057, 0.002),
-			(-0.520, 0.052, 0.060, -0.004),
-			(-0.620, 0.049, 0.062, -0.008),
-			(-0.720, 0.043, 0.051, -0.004),
-			(-0.820, 0.035, 0.040, 0.0),
-			(-0.890, 0.031, 0.036, 0.0),
+		owner = leg_scales[side]
+		limb = loft_z(N("LegMesh" + side), [
+			(0.020, 0.080, 0.086, 0.0), (-0.100, 0.074, 0.080, 0.0),
+			(-0.240, 0.065, 0.071, 0.0), (-0.380, 0.056, 0.061, 0.0),
+			(-0.440, 0.052, 0.057, 0.002), (-0.520, 0.052, 0.060, -0.004),
+			(-0.620, 0.049, 0.062, -0.008), (-0.720, 0.043, 0.051, -0.004),
+			(-0.820, 0.035, 0.040, 0.0), (-0.890, 0.031, 0.036, 0.0),
 		], m["legs"], segments=22)
-		_parent_local(limb, leg_scale)
-		knee = ellipsoid("Knee" + side, 1.0, (0.0, 0.014, -0.442), m["legs"],
+		_parent_local(limb, owner)
+		knee = ellipsoid(N("Knee" + side), 1.0, (0.0, 0.014, -0.442), m["legs"],
 						 scale=(0.056, 0.058, 0.052), segments=16, rings=9)
-		_parent_local(knee, leg_scale)
-		_parent_local(_player_foot("Foot" + side, m["foot"]), leg_scale)
+		_parent_local(knee, owner)
+		_parent_local(_player_foot(N("Foot" + side), m["foot"]), owner)
 
-	# ---------- 头部（Head 承载五官/发型/头盔） ----------
-	head = empty("Head", (0.0, 0.008, PLAYER_HEAD_Z))
-	parent_to(head, root)
-	# 脸型 20 款（0-9 偏阳刚：方颌/宽面/棱角；10-19 偏柔和：窄颌/圆润/细腻）
-	# 网格统一基础比例，颌宽/下巴/颧骨/鼻梁由雕刻参数区分；整体宽高比例走 customization 的 head_scale
-	FACE_BASE = (0.083, 0.103, 0.118)
-	face_defs = [
-		(0, 1.05, 0.72, 0.55, 0.85), (1, 1.16, 0.78, 0.75, 0.78),
-		(2, 1.12, 0.82, 0.65, 0.75), (3, 1.20, 0.80, 0.70, 0.80),
-		(4, 0.94, 0.75, 0.50, 1.05), (5, 0.98, 0.78, 0.60, 0.95),
-		(6, 1.08, 0.85, 0.80, 0.90), (7, 1.06, 0.90, 0.60, 0.88),
-		(8, 0.96, 0.70, 0.52, 1.00), (9, 1.04, 0.76, 0.72, 1.10),
-		(10, 0.92, 0.65, 0.45, 0.70), (11, 0.86, 0.62, 0.40, 0.65),
-		(12, 0.88, 0.60, 0.42, 0.72), (13, 0.94, 0.66, 0.48, 0.68),
-		(14, 0.90, 0.63, 0.44, 0.74), (15, 0.92, 0.61, 0.46, 0.66),
-		(16, 0.96, 0.68, 0.50, 0.78), (17, 1.00, 0.64, 0.52, 0.70),
-		(18, 0.87, 0.58, 0.40, 0.75), (19, 0.95, 0.67, 0.47, 0.80),
-	]
-	for style, jaw, nose_strength, chin_drop, cheek_hollow in face_defs:
-		face = sculpted_head("Face_%d" % style, m["skin"], (0.0, 0.008, PLAYER_HEAD_Z),
-							 FACE_BASE, jaw_width=jaw, nose_strength=nose_strength,
-							 chin_drop=chin_drop, cheek_hollow=cheek_hollow)
-		parent_to(face, head)
-	for side, sx in (("L", -1.0), ("R", 1.0)):
-		ear = ellipsoid("Ear" + side, 0.020, (sx * 0.082, 0.0, 1.648), m["skin"],
-						scale=(0.40, 0.72, 0.96), segments=16, rings=10)
-		parent_to(ear, head)
-		helix = torus("EarHelix" + side, 0.0146, 0.0042, (sx * 0.086, 0.004, 1.654), m["skin"],
-					  rot=(0.0, math.radians(90.0 * sx), math.radians(10.0 * sx)),
-					  major_seg=16, minor_seg=6)
-		parent_to(helix, head)
-		lobe = ellipsoid("EarLobe" + side, 0.009, (sx * 0.083, 0.004, 1.628), m["skin"],
-						 scale=(0.55, 0.80, 0.85), segments=12, rings=8)
-		parent_to(lobe, head)
+	# 髋部裤腰/裆部（下装同色过渡；不另加外挂腰带/侧袋，避免穿外套或裙装时穿模）
+	_parent_local(loft_z(N("HipBase"), [
+		(0.000, 0.140, 0.100, 0.0), (0.035, 0.148, 0.105, 0.0),
+		(0.070, 0.146, 0.104, 0.002), (0.105, 0.134, 0.097, 0.004),
+	], m["lower"], segments=26), hip_root)
 
-	# 眼睛 20 款（0-9 窄长/上挑显硬朗，10-19 圆大/柔和显秀气）
-	eye_defs = [
-		((0.0162, 0.0042, 0.0092), (0.0086, 0.0032, 0.0078), 0.0),
-		((0.0168, 0.0044, 0.0096), (0.0086, 0.0032, 0.0080), 0.0),
-		((0.0170, 0.0038, 0.0088), (0.0086, 0.0030, 0.0076), 6.0),
-		((0.0164, 0.0038, 0.0090), (0.0086, 0.0030, 0.0078), -6.0),
-		((0.0176, 0.0034, 0.0080), (0.0078, 0.0028, 0.0070), 8.0),
-		((0.0158, 0.0048, 0.0094), (0.0090, 0.0034, 0.0080), -4.0),
-		((0.0172, 0.0040, 0.0086), (0.0082, 0.0030, 0.0074), 4.0),
-		((0.0160, 0.0036, 0.0084), (0.0076, 0.0028, 0.0072), 10.0),
-		((0.0180, 0.0042, 0.0090), (0.0092, 0.0034, 0.0082), -8.0),
-		((0.0166, 0.0046, 0.0098), (0.0088, 0.0032, 0.0078), 0.0),
-		((0.0170, 0.0056, 0.0104), (0.0096, 0.0040, 0.0090), 0.0),
-		((0.0176, 0.0060, 0.0108), (0.0100, 0.0042, 0.0094), 4.0),
-		((0.0168, 0.0062, 0.0110), (0.0098, 0.0044, 0.0096), -4.0),
-		((0.0182, 0.0058, 0.0102), (0.0102, 0.0040, 0.0090), 6.0),
-		((0.0174, 0.0064, 0.0112), (0.0100, 0.0046, 0.0098), -6.0),
-		((0.0166, 0.0054, 0.0100), (0.0094, 0.0038, 0.0088), 8.0),
-		((0.0178, 0.0066, 0.0114), (0.0104, 0.0048, 0.0100), 0.0),
-		((0.0172, 0.0052, 0.0098), (0.0096, 0.0036, 0.0086), -8.0),
-		((0.0184, 0.0060, 0.0106), (0.0102, 0.0042, 0.0092), 4.0),
-		((0.0164, 0.0050, 0.0096), (0.0092, 0.0036, 0.0084), -4.0),
-	]
-	for style, (sclera, iris, tilt) in enumerate(eye_defs):
-		_player_eye_pair(m, head, style, sclera, iris, rot_z=tilt)
-
-	# 眉毛 20 款（0-9 粗直/剑眉，10-19 细弯/柔和）
-	brow_defs = [
-		(0.0032, 0.013, 0.052, 0.1085, 1.6775, 0.0),
-		(0.0030, 0.012, 0.053, 0.1085, 1.6775, 0.003),
-		(0.0036, 0.013, 0.050, 0.1085, 1.6770, 0.0),
-		(0.0032, 0.013, 0.054, 0.1085, 1.6782, -0.0035),
-		(0.0040, 0.014, 0.050, 0.1088, 1.6778, 0.002),
-		(0.0028, 0.011, 0.055, 0.1082, 1.6780, 0.005),
-		(0.0034, 0.012, 0.051, 0.1086, 1.6768, 0.001),
-		(0.0038, 0.015, 0.052, 0.1084, 1.6772, -0.002),
-		(0.0030, 0.013, 0.056, 0.1087, 1.6784, 0.004),
-		(0.0033, 0.012, 0.049, 0.1083, 1.6776, 0.0),
-		(0.0024, 0.011, 0.052, 0.1085, 1.6778, 0.006),
-		(0.0022, 0.010, 0.050, 0.1085, 1.6780, 0.008),
-		(0.0026, 0.012, 0.054, 0.1084, 1.6774, 0.004),
-		(0.0020, 0.009, 0.048, 0.1086, 1.6782, 0.010),
-		(0.0028, 0.012, 0.055, 0.1083, 1.6776, 0.007),
-		(0.0023, 0.010, 0.051, 0.1087, 1.6779, 0.005),
-		(0.0025, 0.011, 0.053, 0.1085, 1.6773, 0.009),
-		(0.0021, 0.009, 0.049, 0.1084, 1.6781, 0.006),
-		(0.0027, 0.012, 0.056, 0.1086, 1.6775, 0.003),
-		(0.0022, 0.010, 0.050, 0.1085, 1.6777, 0.008),
-	]
-	for style, (radius, inner, outer, by, bz, tilt) in enumerate(brow_defs):
-		_player_brow(m, head, style, radius, inner, outer, by, bz, tilt)
-
-	# 鼻子 20 款（0-9 宽挺/鹰钩，10-19 秀气/小巧）
-	noses = [
-		(0, (0.013, 0.023, 0.021), (0.0, 0.119, 1.642)),
-		(1, (0.012, 0.025, 0.023), (0.0, 0.121, 1.639)),
-		(2, (0.017, 0.020, 0.017), (0.0, 0.119, 1.638)),
-		(3, (0.012, 0.024, 0.021), (0.0, 0.122, 1.637)),
-		(4, (0.016, 0.026, 0.022), (0.0, 0.120, 1.640)),
-		(5, (0.014, 0.022, 0.019), (0.0, 0.118, 1.641)),
-		(6, (0.018, 0.021, 0.018), (0.0, 0.119, 1.637)),
-		(7, (0.013, 0.027, 0.024), (0.0, 0.122, 1.638)),
-		(8, (0.015, 0.023, 0.020), (0.0, 0.120, 1.643)),
-		(9, (0.011, 0.028, 0.025), (0.0, 0.123, 1.636)),
-		(10, (0.011, 0.022, 0.019), (0.0, 0.120, 1.641)),
-		(11, (0.012, 0.023, 0.020), (0.0, 0.121, 1.642)),
-		(12, (0.010, 0.021, 0.018), (0.0, 0.119, 1.643)),
-		(13, (0.011, 0.024, 0.021), (0.0, 0.121, 1.640)),
-		(14, (0.012, 0.020, 0.017), (0.0, 0.118, 1.642)),
-		(15, (0.010, 0.025, 0.022), (0.0, 0.122, 1.639)),
-		(16, (0.013, 0.022, 0.019), (0.0, 0.120, 1.642)),
-		(17, (0.010, 0.023, 0.020), (0.0, 0.120, 1.641)),
-		(18, (0.012, 0.021, 0.018), (0.0, 0.119, 1.643)),
-		(19, (0.011, 0.026, 0.023), (0.0, 0.122, 1.638)),
-	]
-	for style, scale, loc in noses:
-		nose = ellipsoid("Nose_%d" % style, 1.0, loc, m["skin"], scale=scale,
-						 segments=12, rings=7)
-		parent_to(nose, head)
-
-	# 嘴巴 20 款（0-9 薄唇/宽直，10-19 丰唇/柔和）
-	mouths = [
-		(0, 0.030, 0.0042, 0.0),
-		(1, 0.028, 0.0038, -0.006),
-		(2, 0.018, 0.0052, 0.0),
-		(3, 0.032, 0.0058, 0.0),
-		(4, 0.034, 0.0040, 0.004),
-		(5, 0.026, 0.0036, -0.004),
-		(6, 0.029, 0.0050, 0.006),
-		(7, 0.033, 0.0046, -0.008),
-		(8, 0.027, 0.0044, 0.0),
-		(9, 0.031, 0.0054, 0.003),
-		(10, 0.026, 0.0068, 0.006),
-		(11, 0.025, 0.0072, 0.008),
-		(12, 0.024, 0.0064, 0.004),
-		(13, 0.028, 0.0076, 0.010),
-		(14, 0.023, 0.0066, 0.006),
-		(15, 0.027, 0.0070, 0.005),
-		(16, 0.025, 0.0080, 0.012),
-		(17, 0.026, 0.0062, 0.004),
-		(18, 0.024, 0.0074, 0.008),
-		(19, 0.029, 0.0069, 0.007),
-	]
-	for style, half_w, half_h, corner in mouths:
-		lip = ellipsoid("Mouth_%d" % style, 1.0, (0.0, 0.106, 1.598), m["mouth"],
-						scale=(half_w, 0.005, half_h), segments=14, rings=7)
-		parent_to(lip, head)
-		if corner != 0.0:
-			for side, sx in (("l", -1.0), ("r", 1.0)):
-				c = ellipsoid("Mouth_%d_corner_%s" % (style, side), 0.006,
-							  (sx * half_w, 0.106, 1.598 + corner), m["mouth"],
-							  scale=(1.0, 0.6, 1.0), segments=10, rings=5)
-				parent_to(c, head)
-	# ---------- 发型（0 光头 / 1 短寸 / 2 中乱发 / 3 长发 / 4 蓬松 / 5 马尾） ----------
+def _build_hair_all(m, head):
 	hair_loc = (0.0, 0.004, 1.658)
 
 	def _hair_cap(style, scale, seed):
@@ -5171,15 +5682,11 @@ def build_player():
 								   0.0115 if style in (4, 19) else 0.0095, m["hair"],
 								   segments=10, rings=6)
 			parent_to(burn, head)
-
-	# 1 短寸：贴头短发 + 前额碎刘海
 	_hair_cap(1, (0.094, 0.110, 0.124), 11)
 	for i, px in enumerate((-0.042, 0.0, 0.042)):
 		fringe = ellipsoid("Hair_1_fringe_%d" % i, 1.0, (px, 0.076, 1.716),
 						   m["hair"], scale=(0.038, 0.018, 0.021), segments=12, rings=7)
 		parent_to(fringe, head)
-
-	# 2 中乱发：后脑发量 + 两侧翘发
 	_hair_cap(2, (0.097, 0.113, 0.126), 12)
 	back2 = ellipsoid("Hair_2_back", 1.0, (0.0, -0.060, 1.604), m["hair"],
 					  scale=(0.086, 0.050, 0.080), segments=16, rings=9)
@@ -5188,12 +5695,9 @@ def build_player():
 	_hair_tuft(2, "tuft_r", (0.082, 0.010, 1.702), (0.104, -0.020, 1.660), 0.020)
 	for i, (px, py) in enumerate(((-0.040, 0.070), (0.040, 0.066))):
 		_hair_tuft(2, "fringe_%d" % i, (px, py, 1.722), (px * 1.15, py + 0.030, 1.694), 0.014)
-
-	# 3 长发：后发披肩 + 面颊两侧长缕
 	_hair_cap(3, (0.098, 0.114, 0.127), 13)
 	locks3 = loft_z("Hair_3_back", [
-		(1.42, 0.074, 0.042, -0.062),
-		(1.50, 0.084, 0.048, -0.058),
+		(1.42, 0.074, 0.042, -0.062), (1.50, 0.084, 0.048, -0.058),
 		(1.60, 0.092, 0.054, -0.050),
 	], m["hair"], segments=18)
 	parent_to(locks3, head)
@@ -5202,8 +5706,6 @@ def build_player():
 								 (sx * 0.070, 0.058, 1.686), (sx * 0.082, 0.032, 1.545),
 								 0.0135, m["hair"], segments=10, rings=6)
 		parent_to(strand, head)
-
-	# 4 蓬松：多发团轮廓
 	_hair_cap(4, (0.102, 0.118, 0.130), 14)
 	for i, ang in enumerate((0.5, 1.6, 2.7, 3.7, 4.8, 5.9)):
 		px = math.cos(ang) * 0.082
@@ -5212,8 +5714,6 @@ def build_player():
 		tuft = ellipsoid("Hair_4_tuft_%d" % i, 1.0, (px, py, pz), m["hair"],
 						 scale=(0.030, 0.030, 0.036), segments=12, rings=7)
 		parent_to(tuft, head)
-
-	# 5 马尾：高马尾 + 布绳发圈
 	_hair_cap(5, (0.093, 0.109, 0.122), 15)
 	tail = capsule_between("Hair_5_tail", (0.0, -0.086, 1.700), (0.0, -0.132, 1.522),
 						   0.024, m["hair"], segments=12, rings=7)
@@ -5224,59 +5724,47 @@ def build_player():
 	for side, sx in (("l", -1.0), ("r", 1.0)):
 		_hair_tuft(5, "fringe_%s" % side, (sx * 0.052, 0.066, 1.716),
 				   (sx * 0.072, 0.076, 1.680), 0.012)
-
-	# ---------- 发型扩展 6~19（0-9 偏硬朗，10-19 偏柔和；角色不设性别，可任意搭配） ----------
-	# 6 两侧铲青：顶部向后梳的短发
 	_hair_cap(6, (0.091, 0.107, 0.118), 16)
 	for i, px in enumerate((-0.034, 0.0, 0.034)):
 		_hair_tuft(6, "sweep_%d" % i, (px, 0.078, 1.714), (px * 1.2, -0.058, 1.706), 0.0135)
-
-	# 7 背头：全部向后梳
 	_hair_cap(7, (0.093, 0.109, 0.121), 17)
 	for i, px in enumerate((-0.04, 0.0, 0.04)):
 		_hair_tuft(7, "back_%d" % i, (px, 0.090, 1.712), (px * 1.15, -0.080, 1.714), 0.0145)
-
-	# 8 狼尾：顶部短、后颈留长
 	_hair_cap(8, (0.095, 0.111, 0.124), 18)
 	tail8 = loft_z("Hair_8_tail", [
-		(1.46, 0.052, 0.030, -0.058),
-		(1.54, 0.058, 0.034, -0.060),
+		(1.46, 0.052, 0.030, -0.058), (1.54, 0.058, 0.034, -0.060),
 		(1.62, 0.064, 0.038, -0.056),
 	], m["hair"], segments=16)
 	parent_to(tail8, head)
 	for side, sx in (("l", -1.0), ("r", 1.0)):
-		_hair_tuft(8, "spike_%s" % side, (sx * 0.074, 0.006, 1.700), (sx * 0.092, -0.036, 1.664), 0.014)
-
-	# 9 碎盖：不规则短碎发
+		_hair_tuft(8, "spike_%s" % side, (sx * 0.074, 0.006, 1.700),
+				   (sx * 0.092, -0.036, 1.664), 0.014)
 	_hair_cap(9, (0.094, 0.110, 0.123), 19)
 	for i, px in enumerate((-0.048, -0.016, 0.016, 0.048)):
 		fringe = ellipsoid("Hair_9_fringe_%d" % i, 1.0, (px, 0.078, 1.712 - (i % 2) * 0.006),
-						   m["hair"], scale=(0.026, 0.016, 0.020 + (i % 2) * 0.004), segments=10, rings=6)
+						   m["hair"], scale=(0.026, 0.016, 0.020 + (i % 2) * 0.004),
+						   segments=10, rings=6)
 		parent_to(fringe, head)
 	for i, px in enumerate((-0.030, 0.030)):
 		_hair_tuft(9, "top_%d" % i, (px, 0.030, 1.726), (px * 1.3, -0.010, 1.718), 0.012)
-
-	# 10 长直发：中分披肩
 	_hair_cap(10, (0.098, 0.114, 0.127), 20)
 	long10 = loft_z("Hair_10_back", [
-		(1.36, 0.082, 0.040, -0.064),
-		(1.48, 0.090, 0.047, -0.060),
+		(1.36, 0.082, 0.040, -0.064), (1.48, 0.090, 0.047, -0.060),
 		(1.60, 0.096, 0.054, -0.052),
 	], m["hair"], segments=20)
 	parent_to(long10, head)
 	for side, sx in (("l", -1.0), ("r", 1.0)):
-		_hair_tuft(10, "front_%s" % side, (sx * 0.066, 0.056, 1.688), (sx * 0.078, 0.026, 1.430), 0.0135)
-
-	# 11 双马尾
+		_hair_tuft(10, "front_%s" % side, (sx * 0.066, 0.056, 1.688),
+				   (sx * 0.078, 0.026, 1.430), 0.0135)
 	_hair_cap(11, (0.094, 0.110, 0.123), 21)
 	for side, sx in (("l", -1.0), ("r", 1.0)):
-		tie11 = torus("Hair_11_tie_%s" % side, 0.020, 0.0065, (sx * 0.078, -0.020, 1.700), m["trim"],
-					  rot=(0.0, math.radians(90.0), 0.0), major_seg=10, minor_seg=5)
+		tie11 = torus("Hair_11_tie_%s" % side, 0.020, 0.0065, (sx * 0.078, -0.020, 1.700),
+					  m["trim"], rot=(0.0, math.radians(90.0), 0.0), major_seg=10, minor_seg=5)
 		parent_to(tie11, head)
-		_hair_tuft(11, "tail_a_%s" % side, (sx * 0.080, -0.026, 1.692), (sx * 0.104, -0.058, 1.545), 0.021)
-		_hair_tuft(11, "tail_b_%s" % side, (sx * 0.104, -0.058, 1.545), (sx * 0.112, -0.074, 1.432), 0.0145)
-
-	# 12 丸子头
+		_hair_tuft(11, "tail_a_%s" % side, (sx * 0.080, -0.026, 1.692),
+				   (sx * 0.104, -0.058, 1.545), 0.021)
+		_hair_tuft(11, "tail_b_%s" % side, (sx * 0.104, -0.058, 1.545),
+				   (sx * 0.112, -0.074, 1.432), 0.0145)
 	_hair_cap(12, (0.093, 0.109, 0.121), 22)
 	bun12 = ellipsoid("Hair_12_bun", 1.0, (0.0, -0.086, 1.724), m["hair"],
 					  scale=(0.035, 0.035, 0.032), segments=14, rings=8)
@@ -5284,28 +5772,21 @@ def build_player():
 	tie12 = torus("Hair_12_tie", 0.028, 0.006, (0.0, -0.062, 1.712), m["trim"],
 				  rot=(math.radians(72.0), 0.0, 0.0), major_seg=12, minor_seg=5)
 	parent_to(tie12, head)
-
-	# 13 波波头：齐肩内扣
 	_hair_cap(13, (0.096, 0.112, 0.125), 23)
 	for side, sx in (("l", -1.0), ("r", 1.0)):
-		_hair_tuft(13, "side_%s" % side, (sx * 0.084, 0.010, 1.646), (sx * 0.086, -0.010, 1.566), 0.022)
+		_hair_tuft(13, "side_%s" % side, (sx * 0.084, 0.010, 1.646),
+				   (sx * 0.086, -0.010, 1.566), 0.022)
 	_hair_tuft(13, "back", (0.0, -0.052, 1.640), (0.0, -0.066, 1.560), 0.028)
-
-	# 14 侧马尾
 	_hair_cap(14, (0.094, 0.110, 0.123), 24)
 	tie14 = torus("Hair_14_tie", 0.021, 0.006, (0.082, -0.012, 1.694), m["trim"],
 				  rot=(0.0, math.radians(90.0), 0.0), major_seg=10, minor_seg=5)
 	parent_to(tie14, head)
 	_hair_tuft(14, "tail_a", (0.084, -0.018, 1.688), (0.102, -0.048, 1.548), 0.021)
 	_hair_tuft(14, "tail_b", (0.102, -0.048, 1.548), (0.094, -0.070, 1.438), 0.0145)
-
-	# 15 波浪长发
 	_hair_cap(15, (0.099, 0.115, 0.128), 25)
 	wavy = loft_z("Hair_15_back", [
-		(1.38, 0.088, 0.050, -0.074),
-		(1.46, 0.082, 0.044, -0.056),
-		(1.54, 0.094, 0.052, -0.070),
-		(1.62, 0.088, 0.048, -0.050),
+		(1.38, 0.088, 0.050, -0.074), (1.46, 0.082, 0.044, -0.056),
+		(1.54, 0.094, 0.052, -0.070), (1.62, 0.088, 0.048, -0.050),
 	], m["hair"], segments=20)
 	parent_to(wavy, head)
 	for side, sx in (("l", -1.0), ("r", 1.0)):
@@ -5314,36 +5795,30 @@ def build_player():
 							 (sx * (0.078 + i * 0.006), py, pz), m["hair"],
 							 scale=(0.020, 0.024, 0.032), segments=10, rings=6)
 			parent_to(bump, head)
-
-	# 16 高马尾
 	_hair_cap(16, (0.093, 0.109, 0.121), 26)
 	tie16 = torus("Hair_16_tie", 0.022, 0.006, (0.0, -0.070, 1.728), m["trim"],
 				  rot=(math.radians(80.0), 0.0, 0.0), major_seg=10, minor_seg=5)
 	parent_to(tie16, head)
 	_hair_tuft(16, "tail_a", (0.0, -0.076, 1.722), (0.0, -0.106, 1.570), 0.023)
 	_hair_tuft(16, "tail_b", (0.0, -0.106, 1.570), (0.0, -0.120, 1.462), 0.015)
-
-	# 17 齐刘海短发
 	_hair_cap(17, (0.097, 0.113, 0.125), 27)
 	for i, px in enumerate((-0.052, -0.026, 0.0, 0.026, 0.052)):
 		bang = ellipsoid("Hair_17_bang_%d" % i, 1.0, (px, 0.082, 1.700), m["hair"],
 						 scale=(0.016, 0.014, 0.022), segments=10, rings=6)
 		parent_to(bang, head)
 	for side, sx in (("l", -1.0), ("r", 1.0)):
-		_hair_tuft(17, "side_%s" % side, (sx * 0.086, 0.010, 1.652), (sx * 0.088, -0.008, 1.586), 0.019)
-
-	# 18 编发：脑后一条辫子
+		_hair_tuft(17, "side_%s" % side, (sx * 0.086, 0.010, 1.652),
+				   (sx * 0.088, -0.008, 1.586), 0.019)
 	_hair_cap(18, (0.094, 0.110, 0.122), 28)
 	for i in range(6):
 		bz = 1.610 - i * 0.034
 		bx = 0.010 if i % 2 == 0 else -0.010
-		knot = ellipsoid("Hair_18_braid_%d" % i, 1.0, (bx, -0.072 - i * 0.003, bz), m["hair"],
-						 scale=(0.020 - i * 0.0015, 0.018, 0.026), segments=10, rings=6)
+		knot = ellipsoid("Hair_18_braid_%d" % i, 1.0, (bx, -0.072 - i * 0.003, bz),
+						 m["hair"], scale=(0.020 - i * 0.0015, 0.018, 0.026),
+						 segments=10, rings=6)
 		parent_to(knot, head)
 	_hair_tuft(18, "side_l", (-0.068, 0.050, 1.684), (-0.078, 0.020, 1.520), 0.012)
 	_hair_tuft(18, "side_r", (0.068, 0.050, 1.684), (0.078, 0.020, 1.520), 0.012)
-
-	# 19 短卷发：蓬松小卷
 	_hair_cap(19, (0.100, 0.116, 0.128), 29)
 	for i, ang in enumerate((0.4, 1.2, 2.0, 2.8, 3.6, 4.4, 5.2, 6.0)):
 		px = math.cos(ang) * 0.084
@@ -5353,404 +5828,299 @@ def build_player():
 						 scale=(0.022, 0.022, 0.026), segments=10, rings=6)
 		parent_to(curl, head)
 
-	# ---------- 上衣（4 型：旧夹克 / 长风衣 / 工装背心 / 厚罩衣） ----------
-	def _sleeve_cap(style, side, sx, material, scale=(0.98, 0.97, 0.96), r=0.064):
-		owner = bpy.data.objects.get("Arm" + ("L" if sx < 0.0 else "R"))
-		if owner is None:
-			return
-		cap = ellipsoid("Top_%d_sleevecap_%s" % (style, side), r, (-sx * 0.008, 0.002, -0.026),
-						material, scale=scale, segments=22, rings=12)
-		_parent_local(cap, owner)
 
-	def _sleeve(style, side, sx, z_hem, r_top, r_hem, material, ragged=0.0, seed=1):
-		owner = bpy.data.objects.get("Arm" + ("L" if sx < 0.0 else "R"))
-		if owner is None:
-			return
-		sl = tube("Top_%d_sleeve_%s" % (style, side), z_hem, -0.010, r_hem, r_top,
-				  (0.0, 0.0, 0.0), material, segments=20, jag_bottom=ragged,
-				  thickness=0.008, seed=seed)
-		_parent_local(sl, owner)
+def _build_features_for_all_faces(m, head):
+	"""按 4 套脸型 × 4 套五官样式生成贴面五官。
+	节点命名：Face 组只显示当前脸型（Face_<fs>），其五官通过名称后缀 _f<fs> 区分；
+	CharacterModel 按当前脸型筛选；为保持旧测试接口，脸型 0 的节点名不带后缀。
+	"""
+	for fs, fp in enumerate(FACE_STYLES):
+		suffix = "" if fs == 0 else "_f%d" % fs
+		# 眼睛
+		for style, es in enumerate(EYE_STYLES):
+			for side, sx in (("l", -1.0), ("r", 1.0)):
+				center = Vector((sx * 0.345, 0.925, 0.070)).normalized()
+				c, u, v = _face_frame(center)
+				ang = -math.radians(es["tilt"]) * sx
+				ca, sa = math.cos(ang), math.sin(ang)
+				u2 = u * ca + v * sa
+				v2 = -u * sa + v * ca
+				white = _face_patch("Eyes_%d_white_%s%s" % (style, side, suffix), center, fp,
+									es["w"], es["h"], es["tilt"], m["sclera"], 0.010,
+									sx=sx, segs=24, rings=3, shape_power=0.82)
+				parent_to(white, head)
+				iris_r = min(es["h"] * 1.08, es["w"] * 0.72)
+				iris = _face_patch("Eyes_%d_iris_%s%s" % (style, side, suffix), center, fp,
+								   iris_r, iris_r * 0.96, es["tilt"], m["eye"], 0.015,
+								   sx=sx, segs=18, rings=2)
+				parent_to(iris, head)
+				pupil = _face_patch("Eyes_%d_pupil_%s%s" % (style, side, suffix), center, fp,
+									iris_r * 0.46, iris_r * 0.46, es["tilt"], m["pupil"],
+									0.019, sx=sx, segs=14, rings=2)
+				parent_to(pupil, head)
+				if es["sparkle"]:
+					hc = (center + u2 * (-es["h"] * 0.36) + v2 * (es["h"] * 0.42)).normalized()
+					hl = _face_patch("Eyes_%d_hl_%s%s" % (style, side, suffix), hc, fp,
+									 es["h"] * 0.16, es["h"] * 0.16, 0.0, m["sclera"],
+									 0.023, sx=sx, segs=10, rings=1)
+					parent_to(hl, head)
+				lverts = []
+				lfaces = []
+				lsegs = 18
+				for i in range(lsegs + 1):
+					t = _lerp(0.10 * math.pi, 0.90 * math.pi, i / lsegs)
+					ct = math.cos(t)
+					st = math.sin(t)
+					for rr in (0.97, 1.0 + es["lash"] * max(st, 0.0) ** 0.7):
+						du = ct * es["w"] * rr
+						dv = st * es["h"] * rr
+						d = (c + u2 * du + v2 * dv).normalized()
+						lverts.append(_face_dir_point(d, fp, 0.022))
+					if i > 0:
+						a = (i - 1) * 2
+						lfaces.append((a, a + 2, a + 3, a + 1))
+				if es["flick"]:
+					tip_d = (c + u2 * (es["w"] * 1.22) + v2 * (es["h"] * 0.38)).normalized()
+					tip = _face_dir_point(tip_d, fp, 0.022)
+					base = len(lverts)
+					lverts.extend([
+						_face_dir_point((c + u2 * (es["w"] * 0.92) + v2 * (es["h"] * 0.95)).normalized(), fp, 0.022),
+						_face_dir_point((c + u2 * (es["w"] * 1.0) + v2 * (es["h"] * 0.55)).normalized(), fp, 0.022),
+						tip,
+					])
+					lfaces.append((base, base + 1, base + 2))
+				out = _face_dir_point(center, fp, 0.022) - Vector(HEAD_CENTER)
+				lash = _surface_object("Eyes_%d_lash_%s%s" % (style, side, suffix), lverts, lfaces,
+									   m["hair"], (out.x, out.y, out.z))
+				parent_to(lash, head)
+		# 眉毛
+		for style, bs in enumerate(BROW_STYLES):
+			for side, sx in (("l", -1.0), ("r", 1.0)):
+				center = Vector((sx * 0.345, 0.925, 0.070)).normalized()
+				c, u, v = _face_frame(center)
 
-	def _fore_sleeve(style, side, sx, z_hem, r_top, r_hem, material, ragged=0.0, seed=1):
-		owner = bpy.data.objects.get("Elbow" + ("L" if sx < 0.0 else "R"))
-		if owner is None:
-			return
-		cov = ellipsoid("Top_%d_elbowsleeve_%s" % (style, side), 0.047,
-						(0.0, 0.002, 0.0), material, scale=(1.0, 1.04, 1.0),
-						segments=16, rings=9)
-		_parent_local(cov, owner)
-		sl = tube("Top_%d_foresleeve_%s" % (style, side), z_hem, 0.006, r_hem, r_top,
-				  (0.0, 0.0, 0.0), material, segments=18, jag_bottom=ragged,
-				  thickness=0.007, seed=seed)
-		_parent_local(sl, owner)
-		cuff = torus("Top_%d_wristcuff_%s" % (style, side), r_hem + 0.002, 0.007,
-					 (0.0, 0.0, z_hem), m["trim"], major_seg=14, minor_seg=5)
-		_parent_local(cuff, owner)
+				def coords(t, bs=bs, sx=sx):
+					lat = _lerp(bs["lat0"], bs["lat1"], t)
+					vert = bs["base_v"] + bs["slope"] * (t - 0.5) + bs["arch"] * math.sin(math.pi * t)
+					return lat * sx, vert
 
-	def _epaulette(style, sx, material):
-		side = "l" if sx < 0.0 else "r"
-		ep = box("Top_%d_epaulette_%s" % (style, side), (0.052, 0.115, 0.010),
-				 (sx * 0.150, 0.004, 1.452), material, rot=(0.0, sx * 0.12, 0.0),
-				 bevel=0.005, bevel_segments=2)
-		parent_to(ep, root)
-		btn = cylinder("Top_%d_epbutton_%s" % (style, side), 0.007, 0.007, 0.007,
-					   (sx * 0.176, 0.004, 1.446), m["metal"], segments=10)
-		parent_to(btn, root)
+				brow = _face_curve_band("Brows_%d_%s%s" % (style, side, suffix), c, u, v, fp,
+										coords, bs["thick"], m["hair"], 0.014, segs=18,
+										taper=bs["taper"])
+				parent_to(brow, head)
+		# 鼻子（贴合面 + 向前隆起，根部/鼻翼/鼻底高度渐变到 0）
+		for style, ns in enumerate(NOSE_STYLES):
+			rows = 14
+			cols = 11
+			verts = []
+			faces = []
+			for r in range(rows):
+				t = r / (rows - 1)
+				zc = _lerp(ns["z_top"], ns["z_bot"], t)
+				w = ns["w_top"] + (ns["w_tip"] - ns["w_top"]) * _smoothstep(0.0, 0.78, t)
+				w += ns["wing"] * math.exp(-0.5 * ((t - 0.88) / 0.075) ** 2)
+				w *= 1.0 - 0.22 * _smoothstep(0.93, 1.0, t)
+				if t < ns["peak"]:
+					u = t / ns["peak"]
+					prof = u * u * (3.0 - 2.0 * u)
+				else:
+					u = (t - ns["peak"]) / (1.0 - ns["peak"])
+					prof = 1.0 - u * u * (3.0 - 2.0 * u)
+				hh = ns["height"] * prof
+				hh *= 1.0 + ns["hook"] * math.exp(-0.5 * ((t - 0.52) / 0.17) ** 2)
+				z_loc = zc + ns["upturn"] * _smoothstep(0.75, 1.0, t)
+				for cidx in range(cols):
+					uu = cidx / (cols - 1) * 2.0 - 1.0
+					d = Vector((uu * w, 0.93, z_loc)).normalized()
+					base = _face_dir_point(d, fp, ns["base_off"])
+					# 鼻翼微鼓：中部圆润，边缘收平
+					shape = max(0.0, 1.0 - abs(uu) ** 2.1)
+					verts.append((base.x, base.y + hh * shape, base.z))
+			for r in range(rows - 1):
+				for cidx in range(cols - 1):
+					a = r * cols + cidx
+					b = a + 1
+					c2 = a + cols + 1
+					d2 = a + cols
+					faces.append((a, b, c2, d2))
+			nose = _surface_object("Nose_%d%s" % (style, suffix), verts, faces, m["skin"],
+								   (0.0, 1.0, 0.0))
+			parent_to(nose, head)
+		# 嘴巴（贴面唇形 + 可选胡须）
+		for style, ms in enumerate(MOUTH_STYLES):
+			center = Vector((0.0, 0.88, -0.47)).normalized()
+			c, u, v = _face_frame(center)
 
-	# 0 旧夹克：短下摆撕裂 + 立领 + 肩章 + 双肩背带 + 胸袋
-	parent_to(loft_z("Top_0_body", [
-		(0.955, 0.154, 0.109, 0.002),
-		(1.010, 0.152, 0.106, 0.004),
-		(1.090, 0.150, 0.104, 0.006),
-		(1.170, 0.162, 0.112, 0.008),
-		(1.250, 0.180, 0.122, 0.010),
-		(1.320, 0.198, 0.134, 0.012),
-		(1.375, 0.216, 0.144, 0.012),
-		(1.415, 0.218, 0.146, 0.012),
-		(1.445, 0.190, 0.132, 0.014),
-		(1.463, 0.134, 0.106, 0.016),
-		(1.476, 0.082, 0.076, 0.016),
-		(1.492, 0.070, 0.062, 0.016),
-	], m["upper"], segments=32), root)
-	parent_to(_band("Top_0_hem", [(0.958, 0.156, 0.111, 0.002),
-								  (0.930, 0.161, 0.114, 0.002),
-								  (0.908, 0.158, 0.112, 0.002)],
-					m["upper"], segments=32, jag=0.026, thickness=0.007, seed=31), root)
-	parent_to(_band("Top_0_collar", [(1.486, 0.074, 0.068, 0.012),
-									 (1.528, 0.080, 0.074, 0.010)],
-					m["upper"], segments=26, thickness=0.008, seed=32), root)
-	for sx in (-1.0, 1.0):
-		side = "l" if sx < 0 else "r"
-		_epaulette(0, sx, m["upper"])
-		parent_to(_strap("Top_0_strap_lo_%s" % side, (sx * 0.105, 0.086, 1.020),
-						 (sx * 0.134, 0.093, 1.240), 0.034, 0.009, m["trim"]), root)
-		parent_to(_strap("Top_0_strap_hi_%s" % side, (sx * 0.134, 0.093, 1.240),
-						 (sx * 0.150, 0.094, 1.446), 0.034, 0.009, m["trim"]), root)
-		parent_to(box("Top_0_strapring_%s" % side, (0.020, 0.008, 0.022),
-					  (sx * 0.134, 0.097, 1.240), m["metal"], bevel=0.003), root)
-		_sleeve_cap(0, side, sx, m["upper"])
-		_sleeve(0, side, sx, -0.252, 0.062, 0.055, m["upper"], seed=33)
-		cuff_owner = bpy.data.objects.get("Arm" + ("L" if sx < 0 else "R"))
-		if cuff_owner is not None:
-			cuff = torus("Top_0_sleevecuff_%s" % side, 0.057, 0.010, (0.0, 0.0, -0.250),
-						 m["upper"], major_seg=16, minor_seg=5)
-			_parent_local(cuff, cuff_owner)
-	parent_to(box("Top_0_patch", (0.048, 0.006, 0.052), (-0.058, 0.135, 1.272),
-				  m["trim"], rot=(0.0, 0.0, 0.18), bevel=0.004), root)
-	parent_to(box("Top_0_chestpouch", (0.056, 0.026, 0.074), (0.128, 0.108, 1.236),
-				  m["trim"], rot=(0.0, -0.25, 0.0), bevel=0.006), root)
-	parent_to(box("Top_0_chestflap", (0.060, 0.030, 0.018), (0.128, 0.108, 1.276),
-				  m["trim"], rot=(0.0, -0.25, 0.0), bevel=0.004), root)
+			def line_v(t, ms=ms):
+				return ms["smile"] * (t * t - 0.42)
 
-	# 1 长风衣：及膝撕裂下摆 + 肩披 + 立领 + 腰带 + 门襟/铜扣
-	parent_to(loft_z("Top_1_body", [
-		(0.665, 0.198, 0.142, 0.004),
-		(0.760, 0.186, 0.133, 0.004),
-		(0.860, 0.172, 0.123, 0.004),
-		(0.960, 0.158, 0.114, 0.004),
-		(1.040, 0.152, 0.108, 0.006),
-		(1.120, 0.160, 0.112, 0.008),
-		(1.200, 0.172, 0.120, 0.010),
-		(1.280, 0.190, 0.130, 0.012),
-		(1.340, 0.208, 0.140, 0.012),
-		(1.390, 0.216, 0.146, 0.012),
-		(1.425, 0.218, 0.146, 0.012),
-		(1.452, 0.190, 0.133, 0.014),
-		(1.466, 0.134, 0.107, 0.016),
-		(1.478, 0.082, 0.076, 0.016),
-		(1.492, 0.070, 0.062, 0.016),
-	], m["upper"], segments=32), root)
-	parent_to(_band("Top_1_hem", [(0.668, 0.200, 0.144, 0.004),
-								  (0.632, 0.205, 0.148, 0.004),
-								  (0.608, 0.202, 0.146, 0.004)],
-					m["upper"], segments=32, jag=0.030, thickness=0.008, seed=34), root)
-	parent_to(_band("Top_1_cape", [(1.468, 0.100, 0.089, 0.014),
-								   (1.436, 0.160, 0.124, 0.012),
-								   (1.372, 0.232, 0.156, 0.012)],
-					m["upper"], segments=30, jag=0.016, thickness=0.009, seed=35), root)
-	parent_to(_band("Top_1_collar", [(1.486, 0.076, 0.070, 0.012),
-									 (1.538, 0.084, 0.078, 0.010)],
-					m["upper"], segments=26, jag=0.008, thickness=0.008, seed=36), root)
-	for sx in (-1.0, 1.0):
-		side = "l" if sx < 0 else "r"
-		_epaulette(1, sx, m["upper"])
-		_sleeve_cap(1, side, sx, m["upper"], scale=(0.96, 0.95, 0.94), r=0.070)
-		_sleeve(1, side, sx, -0.245, 0.064, 0.057, m["upper"], seed=37)
-		_fore_sleeve(1, side, sx, -0.205, 0.048, 0.044, m["upper"], seed=38)
-	parent_to(_belt("Top_1_belt", 1.020, 0.164, 0.122, 0.006, 0.012, m["trim"]), root)
-	parent_to(box("Top_1_buckle", (0.052, 0.014, 0.038), (0.0, 0.132, 1.020),
-				  m["metal"], bevel=0.004), root)
-	for i, (pz, py) in enumerate(((0.790, 0.136), (1.070, 0.122), (1.330, 0.146))):
-		parent_to(box("Top_1_placket_%d" % i, (0.026, 0.008, 0.280), (0.0, py, pz),
-					  m["trim"], bevel=0.003), root)
-	for i, (pz, py) in enumerate(((0.980, 0.126), (1.120, 0.126), (1.260, 0.140))):
-		parent_to(box("Top_1_button_%d" % i, (0.018, 0.010, 0.018), (0.052, py, pz),
-					  m["metal"], bevel=0.003), root)
+			def shape_v(t, ms=ms):
+				x = max(-1.0, min(1.0, t))
+				return max(0.0, 1.0 - x * x) ** 0.62
 
-	# 2 工装背心：无袖 + 深色内衬短袖 + 胸袋 + 斜挎带
-	parent_to(loft_z("Top_2_body", [
-		(0.950, 0.150, 0.106, 0.002),
-		(1.020, 0.146, 0.102, 0.004),
-		(1.100, 0.150, 0.105, 0.006),
-		(1.180, 0.162, 0.113, 0.008),
-		(1.260, 0.178, 0.123, 0.010),
-		(1.330, 0.194, 0.133, 0.012),
-		(1.385, 0.204, 0.142, 0.012),
-		(1.420, 0.206, 0.142, 0.012),
-		(1.445, 0.180, 0.130, 0.014),
-		(1.462, 0.126, 0.102, 0.016),
-		(1.474, 0.076, 0.070, 0.016),
-		(1.490, 0.068, 0.060, 0.016),
-	], m["upper"], segments=32), root)
-	parent_to(_band("Top_2_hem", [(0.948, 0.152, 0.108, 0.002),
-								  (0.922, 0.156, 0.111, 0.002)],
-					m["upper"], segments=30, jag=0.022, thickness=0.006, seed=39), root)
-	for sx in (-1.0, 1.0):
-		side = "l" if sx < 0 else "r"
-		arm_owner = bpy.data.objects.get("Arm" + ("L" if sx < 0 else "R"))
-		if arm_owner is not None:
-			cap = ellipsoid("Top_2_sleevecap_%s" % side, 0.066, (0.0, 0.002, -0.032),
-							m["lower"], scale=(0.95, 0.94, 0.93), segments=22, rings=12)
-			_parent_local(cap, arm_owner)
-		_sleeve(2, side, sx, -0.145, 0.062, 0.059, m["lower"], ragged=0.018, seed=40)
-		parent_to(_strap("Top_2_strap_%s" % side, (sx * 0.112, 0.120, 1.330),
-						 (sx * 0.150, 0.096, 1.448), 0.032, 0.008, m["trim"]), root)
-	for i, sx in enumerate((-1.0, 1.0)):
-		parent_to(box("Top_2_pocket_%d" % i, (0.058, 0.024, 0.064),
-					  (sx * 0.074, 0.122, 1.230), m["upper"], bevel=0.005), root)
-		parent_to(box("Top_2_flap_%d" % i, (0.062, 0.028, 0.016),
-					  (sx * 0.074, 0.122, 1.270), m["trim"], bevel=0.004), root)
-	sling_pts = [(0.120, 0.124, 1.350), (0.020, 0.130, 1.220),
-				 (-0.100, 0.090, 1.080), (-0.135, 0.052, 0.990)]
-	for i in range(len(sling_pts) - 1):
-		parent_to(_strap("Top_2_sling_%d" % i, sling_pts[i], sling_pts[i + 1],
-						 0.030, 0.008, m["trim"]), root)
+			def bow_factor(t, ms=ms):
+				x = abs(t)
+				return (1.0 - ms["bow"] * 0.30 * math.exp(-0.5 * (x / 0.16) ** 2)
+						+ ms["bow"] * 0.16 * math.exp(-0.5 * ((x - 0.32) / 0.17) ** 2))
 
-	# 3 厚罩衣：披肩 + 高领 + 袋鼠口袋 + 抽绳
-	parent_to(loft_z("Top_3_body", [
-		(0.885, 0.174, 0.122, 0.002),
-		(0.960, 0.174, 0.122, 0.002),
-		(1.040, 0.164, 0.116, 0.006),
-		(1.120, 0.168, 0.118, 0.008),
-		(1.200, 0.182, 0.128, 0.010),
-		(1.280, 0.198, 0.138, 0.012),
-		(1.340, 0.214, 0.146, 0.012),
-		(1.392, 0.220, 0.150, 0.012),
-		(1.425, 0.226, 0.150, 0.012),
-		(1.452, 0.196, 0.136, 0.014),
-		(1.468, 0.136, 0.108, 0.016),
-		(1.478, 0.084, 0.078, 0.016),
-		(1.492, 0.072, 0.064, 0.016),
-	], m["upper"], segments=32), root)
-	parent_to(_band("Top_3_hem", [(0.888, 0.176, 0.124, 0.002),
-								  (0.858, 0.182, 0.128, 0.002),
-								  (0.838, 0.178, 0.125, 0.002)],
-					m["upper"], segments=32, jag=0.030, thickness=0.008, seed=41), root)
-	parent_to(_band("Top_3_cape", [(1.470, 0.102, 0.090, 0.014),
-								   (1.438, 0.166, 0.128, 0.012),
-								   (1.368, 0.244, 0.162, 0.012)],
-					m["upper"], segments=30, jag=0.020, thickness=0.010, seed=42), root)
-	parent_to(_band("Top_3_collar", [(1.486, 0.078, 0.072, 0.012),
-									 (1.542, 0.090, 0.082, 0.010)],
-					m["upper"], segments=26, jag=0.012, thickness=0.009, seed=43), root)
-	for sx in (-1.0, 1.0):
-		side = "l" if sx < 0 else "r"
-		_sleeve_cap(3, side, sx, m["upper"], scale=(0.97, 0.96, 0.94), r=0.072)
-		_sleeve(3, side, sx, -0.250, 0.066, 0.059, m["upper"], ragged=0.010, seed=44)
-		_fore_sleeve(3, side, sx, -0.210, 0.050, 0.045, m["upper"], seed=45)
-	parent_to(box("Top_3_kangaroo", (0.146, 0.028, 0.100), (0.0, 0.142, 1.030),
-				  m["upper"], bevel=0.008), root)
-	parent_to(box("Top_3_kangarooflap", (0.150, 0.032, 0.018), (0.0, 0.142, 1.086),
-				  m["trim"], bevel=0.005), root)
-	for sx in (-1.0, 1.0):
-		side = "l" if sx < 0 else "r"
-		parent_to(_strap("Top_3_draw_%s" % side, (sx * 0.045, 0.140, 1.432),
-						 (sx * 0.052, 0.152, 1.320), 0.012, 0.012, m["trim"],
-						 bevel=0.004), root)
-		parent_to(cylinder("Top_3_drawtip_%s" % side, 0.009, 0.009, 0.020,
-						   (sx * 0.052, 0.152, 1.310), m["metal"], segments=8), root)
-	# ---------- 髋部装备（宽腰带/金属扣/侧袋/水壶） ----------
+			hseg = 16
+			vrows = 4
+			for upper in (True, False):
+				verts = []
+				faces = []
+				for ri in range(vrows):
+					s = ri / (vrows - 1)
+					for i in range(hseg + 1):
+						t = i / hseg * 2.0 - 1.0
+						th = (ms["upper"] if upper else ms["lower"]) * shape_v(t)
+						if upper:
+							th *= bow_factor(t)
+						lv = line_v(t)
+						vv = lv + (th * s if upper else -th * s)
+						uu = t * ms["half_w"] + 0.5 * th * (0.0 if upper else 0.0)
+						d = (c + u * (t * ms["half_w"]) + v * vv).normalized()
+						pw = ms["pout"] * shape_v(t) * math.sin(math.pi * s) ** 0.8
+						base = _face_dir_point(d, fp, 0.008)
+						verts.append((base.x, base.y + pw, base.z))
+				for ri in range(vrows - 1):
+					for i in range(hseg):
+						a = ri * (hseg + 1) + i
+						b = a + 1
+						c2 = a + hseg + 1 + 1
+						d2 = a + hseg + 1
+						faces.append((a, b, c2, d2))
+				lip = _surface_object("Mouth_%d_%s%s" % (style, "upper" if upper else "lower", suffix),
+									  verts, faces, m["mouth"], (0.0, 1.0, 0.0))
+				parent_to(lip, head)
+			if ms["beard"] > 0:
+				# 小胡子（上唇上方）
+				mw = ms["half_w"] * (0.96 if ms["beard"] == 1 else 1.14)
+				thick = 0.050 if ms["beard"] == 1 else 0.074
+				mverts = []
+				mfaces = []
+				msegs = 16
+				for i in range(msegs + 1):
+					t = i / msegs * 2.0 - 1.0
+					x = max(-1.0, min(1.0, t))
+					sh = max(0.0, 1.0 - x * x) ** 0.45
+					vv0 = line_v(t) + ms["upper"] * bow_factor(t) * max(0.0, 1.0 - x * x) ** 0.62 + 0.010
+					curl_up = 0.020 * (abs(t) ** 1.5) * (1.0 if ms["beard"] == 2 else 0.6)
+					vv_c = vv0 + curl_up
+					th = thick * sh
+					for sign in (-0.5, 0.5):
+						d = (c + u * (t * mw) + v * (vv_c + sign * th)).normalized()
+						mverts.append(_face_dir_point(d, fp, 0.013))
+					if i > 0:
+						a = (i - 1) * 2
+						mfaces.append((a, a + 2, a + 3, a + 1))
+				mo = _surface_object("Mouth_%d_moustache%s" % (style, suffix), mverts, mfaces,
+									 m["hair"], (0.0, 1.0, 0.0))
+				parent_to(mo, head)
+				# 下巴/下颌胡须（贴面网格）
+				bcols = 17
+				brows = 7
+				bverts = []
+				bfaces = []
+				if ms["beard"] == 1:
+					x_span = 0.22
+					def ztop(x, x_span=x_span): return -0.560 + 0.055 * (x / x_span) ** 2
+					def zbot(x, x_span=x_span): return -0.755 + 0.045 * (x / x_span) ** 2
+				else:
+					x_span = 0.58
+					def ztop(x):
+						ax = abs(x)
+						return -0.560 + 0.43 * _smoothstep(0.24, 0.58, ax)
+					def zbot(x):
+						ax = abs(x)
+						return -0.780 + 0.20 * (ax / 0.58) ** 1.6
+				for ri in range(brows):
+					s = ri / (brows - 1)
+					for ci in range(bcols):
+						x = _lerp(-x_span, x_span, ci / (bcols - 1))
+						if ms["beard"] == 1:
+							x *= 1.0 - 0.34 * s
+						zt = ztop(x)
+						zb = zbot(x)
+						z = _lerp(zt, zb, s)
+						yy = max(0.06, 1.0 - x * x - z * z) ** 0.5
+						d = Vector((x, yy, z)).normalized()
+						bverts.append(_face_dir_point(d, fp, 0.013))
+				for ri in range(brows - 1):
+					for ci in range(bcols - 1):
+						a = ri * bcols + ci
+						b = a + 1
+						c2 = a + bcols + 1
+						d2 = a + bcols
+						bfaces.append((a, b, c2, d2))
+				beard = _surface_object("Mouth_%d_beard%s" % (style, suffix), bverts, bfaces,
+										m["hair"], (0.0, 1.0, 0.0))
+				parent_to(beard, head)
+
+
+def build_player():
+	"""玩家分件角色（V4.0 Stylized Realism 卡通捏脸版）。
+	节点契约保持：ModelRoot → Head / ArmL,R → ElbowL,R → HandL,R / LegL,R → LegScaleL,R / HipRoot。
+	Torso_<0..3> 为完整身体（除头外全部统一建模，2 男 2 女卡通夸张体型）；
+	Top/Bottom/Shoes 按 躯干*4+款式 共 16 套生成并随同体型轮廓变形；
+	Face/Eyes/Brows/Nose/Mouth 各 4 款（2 男 2 女），五官贴面雕刻，附带脸型后缀的内层对象。
+	"""
+	m = _player_materials()
+	root = empty("ModelRoot", (0, 0, 0))
+	arms = {}
+	elbows = {}
+	hands = {}
+	legs = {}
+	leg_scales = {}
+	for side, sx in (("L", -1.0), ("R", 1.0)):
+		arm = empty("Arm" + side, (sx * PLAYER_SHOULDER_X, 0.0, PLAYER_SHOULDER_Y),
+					rot=(0.0, math.radians(-18.0 * sx), 0.0))
+		parent_to(arm, root)
+		elbow = empty("Elbow" + side, (0.0, 0.0, -PLAYER_UPPER_LEN))
+		_parent_local(elbow, arm)
+		hand = empty("Hand" + side, (0.0, 0.0, -PLAYER_FORE_LEN))
+		_parent_local(hand, elbow)
+		arms[side] = arm
+		elbows[side] = elbow
+		hands[side] = hand
+	for side, sx in (("L", 1.0), ("R", -1.0)):
+		leg = empty("Leg" + side, (sx * PLAYER_HIP_X, 0.0, PLAYER_LEG_LEN))
+		parent_to(leg, root)
+		ls = empty("LegScale" + side, (0.0, 0.0, 0.0))
+		_parent_local(ls, leg)
+		legs[side] = leg
+		leg_scales[side] = ls
 	hip_root = empty("HipRoot", (0.0, 0.0, PLAYER_LEG_LEN))
 	parent_to(hip_root, root)
-	hip_block = loft_z("HipBase", [
-		(-0.090, 0.144, 0.102, 0.0),
-		(-0.040, 0.150, 0.106, 0.0),
-		(0.030, 0.146, 0.104, 0.002),
-		(0.090, 0.136, 0.098, 0.004),
-	], m["lower"], segments=26)
-	_parent_local(hip_block, hip_root)
-	_parent_local(_belt("GearBelt", 0.022, 0.162, 0.114, 0.004, 0.012, m["trim"]), hip_root)
-	_parent_local(box("GearBuckle", (0.052, 0.016, 0.038), (0.0, 0.122, 0.022),
-					  m["metal"], bevel=0.004), hip_root)
-	for sx in (-1.0, 1.0):
-		side = "l" if sx < 0 else "r"
-		_parent_local(box("GearPouch_%s" % side, (0.052, 0.072, 0.086),
-						  (sx * 0.130, 0.020, -0.070), m["trim"],
-						  rot=(0.0, 0.0, sx * 0.18), bevel=0.007), hip_root)
-		_parent_local(box("GearPouchFlap_%s" % side, (0.056, 0.076, 0.022),
-						  (sx * 0.130, 0.020, -0.028), m["trim"],
-						  rot=(0.0, 0.0, sx * 0.18), bevel=0.005), hip_root)
-		_parent_local(cylinder("GearPouchStud_%s" % side, 0.007, 0.007, 0.006,
-							   (sx * 0.130, 0.058, -0.050), m["metal"], segments=8), hip_root)
-	_parent_local(cylinder("GearCanteen", 0.034, 0.034, 0.078, (-0.100, -0.112, -0.078),
-						   m["trim"], segments=14), hip_root)
-	_parent_local(cylinder("GearCanteenCap", 0.012, 0.012, 0.014, (-0.100, -0.112, -0.034),
-						   m["metal"], segments=10), hip_root)
+	head = empty("Head", HEAD_CENTER)
+	parent_to(head, root)
 
-	# ---------- 下装（4 型：工装长裤 / 短裤+绑腿 / 长裙 / 束脚裤） ----------
-	for side, sx in (("l", 1.0), ("r", -1.0)):
-		owner = bpy.data.objects.get("LegScale" + ("L" if side == "l" else "R"))
-		if owner is None:
-			continue
+	# 头部四套脸型 + 头发 + 四套贴面五官
+	for style in range(4):
+		_build_face_style(m, head, style)
+	_build_hair_all(m, head)
+	_build_features_for_all_faces(m, head)
 
-		# 0 工装长裤：膝补丁 + 侧袋
-		_parent_local(_band("Bottom_0_leg_%s" % side, [
-			(0.020, 0.088, 0.094, 0.0),
-			(-0.120, 0.092, 0.098, 0.0),
-			(-0.260, 0.086, 0.092, 0.0),
-			(-0.380, 0.070, 0.075, 0.0),
-			(-0.460, 0.064, 0.069, 0.0),
-			(-0.580, 0.064, 0.070, -0.004),
-			(-0.700, 0.056, 0.062, 0.0),
-			(-0.848, 0.049, 0.055, 0.0),
-		], m["lower"], segments=22, jag=0.016, thickness=0.006, seed=50), owner)
-		_parent_local(_band("Bottom_0_knee_%s" % side, [
-			(-0.385, 0.072, 0.077, 0.0),
-			(-0.495, 0.070, 0.075, 0.0),
-		], m["trim"], segments=20, thickness=0.004, seed=51), owner)
-		_parent_local(box("Bottom_0_pocket_%s" % side, (0.034, 0.066, 0.082),
-						  (sx * 0.082, 0.012, -0.250), m["trim"], bevel=0.006), owner)
-		_parent_local(box("Bottom_0_pocketflap_%s" % side, (0.036, 0.070, 0.020),
-						  (sx * 0.082, 0.012, -0.204), m["trim"], bevel=0.004), owner)
-		if side == "l":
-			_parent_local(box("Bottom_0_thighpouch_%s" % side, (0.058, 0.032, 0.082),
-							  (0.028, 0.088, -0.245), m["trim"], bevel=0.007), owner)
-			_parent_local(box("Bottom_0_thighflap_%s" % side, (0.062, 0.036, 0.018),
-							  (0.028, 0.088, -0.200), m["trim"], bevel=0.004), owner)
+	# 四套完整身体（除头以外）
+	for t, prof in enumerate(TORSO_PROFILES):
+		before = _capture_begin()
+		_build_torso_variant(m, t, prof, root, arms, elbows, hands, legs, leg_scales, hip_root, head)
+		_warp_objects(_capture_meshes(before), prof)
 
-		# 1 短裤 + 布条绑腿（膝部裸露）
-		_parent_local(_band("Bottom_1_leg_%s" % side, [
-			(0.020, 0.092, 0.098, 0.0),
-			(-0.100, 0.100, 0.106, 0.0),
-			(-0.220, 0.102, 0.108, 0.0),
-			(-0.300, 0.098, 0.104, 0.0),
-		], m["lower"], segments=22, jag=0.020, thickness=0.007, seed=52), owner)
-		_parent_local(box("Bottom_1_pocket_%s" % side, (0.034, 0.060, 0.070),
-						  (sx * 0.090, 0.010, -0.170), m["trim"], bevel=0.006), owner)
-		_parent_local(_band("Bottom_1_wrap_%s" % side, [
-			(-0.470, 0.060, 0.065, 0.0),
-			(-0.580, 0.056, 0.061, 0.0),
-			(-0.700, 0.051, 0.056, 0.0),
-			(-0.858, 0.045, 0.050, 0.0),
-		], m["trim"], segments=18, jag=0.010, thickness=0.006, seed=53), owner)
-		_parent_local(torus("Bottom_1_ridge_%s_0" % side, 0.054, 0.005,
-							(0.0, 0.0, -0.620), m["trim"], major_seg=14, minor_seg=5), owner)
-		_parent_local(torus("Bottom_1_ridge_%s_1" % side, 0.050, 0.005,
-							(0.0, 0.0, -0.745), m["trim"], major_seg=14, minor_seg=5), owner)
+	# 服装：4 体型 × 4 款式
+	for t, prof in enumerate(TORSO_PROFILES):
+		for style in range(4):
+			key = t * 4 + style
+			before = _capture_begin()
+			_top_style(m, root, arms, elbows, key, style)
+			_warp_objects(_capture_meshes(before), prof)
+			before = _capture_begin()
+			_bottom_style(m, root, leg_scales, hip_root, key, style)
+			_warp_objects(_capture_meshes(before), prof)
+			before = _capture_begin()
+			_shoe_style(m, root, leg_scales, key, style)
+			_warp_objects(_capture_meshes(before), prof)
 
-		# 3 束脚裤 + 护膝 + 绑腿
-		_parent_local(_band("Bottom_3_leg_%s" % side, [
-			(0.020, 0.094, 0.100, 0.0),
-			(-0.140, 0.102, 0.110, 0.0),
-			(-0.300, 0.098, 0.106, 0.0),
-			(-0.460, 0.090, 0.098, 0.0),
-			(-0.580, 0.080, 0.088, 0.0),
-			(-0.660, 0.072, 0.080, 0.0),
-		], m["lower"], segments=22, jag=0.014, thickness=0.006, seed=54), owner)
-		_parent_local(box("Bottom_3_kneepad_%s" % side, (0.078, 0.030, 0.090),
-						  (0.0, 0.078, -0.440), m["trim"], bevel=0.010), owner)
-		_parent_local(_band("Bottom_3_wrap_%s" % side, [
-			(-0.640, 0.062, 0.068, 0.0),
-			(-0.720, 0.055, 0.061, 0.0),
-			(-0.858, 0.048, 0.054, 0.0),
-		], m["trim"], segments=18, thickness=0.006, seed=55), owner)
-		_parent_local(torus("Bottom_3_ridge_%s" % side, 0.053, 0.005,
-							(0.0, 0.0, -0.740), m["trim"], major_seg=14, minor_seg=5), owner)
-
-	# 2 长裙：外层撕裂裙摆 + 内衬 + 布腰带
-	_parent_local(_band("Bottom_2_skirt", [
-		(-0.020, 0.160, 0.112, 0.0),
-		(-0.160, 0.180, 0.126, 0.0),
-		(-0.300, 0.200, 0.140, 0.0),
-	], m["lower"], segments=28, jag=0.024, thickness=0.006, seed=56), hip_root)
-	_parent_local(_band("Bottom_2_under", [
-		(-0.260, 0.190, 0.133, 0.0),
-		(-0.420, 0.196, 0.137, 0.0),
-	], m["trim"], segments=26, jag=0.020, thickness=0.005, seed=57), hip_root)
-	_parent_local(_belt("Bottom_2_sash", 0.012, 0.166, 0.118, 0.004, 0.014, m["trim"]), hip_root)
-
-	# ---------- 鞋（4 型：旧便鞋 / 高筒皮靴 / 铁头工装靴 / 绑带布鞋） ----------
-	for side, sx in (("l", 1.0), ("r", -1.0)):
-		owner = bpy.data.objects.get("LegScale" + ("L" if side == "l" else "R"))
-		if owner is None:
-			continue
-
-		_parent_local(box("Shoes_0_body_%s" % side, (0.096, 0.220, 0.078),
-						  (0.0, 0.055, -0.874), m["shoe"], bevel=0.018,
-						  bevel_segments=3), owner)
-		_parent_local(box("Shoes_0_sole_%s" % side, (0.104, 0.228, 0.020),
-						  (0.0, 0.058, -0.909), m["trim"], bevel=0.006), owner)
-		for i, py in enumerate((0.040, 0.090)):
-			_parent_local(box("Shoes_0_strap_%s_%d" % (side, i), (0.098, 0.014, 0.009),
-							  (0.0, py, -0.845), m["trim"], bevel=0.003), owner)
-		_parent_local(tube("Shoes_0_shaft_%s" % side, -0.858, -0.720, 0.050, 0.056,
-						   (0.0, 0.0, 0.0), m["shoe"], segments=16, thickness=0.007,
-						   seed=64), owner)
-		_parent_local(torus("Shoes_0_top_%s" % side, 0.057, 0.009, (0.0, 0.0, -0.718),
-							m["trim"], major_seg=14, minor_seg=5), owner)
-
-		_parent_local(tube("Shoes_1_shaft_%s" % side, -0.858, -0.600, 0.058, 0.064,
-						   (0.0, 0.0, 0.0), m["shoe"], segments=18, thickness=0.008,
-						   seed=60), owner)
-		_parent_local(torus("Shoes_1_top_%s" % side, 0.067, 0.011, (0.0, 0.0, -0.598),
-							m["trim"], major_seg=16, minor_seg=6), owner)
-		_parent_local(box("Shoes_1_body_%s" % side, (0.098, 0.222, 0.082),
-						  (0.0, 0.055, -0.872), m["shoe"], bevel=0.018,
-						  bevel_segments=3), owner)
-		_parent_local(box("Shoes_1_sole_%s" % side, (0.106, 0.232, 0.024),
-						  (0.0, 0.058, -0.906), m["trim"], bevel=0.006), owner)
-		for i, pz in enumerate((-0.660, -0.735)):
-			_parent_local(torus("Shoes_1_strap_%s_%d" % (side, i), 0.063, 0.007,
-								(0.0, 0.0, pz), m["trim"], major_seg=16, minor_seg=5), owner)
-			_parent_local(box("Shoes_1_buckle_%s_%d" % (side, i), (0.018, 0.012, 0.016),
-							  (sx * 0.060, 0.030, pz), m["metal"], bevel=0.003), owner)
-
-		_parent_local(box("Shoes_2_body_%s" % side, (0.102, 0.228, 0.084),
-						  (0.0, 0.055, -0.870), m["shoe"], bevel=0.018,
-						  bevel_segments=3), owner)
-		_parent_local(box("Shoes_2_toe_%s" % side, (0.086, 0.050, 0.040),
-						  (0.0, 0.158, -0.890), m["metal"], bevel=0.012,
-						  bevel_segments=2), owner)
-		_parent_local(box("Shoes_2_sole_%s" % side, (0.110, 0.238, 0.028),
-						  (0.0, 0.058, -0.904), m["trim"], bevel=0.007), owner)
-		_parent_local(tube("Shoes_2_shaft_%s" % side, -0.858, -0.700, 0.060, 0.064,
-						   (0.0, 0.0, 0.0), m["shoe"], segments=16, thickness=0.008,
-						   seed=61), owner)
-		_parent_local(torus("Shoes_2_top_%s" % side, 0.066, 0.009, (0.0, 0.0, -0.698),
-							m["trim"], major_seg=14, minor_seg=5), owner)
-		for i, py in enumerate((0.090, 0.130)):
-			_parent_local(box("Shoes_2_lace_%s_%d" % (side, i), (0.100, 0.014, 0.009),
-							  (0.0, py, -0.856), m["trim"], bevel=0.003), owner)
-		for i, px in enumerate((-0.026, 0.0, 0.026)):
-			_parent_local(ellipsoid("Shoes_2_rivet_%s_%d" % (side, i), 0.006,
-									(px, 0.184, -0.884), m["metal"],
-									segments=8, rings=5), owner)
-
-		_parent_local(box("Shoes_3_body_%s" % side, (0.088, 0.205, 0.070),
-						  (0.0, 0.050, -0.880), m["shoe"], bevel=0.016,
-						  bevel_segments=2), owner)
-		_parent_local(box("Shoes_3_sole_%s" % side, (0.096, 0.215, 0.018),
-						  (0.0, 0.058, -0.906), m["trim"], bevel=0.005), owner)
-		for i, py in enumerate((0.030, 0.075, 0.115)):
-			_parent_local(box("Shoes_3_wrap_%s_%d" % (side, i), (0.106, 0.016, 0.010),
-							  (0.0, py, -0.844), m["trim"], bevel=0.003), owner)
-		_parent_local(torus("Shoes_3_cuff_%s" % side, 0.050, 0.007, (0.0, 0.0, -0.822),
-							m["trim"], major_seg=14, minor_seg=5), owner)
-		_parent_local(tube("Shoes_3_ankle_%s" % side, -0.862, -0.812, 0.047, 0.050,
-						   (0.0, 0.0, 0.0), m["trim"], segments=16, thickness=0.006,
-						   seed=63), owner)
-
-	# ---------- 头饰（4 型：头巾 / 宽檐帽 / 废铁盔 / 兜帽） ----------
+	# 头饰（4 型：头巾 / 宽檐帽 / 废铁盔 / 兜帽）
 	scarf = hair_cap("Helm_0_cap", m["trim"], (0.0, 0.004, 1.656),
 					 (0.097, 0.113, 0.116), seed=21)
 	parent_to(scarf, head)
@@ -5764,7 +6134,6 @@ def build_player():
 		tail = capsule_between("Helm_0_tail_%d" % i, (px, py, pz), (ex, ey, ez),
 							   0.012, m["trim"], segments=10, rings=6)
 		parent_to(tail, head)
-
 	parent_to(cylinder("Helm_1_brim", 0.190, 0.190, 0.014, (0.0, 0.010, 1.708),
 					   m["trim"], segments=28), head)
 	parent_to(cylinder("Helm_1_crown", 0.106, 0.088, 0.095, (0.0, 0.006, 1.757),
@@ -5773,7 +6142,6 @@ def build_player():
 					major_seg=24), head)
 	parent_to(box("Helm_1_buckle", (0.020, 0.012, 0.016), (0.0, 0.120, 1.724),
 				  m["metal"], bevel=0.003), head)
-
 	dome = hair_cap("Helm_2_dome", m["metal"], (0.0, 0.004, 1.660),
 					(0.104, 0.118, 0.122), seed=23)
 	parent_to(dome, head)
@@ -5787,7 +6155,6 @@ def build_player():
 		parent_to(rivet, head)
 	parent_to(box("Helm_2_nose", (0.020, 0.012, 0.052), (0.0, 0.116, 1.678),
 				  m["metal"], bevel=0.003), head)
-
 	hood = hair_cap("Helm_3_cap", m["upper"], (0.0, 0.004, 1.656),
 					(0.115, 0.133, 0.135), seed=24)
 	parent_to(hood, head)
@@ -5805,6 +6172,7 @@ def build_player():
 	parent_to(rim, head)
 
 	return root
+
 
 
 BUILDERS = {

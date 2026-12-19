@@ -109,6 +109,7 @@ var _weight_row: HBoxContainer = null
 var _attr_title_label: Label = null
 var _attr_rand_btn: Button = null
 var _appearance_rand_btn: Button = null
+var _innate_grid: GridContainer = null
 var _attr_name_labels: Dictionary = {}
 var _innate_title_label: Label = null
 var _cancel_btn: Button = null
@@ -184,6 +185,13 @@ func _on_language_changed(_lang: String) -> void:
 		(_attr_name_labels[key] as Label).text = I18nManager.data_display_name(attr_data, "ui.char_create.attr." + String(key)) if not attr_data.is_empty() else I18nManager.t(String(ATTR_NAME_KEYS.get(key, key)))
 	if _innate_title_label != null:
 		_innate_title_label.text = I18nManager.t("ui.char_create.innate_title")
+	for i in _offer_buttons.keys():
+		if int(i) >= 0 and int(i) < _offers.size():
+			var offer: Dictionary = _offers[int(i)]
+			var btn: Button = _offer_buttons[i] as Button
+			if btn != null:
+				btn.text = "[%s] %s" % [str(offer.get("category", "")), str(offer.get("name", "?"))]
+				btn.tooltip_text = str(offer.get("description", ""))
 	if _cancel_btn != null:
 		_cancel_btn.text = I18nManager.t("ui.char_create.back")
 	if _confirm_btn != null:
@@ -351,7 +359,7 @@ func _build_controls(root: Control) -> void:
 	var attr_rand: Button = UITheme3D.ghost_button(I18nManager.t("ui.char_create.random_attributes"), Vector2(130, 32))
 	_attr_rand_btn = attr_rand
 	attr_rand.focus_mode = Control.FOCUS_NONE
-	attr_rand.pressed.connect(_randomize_attributes)
+	attr_rand.pressed.connect(_on_randomize_attr_pressed)
 	attr_header.add_child(attr_rand)
 	form.add_child(attr_header)
 	for attr_cfg_v in _configured_attrs():
@@ -371,16 +379,8 @@ func _build_controls(root: Control) -> void:
 	innate_grid.add_theme_constant_override("h_separation", 10)
 	innate_grid.add_theme_constant_override("v_separation", 10)
 	form.add_child(innate_grid)
-	_offers = Congenital.roll_offers()
-	for i in _offers.size():
-		var offer: Dictionary = _offers[i]
-		var btn: Button = UITheme3D.ghost_button("[%s] %s" % [str(offer.get("category", "")), str(offer.get("name", "?"))], Vector2(178, 40))
-		btn.toggle_mode = true
-		btn.clip_text = true
-		btn.tooltip_text = str(offer.get("description", ""))
-		btn.pressed.connect(_on_innate_pressed.bind(i))
-		innate_grid.add_child(btn)
-		_offer_buttons[i] = btn
+	_innate_grid = innate_grid
+	_roll_innate_offers()
 
 
 func _make_color_picker(key: String) -> ColorPickerButton:
@@ -705,7 +705,7 @@ func _draw_style_icon(ci: Control, kind: String, style_value: int) -> void:
 		"nose":
 			_draw_nose_icon(ci, center, style_value, skin)
 		"mouth":
-			_draw_mouth_icon(ci, center, style_value, Color(0.70, 0.34, 0.30))
+			_draw_mouth_icon(ci, center, style_value, Color(0.70, 0.34, 0.30), hair)
 		"outfit_top":
 			_draw_top_icon(ci, center, style_value, upper)
 		"outfit_bottom":
@@ -715,18 +715,57 @@ func _draw_style_icon(ci: Control, kind: String, style_value: int) -> void:
 
 
 func _draw_torso_icon(ci: Control, c: Vector2, style_value: int, skin: Color) -> void:
-	## 躯干形状：按 body_scale 画不同宽窄的肩/腰轮廓
-	var entry: Dictionary = _style_entry("torso", style_value)
-	var bs: Array = entry.get("body_scale", [1.0, 1.0])
-	var w: float = 12.0 * float(bs[0])
-	var sh: float = 9.0 * float(bs[0])
-	ci.draw_circle(c + Vector2(0, -12), 4.2, skin)
-	ci.draw_colored_polygon(PackedVector2Array([
-		c + Vector2(-sh, -8.0), c + Vector2(sh, -8.0),
-		c + Vector2(w, 4.0), c + Vector2(w * 0.82, 13.0),
-		c + Vector2(-w * 0.82, 13.0), c + Vector2(-w, 4.0),
-	]), skin)
-	ci.draw_line(c + Vector2(-w * 0.9, 4.0), c + Vector2(w * 0.9, 4.0), skin.darkened(0.15), 1.0, true)
+	## 四体型卡通剪影：魁梧 / 精瘦 / 丰盈 / 纤细
+	var ink: Color = skin.darkened(0.24)
+	ci.draw_circle(c + Vector2(0, -14), 4.0, skin)
+	match style_value:
+		0:
+			# 魁梧：宽肩厚胸粗腰
+			ci.draw_colored_polygon(PackedVector2Array([
+				c + Vector2(-15, -8), c + Vector2(-13, -3), c + Vector2(-12, 6),
+				c + Vector2(-11, 14), c + Vector2(11, 14), c + Vector2(12, 6),
+				c + Vector2(13, -3), c + Vector2(15, -8), c + Vector2(8, -9),
+				c + Vector2(-8, -9),
+			]), skin)
+			ci.draw_line(c + Vector2(-9, -3), c + Vector2(-1, -2), ink, 1.3, true)
+			ci.draw_line(c + Vector2(9, -3), c + Vector2(1, -2), ink, 1.3, true)
+			ci.draw_line(c + Vector2(0, -1), c + Vector2(0, 12), ink, 1.1, true)
+			ci.draw_line(c + Vector2(-5, 9), c + Vector2(5, 9), ink, 1.0, true)
+		1:
+			# 精瘦：窄肩收腰细骨架
+			ci.draw_colored_polygon(PackedVector2Array([
+				c + Vector2(-9, -10), c + Vector2(-8, -3), c + Vector2(-7, 5),
+				c + Vector2(-8, 14), c + Vector2(8, 14), c + Vector2(7, 5),
+				c + Vector2(8, -3), c + Vector2(9, -10), c + Vector2(4, -11),
+				c + Vector2(-4, -11),
+			]), skin)
+			ci.draw_line(c + Vector2(-5, 1), c + Vector2(5, 1), ink, 1.0, true)
+			ci.draw_line(c + Vector2(-5, 5), c + Vector2(5, 5), ink, 1.0, true)
+			ci.draw_line(c + Vector2(-5, 9), c + Vector2(5, 9), ink, 1.0, true)
+			ci.draw_line(c + Vector2(0, -8), c + Vector2(0, 12), ink, 0.9, true)
+		2:
+			# 丰盈：窄肩大胸收腰宽胯
+			ci.draw_colored_polygon(PackedVector2Array([
+				c + Vector2(-9, -9), c + Vector2(-6, -10), c + Vector2(6, -10),
+				c + Vector2(9, -9), c + Vector2(11, -2), c + Vector2(7, 4),
+				c + Vector2(13, 11), c + Vector2(11, 15), c + Vector2(-11, 15),
+				c + Vector2(-13, 11), c + Vector2(-7, 4), c + Vector2(-11, -2),
+			]), skin)
+			ci.draw_arc(c + Vector2(-5, -2), 4.5, 0.15, 2.6, 8, ink, 1.1, true)
+			ci.draw_arc(c + Vector2(5, -2), 4.5, 0.55, 3.0, 8, ink, 1.1, true)
+			ci.draw_line(c + Vector2(-4, 8), c + Vector2(-2, 13), ink, 0.9, true)
+			ci.draw_line(c + Vector2(4, 8), c + Vector2(2, 13), ink, 0.9, true)
+		3:
+			# 纤细：小肩小胸细腰微胯
+			ci.draw_colored_polygon(PackedVector2Array([
+				c + Vector2(-8, -10), c + Vector2(-7, -3), c + Vector2(-6, 4),
+				c + Vector2(-9, 11), c + Vector2(-8, 14), c + Vector2(8, 14),
+				c + Vector2(9, 11), c + Vector2(6, 4), c + Vector2(7, -3),
+				c + Vector2(8, -10), c + Vector2(4, -11), c + Vector2(-4, -11),
+			]), skin)
+			ci.draw_line(c + Vector2(-4, -2), c + Vector2(-1, 0), ink, 0.9, true)
+			ci.draw_line(c + Vector2(4, -2), c + Vector2(1, 0), ink, 0.9, true)
+			ci.draw_line(c + Vector2(0, 2), c + Vector2(0, 13), ink, 0.8, true)
 
 
 func _draw_hair_icon(ci: Control, c: Vector2, style_value: int, skin: Color, hair: Color) -> void:
@@ -782,82 +821,183 @@ func _draw_hair_icon(ci: Control, c: Vector2, style_value: int, skin: Color, hai
 
 
 func _draw_face_icon(ci: Control, c: Vector2, style_value: int, skin: Color, hair: Color) -> void:
-	var entry: Dictionary = _style_entry("face", style_value)
-	var hs: Array = entry.get("head_scale", [1.0, 1.0, 1.0])
-	var w: float = 12.0 * float(hs[0])
-	var h: float = 15.0 * float(hs[1])
-	# 头型 + 下颌宽度提示
-	_draw_ellipse(ci, c, Vector2(w, h), skin)
-	var jaw: float = 1.0
-	if style_value < 10:
-		jaw = 0.82 + 0.05 * (style_value % 5)
-	else:
-		jaw = 0.62 + 0.04 * (style_value % 5)
+	## 四脸型：0 英气方脸 / 1 冷峻瘦脸 / 2 甜美圆脸 / 3 清秀鹅蛋
+	var ink: Color = skin.darkened(0.28)
+	match style_value:
+		0:
+			_draw_ellipse(ci, c + Vector2(0, 2), Vector2(12, 13), skin)
+			ci.draw_colored_polygon(PackedVector2Array([
+				c + Vector2(-10, 2), c + Vector2(10, 2), c + Vector2(10, 11),
+				c + Vector2(7, 15), c + Vector2(-7, 15), c + Vector2(-10, 11),
+			]), skin)
+			ci.draw_line(c + Vector2(-5, 7), c + Vector2(5, 7), ink, 2.0, true)
+		1:
+			_draw_ellipse(ci, c + Vector2(0, 1), Vector2(9, 14), skin)
+			ci.draw_colored_polygon(PackedVector2Array([
+				c + Vector2(-7, 3), c + Vector2(7, 3), c + Vector2(4, 14),
+				c + Vector2(-4, 14),
+			]), skin)
+			ci.draw_line(c + Vector2(-7, 3), c + Vector2(-5, 9), ink, 1.2, true)
+			ci.draw_line(c + Vector2(7, 3), c + Vector2(5, 9), ink, 1.2, true)
+		2:
+			_draw_ellipse(ci, c + Vector2(0, 3), Vector2(12, 12), skin)
+			ci.draw_circle(c + Vector2(-7, 5), 1.6, Color(0.95, 0.55, 0.55, 0.45))
+			ci.draw_circle(c + Vector2(7, 5), 1.6, Color(0.95, 0.55, 0.55, 0.45))
+			ci.draw_line(c + Vector2(-3, 11), c + Vector2(3, 11), ink, 1.1, true)
+		3:
+			_draw_ellipse(ci, c + Vector2(0, 1), Vector2(10, 14.5), skin)
+			ci.draw_colored_polygon(PackedVector2Array([
+				c + Vector2(-7, 5), c + Vector2(7, 5), c + Vector2(0, 16),
+			]), skin)
+			ci.draw_line(c + Vector2(-3, 12), c + Vector2(3, 12), ink, 1.1, true)
+	# 发际/眼睛/嘴示意
 	ci.draw_colored_polygon(PackedVector2Array([
-		c + Vector2(-w * 0.72, h * 0.28),
-		c + Vector2(w * 0.72, h * 0.28),
-		c + Vector2(w * jaw, h * 0.78),
-		c + Vector2(-w * jaw, h * 0.78),
-	]), skin)
-	# 发际/眼/嘴示意
-	_draw_ellipse(ci, c + Vector2(0, -h * 0.72), Vector2(w * 0.98, h * 0.38), hair)
-	ci.draw_circle(c + Vector2(-w * 0.36, -h * 0.05), 1.1, Color(0.13, 0.12, 0.11))
-	ci.draw_circle(c + Vector2(w * 0.36, -h * 0.05), 1.1, Color(0.13, 0.12, 0.11))
-	ci.draw_line(c + Vector2(-w * 0.22, h * 0.42), c + Vector2(w * 0.22, h * 0.42), Color(0.42, 0.22, 0.20), 1.1, true)
+		c + Vector2(-11, -4), c + Vector2(-8, -12), c + Vector2(0, -14),
+		c + Vector2(8, -12), c + Vector2(11, -4), c + Vector2(4, -8),
+		c + Vector2(-4, -8),
+	]), hair)
+	for sx in [-1.0, 1.0]:
+		if style_value == 0:
+			ci.draw_line(c + Vector2(sx * 5.5, -1), c + Vector2(sx * 2.4, 0.5), hair.darkened(0.15), 1.8, true)
+			ci.draw_circle(c + Vector2(sx * 4.4, 2), 1.1, Color(0.13, 0.12, 0.11))
+		elif style_value == 1:
+			ci.draw_line(c + Vector2(sx * 5.2, 1.5), c + Vector2(sx * 2.2, -0.5), hair.darkened(0.15), 1.5, true)
+			ci.draw_circle(c + Vector2(sx * 4.0, 3), 1.0, Color(0.13, 0.12, 0.11))
+		elif style_value == 2:
+			ci.draw_circle(c + Vector2(sx * 4.4, 2.5), 1.8, Color(0.95, 0.95, 0.93))
+			ci.draw_circle(c + Vector2(sx * 4.4, 2.5), 1.2, Color(0.25, 0.36, 0.46))
+			ci.draw_arc(c + Vector2(sx * 4.4, 2.5), 2.1, 3.4, 6.0, 6, hair, 0.9, true)
+		else:
+			ci.draw_line(c + Vector2(sx * 2.2, 2.5), c + Vector2(sx * 5.8, 1.2), hair, 1.5, true)
+			ci.draw_circle(c + Vector2(sx * 4.0, 3.4), 1.0, Color(0.13, 0.12, 0.11))
+	var mouth_col: Color = Color(0.62, 0.30, 0.28)
+	if style_value <= 1:
+		ci.draw_line(c + Vector2(-3.2, 10), c + Vector2(3.2, 10), mouth_col, 1.2, true)
+	else:
+		ci.draw_line(c + Vector2(-2.2, 10), c + Vector2(2.2, 9.4), mouth_col, 1.4, true)
+		ci.draw_circle(c + Vector2(0, 11), 1.2, mouth_col)
 
 
 func _draw_eyes_icon(ci: Control, c: Vector2, style_value: int, eye: Color) -> void:
-	var i: int = style_value % 10
-	var feminine: bool = style_value >= 10
-	var ew: float = 4.6 + float(i % 3) * 0.6
-	var eh: float = (2.6 + float(i % 4) * 0.45) if feminine else (1.4 + float(i % 3) * 0.35)
-	var tilt: float = deg_to_rad(-6.0 + float(i) * 1.4)
+	## 四眼型：锐利窄眼 / 沉静 / 明亮大圆 / 上挑猫眼
+	var defs: Array = [
+		[4.8, 2.0, -8.0], [4.4, 2.7, 0.0], [4.6, 4.0, 0.0], [5.0, 2.9, 11.0],
+	]
+	var d: Array = defs[clampi(style_value, 0, 3)]
+	var ew: float = float(d[0])
+	var eh: float = float(d[1])
+	var tilt: float = deg_to_rad(float(d[2]))
 	for sx in [-1.0, 1.0]:
-		var ec: Vector2 = c + Vector2(sx * 5.6, 0.0)
+		var ec: Vector2 = c + Vector2(sx * 5.8, 0.0)
 		_draw_ellipse(ci, ec, Vector2(ew, eh), Color(0.95, 0.95, 0.93), tilt * sx)
-		ci.draw_circle(ec, maxf(eh * 0.72, 1.2), eye)
-		ci.draw_circle(ec, maxf(eh * 0.34, 0.7), Color(0.05, 0.05, 0.06))
-		# 上眼睑
-		ci.draw_line(ec + Vector2(-ew, -eh * 0.9), ec + Vector2(ew, -eh * 1.1), Color(0.18, 0.16, 0.15), 1.0, true)
+		var ir: float = maxf(eh * (0.80 if style_value >= 2 else 0.72), 1.3)
+		ci.draw_circle(ec, ir, eye)
+		ci.draw_circle(ec, maxf(ir * 0.46, 0.7), Color(0.05, 0.05, 0.06))
+		if style_value >= 2:
+			ci.draw_circle(ec + Vector2(-ir * 0.35, -ir * 0.35), 0.7, Color(0.98, 0.98, 0.98))
+		# 上眼线（眼尾加粗/上挑）
+		var top_a: Vector2 = ec + Vector2(-ew * 0.98, -eh * 0.25 - tilt * 4.0)
+		var top_b: Vector2 = ec + Vector2(ew * 1.02, -eh * 0.45 + tilt * 4.0)
+		ci.draw_line(top_a, top_b, Color(0.16, 0.14, 0.13), 1.5 if style_value != 2 else 1.2, true)
+		if style_value == 3:
+			ci.draw_line(top_b, top_b + Vector2(sx * 2.0, -1.4), Color(0.16, 0.14, 0.13), 1.2, true)
 
 
 func _draw_brows_icon(ci: Control, c: Vector2, style_value: int, hair: Color) -> void:
-	var i: int = style_value % 10
-	var feminine: bool = style_value >= 10
-	var thick: float = (3.0 - float(i % 4) * 0.35) if not feminine else (1.9 - float(i % 3) * 0.2)
-	var lift: float = 0.8 + float(i % 5) * 0.55
+	## 四眉型：剑眉 / 直眉 / 柔眉 / 弯眉
 	for sx in [-1.0, 1.0]:
-		var inner: Vector2 = c + Vector2(sx * 2.2, 2.0)
-		var outer: Vector2 = c + Vector2(sx * 8.8, -lift)
-		ci.draw_line(inner, outer, hair, maxf(thick, 1.0), true)
-		if feminine:
-			ci.draw_circle(inner.lerp(outer, 0.62) + Vector2(0, -0.7), maxf(thick * 0.62, 0.8), hair)
+		match style_value:
+			0:
+				ci.draw_line(c + Vector2(sx * 2.0, 3.2), c + Vector2(sx * 9.2, -3.6), hair, 2.8, true)
+			1:
+				ci.draw_line(c + Vector2(sx * 2.2, 0.4), c + Vector2(sx * 9.0, -0.4), hair, 2.4, true)
+			2:
+				var pts: PackedVector2Array = PackedVector2Array([
+					c + Vector2(sx * 2.2, 1.2), c + Vector2(sx * 5.2, -1.6), c + Vector2(sx * 8.8, -0.6),
+				])
+				ci.draw_polyline(pts, hair, 1.8, true)
+			3:
+				var pts2: PackedVector2Array = PackedVector2Array([
+					c + Vector2(sx * 1.8, 2.8), c + Vector2(sx * 5.4, -4.4), c + Vector2(sx * 9.4, -2.4),
+				])
+				ci.draw_polyline(pts2, hair, 1.4, true)
 
 
 func _draw_nose_icon(ci: Control, c: Vector2, style_value: int, skin: Color) -> void:
-	var i: int = style_value % 10
-	var feminine: bool = style_value >= 10
-	var w: float = (2.6 + float(i % 4) * 0.8) if not feminine else (2.0 + float(i % 3) * 0.6)
-	var h: float = 6.0 + float(i % 5) * 0.9
-	var ink: Color = skin.darkened(0.20)
-	ci.draw_line(c + Vector2(-0.6, -h * 0.55), c + Vector2(1.8, h * 0.1), ink, 1.4, true)
-	_draw_ellipse(ci, c + Vector2(0.0, h * 0.34), Vector2(w, w * 0.58), skin.darkened(0.08))
-	ci.draw_circle(c + Vector2(-w * 0.62, h * 0.42), 0.8, ink)
-	ci.draw_circle(c + Vector2(w * 0.62, h * 0.42), 0.8, ink)
+	## 四鼻型：直鼻 / 鹰钩鼻 / 圆润鼻 / 小巧翘鼻（贴合面部的长鼻梁，不是球）
+	var ink: Color = skin.darkened(0.28)
+	var shade: Color = skin.darkened(0.10)
+	match style_value:
+		0:
+			ci.draw_colored_polygon(PackedVector2Array([
+				c + Vector2(-1.6, -7), c + Vector2(1.2, -7), c + Vector2(2.0, 3),
+				c + Vector2(3.4, 6), c + Vector2(0.0, 8), c + Vector2(-3.4, 6),
+				c + Vector2(-1.8, 3),
+			]), shade)
+			ci.draw_line(c + Vector2(-1.0, -6), c + Vector2(-1.6, 3), ink, 1.2, true)
+			ci.draw_arc(c + Vector2(0, 6), 3.4, 0.2, 2.9, 8, ink, 1.2, true)
+		1:
+			ci.draw_colored_polygon(PackedVector2Array([
+				c + Vector2(-1.8, -8), c + Vector2(1.4, -8), c + Vector2(3.6, -1),
+				c + Vector2(2.6, 4), c + Vector2(4.2, 8), c + Vector2(0.0, 9),
+				c + Vector2(-3.2, 6), c + Vector2(-1.4, 1),
+			]), shade)
+			ci.draw_line(c + Vector2(-1.0, -7), c + Vector2(2.2, -1), ink, 1.2, true)
+			ci.draw_line(c + Vector2(2.2, -1), c + Vector2(1.0, 5), ink, 1.2, true)
+			ci.draw_arc(c + Vector2(0.4, 6.6), 3.0, 0.1, 2.8, 8, ink, 1.2, true)
+		2:
+			ci.draw_colored_polygon(PackedVector2Array([
+				c + Vector2(-1.8, -4), c + Vector2(1.8, -4), c + Vector2(2.6, 3),
+				c + Vector2(3.8, 6), c + Vector2(0.0, 9), c + Vector2(-3.8, 6),
+				c + Vector2(-2.6, 3),
+			]), shade)
+			ci.draw_arc(c + Vector2(0, 6), 3.6, 0.2, 2.9, 8, ink, 1.2, true)
+			ci.draw_circle(c + Vector2(-2.9, 6.6), 0.8, ink)
+			ci.draw_circle(c + Vector2(2.9, 6.6), 0.8, ink)
+		3:
+			ci.draw_colored_polygon(PackedVector2Array([
+				c + Vector2(-1.4, -3), c + Vector2(1.2, -3), c + Vector2(1.8, 2),
+				c + Vector2(3.0, 4.8), c + Vector2(0.0, 7.2), c + Vector2(-2.6, 5.0),
+				c + Vector2(-1.6, 2),
+			]), shade)
+			ci.draw_arc(c + Vector2(0, 5.4), 2.6, 0.3, 2.8, 8, ink, 1.1, true)
+			ci.draw_line(c + Vector2(-1.0, 4.8), c + Vector2(1.2, 3.8), ink, 0.9, true)
 
 
-func _draw_mouth_icon(ci: Control, c: Vector2, style_value: int, lip: Color) -> void:
-	var i: int = style_value % 10
-	var feminine: bool = style_value >= 10
-	var w: float = 4.2 + float(i % 5) * 1.1
-	var h: float = (1.1 + float(i % 3) * 0.45) if not feminine else (1.9 + float(i % 4) * 0.5)
-	_draw_ellipse(ci, c, Vector2(w, h), lip)
-	var curve: float = -0.9 + float(i % 3) * 0.9
-	if absf(curve) > 0.1:
-		for sx in [-1.0, 1.0]:
-			ci.draw_circle(c + Vector2(sx * w, curve), 0.9, lip)
-	# 唇缝
-	ci.draw_line(c + Vector2(-w * 0.8, 0.0), c + Vector2(w * 0.8, 0.0), lip.darkened(0.35), 1.0, true)
+func _draw_mouth_icon(ci: Control, c: Vector2, style_value: int, lip: Color, hair: Color) -> void:
+	## 四嘴型：坚毅短须 / 络腮胡笑 / 丰润柔唇 / 樱桃小唇
+	var dark: Color = lip.darkened(0.35)
+	match style_value:
+		0:
+			# 八字胡 + 山羊须
+			ci.draw_line(c + Vector2(-4.6, 0.4), c + Vector2(-1.2, 2.6), dark, 1.5, true)
+			ci.draw_line(c + Vector2(1.2, 2.6), c + Vector2(4.6, 0.4), dark, 1.5, true)
+			_draw_ellipse(ci, c + Vector2(0, 5.6), Vector2(3.2, 1.2), lip)
+			ci.draw_line(c + Vector2(-3.0, 8.2), c + Vector2(-1.8, 14.0), hair, 2.0, true)
+			ci.draw_line(c + Vector2(3.0, 8.2), c + Vector2(1.8, 14.0), hair, 2.0, true)
+			ci.draw_line(c + Vector2(-2.0, 12.0), c + Vector2(2.0, 12.0), hair, 2.4, true)
+		1:
+			# 络腮胡 + 笑口
+			ci.draw_colored_polygon(PackedVector2Array([
+				c + Vector2(-9.5, -1), c + Vector2(-7, 9), c + Vector2(-3, 15),
+				c + Vector2(3, 15), c + Vector2(7, 9), c + Vector2(9.5, -1),
+				c + Vector2(6, 4), c + Vector2(0, 6), c + Vector2(-6, 4),
+			]), hair)
+			ci.draw_line(c + Vector2(-4.4, 0), c + Vector2(-2.2, 3), dark, 1.6, true)
+			ci.draw_line(c + Vector2(4.4, 0), c + Vector2(2.2, 3), dark, 1.6, true)
+			ci.draw_arc(c + Vector2(0, 3.2), 4.2, 0.2, 2.9, 8, Color(0.96, 0.94, 0.90), 2.1, true)
+			ci.draw_arc(c + Vector2(0, 4.2), 4.6, 0.25, 2.9, 8, dark, 1.2, true)
+		2:
+			# 丰润双唇
+			_draw_ellipse(ci, c + Vector2(-1.4, 1.8), Vector2(2.2, 1.9), lip)
+			_draw_ellipse(ci, c + Vector2(1.4, 1.8), Vector2(2.2, 1.9), lip)
+			_draw_ellipse(ci, c + Vector2(0, 5.0), Vector2(5.6, 2.6), lip.lightened(0.08))
+			ci.draw_arc(c + Vector2(0, 3.6), 5.6, 0.15, 2.95, 10, dark, 1.1, true)
+		3:
+			# 樱桃小唇（微翘）
+			_draw_ellipse(ci, c + Vector2(0, 2.0), Vector2(3.2, 1.5), lip)
+			_draw_ellipse(ci, c + Vector2(0, 4.4), Vector2(3.6, 1.9), lip.lightened(0.08))
+			ci.draw_line(c + Vector2(-2.4, 3.0), c + Vector2(2.4, 3.0), dark, 0.9, true)
 
 
 func _draw_top_icon(ci: Control, c: Vector2, style_value: int, upper: Color) -> void:
@@ -928,11 +1068,19 @@ func _randomize_name() -> String:
 
 
 func _configured_attrs() -> Array:
-	## attr.* 配置列表（按注册顺序）；MOD 可增删属性，UI 与掷点自动跟随
+	## 角色创建属性：仅纳入带 min/max 数值区间的整数 attr.*（异能系别/熟练度等非创建属性不算）
 	var out: Array = []
 	for cfg_v in DataRegistry.get_all("status_attrs"):
-		if cfg_v is Dictionary and str((cfg_v as Dictionary).get("id", "")).begins_with("attr."):
-			out.append(cfg_v)
+		if not (cfg_v is Dictionary):
+			continue
+		var cfg: Dictionary = cfg_v
+		if not str(cfg.get("id", "")).begins_with("attr."):
+			continue
+		if str(cfg.get("type", "")) != "integer":
+			continue
+		if cfg.get("min_value") == null or cfg.get("max_value") == null:
+			continue
+		out.append(cfg)
 	return out
 
 
@@ -941,7 +1089,7 @@ func _get_attr_cfg(attr_short: String) -> Dictionary:
 
 
 func _randomize_attributes() -> void:
-	## B2 点数池算法（数据驱动：attr.* 的 min/max/default；预算 6 点从默认值起分配）
+	## B2 点数池算法（数据驱动：attr.* 的 min/max；预算 6 点从 min 起分配）
 	var attr_cfgs: Array = _configured_attrs()
 	var attr_keys: Array[String] = []
 	var bounds: Dictionary = {}
@@ -951,23 +1099,53 @@ func _randomize_attributes() -> void:
 		attr_keys.append(key)
 		var lo: int = int(cfg.get("min_value", 8))
 		var hi: int = int(cfg.get("max_value", 14))
-		bounds[key] = {"min": lo, "max": hi, "default": int(cfg.get("default_value", lo))}
+		bounds[key] = {"min": lo, "max": hi}
 	if attr_keys.is_empty():
 		return
 	_attributes.clear()
 	for key in attr_keys:
-		_attributes[key] = int(bounds[key]["default"])
+		_attributes[key] = int(bounds[key]["min"])
 	var remaining: int = 6
 	var guard: int = 0
-	while remaining > 0 and guard < 200:
+	while remaining > 0 and guard < 300:
 		guard += 1
 		var key: String = attr_keys[randi() % attr_keys.size()]
 		if int(_attributes[key]) < int(bounds[key]["max"]):
 			_attributes[key] = int(_attributes[key]) + 1
 			remaining -= 1
-	for key in attr_keys:
+	_refresh_attr_labels()
+
+
+func _refresh_attr_labels() -> void:
+	for key in _attributes:
 		if _attr_labels.has(key):
-			(_attr_labels[key] as Label).text = str(_attributes[key])
+			(_attr_labels[key] as Label).text = str(int(_attributes.get(key, 0)))
+
+
+func _on_randomize_attr_pressed() -> void:
+	## 随机属性：点数池与先天候选同时重掷
+	_randomize_attributes()
+	_roll_innate_offers()
+
+
+func _roll_innate_offers() -> void:
+	## 重掷先天候选池并重建按钮（清空旧选择）
+	_offers = Congenital.roll_offers()
+	_selected_innate = {}
+	if _innate_grid == null:
+		return
+	for child in _innate_grid.get_children():
+		child.queue_free()
+	_offer_buttons.clear()
+	for i in _offers.size():
+		var offer: Dictionary = _offers[i]
+		var btn: Button = UITheme3D.ghost_button("[%s] %s" % [str(offer.get("category", "")), str(offer.get("name", "?"))], Vector2(178, 40))
+		btn.toggle_mode = true
+		btn.clip_text = true
+		btn.tooltip_text = str(offer.get("description", ""))
+		btn.pressed.connect(_on_innate_pressed.bind(i))
+		_innate_grid.add_child(btn)
+		_offer_buttons[i] = btn
 
 
 func _on_innate_pressed(index: int) -> void:
@@ -1033,4 +1211,5 @@ func open() -> void:
 		_preview_pivot.rotation.y = 0.0
 	_preview_dragging = false
 	_randomize_attributes()
+	_roll_innate_offers()
 	_randomize_name()
