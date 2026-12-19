@@ -24,5 +24,6 @@
       "drops": [],
       "consume": true
     }
-  ]
+  ],
+  "interact_prompt": "game.interact.open"
 }

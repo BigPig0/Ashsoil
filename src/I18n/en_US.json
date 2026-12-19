@@ -862,5 +862,18 @@
   "ui.world_create.step.units": "Wildlife",
   "ui.world_create.generated_ready": "World preview ready: click Confirm to create this world, or Regenerate for another seed",
   "ui.world_create.regenerate": "Regenerate",
-  "ui.world_create.confirm": "Confirm & Create"
+  "ui.world_create.confirm": "Confirm & Create",
+  "game.interact.prompt": "F {action}",
+  "game.interact.open": "Open",
+  "game.interact.door_open": "Open Door",
+  "game.interact.door_close": "Close Door",
+  "game.interact.chest_cannot_attack": "Chests cannot be attacked; press F nearby to open",
+  "game.interact.storage_title": "Storage Chest",
+  "game.interact.storage_info": "Click a stored item to take it; click the button below to store the held item",
+  "game.interact.store_held": "Store Held Item",
+  "game.interact.take": "{item} ×{count}",
+  "game.interact.empty_slot": "(empty)",
+  "game.interact.inventory_full": "Inventory full, cannot take",
+  "game.interact.storage_full": "Storage chest is full",
+  "game.interact.nothing_held": "No held item to store"
 }

@@ -100,6 +100,7 @@ var _body_shift: float = 0.0
 
 var _anim_time: float = 0.0
 var _swim_time: float = 0.0
+var _swim_blend: float = 0.0
 var _crouch_blend: float = 0.0
 var _attack_timer: float = 0.0
 var _attack_duration: float = 0.42
@@ -867,29 +868,42 @@ func animate(delta: float, moving_speed: float, attacking: bool = false,
 	var moving_w: float = clampf(speed_ratio, 0.0, 1.0)
 	if attacking:
 		_move_blend = lerpf(_move_blend, moving_w, blend_slow)
+	_swim_blend = move_toward(_swim_blend, 1.0 if swimming else 0.0, clampf(delta * 6.0, 0.0, 1.0))
 	if swimming:
 		_swim_time += delta
 		_idle_time += delta
 		var phase: float = _swim_time * 5.4
 		var kick: float = sin(phase)
 		var glide: float = sin(phase * 0.5)
+		# 全身前倾俯卧 + 抬头 + 双臂前划/双腿打水（覆盖持握 IK 残留姿态）
+		if _model_root != null:
+			_model_root.rotation.x = lerp_angle(_model_root.rotation.x, -1.02 * _swim_blend, blend_slow)
 		if _torso_mesh != null:
-			_torso_mesh.rotation.x = lerp_angle(_torso_mesh.rotation.x, -0.62 + glide * 0.04, blend_slow)
+			_torso_mesh.rotation.x = lerp_angle(_torso_mesh.rotation.x, -0.42 + glide * 0.04, blend_slow)
+			_torso_mesh.rotation.y = lerpf(_torso_mesh.rotation.y, 0.0, blend_slow)
 			_torso_mesh.rotation.z = lerpf(_torso_mesh.rotation.z, kick * 0.03, blend_fast)
 		if head_node != null:
-			head_node.rotation.x = lerp_angle(head_node.rotation.x, 0.52 + glide * 0.04, blend_slow)
+			head_node.rotation.x = lerp_angle(head_node.rotation.x, 0.92 + glide * 0.04, blend_slow)
+			head_node.rotation.y = lerpf(head_node.rotation.y, 0.0, blend_slow)
 		if leg_left != null:
-			leg_left.rotation.x = lerpf(leg_left.rotation.x, kick * 0.62 - 0.10, blend_slow)
+			leg_left.rotation.x = lerpf(leg_left.rotation.x, kick * 0.68 - 0.08, blend_slow)
+			leg_left.rotation.z = lerpf(leg_left.rotation.z, 0.0, blend_fast)
 		if leg_right != null:
-			leg_right.rotation.x = lerpf(leg_right.rotation.x, -kick * 0.62 - 0.10, blend_slow)
+			leg_right.rotation.x = lerpf(leg_right.rotation.x, -kick * 0.68 - 0.08, blend_slow)
+			leg_right.rotation.z = lerpf(leg_right.rotation.z, 0.0, blend_fast)
+		for joint in [elbow_left, elbow_right, hand_left, hand_right]:
+			if joint != null and (joint as Node3D).quaternion != Quaternion.IDENTITY:
+				(joint as Node3D).quaternion = (joint as Node3D).quaternion.slerp(Quaternion.IDENTITY, blend_fast)
 		var swim_spread: float = _arm_idle_spread() * 0.72 + kick * 0.10
 		if arm_left != null:
-			arm_left.rotation.x = lerpf(arm_left.rotation.x, 1.45 + kick * 0.55, blend_slow)
+			arm_left.rotation.x = lerpf(arm_left.rotation.x, 1.55 + kick * 0.55, blend_slow)
+			arm_left.rotation.y = lerpf(arm_left.rotation.y, 0.0, blend_slow)
 			arm_left.rotation.z = lerpf(arm_left.rotation.z, -swim_spread, blend_slow)
 		if arm_right != null:
-			arm_right.rotation.x = lerpf(arm_right.rotation.x, 1.45 - kick * 0.55, blend_slow)
+			arm_right.rotation.x = lerpf(arm_right.rotation.x, 1.55 - kick * 0.55, blend_slow)
+			arm_right.rotation.y = lerpf(arm_right.rotation.y, 0.0, blend_slow)
 			arm_right.rotation.z = lerpf(arm_right.rotation.z, swim_spread, blend_slow)
-		position.y = sin(_swim_time * 2.2) * 0.055
+		position.y = lerpf(position.y, 0.22 + sin(_swim_time * 2.2) * 0.055, blend_slow)
 		scale.y = lerpf(scale.y, 1.0, blend_fast)
 		_move_blend = lerpf(_move_blend, 0.0, blend_slow)
 		_apply_flash()
@@ -897,6 +911,8 @@ func animate(delta: float, moving_speed: float, attacking: bool = false,
 
 	# ---------- 陆地：待机呼吸 + 行走/奔跑步态 + 下蹲 + 攻击 ----------
 	_idle_time += delta
+	if _model_root != null and not is_zero_approx(_model_root.rotation.x):
+		_model_root.rotation.x = lerp_angle(_model_root.rotation.x, 0.0, blend_slow)
 	_move_blend = lerpf(_move_blend, moving_w, blend_slow)
 	var move_b: float = _move_blend
 	var crouch: float = _crouch_blend

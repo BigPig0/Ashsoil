@@ -8,6 +8,7 @@
   "armor": 1,
   "knockback_resist": 0.0,
   "speed": 0.5,
+  "movement": "amphibious",
   "layer": 2,
   "drops": [
     {

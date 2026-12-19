@@ -5,10 +5,19 @@
   "category": "storage",
   "layer": 2,
   "hp": 100,
-  "size": [1, 1],
+  "size": [
+    1,
+    1
+  ],
   "material_cost": [
-    {"id": "item.wood", "count": 12},
-    {"id": "item.stone", "count": 4}
+    {
+      "id": "item.wood",
+      "count": 12
+    },
+    {
+      "id": "item.stone",
+      "count": 4
+    }
   ],
   "function": "storage",
   "interactable": true,
@@ -20,6 +29,11 @@
   "blocks_vision": false,
   "destructible": true,
   "salvage": [
-    {"id": "item.wood", "count": 6, "chance": 1.0}
-  ]
+    {
+      "id": "item.wood",
+      "count": 6,
+      "chance": 1.0
+    }
+  ],
+  "interact_prompt": "game.interact.open"
 }

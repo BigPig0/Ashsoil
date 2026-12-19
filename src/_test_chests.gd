@@ -150,7 +150,11 @@ func _run_checks() -> void:
 		_check("wood chest found", false)
 		return
 	var before_total: int = _count_all_items()
-	wood_chest.hit_by_tool([{"attack_type": "harvest"}], 5.0, _player)
+	var block_msg: String = wood_chest.hit_by_tool([{"attack_type": "harvest"}], 5.0, _player)
+	wood_chest.take_damage(50.0, _player)
+	_check("chest cannot be attacked", is_instance_valid(wood_chest) and not wood_chest.destroyed
+		and block_msg == I18nManager.t("game.interact.chest_cannot_attack") and _count_all_items() == before_total, block_msg)
+	_main._open_chest(wood_chest)
 	await get_tree().process_frame
 	var after_total: int = _count_all_items()
 	_check("opening chest grants loot", after_total > before_total, "%d→%d" % [before_total, after_total])

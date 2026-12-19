@@ -20,6 +20,7 @@
   ],
   "hp": 16,
   "speed": 4.4,
+  "movement": "walking",
   "damage": 5,
   "armor": 1,
   "aggro_range": 6.0,

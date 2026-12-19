@@ -12,6 +12,7 @@
   "body_size": [1.8, 1.8, 2.2],
   "hp": 3600,
   "speed": 3.0,
+  "movement": "flying",
   "damage": 45,
   "armor": 25,
   "aggro_range": 22.0,

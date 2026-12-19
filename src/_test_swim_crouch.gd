@@ -93,6 +93,11 @@ func _run_checks() -> void:
 	_check("swim pose applied", _player._model != null and _player._model._torso_mesh != null
 		and _player._model._torso_mesh.rotation.x < -0.2,
 		"torso=%.2f" % (_player._model._torso_mesh.rotation.x if _player._model != null and _player._model._torso_mesh != null else 0.0))
+	_check("swim pose arms/body not overridden by hold IK", _player._model != null
+		and _player._model.arm_right != null and _player._model.arm_right.rotation.x > 0.8
+		and _player._model._model_root != null and _player._model._model_root.rotation.x < -0.5,
+		"arm=%.2f root=%.2f" % [_player._model.arm_right.rotation.x if _player._model != null and _player._model.arm_right != null else 0.0,
+			_player._model._model_root.rotation.x if _player._model != null and _player._model._model_root != null else 0.0])
 	var float_y: float = _player.global_position.y
 	_check("buoyancy keeps body near surface", float_y > TerrainWorld.SEA_LEVEL - 1.2,
 		"y=%.2f" % float_y)

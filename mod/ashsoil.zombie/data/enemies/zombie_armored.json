@@ -10,6 +10,7 @@
     "armor": 20,
     "knockback_resist": 0.9,
     "speed": 1.2,
+    "movement": "walking",
     "layer": 2,
     "drops": [
       {

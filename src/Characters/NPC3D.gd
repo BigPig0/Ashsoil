@@ -40,6 +40,9 @@ var _sunlight_damage: float = 0.0		## 日照伤害/秒（数据字段 sunlight_d
 var _sun_tick: float = 0.0
 var _far_tick_accum: float = 0.0
 var persistent_map_unit: bool = false			## 世界创建时生成的整图地表单位（不因远离玩家被回收）
+var movement_mode: String = "walking"			## 行动方式：walking 路行 / flying 飞行 / aquatic 水生 / amphibious 两栖
+var _move_cfg: Dictionary = {}					## 行动方式参数缓存（worldgen.locomotion.modes[mode]）
+var _move_param_cache: Dictionary = {}
 
 var state: AIState = AIState.IDLE
 var player_ref: Player3D = null
@@ -107,6 +110,9 @@ func setup(data: Dictionary, world: TerrainWorld, p_player: Player3D) -> void:
 	max_hp = float(data.get("hp", 50))
 	hp = max_hp
 	move_speed = float(data.get("speed", 1.5))
+	movement_mode = Locomotion.mode_of(data)
+	_move_cfg = Locomotion.mode_cfg(movement_mode)
+	_move_param_cache.clear()
 	damage = float(data.get("damage", 10))
 	armor = float(data.get("armor", 0))
 	damage_type = str(data.get("damage_type", "physical"))	## 攻击伤害类型（damage_types 配置 armor_scale 参与玩家减伤）
@@ -144,7 +150,9 @@ func setup(data: Dictionary, world: TerrainWorld, p_player: Player3D) -> void:
 
 
 func use_navigation() -> void:
-	## 绑定导航代理（Main3D 注入，NavMesh 可用时绕障）
+	## 绑定导航代理（Main3D 注入，NavMesh 可用时绕障）；飞行/水生不走陆地 NavMesh
+	if movement_mode == Locomotion.FLYING or movement_mode == Locomotion.AQUATIC:
+		return
 	if _nav_agent == null:
 		_nav_agent = NavigationAgent3D.new()
 		_nav_agent.path_desired_distance = 0.6
@@ -327,8 +335,10 @@ func _physics_process(delta: float) -> void:
 	if is_boss and not _arena_initialized:
 		_boss_arena_center = global_position
 		_arena_initialized = true
-	if not is_on_floor():
-		velocity.y -= GRAVITY * delta
+	# 垂直运动：飞行/水生/两栖游泳不受重力（改由 _apply_locomotion 控高）；路行为标准重力
+	if movement_mode != Locomotion.FLYING and not _is_in_water_swim():
+		if not is_on_floor():
+			velocity.y -= GRAVITY * delta
 	_update_hate(delta)
 	_update_sunlight(delta)
 	if state == AIState.DEAD:
@@ -336,6 +346,7 @@ func _physics_process(delta: float) -> void:
 	_run_fsm(delta)
 	if is_boss:
 		_update_boss_skills(delta)
+	_apply_locomotion(delta)
 	move_and_slide()
 	_enforce_world_bounds()
 	# 程序化动画（§2.19 V4.0）+ 异能冷却
@@ -347,6 +358,72 @@ func _physics_process(delta: float) -> void:
 		_charge_timer -= delta
 		if _charge_timer <= 0.0:
 			_is_charging = false
+
+
+func _move_float(key: String, fallback: float) -> float:
+	if _move_param_cache.has(key):
+		return float(_move_param_cache[key])
+	var v: float = Locomotion.param(movement_mode, key, fallback)
+	_move_param_cache[key] = v
+	return v
+
+
+func _is_in_water_swim() -> bool:
+	## 当前是否处于水域游泳态（水生恒真；两栖水深达 swim_depth；飞行/路行否）
+	if _terrain_world == null:
+		return false
+	if movement_mode == Locomotion.AQUATIC:
+		return true
+	if movement_mode == Locomotion.AMPHIBIOUS:
+		var depth: float = Locomotion.water_depth_at(_terrain_world, global_position.x, global_position.z)
+		return depth >= _move_float("swim_depth", 0.9)
+	return false
+
+
+func can_occupy_position(wx: float, wz: float) -> bool:
+	## 行动方式可达性：路行不下水（仅极浅涉水）、水生需足够水深、飞行/两栖不限
+	if _terrain_world == null:
+		return true
+	return Locomotion.can_occupy(_terrain_world, movement_mode, wx, wz, _move_cfg)
+
+
+func _restrict_horizontal(delta: float) -> void:
+	## 预测下一步落点；不可达时沿可通行轴滑行，否则停下（并让游荡重新选点）
+	if is_zero_approx(velocity.x) and is_zero_approx(velocity.z):
+		return
+	var nx: float = global_position.x + velocity.x * delta
+	var nz: float = global_position.z + velocity.z * delta
+	if can_occupy_position(nx, nz):
+		return
+	if can_occupy_position(nx, global_position.z):
+		velocity.z = 0.0
+	elif can_occupy_position(global_position.x, nz):
+		velocity.x = 0.0
+	else:
+		velocity.x = 0.0
+		velocity.z = 0.0
+		if state == AIState.WANDER:
+			_wander_timer = 0.0
+
+
+func _apply_locomotion(delta: float) -> void:
+	match movement_mode:
+		Locomotion.FLYING:
+			var ty_f: float = Locomotion.target_y(_terrain_world, movement_mode, global_position.x, global_position.z, _move_cfg)
+			var vs_f: float = _move_float("vertical_speed", 3.5)
+			velocity.y = clampf((ty_f - global_position.y) * 3.0, -vs_f, vs_f)
+		Locomotion.AQUATIC:
+			_restrict_horizontal(delta)
+			var ty_a: float = Locomotion.target_y(_terrain_world, movement_mode, global_position.x, global_position.z, _move_cfg)
+			var vs_a: float = _move_float("vertical_speed", 2.8)
+			velocity.y = clampf((ty_a - global_position.y) * 3.0, -vs_a, vs_a)
+		Locomotion.AMPHIBIOUS:
+			if _is_in_water_swim():
+				var ty_p: float = Locomotion.target_y(_terrain_world, movement_mode, global_position.x, global_position.z, _move_cfg)
+				var vs_p: float = _move_float("vertical_speed", 2.8)
+				velocity.y = clampf((ty_p - global_position.y) * 3.0, -vs_p, vs_p)
+		_:
+			_restrict_horizontal(delta)
 
 
 func _enforce_world_bounds() -> void:

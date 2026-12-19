@@ -20,6 +20,7 @@
   ],
   "hp": 5,
   "speed": 5.0,
+  "movement": "flying",
   "damage": 0,
   "armor": 0,
   "aggro_range": 0,

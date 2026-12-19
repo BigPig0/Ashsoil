@@ -123,6 +123,22 @@ func _run_checks() -> void:
 			_check("innate talent learned", main3d.player.has_talent(innate_id), innate_id)
 		_:
 			_check("innate item granted", main3d.player.get_item_count(innate_id) >= 1, "%s x%d" % [innate_id, main3d.player.get_item_count(innate_id)])
+	# 创建选择唯一生效：不追发随机开局天赋/默认物资/自动异能；背包只含所选先天
+	var expected_talents: int = 1 if innate_cat == "talent" else 0
+	_check("talents match creation choice only", main3d.player.talents.size() == expected_talents
+		and (expected_talents == 0 or main3d.player.has_talent(innate_id)),
+		"talents=%d expected=%d" % [main3d.player.talents.size(), expected_talents])
+	var inventory_total: int = 0
+	for slot in main3d.player.inv.inventory:
+		if slot is Dictionary:
+			inventory_total += int((slot as Dictionary).get("quantity", 1))
+	for slot in main3d.player.inv.hotbar:
+		if slot is Dictionary:
+			inventory_total += int((slot as Dictionary).get("quantity", 1))
+	var expected_items: int = int(innate.get("quantity", 1)) if innate_cat in ["item", "tool", "skill"] else 0
+	_check("no extra default items in inventory", inventory_total == expected_items
+		and not main3d.player.get_hotbar_selected_item().get("id", "").begins_with("ability.fire."),
+		"items=%d expected=%d" % [inventory_total, expected_items])
 
 	# ④ 3D 世界创建表单：表单字段 → 分步预览生成 → 玩家确认/重新生成 → meta 与预览图
 	var world_creation: WorldCreationUI3D = WorldCreationUI3D.new()

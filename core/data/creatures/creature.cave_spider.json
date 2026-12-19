@@ -12,6 +12,7 @@
   "body_size": [0.45, 0.32, 0.6],
   "hp": 20,
   "speed": 3.0,
+  "movement": "walking",
   "damage": 10,
   "armor": 0,
   "aggro_range": 16.0,

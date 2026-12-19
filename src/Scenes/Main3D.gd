@@ -169,9 +169,26 @@ var _os_cursor_hidden: bool = false
 var _cursor_probe_timer: float = 0.0
 var _outline_orange: ShaderMaterial = null		## 资源高亮轮廓（橙）
 var _outline_red: ShaderMaterial = null			## 敌对单位高亮轮廓（红）
+var _outline_yellow: ShaderMaterial = null		## 互动目标高亮轮廓（黄色，同光标悬浮形状）
 var _outline_target: Node3D = null
 var _outline_color_kind: String = ""
 var _outline_meshes: Array = []
+## 场景互动（F）：靠近可互动对象显示黄色光边 + 上方 F 提示
+var _interact_prompt: Label3D = null
+var _interaction_target: Node3D = null
+var _interaction_prompt_key: String = ""
+var _interaction_height: float = 1.5
+var _interaction_timer: float = 0.0
+var _interaction_cfg: Dictionary = {}
+## 储物箱面板（building.chest / storage）
+var _storage_layer: CanvasLayer = null
+var _storage_root: Control = null
+var _storage_panel: PanelContainer = null
+var _storage_title_label: Label = null
+var _storage_info_label: Label = null
+var _storage_grid: GridContainer = null
+var _storage_store_btn: Button = null
+var _storage_open_prop: BuildingProp = null
 var _hud_buttons: Dictionary = {}			## 按钮名 → Button
 var _build_panel_title: Label = null
 var _edit_panel_title: Label = null
@@ -195,6 +212,8 @@ func _ready() -> void:
 	_build_environment()
 	_build_hud()
 	_build_cursor()
+	_build_interaction_prompt()
+	_build_storage_ui()
 	_build_fx_root()
 	_load_camera_config()
 	# 事件公告（内容体系 §12.2）
@@ -739,20 +758,23 @@ func _build_world_and_player() -> void:
 		minimap.terrain_world = terrain_world
 		minimap.player = player
 	# Phase 5：初始物资 + 采集物散布（数据来自 core/data/loadouts 与 worldgen）
-	_apply_starter_loadout()
+	# 创建界面选择了先天（skills 非空）时只发放所选先天：不追加默认物资/随机天赋/自动异能，避免背包与天赋错位
+	var has_chosen_innate: bool = _char_has_chosen_innate()
+	if not has_chosen_innate:
+		_apply_starter_loadout()
 	player.notify_toast.connect(_show_toast)
 	player.tool_broken.connect(func(tool_name: String) -> void:
 		_show_toast(I18nManager.t("game.tool.broken", {"name": tool_name})))
-	# 开局随机天赋（§2.18.12：创建时随机生成 2 个；已有存档由人物态恢复覆盖）
-	player.grant_starter_talents()
-	# 起始异能：火球术/治愈之光 直接放入快捷栏 0/1（主动技能=普通物品，§2.18.12；异能 MOD 技能在 skills 类别）
-	var fireball: Dictionary = _get_skill_data("ability.fire.fireball")
-	if not fireball.is_empty():
-		player.inv.hotbar[0] = fireball.duplicate(true)
-	var heal: Dictionary = _get_skill_data("ability.healing.healing_light")
-	if not heal.is_empty():
-		player.inv.hotbar[1] = heal.duplicate(true)
-	# 初始快捷栏写入后刷新手持显示（火球/治愈球/工具在手上）
+	if not has_chosen_innate:
+		# 无先天选择的旧/测试角色回退：随机 2 个开局天赋 + 火球/治愈之光
+		player.grant_starter_talents()
+		var fireball: Dictionary = _get_skill_data("ability.fire.fireball")
+		if not fireball.is_empty():
+			player.inv.hotbar[0] = fireball.duplicate(true)
+		var heal: Dictionary = _get_skill_data("ability.healing.healing_light")
+		if not heal.is_empty():
+			player.inv.hotbar[1] = heal.duplicate(true)
+	# 初始快捷栏写入后刷新手持显示
 	player.hotbar_changed.emit(player.inv.hotbar_index)
 	player.terrain_ref_world(terrain_world)
 	_sync_camera_ui()
@@ -782,9 +804,13 @@ func _build_world_and_player() -> void:
 						if talent_data is Dictionary:
 							player.learn_talent(talent_data)
 					"skill":
-						player.add_item(innate_id, innate_qty)
+						var skill_data: Dictionary = _get_skill_data(innate_id)
+						if skill_data.is_empty():
+							skill_data = DataRegistry.get_skill(innate_id)
+						if not skill_data.is_empty():
+							player.inv.store_item(skill_data.duplicate(true), maxi(innate_qty, 1))
 					"item", "tool":
-						player.add_item(innate_id, innate_qty)
+						player.add_item(innate_id, maxi(innate_qty, 1))
 	# 世界名/难度显示（创建流程消费）
 	var world_name: String = str(world_meta.get("world_name", ""))
 	if world_name != "" and _clock_label != null:
@@ -830,6 +856,15 @@ func _rebake_navmesh() -> void:
 	if nav_region == null:
 		return
 	nav_region.bake_navigation_mesh(true)
+
+
+func _char_has_chosen_innate() -> bool:
+	## 当前角色是否在创建界面选择了先天（skills 数组非空）
+	var char_v = GameManager.current_character
+	if not (char_v is Dictionary):
+		return false
+	var skills_v = (char_v as Dictionary).get("skills", [])
+	return skills_v is Array and not (skills_v as Array).is_empty()
 
 
 func _get_skill_data(skill_id: String) -> Dictionary:
@@ -1033,6 +1068,8 @@ func _panels_open() -> bool:
 	if large_map != null and large_map.is_open():
 		return true
 	if pause_menu != null and pause_menu.is_open():
+		return true
+	if _is_storage_open():
 		return true
 	return false
 
@@ -1372,6 +1409,10 @@ void fragment() {
 	_outline_red.shader = shader
 	_outline_red.set_shader_parameter("outline_color", Color(1.0, 0.18, 0.12, 0.95))
 	_outline_red.render_priority = 2
+	_outline_yellow = ShaderMaterial.new()
+	_outline_yellow.shader = shader
+	_outline_yellow.set_shader_parameter("outline_color", Color(1.0, 0.86, 0.18, 0.98))
+	_outline_yellow.render_priority = 3
 
 
 func _set_os_cursor_hidden(hidden: bool) -> void:
@@ -1464,6 +1505,10 @@ func get_highlight_kind(collider: Object) -> String:
 
 
 func _update_target_highlight(collider: Object) -> void:
+	# 靠近可互动对象时黄色互动轮廓优先于鼠标悬停轮廓
+	if _interaction_target != null and is_instance_valid(_interaction_target):
+		_apply_target_highlight(_interaction_target, "interact")
+		return
 	var kind: String = get_highlight_kind(collider)
 	if kind == "":
 		_clear_target_highlight()
@@ -1478,7 +1523,13 @@ func _apply_target_highlight(target: Node3D, kind: String) -> void:
 	if _outline_target == target and _outline_color_kind == kind:
 		return
 	_clear_target_highlight()
-	var mat: ShaderMaterial = _outline_orange if kind == "resource" else _outline_red
+	var mat: ShaderMaterial
+	if kind == "interact":
+		mat = _outline_yellow
+	elif kind == "resource":
+		mat = _outline_orange
+	else:
+		mat = _outline_red
 	if mat == null:
 		return
 	for node in target.find_children("*", "MeshInstance3D", true, false):
@@ -2560,6 +2611,333 @@ func _generate_region_chunk_content(coords: Vector2i, cfg: Dictionary) -> void:
 					uprop.prop_destroyed.connect(_on_prop_destroyed)
 					add_child(uprop)
 					uprop.global_position = Vector3(p.x, h, p.y)
+
+
+# ---------- 场景互动（F）：探测/黄色光边/F 提示/执行；储物箱面板 ----------
+
+func _interaction_cfg_get() -> Dictionary:
+	if _interaction_cfg.is_empty():
+		var v = DataRegistry.get_data("worldgen", "worldgen.interaction")
+		if v is Dictionary:
+			_interaction_cfg = v
+	return _interaction_cfg
+
+
+func _build_interaction_prompt() -> void:
+	_interact_prompt = Label3D.new()
+	_interact_prompt.name = "InteractPrompt"
+	_interact_prompt.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_interact_prompt.font_size = 30
+	_interact_prompt.outline_size = 9
+	_interact_prompt.modulate = Color(1.0, 0.88, 0.28, 1.0)
+	_interact_prompt.outline_modulate = Color(0.08, 0.06, 0.02, 0.92)
+	_interact_prompt.no_depth_test = true
+	_interact_prompt.pixel_size = 0.005
+	_interact_prompt.visible = false
+	add_child(_interact_prompt)
+
+
+func _target_interact_prompt_key(node: Node3D) -> String:
+	if node is WorldProp:
+		return (node as WorldProp).get_interact_prompt_key()
+	if node is BuildingProp:
+		return (node as BuildingProp).get_interact_prompt_key()
+	return ""
+
+
+func _target_interact_height(node: Node3D) -> float:
+	if node is WorldProp:
+		return (node as WorldProp).get_interact_height()
+	if node is BuildingProp:
+		return (node as BuildingProp).get_interact_height()
+	return 1.5
+
+
+func _update_interaction(delta: float) -> void:
+	if _interact_prompt == null or player == null or terrain_world == null:
+		return
+	var ui_blocked: bool = edit_mode or build_mode or _panels_open() or _placement_active or _held_place_active
+	if ui_blocked or player.hp <= 0.0:
+		if _interaction_target != null:
+			_clear_interaction_target()
+		_interact_prompt.visible = false
+		return
+	_interaction_timer -= delta
+	if _interaction_timer <= 0.0 or (_interaction_target != null and not is_instance_valid(_interaction_target)):
+		_interaction_timer = maxf(float(_interaction_cfg_get().get("probe_interval", 0.08)), 0.02)
+		_probe_interaction_target()
+	if _interaction_target == null or not is_instance_valid(_interaction_target):
+		_interact_prompt.visible = false
+		return
+	var prompt_key: String = _target_interact_prompt_key(_interaction_target)
+	if prompt_key.is_empty():
+		_clear_interaction_target()
+		return
+	if prompt_key != _interaction_prompt_key:
+		_interaction_prompt_key = prompt_key
+		_interaction_height = _target_interact_height(_interaction_target)
+		_interact_prompt.text = I18nManager.t("game.interact.prompt", {"action": I18nManager.t(prompt_key)})
+	_interact_prompt.position = _interaction_target.global_position + Vector3(0.0, _interaction_height, 0.0)
+	_interact_prompt.visible = true
+
+
+func _probe_interaction_target() -> void:
+	var range_m: float = float(_interaction_cfg_get().get("range_m", 2.6))
+	var best_d2: float = range_m * range_m
+	var best: Node3D = null
+	var ppos: Vector3 = player.global_position
+	for node in get_tree().get_nodes_in_group("interactables"):
+		if not (node is Node3D) or (node as Node3D).is_queued_for_deletion():
+			continue
+		if node is WorldProp and (node as WorldProp).destroyed:
+			continue
+		if _target_interact_prompt_key(node as Node3D).is_empty():
+			continue
+		var d2: float = _flat_distance_squared((node as Node3D).global_position, ppos)
+		if d2 <= best_d2:
+			best_d2 = d2
+			best = node as Node3D
+	if best == _interaction_target:
+		return
+	_clear_interaction_target()
+	if best != null:
+		_interaction_target = best
+		_interaction_prompt_key = _target_interact_prompt_key(best)
+		_interaction_height = _target_interact_height(best)
+		_interact_prompt.text = I18nManager.t("game.interact.prompt", {"action": I18nManager.t(_interaction_prompt_key)})
+		_interact_prompt.position = best.global_position + Vector3(0.0, _interaction_height, 0.0)
+		_interact_prompt.visible = true
+		_apply_target_highlight(best, "interact")
+
+
+func _clear_interaction_target() -> void:
+	if _outline_color_kind == "interact":
+		_clear_target_highlight()
+	_interaction_target = null
+	_interaction_prompt_key = ""
+	if _interact_prompt != null:
+		_interact_prompt.visible = false
+
+
+func _perform_interaction() -> bool:
+	if player == null or _panels_open():
+		return false
+	if _interaction_target == null or not is_instance_valid(_interaction_target):
+		_probe_interaction_target()
+	if _interaction_target == null or not is_instance_valid(_interaction_target):
+		return false
+	if _interaction_target is WorldProp:
+		var wp: WorldProp = _interaction_target as WorldProp
+		if wp.kind == WorldProp.Kind.CHEST:
+			_clear_interaction_target()
+			_open_chest(wp)
+			return true
+	elif _interaction_target is BuildingProp:
+		var bp: BuildingProp = _interaction_target as BuildingProp
+		if bp.is_door():
+			bp.toggle_door()
+			_world_live_save_debounce = 3.0
+			_interaction_prompt_key = bp.get_interact_prompt_key()
+			_interact_prompt.text = I18nManager.t("game.interact.prompt", {"action": I18nManager.t(_interaction_prompt_key)})
+			AudioManager.play_sfx("ui_click")
+			return true
+		if bp.is_storage():
+			_clear_interaction_target()
+			_open_storage_chest(bp)
+			return true
+	return false
+
+
+func _open_chest(prop: WorldProp) -> void:
+	## F 打开宝箱：按固定/随机掉落入包并移除（不再通过攻击）
+	if not is_instance_valid(prop) or prop.kind != WorldProp.Kind.CHEST or prop.destroyed:
+		return
+	_on_prop_destroyed(prop)
+
+
+func _is_storage_open() -> bool:
+	return _storage_layer != null and _storage_layer.visible
+
+
+func _build_storage_ui() -> void:
+	_storage_layer = CanvasLayer.new()
+	_storage_layer.name = "StorageUI"
+	_storage_layer.layer = 5
+	add_child(_storage_layer)
+	_storage_root = Control.new()
+	_storage_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_storage_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	_storage_layer.add_child(_storage_root)
+	var dim: ColorRect = ColorRect.new()
+	dim.color = Color(0.0, 0.0, 0.0, 0.45)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_storage_root.add_child(dim)
+	var center: CenterContainer = CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_storage_root.add_child(center)
+	_storage_panel = PanelContainer.new()
+	_storage_panel.add_theme_stylebox_override("panel", UITheme3D.panel_style())
+	center.add_child(_storage_panel)
+	var margin: MarginContainer = MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 22)
+	_storage_panel.add_child(margin)
+	var box: VBoxContainer = VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	margin.add_child(box)
+	_storage_title_label = UITheme3D.title_label(I18nManager.t("game.interact.storage_title"), UITheme3D.FONT_H2)
+	box.add_child(_storage_title_label)
+	_storage_info_label = UITheme3D.label(I18nManager.t("game.interact.storage_info"), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
+	_storage_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_storage_info_label.custom_minimum_size = Vector2(560, 0)
+	box.add_child(_storage_info_label)
+	_storage_grid = GridContainer.new()
+	_storage_grid.columns = 5
+	_storage_grid.add_theme_constant_override("h_separation", 6)
+	_storage_grid.add_theme_constant_override("v_separation", 6)
+	box.add_child(_storage_grid)
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(row)
+	_storage_store_btn = UITheme3D.ghost_button(I18nManager.t("game.interact.store_held"), Vector2(190, 40))
+	_storage_store_btn.pressed.connect(_on_storage_store_held)
+	row.add_child(_storage_store_btn)
+	var close_btn: Button = UITheme3D.primary_button(I18nManager.t("ui.common.close"), Vector2(120, 40))
+	close_btn.pressed.connect(_close_storage)
+	row.add_child(close_btn)
+	_storage_layer.visible = false
+
+
+func _open_storage_chest(bp: BuildingProp) -> void:
+	if bp == null or not is_instance_valid(bp) or not bp.is_storage():
+		return
+	_close_all_panels()
+	_storage_open_prop = bp
+	var slots: int = int(bp.building_data.get("storage_slots", 0))
+	if bp.storage_items.size() != slots:
+		bp.storage_items.resize(slots)
+		bp.storage_items.fill(null)
+	if _storage_title_label != null:
+		_storage_title_label.text = I18nManager.data_display_name(bp.building_data, "game.interact.storage_title")
+	if _storage_info_label != null:
+		_storage_info_label.text = I18nManager.t("game.interact.storage_info")
+	if _storage_store_btn != null:
+		_storage_store_btn.text = I18nManager.t("game.interact.store_held")
+	_storage_layer.visible = true
+	_refresh_storage_ui()
+	player.input_enabled = false
+	_refresh_held_place_ghost()
+
+
+func _close_storage() -> void:
+	if _storage_layer != null:
+		_storage_layer.visible = false
+	_storage_open_prop = null
+	if player != null:
+		player.input_enabled = not (edit_mode or build_mode or _panels_open())
+		_refresh_held_place_ghost()
+
+
+func _storage_slot_text(entry: Variant) -> String:
+	if not (entry is Dictionary) or (entry as Dictionary).is_empty():
+		return I18nManager.t("game.interact.empty_slot")
+	var item: Dictionary = entry
+	var item_name: String = I18nManager.data_display_name(item, str(item.get("id", "")))
+	return I18nManager.t("game.interact.take", {"item": item_name, "count": int(item.get("quantity", 1))})
+
+
+func _refresh_storage_ui() -> void:
+	if _storage_grid == null or _storage_open_prop == null or not is_instance_valid(_storage_open_prop):
+		return
+	for child in _storage_grid.get_children():
+		_storage_grid.remove_child(child)
+		child.queue_free()
+	var first_btn: Button = null
+	var slots: int = _storage_open_prop.storage_items.size()
+	for i in slots:
+		var btn: Button = UITheme3D.ghost_button(_storage_slot_text(_storage_open_prop.storage_items[i]), Vector2(108, 44))
+		btn.clip_text = true
+		btn.add_theme_font_size_override("font_size", 12)
+		btn.pressed.connect(_on_storage_slot_pressed.bind(i))
+		_storage_grid.add_child(btn)
+		if first_btn == null:
+			first_btn = btn
+	if first_btn != null:
+		call_deferred("_focus_storage_control", first_btn)
+
+
+func _focus_storage_control(btn: Variant) -> void:
+	if btn is Control and is_instance_valid(btn) and (btn as Control).is_inside_tree():
+		(btn as Control).grab_focus()
+
+
+func _on_storage_slot_pressed(index: int) -> void:
+	if _storage_open_prop == null or not is_instance_valid(_storage_open_prop):
+		return
+	if index < 0 or index >= _storage_open_prop.storage_items.size():
+		return
+	var entry = _storage_open_prop.storage_items[index]
+	if not (entry is Dictionary) or (entry as Dictionary).is_empty():
+		return
+	var item: Dictionary = (entry as Dictionary).duplicate(true)
+	var qty: int = maxi(int(item.get("quantity", 1)), 1)
+	var stored: int = player.inv.store_item(item, qty)
+	if stored < 0:
+		_show_toast(I18nManager.t("game.interact.inventory_full"))
+		return
+	_storage_open_prop.storage_items[index] = null
+	_world_live_save_debounce = 3.0
+	_refresh_storage_ui()
+
+
+func _on_storage_store_held() -> void:
+	if _storage_open_prop == null or not is_instance_valid(_storage_open_prop):
+		return
+	var hb: int = player.inv.hotbar_index
+	if hb < 0 or hb >= player.inv.hotbar.size():
+		return
+	var held_v = player.inv.hotbar[hb]
+	if not (held_v is Dictionary) or (held_v as Dictionary).is_empty():
+		_show_toast(I18nManager.t("game.interact.nothing_held"))
+		return
+	var held: Dictionary = held_v
+	var item_id: String = str(held.get("id", ""))
+	var remain: int = maxi(int(held.get("quantity", 1)), 1)
+	var max_stack: int = maxi(int(held.get("max_stack", 99)), 1)
+	var items: Array = _storage_open_prop.storage_items
+	for i in items.size():
+		if remain <= 0:
+			break
+		if items[i] is Dictionary and str((items[i] as Dictionary).get("id", "")) == item_id:
+			var cur: int = int((items[i] as Dictionary).get("quantity", 1))
+			var add: int = mini(maxi(max_stack - cur, 0), remain)
+			if add > 0:
+				(items[i] as Dictionary)["quantity"] = cur + add
+				remain -= add
+	if remain > 0:
+		for i in items.size():
+			if remain <= 0:
+				break
+			if items[i] == null:
+				var put: Dictionary = held.duplicate(true)
+				var move_n: int = mini(max_stack, remain)
+				put["quantity"] = move_n
+				items[i] = put
+				remain -= move_n
+	var moved: int = maxi(int(held.get("quantity", 1)), 1) - remain
+	if moved <= 0:
+		_show_toast(I18nManager.t("game.interact.storage_full"))
+		return
+	if remain <= 0:
+		player.inv.hotbar[hb] = null
+	else:
+		(held as Dictionary)["quantity"] = remain
+	_storage_open_prop.storage_items = items
+	_world_live_save_debounce = 3.0
+	player.hotbar_changed.emit(hb)
+	_refresh_storage_ui()
 
 
 func _on_prop_destroyed(prop: WorldProp) -> void:
@@ -4594,8 +4972,12 @@ func _on_paint_pressed(paint_name: String) -> void:
 # ---------- 模式切换与鼠标指令 ----------
 
 func _input(event: InputEvent) -> void:
-	## Esc 优先级：暂停菜单开 → 关 | 面板开 → 关面板 | 编辑/建造模式 → 退出 | 否则 → 暂停菜单
+	## Esc 优先级：暂停菜单开 → 关 | 储物箱开 → 关 | 面板开 → 关面板 | 编辑/建造模式 → 退出 | 否则 → 暂停菜单
 	if event.is_action_pressed("pause"):
+		if _is_storage_open():
+			_close_storage()
+			get_viewport().set_input_as_handled()
+			return
 		if pause_menu != null and pause_menu.is_open():
 			pause_menu.close()
 		elif edit_mode:
@@ -4614,6 +4996,12 @@ func _input(event: InputEvent) -> void:
 	## 暂停时屏蔽其余游戏输入
 	if pause_menu != null and pause_menu.is_open():
 		return
+	# 互动键（默认 F / 可重绑定 interact_key；右键 interact 亦可）：按附近目标执行打开宝箱/储物箱、开关门
+	if event.is_action_pressed("interact_key") or event.is_action_pressed("interact"):
+		if not _panels_open() and not edit_mode and not build_mode and not _placement_active and not _held_place_active:
+			if _perform_interaction():
+				get_viewport().set_input_as_handled()
+				return
 	## 放置虚影中打开其他面板/编辑模式：先退出放置（恢复角色操作）
 	var opens_ui: bool = event.is_action_pressed("inventory") or event.is_action_pressed("craft") \
 			or event.is_action_pressed("toggle_equipment") or event.is_action_pressed("toggle_research") \
@@ -4718,6 +5106,8 @@ func _on_inventory_closed() -> void:
 
 func _on_panel_closed() -> void:
 	## 面板关闭：若无其他面板打开则恢复操作（大地图/暂停菜单也属于打开态）
+	if _is_storage_open():
+		return
 	if inventory_ui != null and inventory_ui.is_open():
 		return
 	if crafting_ui != null and crafting_ui.is_open():
@@ -4776,6 +5166,8 @@ func _close_all_panels() -> void:
 		character_ui.close()
 	if large_map != null and large_map.is_open():
 		large_map.close()
+	if _is_storage_open():
+		_close_storage()
 
 
 func _return_to_main_menu() -> void:
@@ -4892,9 +5284,14 @@ func _collect_entities_snapshot() -> Dictionary:
 			buildings.append({"type": "campfire", "id": "building.campfire", "pos": [pos.x, pos.y, pos.z],
 				"hp": (node as CampfireProp).hp, "rot": (node as Node3D).rotation.y})
 		elif node is BuildingProp:
-			buildings.append({"type": "building", "id": str((node as BuildingProp).building_data.get("id", "")),
-				"pos": [pos.x, pos.y, pos.z], "hp": (node as BuildingProp).hp,
-				"rot": (node as Node3D).rotation.y})
+			var bp: BuildingProp = node as BuildingProp
+			var b_entry: Dictionary = {"type": "building", "id": str(bp.building_data.get("id", "")),
+				"pos": [pos.x, pos.y, pos.z], "hp": bp.hp, "rot": (node as Node3D).rotation.y}
+			if bp.is_door():
+				b_entry["open"] = bp.is_open
+			if int(bp.building_data.get("storage_slots", 0)) > 0:
+				b_entry["storage"] = bp.storage_items.duplicate(true)
+			buildings.append(b_entry)
 	var pickups: Array = []
 	for node in get_tree().get_nodes_in_group("item_pickups"):
 		if node is ItemPickup:
@@ -5005,10 +5402,14 @@ func _restore_entities(snapshot: Dictionary) -> bool:
 			var prop: BuildingProp = BuildingProp.new()
 			prop.setup(result)
 			prop.hp = clampf(float(entry.get("hp", prop.max_hp)), 1.0, prop.max_hp)
+			if entry.get("storage", null) is Array:
+				prop.storage_items = (entry["storage"] as Array).duplicate(true)
 			prop.destroyed.connect(_on_building_destroyed)
 			add_child(prop)
 			prop.global_position = world_pos
 			prop.rotation.y = float(entry.get("rot", 0.0))
+			if bool(entry.get("open", false)):
+				prop.set_door_open(true, true)
 			if map_grid != null:
 				map_grid.occupy_cells(building_cells_for(world_pos, result, prop.rotation.y), str(result.get("id", "")))
 			restored += 1
@@ -5100,7 +5501,8 @@ func _load_current_character_world_state() -> void:
 		var status: Dictionary = char_data.get("status", {})
 		if status is Dictionary:
 			player.apply_statuses_snapshot(status)
-	else:
+	elif not _char_has_chosen_innate():
+		# 仅无先天选择的旧/测试角色补随机开局天赋；有先天者天赋已按创建选择发放
 		player.grant_starter_talents()
 	if char_id == "":
 		return
@@ -5141,6 +5543,8 @@ func _unhandled_input(event: InputEvent) -> void:	## 正常模式左键路由（
 	## 左键固定朝角色面前使用当前物品：近战前方扫击 / 远程向前发射 / 技能朝前施放；
 	## 建造模式按点击位置放置；钓竿/召唤/食物保留原交互；非武器手持可点建筑/作物交互
 	if edit_mode or player == null or terrain_world == null:
+		return
+	if _is_storage_open():
 		return
 	if inventory_ui != null and (inventory_ui.is_open() or crafting_ui.is_open() or equipment_ui.is_open()):
 		return
@@ -5520,6 +5924,7 @@ func _process(delta: float) -> void:
 		_update_held_place_ghost()
 	if _crosshair != null and player != null:
 		_crosshair.visible = player.is_first_person and player.input_enabled and not pause_menu.is_open()
+	_update_interaction(delta)
 	_update_cursor(delta)
 	# 按住左键持续攻击：武器/工具连续挥击，主动技能冷却结束自动续放（其余物品仍单击一次）
 	if player != null and player.input_enabled and not edit_mode and Input.is_action_pressed("attack"):

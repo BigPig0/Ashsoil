@@ -8,6 +8,7 @@
   "armor": 2,
   "knockback_resist": 0.3,
   "speed": 1.2,
+  "movement": "walking",
   "layer": 2,
   "drops": [
     {"id": "item.mutant_beef", "count": 3, "chance": 1.0},

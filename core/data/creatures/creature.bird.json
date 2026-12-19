@@ -11,6 +11,7 @@
   "body_size": [0.35, 0.3, 0.55],
   "hp": 4,
   "speed": 5.0,
+  "movement": "flying",
   "damage": 0,
   "armor": 0,
   "aggro_range": 0,

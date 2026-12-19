@@ -6,6 +6,7 @@
   "hp": 15,
   "max_hp": 15,
   "speed": 4.0,
+  "movement": "walking",
   "damage": 1,
   "defense": 0,
   "spawn_conditions": {

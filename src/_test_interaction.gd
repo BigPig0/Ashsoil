@@ -1,0 +1,264 @@
+extends Node
+## 互动（F）+ 行动方式回归：
+## ① movement 字段与 worldgen.locomotion 配置 ② 路行禁入水/水生需水/飞行悬浮水面/两栖水陆皆可
+## ③ 可互动对象靠近显示黄色光边 + F 提示（宝箱/储物箱/门文案不同）
+## ④ 宝箱不可被攻击、F 打开获得掉落 ⑤ 门 F 开关（碰撞禁用/恢复） ⑥ 储物箱 F 打开/存入/取出/快照字段
+
+var _main: Main3D = null
+var _player: Player3D = null
+var _fails: int = 0
+
+
+func _check(name: String, ok: bool, detail: String = "") -> void:
+	if ok:
+		print("PASS  %s %s" % [name, detail])
+	else:
+		_fails += 1
+		print("FAIL  %s %s" % [name, detail])
+
+
+func _ready() -> void:
+	SaveSystem.use_test_storage("interaction")
+	EventBus.subscribe("mods_loaded", _on_mods_loaded)
+
+
+func _on_mods_loaded(_data = null) -> void:
+	EventBus.unsubscribe("mods_loaded", _on_mods_loaded)
+	SaveSystem.save_character({
+		"char_id": "char_int_test", "name": "互动测试", "created_at": 1,
+		"appearance": {}, "attributes": {"strength": 10, "agility": 10, "speed": 10}, "skills": [],
+	})
+	SaveSystem.save_world_meta("world_int_test", {
+		"world_name": "互动测试世界", "seed": 37, "created_at": 1,
+		"last_played_at": 1, "game_day": 1, "difficulty": 1, "world_size": [256, 256],
+	})
+	GameManager.current_character = SaveSystem.load_character("char_int_test")
+	GameManager.current_world_meta = SaveSystem.load_world_meta("world_int_test")
+	GameManager.current_world_meta["world_id"] = "world_int_test"
+	_main = Main3D.new()
+	add_child(_main)
+	for i in 15:
+		await get_tree().process_frame
+	await _run_checks()
+	print("RESULT interaction fails=%d" % _fails)
+	get_tree().quit(1 if _fails > 0 else 0)
+
+
+func _find_points() -> Dictionary:
+	var tw: TerrainWorld = _main.terrain_world
+	var out: Dictionary = {"water": Vector3(999, 0, 999), "land": Vector3(999, 0, 999)}
+	for wz in range(4, 252, 4):
+		for wx in range(4, 252, 4):
+			var h: float = tw.get_base_height(wx, wz)
+			if h < TerrainWorld.SEA_LEVEL - 1.6 and out["water"].x > 500:
+				out["water"] = Vector3(float(wx) + 0.5, 0.0, float(wz) + 0.5)
+			elif h > TerrainWorld.SEA_LEVEL + 1.2 and h < TerrainWorld.SEA_LEVEL + 4.0 and out["land"].x > 500:
+				# 平坦陆地
+				var flat: bool = true
+				for off in [Vector2(2, 0), Vector2(-2, 0), Vector2(0, 2), Vector2(0, -2)]:
+					if absf(tw.get_base_height(int(wx + off.x), int(wz + off.y)) - h) > 0.6:
+						flat = false
+						break
+				if flat:
+					out["land"] = Vector3(float(wx) + 0.5, tw.get_height(float(wx) + 0.5, float(wz) + 0.5), float(wz) + 0.5)
+			if out["water"].x < 500 and out["land"].x < 500:
+				return out
+	return out
+
+
+func _run_checks() -> void:
+	_player = _main.player
+	var tw: TerrainWorld = _main.terrain_world
+	if _player == null or tw == null:
+		_check("main ready", false)
+		return
+
+	# ① 行动方式数据
+	var bird: Dictionary = DataRegistry.get_data("creatures", "creature.bird")
+	var bat: Dictionary = DataRegistry.get_data("creatures", "creature.bat")
+	var gull: Dictionary = DataRegistry.get_data("creatures", "creature.seagull")
+	var worm: Dictionary = DataRegistry.get_data("creatures", "creature.abyss_worm")
+	var crab: Dictionary = DataRegistry.get_data("creatures", "creature.rock_crab")
+	var lizard: Dictionary = DataRegistry.get_data("creatures", "creature.mutant_lizard")
+	var zombie: Dictionary = DataRegistry.get_data("enemies", "enemy.zombie.normal")
+	_check("movement modes data-driven", Locomotion.mode_of(bird) == "flying" and Locomotion.mode_of(bat) == "flying"
+		and Locomotion.mode_of(gull) == "flying" and Locomotion.mode_of(worm) == "aquatic"
+		and Locomotion.mode_of(crab) == "amphibious" and Locomotion.mode_of(lizard) == "amphibious"
+		and Locomotion.mode_of(zombie) == "walking",
+		"%s/%s/%s/%s/%s/%s/%s" % [Locomotion.mode_of(bird), Locomotion.mode_of(bat), Locomotion.mode_of(gull),
+			Locomotion.mode_of(worm), Locomotion.mode_of(crab), Locomotion.mode_of(lizard), Locomotion.mode_of(zombie)])
+	_check("locomotion config loaded", not Locomotion.mode_cfg("flying").is_empty()
+		and Locomotion.param("flying", "hover_height", 0.0) > 0.5, "")
+
+	# ② 可达性判定
+	var pts: Dictionary = _find_points()
+	var water: Vector3 = pts["water"]
+	var land: Vector3 = pts["land"]
+	_check("test water/land points found", water.x < 500 and land.x < 500, "%s %s" % [str(water), str(land)])
+	var water_depth: float = Locomotion.water_depth_at(tw, water.x, water.z)
+	_check("walking restricted from deep water", not Locomotion.can_occupy(tw, "walking", water.x, water.z)
+		and Locomotion.can_occupy(tw, "walking", land.x, land.z), "depth=%.1f" % water_depth)
+	_check("aquatic restricted to water", Locomotion.can_occupy(tw, "aquatic", water.x, water.z)
+		and not Locomotion.can_occupy(tw, "aquatic", land.x, land.z), "depth=%.1f" % water_depth)
+	_check("flying crosses water and land", Locomotion.can_occupy(tw, "flying", water.x, water.z)
+		and Locomotion.can_occupy(tw, "flying", land.x, land.z), "")
+	_check("amphibious uses water and land", Locomotion.can_occupy(tw, "amphibious", water.x, water.z)
+		and Locomotion.can_occupy(tw, "amphibious", land.x, land.z), "")
+	# 出生高度：飞行悬浮在水面上方；水生贴近水面
+	var fly_spawn: Vector3 = Locomotion.spawn_position(tw, bird, water)
+	var swim_spawn: Vector3 = Locomotion.spawn_position(tw, worm, water)
+	_check("spawn heights follow movement mode", fly_spawn.y >= TerrainWorld.SEA_LEVEL + 2.0
+		and swim_spawn.y <= TerrainWorld.SEA_LEVEL and swim_spawn.y > TerrainWorld.SEA_LEVEL - 1.5,
+		"fly_y=%.2f swim_y=%.2f sea=%.1f" % [fly_spawn.y, swim_spawn.y, TerrainWorld.SEA_LEVEL])
+
+	# ③ 单位实际移动：飞行在水面上空保持悬浮；水生留在水里不爬岸；路行被水岸阻挡
+	var bird_npc: NPC3D = NPC3D.new()
+	bird_npc.setup(bird, tw, null)
+	bird_npc.player_ref = null
+	_main.add_child(bird_npc)
+	bird_npc.global_position = fly_spawn
+	bird_npc.velocity = Vector3.ZERO
+	for i in 6:
+		await get_tree().physics_frame
+	_check("flying unit hovers above water", is_instance_valid(bird_npc) and bird_npc.global_position.y >= TerrainWorld.SEA_LEVEL + 1.5,
+		"y=%.2f" % (bird_npc.global_position.y if is_instance_valid(bird_npc) else -99.0))
+	var worm_npc: NPC3D = NPC3D.new()
+	worm_npc.setup(worm, tw, null)
+	worm_npc.player_ref = null
+	_main.add_child(worm_npc)
+	worm_npc.global_position = swim_spawn
+	worm_npc.velocity = Vector3.ZERO
+	for i in 8:
+		await get_tree().physics_frame
+	_check("aquatic unit stays in water near surface", is_instance_valid(worm_npc)
+		and worm_npc.global_position.y > TerrainWorld.SEA_LEVEL - 1.6
+		and worm_npc.global_position.y < TerrainWorld.SEA_LEVEL + 0.6,
+		"y=%.2f" % (worm_npc.global_position.y if is_instance_valid(worm_npc) else -99.0))
+	# 路行单位：站在岸边向深水方向移动，不应进入深水
+	var walk_npc: NPC3D = NPC3D.new()
+	walk_npc.setup(zombie, tw, null)
+	walk_npc.player_ref = null
+	_main.add_child(walk_npc)
+	var shore_land: Vector3 = land
+	walk_npc.global_position = Vector3(shore_land.x, tw.get_height(shore_land.x, shore_land.z) + 0.3, shore_land.z)
+	walk_npc.velocity = Vector3.ZERO
+	# 直接验证可达性 + 阻挡：向深水点方向设置速度，_restrict_horizontal 必须清零或仅沿岸滑动
+	var dir_to_water: Vector3 = Vector3(water.x - shore_land.x, 0.0, water.z - shore_land.z).normalized()
+	walk_npc.velocity = dir_to_water * 4.0
+	walk_npc._restrict_horizontal(0.1)
+	var next_xz: Vector2 = Vector2(walk_npc.global_position.x, walk_npc.global_position.z) \
+		+ Vector2(walk_npc.velocity.x, walk_npc.velocity.z) * 0.1
+	_check("walking blocked from stepping into deep water", walk_npc.can_occupy_position(next_xz.x, next_xz.y),
+		"vel=(%.2f,%.2f)" % [walk_npc.velocity.x, walk_npc.velocity.z])
+	walk_npc.queue_free()
+	bird_npc.queue_free()
+	worm_npc.queue_free()
+	await get_tree().process_frame
+
+	# ④ 互动提示/黄色光边/F 打开宝箱（不可攻击）
+	var chest_data: Dictionary = DataRegistry.get_data("objects", "object.chest_wood")
+	chest_data = chest_data.duplicate(true)
+	chest_data["fixed_loot"] = [{"id": "item.wood", "count": 2, "chance": 1.0}]
+	var chest: WorldProp = WorldProp.new()
+	chest.setup_object(chest_data, WorldProp.Kind.CHEST)
+	chest.prop_destroyed.connect(_main._on_prop_destroyed)
+	_main.add_child(chest)
+	var base_pos: Vector3 = land
+	chest.global_position = Vector3(base_pos.x, tw.get_height(base_pos.x, base_pos.z), base_pos.z)
+	_player.global_position = Vector3(base_pos.x + 1.2, tw.get_height(base_pos.x + 1.2, base_pos.z) + 0.8, base_pos.z)
+	_player.velocity = Vector3.ZERO
+	for i in 4:
+		await get_tree().physics_frame
+	_main._update_interaction(0.2)
+	_check("near chest becomes interaction target", _main._interaction_target == chest and _main._interact_prompt != null
+		and _main._interact_prompt.visible and _main._interact_prompt.text.contains("F")
+		and _main._interact_prompt.text.contains(I18nManager.t("game.interact.open")),
+		_main._interact_prompt.text if _main._interact_prompt != null else "no prompt")
+	_check("interaction target uses yellow outline", _main._outline_color_kind == "interact" and _main._outline_yellow != null
+		and _main._outline_meshes.size() > 0 and _main._outline_target == chest,
+		"kind=%s meshes=%d" % [_main._outline_color_kind, _main._outline_meshes.size()])
+	var hp_before: float = chest.hp
+	var block_msg: String = chest.hit_by_tool([{"attack_type": "harvest"}], 5.0, _player)
+	chest.take_damage(20.0, _player)
+	_check("chest cannot be attacked", is_instance_valid(chest) and not chest.destroyed
+		and is_equal_approx(chest.hp, hp_before) and block_msg == I18nManager.t("game.interact.chest_cannot_attack"), block_msg)
+	var wood_before: int = _player.get_item_count("item.wood")
+	var f_event: InputEventAction = InputEventAction.new()
+	f_event.action = "interact_key"
+	f_event.pressed = true
+	_main._input(f_event)
+	await get_tree().process_frame
+	_check("F opens chest and grants loot", _player.get_item_count("item.wood") == wood_before + 2
+		and (not is_instance_valid(chest) or chest.is_queued_for_deletion()),
+		"wood %d→%d" % [wood_before, _player.get_item_count("item.wood")])
+
+	# ⑤ 门：提示 开门/关门，F 切换碰撞与模型旋转
+	var door_data: Dictionary = DataRegistry.get_data("buildings", "building.door")
+	var door: BuildingProp = BuildingProp.new()
+	door.setup(door_data.duplicate(true))
+	door.destroyed.connect(_main._on_building_destroyed)
+	_main.add_child(door)
+	door.global_position = Vector3(base_pos.x + 1.5, tw.get_height(base_pos.x + 1.5, base_pos.z), base_pos.z)
+	_player.global_position = Vector3(base_pos.x + 1.5, tw.get_height(base_pos.x + 1.5, base_pos.z) + 0.8, base_pos.z + 1.0)
+	_player.velocity = Vector3.ZERO
+	await get_tree().physics_frame
+	_main._update_interaction(0.2)
+	_check("door prompt says open", _main._interaction_target == door and _main._interact_prompt.visible
+		and _main._interact_prompt.text.contains(I18nManager.t("game.interact.door_open")),
+		_main._interact_prompt.text)
+	var door_interact: bool = _main._perform_interaction()
+	_check("F opens door (collision off, model turned)", door_interact and door.is_open
+		and door._col != null and door._col.disabled and not is_zero_approx(door._model.rotation.y),
+		"open=%s disabled=%s rot=%.2f" % [door.is_open, door._col.disabled if door._col != null else true,
+			door._model.rotation.y if door._model != null else 0.0])
+	_main._update_interaction(0.2)
+	_check("open door prompt says close", _main._interact_prompt.text.contains(I18nManager.t("game.interact.door_close")),
+		_main._interact_prompt.text)
+	_main._perform_interaction()
+	_check("F closes door again", not door.is_open and door._col != null and not door._col.disabled
+		and is_zero_approx(door._model.rotation.y), "open=%s" % door.is_open)
+
+	# ⑥ 储物箱：提示 打开；F 打开面板；存入/取出；快照字段
+	var storage_data: Dictionary = DataRegistry.get_data("buildings", "building.chest")
+	var storage: BuildingProp = BuildingProp.new()
+	storage.setup(storage_data.duplicate(true))
+	storage.destroyed.connect(_main._on_building_destroyed)
+	_main.add_child(storage)
+	storage.global_position = Vector3(base_pos.x - 1.5, tw.get_height(base_pos.x - 1.5, base_pos.z), base_pos.z)
+	_player.global_position = Vector3(base_pos.x - 1.5, tw.get_height(base_pos.x - 1.5, base_pos.z) + 0.8, base_pos.z + 1.0)
+	_player.velocity = Vector3.ZERO
+	await get_tree().physics_frame
+	_main._update_interaction(0.2)
+	_check("storage prompt says open", _main._interaction_target == storage and _main._interact_prompt.visible
+		and _main._interact_prompt.text.contains(I18nManager.t("game.interact.open")),
+		_main._interact_prompt.text)
+	_main._perform_interaction()
+	_check("F opens storage panel", _main._is_storage_open() and _main._storage_open_prop == storage
+		and storage.storage_items.size() == int(storage_data.get("storage_slots", 0)),
+		"slots=%d" % storage.storage_items.size())
+	var hb: int = _player.inv.hotbar_index
+	_player.inv.hotbar[hb] = {"id": "item.wood", "name": "木材", "quantity": 5, "max_stack": 99}
+	_main._on_storage_store_held()
+	var stored_ok: bool = _player.inv.hotbar[hb] == null and storage.storage_items[0] is Dictionary \
+		and str((storage.storage_items[0] as Dictionary).get("id", "")) == "item.wood" \
+		and int((storage.storage_items[0] as Dictionary).get("quantity", 0)) == 5
+	_check("store held item into storage", stored_ok, str(storage.storage_items[0]))
+	# 快照记录储物内容与门状态
+	var snap: Dictionary = _main._collect_entities_snapshot()
+	var saved_storage: bool = false
+	var saved_door_open: bool = false
+	for ent in snap.get("buildings", []):
+		if not (ent is Dictionary):
+			continue
+		if str((ent as Dictionary).get("id", "")) == "building.chest":
+			var st = (ent as Dictionary).get("storage", null)
+			if st is Array and (st as Array).size() > 0 and (st as Array)[0] is Dictionary:
+				saved_storage = true
+		if str((ent as Dictionary).get("id", "")) == "building.door":
+			saved_door_open = (ent as Dictionary).has("open")
+	_check("storage contents and door state snapshotted", saved_storage and saved_door_open, "")
+	_main._on_storage_slot_pressed(0)
+	_check("take item from storage", _player.get_item_count("item.wood") >= 5 and storage.storage_items[0] == null,
+		"wood=%d" % _player.get_item_count("item.wood"))
+	_main._close_storage()
+	_check("storage closes and restores input", not _main._is_storage_open() and _player.input_enabled, "")

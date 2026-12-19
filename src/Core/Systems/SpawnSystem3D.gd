@@ -140,6 +140,23 @@ func is_blood_moon_night() -> bool:
 	return _is_blood_moon_night()
 
 
+func _pick_spawn_position_for(data: Dictionary, min_dist: float = -1.0, max_dist: float = -1.0) -> Vector3:
+	## 按行动方式筛选的生成点：路行仅干燥陆地、水生需水域、飞行/两栖不限；失败返回 x>1e29 哨兵
+	if min_dist < 0.0:
+		min_dist = _pop_float("enemy_spawn_min", 25.0)
+	if max_dist < 0.0:
+		max_dist = _pop_float("enemy_spawn_max", 40.0)
+	if player == null or terrain_world == null:
+		return Vector3(1e30, 0.0, 0.0)
+	for _attempt in 40:
+		var angle: float = randf() * TAU
+		var dist: float = randf_range(min_dist, max_dist)
+		var candidate: Vector3 = player.global_position + Vector3(cos(angle) * dist, 0.0, sin(angle) * dist)
+		if Locomotion.is_valid_spawn(terrain_world, data, candidate.x, candidate.z):
+			return candidate
+	return Vector3(1e30, 0.0, 0.0)
+
+
 func _on_request_enemy_spawn(data = null) -> void:
 	## 通用敌人生成请求（ModAPI.spawn_enemy / 感染尸变等）：data = {enemy_id, position}
 	if not (data is Dictionary):
@@ -326,42 +343,56 @@ func _ecology_candidates(band: String, is_day: bool, pos: Variant = null) -> Arr
 
 
 func _spawn_ecology(is_day: bool) -> bool:
-	## 先生成点、再定带、再抽生物；该带无可用生物时返回 false 交给后续逻辑
-	var pos: Vector3 = _pick_spawn_position(_pop_float("ecology_spawn_min", 20.0), _pop_float("ecology_spawn_max", 40.0))
-	var band: String = _band_at_height(terrain_world.get_height(pos.x, pos.z))
-	var candidates: Array[Dictionary] = _ecology_candidates(band, is_day, pos)
-	if candidates.is_empty():
-		return false
-	var data: Dictionary = candidates[randi() % candidates.size()]
-	return _spawn_creature_at(data, pos) != null
+	## 先生成点、再定带、再抽生物；筛选行动方式可达的候选；无可用则重试点或返回 false
+	for _attempt in 12:
+		var pos: Vector3 = _pick_spawn_position(_pop_float("ecology_spawn_min", 20.0), _pop_float("ecology_spawn_max", 40.0))
+		var band: String = _band_at_height(terrain_world.get_height(pos.x, pos.z))
+		var candidates: Array[Dictionary] = _ecology_candidates(band, is_day, pos)
+		var valid: Array[Dictionary] = []
+		for cand in candidates:
+			if Locomotion.is_valid_spawn(terrain_world, cand, pos.x, pos.z):
+				valid.append(cand)
+		if valid.is_empty():
+			continue
+		var data: Dictionary = valid[randi() % valid.size()]
+		if _spawn_creature_at(data, pos) != null:
+			return true
+	return false
 
 
 func _spawn_animal() -> void:
-	## 野生动物：按 spawn_conditions（距离区间 + time/region/climate/island/海拔）在玩家周围生成
+	## 野生动物：按 spawn_conditions（距离区间 + time/region/climate/island/海拔 + 行动方式水域/陆地）在玩家周围生成
+	if _animal_pool.is_empty():
+		return
 	var is_day: bool = time_system == null or time_system.is_daytime()
-	for _attempt in 12:
+	for _attempt in 16:
 		var data: Dictionary = _animal_pool[randi() % _animal_pool.size()]
 		var cond_v = data.get("spawn_conditions", {})
 		var cond: Dictionary = cond_v if cond_v is Dictionary else {}
-		var pos: Vector3 = _pick_spawn_position(float(cond.get("min_dist", 12.0)), float(cond.get("max_dist", 30.0)))
+		var pos: Vector3 = _pick_spawn_position_for(data, float(cond.get("min_dist", 12.0)), float(cond.get("max_dist", 30.0)))
+		if pos.x > 1e29:
+			continue
 		if not _spawn_conditions_match(data, pos, is_day):
 			continue
 		var npc: NPC3D = _spawn_creature_at(data, pos)
 		if npc != null:
 			EventBus.emit("animal_spawned", {"npc_id": npc.npc_id, "position": npc.global_position})
-		return
+			return
 
 
 func _spawn_creature(data: Dictionary, min_dist: float, max_dist: float, loot_mult: float = 1.0) -> NPC3D:
-	## 通用生物生成（野生动物 / 事件敌人）
-	return _spawn_creature_at(data, _pick_spawn_position(min_dist, max_dist), loot_mult)
+	## 通用生物生成（野生动物 / 事件敌人）：优先按行动方式选可达生成点
+	var pos: Vector3 = _pick_spawn_position_for(data, min_dist, max_dist)
+	if pos.x > 1e29:
+		pos = _pick_spawn_position(min_dist, max_dist)
+	return _spawn_creature_at(data, pos, loot_mult)
 
 
 func _spawn_creature_at(data: Dictionary, pos: Vector3, loot_mult: float = 1.0) -> NPC3D:
 	## 在指定地表位置生成生物（生态分层先生成点再定带）；受阵营单位上限约束（达上限返回 null）
 	if not can_spawn_faction(_faction_of_data(data)):
 		return null
-	pos.y = terrain_world.get_height(pos.x, pos.z) + 0.2
+	pos = Locomotion.spawn_position(terrain_world, data, pos)
 	var npc: NPC3D = NPC3D.new()
 	npc.name = "Animal" if bool(data.get("wild", false)) else "EventEnemy"
 	npc.setup(data, terrain_world, player)
@@ -584,9 +615,11 @@ func _try_spawn_enemy() -> void:
 		return
 	if not can_spawn_faction(_faction_of_data(enemy_data)):
 		return
-	# 玩家周围随机方向生成于地表（严格限制在创建世界边界内；边界附近向内侧重试）
-	var pos: Vector3 = _pick_spawn_position()
-	pos.y = terrain_world.get_height(pos.x, pos.z) + 0.2
+	# 玩家周围随机方向生成于地表（按行动方式选干燥陆地/水域；严格限制在创建世界边界内）
+	var pos: Vector3 = _pick_spawn_position_for(enemy_data)
+	if pos.x > 1e29:
+		return
+	pos = Locomotion.spawn_position(terrain_world, enemy_data, pos)
 	var npc: NPC3D = NPC3D.new()
 	npc.name = "NPC3D"
 	npc.setup(enemy_data, terrain_world, player)
@@ -640,7 +673,9 @@ func begin_initial_surface_population() -> void:
 		if id.is_empty() or seen.has(id):
 			continue
 		seen[id] = true
-		if bool(data.get("is_boss", false)) or bool(data.get("event_only", false)):
+		if bool(data.get("is_boss", false)):
+			continue
+		if bool(data.get("event_only", false)) and Locomotion.mode_of(data) == Locomotion.WALKING:
 			continue
 		var cond_v = data.get("spawn_conditions", {})
 		var cond: Dictionary = cond_v if cond_v is Dictionary else {}
@@ -761,8 +796,13 @@ func _pick_initial_surface_position(data: Dictionary, cell_center: Vector2) -> V
 		if not _initial_rect.has_point(Vector2(px, pz)):
 			continue
 		var h: float = terrain_world.get_height(px, pz)
-		if h < TerrainWorld.SEA_LEVEL + 0.4:
-			continue
+		var mode: String = Locomotion.mode_of(data)
+		if mode == Locomotion.WALKING:
+			if h < TerrainWorld.SEA_LEVEL + 0.4:
+				continue
+		elif mode == Locomotion.AQUATIC:
+			if maxf(TerrainWorld.SEA_LEVEL - h, 0.0) < Locomotion.param(mode, "min_water_depth", 0.8):
+				continue
 		var pos: Vector3 = Vector3(px, h, pz)
 		if not _spawn_conditions_match(data, pos, _initial_is_day):
 			continue

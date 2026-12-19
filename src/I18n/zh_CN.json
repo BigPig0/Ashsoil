@@ -862,5 +862,18 @@
   "ui.world_create.step.units": "野生动物",
   "ui.world_create.generated_ready": "世界预览生成完成：点击「确认创建」保存这个种子，或点击「重新生成」换一个世界",
   "ui.world_create.regenerate": "重新生成",
-  "ui.world_create.confirm": "确认创建"
+  "ui.world_create.confirm": "确认创建",
+  "game.interact.prompt": "F {action}",
+  "game.interact.open": "打开",
+  "game.interact.door_open": "开门",
+  "game.interact.door_close": "关门",
+  "game.interact.chest_cannot_attack": "宝箱无法被攻击，靠近按 F 打开",
+  "game.interact.storage_title": "储物箱",
+  "game.interact.storage_info": "点击箱内物品取出；点击下方按钮存入当前手持物品",
+  "game.interact.store_held": "存入手持物品",
+  "game.interact.take": "{item} ×{count}",
+  "game.interact.empty_slot": "（空）",
+  "game.interact.inventory_full": "背包已满，无法取出",
+  "game.interact.storage_full": "储物箱已满，无法存入",
+  "game.interact.nothing_held": "没有手持物品可存入"
 }

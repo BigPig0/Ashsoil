@@ -59,6 +59,8 @@ func _ready() -> void:
 	_material = StandardMaterial3D.new()
 	SmartMaterial.apply_to(_material, "wood")
 	add_to_group("world_props")
+	if kind == Kind.CHEST:
+		add_to_group("interactables")
 	# 优先加载数据指定的 3D 模型（本体内置或 MOD 资产）；耕地/作物为动态生长视觉，保持程序化
 	var model: Node3D = null
 	if kind != Kind.PLOT and kind != Kind.CROP:
@@ -256,6 +258,9 @@ func _die_from_temperature(cause: String) -> void:
 
 
 func hit_by_tool(attack_types: Array, damage: float, source: Node, tool_level: int = 0) -> String:
+	## 宝箱不能被攻击/采集：只能用 F 互动打开
+	if kind == Kind.CHEST:
+		return I18nManager.t("game.interact.chest_cannot_attack")
 	## 工具门控（V4.0 移植 §2.7/§2.6）：物件交互按 attack_type 匹配工具的 attack_types
 	## 匹配成功 → 扣血并记录该交互的掉落表；不匹配 → 返回提示文案
 	## 内容体系 §3.2：mine_tier 高于工具等级 → 可挖但伤害减半，破坏时只掉石块（"挖了白挖"）
@@ -301,7 +306,7 @@ func hit_by_tool(attack_types: Array, damage: float, source: Node, tool_level: i
 
 
 func take_damage(amount: float, source: Node = null) -> void:
-	if destroyed:
+	if destroyed or kind == Kind.CHEST:
 		return
 	hp = maxf(0.0, hp - amount)
 	if amount > 0.0:
@@ -767,3 +772,18 @@ func _set_interactable(enabled: bool) -> void:
 	for child in get_children():
 		if child is CollisionShape3D:
 			(child as CollisionShape3D).set_deferred("disabled", not enabled)
+
+
+func get_interact_prompt_key() -> String:
+	if kind == Kind.CHEST:
+		var key: String = str(object_data.get("interact_prompt", "game.interact.open"))
+		return key if not key.is_empty() else "game.interact.open"
+	return ""
+
+
+func get_interact_height() -> float:
+	if kind == Kind.CHEST:
+		return 1.45
+	if kind == Kind.CROP:
+		return 1.1
+	return 0.0

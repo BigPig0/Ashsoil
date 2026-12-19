@@ -12,6 +12,11 @@ const FLASH_TIME: float = 0.15
 var building_data: Dictionary = {}
 var hp: float = 100.0
 var max_hp: float = 100.0
+var is_open: bool = false			## 门：是否开启（碰撞关闭 + 模型旋转）
+var storage_items: Array = []		## 储物箱/储罐格物品（长度 = storage_slots）
+var _model: Node3D = null			## 外部模型根（门开关旋转用）
+var _col: CollisionShape3D = null	## 碰撞体（门开启时禁用）
+var _blocks_movement: bool = false
 
 var _label: Label3D = null
 var _material: StandardMaterial3D = null
@@ -36,12 +41,15 @@ func setup(data: Dictionary) -> void:
 
 func _ready() -> void:
 	add_to_group("buildings3d")
+	if is_door() or is_storage():
+		add_to_group("interactables")
 	var foot: Vector2 = footprint(building_data)
 	var width: float = maxf(foot.x * 0.8, 0.6)
 	var depth: float = maxf(foot.y * 0.8, 0.6)
 	# 优先加载数据指定的 3D 模型（本体内置或 MOD 资产）；缺失回退 Low-Poly 占位盒体
 	var model: Node3D = PathResolver.load_model_for_data(building_data)
 	if model != null:
+		_model = model
 		add_child(model)
 	else:
 		var mat: StandardMaterial3D = StandardMaterial3D.new()
@@ -68,10 +76,16 @@ func _ready() -> void:
 	_label.text = I18nManager.data_display_name(building_data, "game.building.name")
 	_label.position = Vector3(0, 1.9, 0)
 	add_child(_label)
-	if bool(building_data.get("blocks_movement", false)):
-		pass	# 碰撞体已生效
-	else:
+	_col = col
+	_blocks_movement = bool(building_data.get("blocks_movement", false))
+	if not _blocks_movement:
 		col.disabled = true
+	var slots: int = int(building_data.get("storage_slots", 0))
+	if slots > 0 and storage_items.size() != slots:
+		storage_items.resize(slots)
+		storage_items.fill(null)
+	if is_door():
+		set_door_open(is_open, true)
 
 
 func hit_by_tool(attack_types: Array, damage: float, _source: Node) -> String:
@@ -110,3 +124,44 @@ func _process(delta: float) -> void:
 		if _material != null:
 			_material.emission_enabled = _flash_timer > 0.0
 			_material.emission = Color(0.7, 0.1, 0.1)
+
+
+# ---------- 互动（F）：储物箱 / 门 ----------
+
+func is_door() -> bool:
+	return str(building_data.get("function", "")) == "door"
+
+
+func is_storage() -> bool:
+	return str(building_data.get("function", "")) == "storage" and int(building_data.get("storage_slots", 0)) > 0
+
+
+func set_door_open(open: bool, _instant: bool = false) -> void:
+	## 开门：关闭碰撞并旋转门模型；关门恢复
+	is_open = open
+	if _col != null:
+		_col.disabled = is_open or not _blocks_movement
+	if _model != null:
+		_model.rotation.y = PI * 0.5 if is_open else 0.0
+
+
+func toggle_door() -> void:
+	set_door_open(not is_open)
+
+
+func get_interact_prompt_key() -> String:
+	if is_door():
+		var key: String = str(building_data.get("interact_prompt_close" if is_open else "interact_prompt_open", ""))
+		if key.is_empty():
+			key = "game.interact.door_close" if is_open else "game.interact.door_open"
+		return key
+	if is_storage():
+		var key2: String = str(building_data.get("interact_prompt", "game.interact.open"))
+		return key2 if not key2.is_empty() else "game.interact.open"
+	return ""
+
+
+func get_interact_height() -> float:
+	if is_door():
+		return 2.25
+	return 1.55

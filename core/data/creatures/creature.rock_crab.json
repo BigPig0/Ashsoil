@@ -12,6 +12,7 @@
   "body_size": [0.8, 0.5, 0.9],
   "hp": 60,
   "speed": 2.2,
+  "movement": "amphibious",
   "damage": 18,
   "armor": 12,
   "aggro_range": 20.0,

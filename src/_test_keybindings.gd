@@ -37,6 +37,7 @@ func _run_checks() -> void:
 	# ② 默认键位快照（WASD）
 	_check("default move_up = W", ControlsManager.get_binding_text("move_up") == "W", ControlsManager.get_binding_text("move_up"))
 	_check("default interact = 鼠标右键", ControlsManager.get_binding_text("interact") == "鼠标右键", ControlsManager.get_binding_text("interact"))
+	_check("default interact_key = F", ControlsManager.get_binding_text("interact_key") == "F", ControlsManager.get_binding_text("interact_key"))
 
 	# ③ 重绑定：move_up → T
 	var t_key: InputEventKey = InputEventKey.new()

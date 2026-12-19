@@ -640,7 +640,9 @@
       ],
       "allowed_bands": [
         "",
-        "surface"
+        "surface",
+        "cave",
+        "deep"
       ]
     }
   },
@@ -1252,5 +1254,38 @@
         }
       ]
     }
+  },
+  {
+    "id": "worldgen.locomotion",
+    "name": "单位行动方式",
+    "description": "按 movement 字段（walking/flying/aquatic/amphibious）约束单位水陆空可达性；范围与高度参数数据驱动，MOD 可覆盖。",
+    "modes": {
+      "walking": {
+        "wade_depth_max": 0.05
+      },
+      "flying": {
+        "hover_height": 2.6,
+        "vertical_speed": 3.5
+      },
+      "aquatic": {
+        "min_water_depth": 0.8,
+        "surface_offset": 0.55,
+        "vertical_speed": 2.8
+      },
+      "amphibious": {
+        "swim_depth": 0.9,
+        "surface_offset": 0.65,
+        "vertical_speed": 2.8
+      }
+    }
+  },
+  {
+    "id": "worldgen.interaction",
+    "name": "场景互动",
+    "description": "F 互动探测范围与提示高度（数据驱动；储物箱/门/宝箱等可互动对象共用）",
+    "range_m": 2.6,
+    "probe_interval": 0.08,
+    "prompt_height_chest": 1.45,
+    "prompt_height_building": 2.2
   }
 ]

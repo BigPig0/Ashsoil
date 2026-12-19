@@ -953,7 +953,8 @@ func _physics_process(delta: float) -> void:
 	# 程序化动画（§2.19 V4.0）：腿部走路 + 动作层 IK（握持/挥砍/射击/施法/进食）
 	if _model != null:
 		_model.animate(delta, Vector2(velocity.x, velocity.z).length(), false, is_swimming, is_crouching)
-		if _action_rig != null:
+		# 游泳姿态由 CharacterModel 驱动，跳过持握 IK 避免双臂被拉回陆地待机位覆盖游泳姿态
+		if _action_rig != null and not is_swimming:
 			_action_rig.update(delta, Vector2(velocity.x, velocity.z).length())
 	_update_hand_fire(delta)
 
