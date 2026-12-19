@@ -227,7 +227,7 @@
   "ui.hud.hint.place_item": "手持放置物：移动鼠标选址 · 左键放置",
   "ui.hud.hint.plant_seed": "手持种子：移动鼠标选址 · 左键种植",
   "ui.hud.hint.edit": "编辑模式：左键在地面施加笔刷（按住连续）· Tab/Esc 退出",
-  "ui.hud.energy": "异能",
+  "ui.hud.energy": "异能能量",
   "ui.hud.hunger": "饱食",
   "ui.hud.thirst": "饥渴",
   "ui.hud.stamina": "体力",
@@ -846,5 +846,9 @@
   "ui.char_create.face.sharp": "冷峻瘦脸",
   "ui.char_create.face.soft": "甜美圆脸",
   "ui.char_create.mouth.firm": "坚毅短须",
-  "ui.char_create.mouth.beard_grin": "络腮胡笑"
+  "ui.char_create.mouth.beard_grin": "络腮胡笑",
+  "ui.hud.hp": "生命",
+  "ui.char_select.status": "角色状态",
+  "ui.char_select.status_compact": "{label} {value}",
+  "ui.char_select.attr_compact": "{label} {value}"
 }

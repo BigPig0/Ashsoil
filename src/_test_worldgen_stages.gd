@@ -74,9 +74,35 @@ func _run_checks() -> void:
 	var h_max: float = samples[samples.size() - 1]
 	var ocean_ratio: float = float(ocean) / float(total)
 	_check("ocean band exists", h_min < TerrainWorld.SEA_LEVEL - 2.0, "min=%.1f" % h_min)
-	_check("inland highlands exist", h_max > TerrainWorld.SEA_LEVEL + 10.0, "max=%.1f" % h_max)
-	_check("ocean fraction sane (15~65%)", ocean_ratio > 0.15 and ocean_ratio < 0.65,
+	_check("inland gentle highlands exist", h_max > TerrainWorld.SEA_LEVEL + 6.0 and h_max < TerrainWorld.SEA_LEVEL + 11.0,
+		"max=%.1f" % h_max)
+	_check("ocean fraction sane (8~65%)", ocean_ratio > 0.08 and ocean_ratio < 0.65,
 		"ratio=%.2f" % ocean_ratio)
+	# 连贯地形：大区域决定高低，同一地方只有一点点起伏（局部坡度小、高处占比低、无随机高崖块）
+	var slope_avg: float = 0.0
+	var slope_max: float = 0.0
+	var slope_n: int = 0
+	var high_count: int = 0
+	var grid_n: int = 0
+	for wz in range(0, 126, 2):
+		for wx in range(0, 126, 2):
+			var ha: float = tw.get_base_height(wx, wz)
+			var hb: float = tw.get_base_height(wx + 2, wz)
+			var hc: float = tw.get_base_height(wx, wz + 2)
+			var sa: float = absf(hb - ha) * 0.5
+			var sb: float = absf(hc - ha) * 0.5
+			slope_avg += sa + sb
+			slope_n += 2
+			slope_max = maxf(slope_max, maxf(sa, sb))
+			grid_n += 1
+			if ha > TerrainWorld.SEA_LEVEL + 5.0:
+				high_count += 1
+	slope_avg /= float(maxi(slope_n, 1))
+	_check("terrain cohesive gentle local undulation", slope_avg < 0.45 and slope_max < 2.2,
+		"avg=%.2f max=%.2f" % [slope_avg, slope_max])
+	_check("high raised regions kept sparse", float(high_count) / float(maxi(grid_n, 1)) < 0.35,
+		"high_ratio=%.2f" % (float(high_count) / float(maxi(grid_n, 1))))
+	_check("world cliffs disabled by default", tw.get_cliff_rules().is_empty(), "")
 	var coast: bool = false
 	for h in samples:
 		if h >= TerrainWorld.SEA_LEVEL + 0.4 and h <= TerrainWorld.SEA_LEVEL + 2.0:

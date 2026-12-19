@@ -846,5 +846,9 @@
   "ui.char_create.face.sharp": "Sharp & Lean",
   "ui.char_create.face.soft": "Sweet & Round",
   "ui.char_create.mouth.firm": "Firm & Stubble",
-  "ui.char_create.mouth.beard_grin": "Bearded Grin"
+  "ui.char_create.mouth.beard_grin": "Bearded Grin",
+  "ui.hud.hp": "HP",
+  "ui.char_select.status": "Character Status",
+  "ui.char_select.status_compact": "{label} {value}",
+  "ui.char_select.attr_compact": "{label} {value}"
 }

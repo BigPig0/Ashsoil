@@ -8,7 +8,8 @@ class_name MiniMap3D
 signal open_map_requested
 
 const RANGE_METERS: float = 44.0		## 采样半径（米）
-const CELL_PX: float = 4.0				## 每格像素（2m/格）
+const DRAW_CELL_PX: float = 8.0			## 绘制格像素（4m/格：22×22=484 次采样，较 2m 采样减负 4 倍）
+const SAMPLE_METERS: float = 4.0
 
 var terrain_world: TerrainWorld = null
 var player: Player3D = null
@@ -44,7 +45,7 @@ func _on_language_changed(_lang: String) -> void:
 func _process(delta: float) -> void:
 	_redraw_timer -= delta
 	if _redraw_timer <= 0.0:
-		_redraw_timer = 0.5
+		_redraw_timer = 0.75
 		queue_redraw()
 
 
@@ -53,17 +54,17 @@ func _draw() -> void:
 	if terrain_world == null or player == null:
 		return
 	var center: Vector2 = size * 0.5
-	var scale: float = CELL_PX / 2.0		# 2m/格
-	var steps: int = int(size.x / CELL_PX)
+	var scale: float = DRAW_CELL_PX / SAMPLE_METERS		# 2 px/m（与旧版一致）
+	var steps: int = int(ceilf(size.x / DRAW_CELL_PX))
 	var player_pos: Vector3 = player.global_position
 	for iy in steps:
 		for ix in steps:
-			var wx: float = player_pos.x + (ix - steps * 0.5) * 2.0
-			var wz: float = player_pos.z + (iy - steps * 0.5) * 2.0
+			var wx: float = player_pos.x + (float(ix) - float(steps) * 0.5 + 0.5) * SAMPLE_METERS
+			var wz: float = player_pos.z + (float(iy) - float(steps) * 0.5 + 0.5) * SAMPLE_METERS
 			var color: Color = terrain_world.get_map_color(wx, wz)
 			if not terrain_world.is_explored(wx, wz):
 				color = Color(0.02, 0.02, 0.03)
-			draw_rect(Rect2(Vector2(ix * CELL_PX, iy * CELL_PX), Vector2(CELL_PX, CELL_PX)), color)
+			draw_rect(Rect2(Vector2(float(ix) * DRAW_CELL_PX, float(iy) * DRAW_CELL_PX), Vector2(DRAW_CELL_PX, DRAW_CELL_PX)), color)
 	# 玩家标记（白色圆点居中）
 	draw_circle(center, 3.0, Color.WHITE)
 	draw_arc(center, 4.0, 0, TAU, 12, Color(0.1, 0.1, 0.1), 1.5)

@@ -12,6 +12,8 @@ const QUADS: int = 32			# 每边格子数（米）
 const CELL: float = 1.0			# 格子边长（米）
 const VERTS: int = QUADS + 1	# 每边顶点数 33
 
+static var _shared_material: StandardMaterial3D = null
+
 var coords: Vector2i = Vector2i.ZERO
 var terrain_world: TerrainWorld = null
 var heights: PackedFloat32Array = PackedFloat32Array()
@@ -96,16 +98,52 @@ func rebuild_mesh() -> void:
 	var indices: PackedInt32Array = PackedInt32Array()
 	var collision_faces: PackedVector3Array = PackedVector3Array()
 
+	# 状态着色：直接读取 MapGrid 块数组（避免逐顶点字典/函数调用；每块只取一次）
+	var use_tint: bool = false
+	var moist_arr: PackedFloat32Array = PackedFloat32Array()
+	var poll_arr: PackedFloat32Array = PackedFloat32Array()
+	var wet_color: Color = Color(1, 1, 1)
+	var polluted_color: Color = Color(1, 1, 1)
+	var moist_full: float = 100.0
+	var poll_full: float = 100.0
+	var map_grid: MapGrid = terrain_world.map_grid
+	if map_grid != null:
+		var rules: Dictionary = terrain_world.get_terrain_rules()
+		var tc_v = rules.get("tint", null)
+		if tc_v is Dictionary and not (tc_v as Dictionary).is_empty():
+			var tint: Dictionary = tc_v
+			var chunk_data: Dictionary = map_grid.get_chunk_cell_arrays(coords)
+			if not chunk_data.is_empty():
+				moist_arr = chunk_data.get("moist", PackedFloat32Array())
+				poll_arr = chunk_data.get("poll", PackedFloat32Array())
+				var wc_v = tint.get("wet_color", null)
+				if wc_v is Array and (wc_v as Array).size() >= 3:
+					wet_color = Color(float((wc_v as Array)[0]), float((wc_v as Array)[1]), float((wc_v as Array)[2]))
+				var pc_v = tint.get("polluted_color", null)
+				if pc_v is Array and (pc_v as Array).size() >= 3:
+					polluted_color = Color(float((pc_v as Array)[0]), float((pc_v as Array)[1]), float((pc_v as Array)[2]))
+				moist_full = maxf(float(tint.get("moisture_full", 100.0)), 1.0)
+				poll_full = maxf(float(tint.get("pollution_full", 100.0)), 1.0)
+				use_tint = moist_arr.size() >= MapGrid.CHUNK_SIZE * MapGrid.CHUNK_SIZE \
+					and poll_arr.size() >= MapGrid.CHUNK_SIZE * MapGrid.CHUNK_SIZE
 	for z in VERTS:
+		var gz: int = mini(z, MapGrid.CHUNK_SIZE - 1) * MapGrid.CHUNK_SIZE
 		for x in VERTS:
 			verts.append(Vector3(x * CELL, heights[_idx(x, z)], z * CELL))
 			normals.append(_normal_at(x, z))
 			var type_index: int = paint[_idx(x, z)]
 			var base_color: Color = terrain_world.get_paint_color(type_index)
-			# 状态着色：湿度（偏暗偏蓝）与污染（偏灰绿）由 MapGrid 格子属性驱动
-			var world_x: float = float(coords.x * QUADS + x)
-			var world_z: float = float(coords.y * QUADS + z)
-			colors.append(base_color * terrain_world.get_state_tint_at(world_x, world_z))
+			if use_tint:
+				var gidx: int = gz + mini(x, MapGrid.CHUNK_SIZE - 1)
+				var wet_t: float = clampf(moist_arr[gidx] / moist_full, 0.0, 1.0)
+				var poll_t: float = clampf(poll_arr[gidx] / poll_full, 0.0, 1.0)
+				var tint_c := Color(
+					lerpf(1.0, wet_color.r, wet_t) * lerpf(1.0, polluted_color.r, poll_t),
+					lerpf(1.0, wet_color.g, wet_t) * lerpf(1.0, polluted_color.g, poll_t),
+					lerpf(1.0, wet_color.b, wet_t) * lerpf(1.0, polluted_color.b, poll_t))
+				colors.append(base_color * tint_c)
+			else:
+				colors.append(base_color)
 
 	# 每个格子两个三角形；缠绕取 (a,c,d)/(a,b,c)：Godot CW 正面朝 +Y（与 voxel 版实证一致）
 	# 世界边界：界外格子不生成（避免边界外仍有地形网格/碰撞）
@@ -141,11 +179,12 @@ func rebuild_mesh() -> void:
 	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_INDEX] = indices
 	arr_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	SmartMaterial.apply_to(mat, "terrain")
-	mat.cull_mode = BaseMaterial3D.CULL_BACK
-	arr_mesh.surface_set_material(0, mat)
+	if _shared_material == null:
+		_shared_material = StandardMaterial3D.new()
+		_shared_material.vertex_color_use_as_albedo = true
+		SmartMaterial.apply_to(_shared_material, "terrain")
+		_shared_material.cull_mode = BaseMaterial3D.CULL_BACK
+	arr_mesh.surface_set_material(0, _shared_material)
 
 	if _mesh_instance == null:
 		_mesh_instance = MeshInstance3D.new()

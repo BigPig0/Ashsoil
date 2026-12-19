@@ -245,6 +245,7 @@ func _on_day_changed(data = null) -> void:
 
 func tick_daily() -> void:
 	## 每游戏日结算：湿度动态 → 污染衰减 → 转换规则累计与触发（仅已加载区块）
+	## 批量直接读写每块数组（每块只回写一次），避免逐格 _read_field/_write_field 反复字典查询与数组拷贝
 	if _terrain == null:
 		return
 	var rules := _terrain_rules()
@@ -259,41 +260,88 @@ func tick_daily() -> void:
 	var evap: float = float(moist_cfg.get("clear_evap_per_day", 6.0))
 	if temperature > float(moist_cfg.get("hot_temperature_c", 28.0)):
 		evap = float(moist_cfg.get("hot_evap_per_day", 12.0))
+	var delta_moist: float = -evap
+	if weather == "rain" or weather == "storm":
+		delta_moist = rain_gain
+	elif weather == "snow":
+		delta_moist = snow_gain
 	var near_target: float = float(moist_cfg.get("near_water_target", 130.0))
 	var near_radius: int = int(moist_cfg.get("near_water_radius", 2))
 	var moist_max: float = _moisture_max()
 	var poll_decay: float = float(poll_cfg.get("decay_per_day", 0.5))
-	var poll_max: float = _pollution_max()
-
+	# 无订阅者时跳过逐格信号发射（信号语义保持不变：有监听才收集）
+	var listen_attr: bool = not cell_attribute_changed.get_connections().is_empty()
+	var transitions_v = rules.get("transitions", [])
+	var has_transitions: bool = transitions_v is Array and not (transitions_v as Array).is_empty()
 	for chunk_coords_v in _terrain.get_loaded_chunk_coords():
-		var tc_coords: Vector2i = chunk_coords_v
+		var coords: Vector2i = chunk_coords_v
 		## 地形块坐标 ↔ 网格块坐标一致（均 32m 网格、同原点）
-		var g_chunk: Dictionary = _ensure_chunk(tc_coords)
+		var g_chunk: Dictionary = _ensure_chunk(coords)
 		if g_chunk.is_empty():
 			continue
+		var moist_arr: PackedFloat32Array = (g_chunk["moist"] as PackedFloat32Array).duplicate()
+		var poll_arr: PackedFloat32Array = (g_chunk["poll"] as PackedFloat32Array).duplicate()
+		var base_x: int = coords.x * CHUNK_SIZE
+		var base_z: int = coords.y * CHUNK_SIZE
+		var moist_changed: PackedInt32Array = PackedInt32Array()
+		var poll_changed: PackedInt32Array = PackedInt32Array()
+		var chunk_changed: bool = false
 		for lz in CHUNK_SIZE:
+			var cell_z: int = base_z + lz
+			var wz: float = float(cell_z) + 0.5
 			for lx in CHUNK_SIZE:
-				var cell: Vector2i = Vector2i(tc_coords.x * CHUNK_SIZE + lx, tc_coords.y * CHUNK_SIZE + lz)
-				var world := cell_center_2d(cell)
+				var idx: int = lz * CHUNK_SIZE + lx
+				var cell: Vector2i = Vector2i(base_x + lx, cell_z)
+				var wx: float = float(base_x + lx) + 0.5
 				# ① 湿度动态：雨/雪增益，晴/热蒸发，临水补足
-				var delta_moist := 0.0
-				if weather == "rain" or weather == "storm":
-					delta_moist = rain_gain
-				elif weather == "snow":
-					delta_moist = snow_gain
-				else:
-					delta_moist = -evap
-				var m: float = clampf(_read_field(cell, "moist") + delta_moist, 0.0, moist_max)
-				if _is_near_water(cell, world, near_radius):
-					m = maxf(m, near_target)
-				if not is_equal_approx(m, _read_field(cell, "moist")):
-					_write_field(cell, "moist", m)
+				var old_m: float = moist_arr[idx]
+				var m: float = clampf(old_m + delta_moist, 0.0, moist_max)
+				if m < near_target and _is_near_water(cell, Vector2(wx, wz), near_radius):
+					m = near_target
+				var m_changed: bool = not is_equal_approx(m, old_m)
 				# ② 污染衰减
-				var poll: float = _read_field(cell, "poll")
-				if poll > 0.0:
-					_write_field(cell, "poll", maxf(0.0, poll - poll_decay))
-				# ③ 转换规则
-				_apply_transitions(cell, world, rules)
+				var old_p: float = poll_arr[idx]
+				var p: float = old_p
+				var p_changed: bool = false
+				if old_p > 0.0:
+					p = maxf(0.0, old_p - poll_decay)
+					p_changed = not is_equal_approx(p, old_p)
+				if not m_changed and not p_changed:
+					continue
+				chunk_changed = true
+				var ov_v = _overrides.get(cell, null)
+				var ov: Dictionary = ov_v if ov_v is Dictionary else {}
+				if m_changed:
+					moist_arr[idx] = m
+					if listen_attr:
+						moist_changed.append(idx)
+					ov["moist"] = m
+				if p_changed:
+					poll_arr[idx] = p
+					if listen_attr:
+						poll_changed.append(idx)
+					ov["poll"] = p
+				_overrides[cell] = ov
+		g_chunk["moist"] = moist_arr
+		g_chunk["poll"] = poll_arr
+		if chunk_changed:
+			_terrain.mark_chunk_dirty_at(float(base_x) + 0.5, float(base_z) + 0.5)
+		if listen_attr:
+			for idx_v in moist_changed:
+				var li: int = int(idx_v)
+				cell_attribute_changed.emit(
+					Vector2i(base_x + li % CHUNK_SIZE, base_z + int(li / CHUNK_SIZE)), "moist", moist_arr[li])
+			for idx_v in poll_changed:
+				var li2: int = int(idx_v)
+				cell_attribute_changed.emit(
+					Vector2i(base_x + li2 % CHUNK_SIZE, base_z + int(li2 / CHUNK_SIZE)), "poll", poll_arr[li2])
+		# ③ 转换规则（数组回写后再判定，条件读取到的是当日更新后的湿度/污染）
+		if has_transitions:
+			for lz in CHUNK_SIZE:
+				var cell_z2: int = base_z + lz
+				for lx in CHUNK_SIZE:
+					var cell2: Vector2i = Vector2i(base_x + lx, cell_z2)
+					_apply_transitions(cell2, cell_center_2d(cell2), rules)
 	# 转换批量完成后统一重建受影响区块（避免逐格全量重建卡顿）
 	_terrain.flush_paint_edits()
 	# ④ 污染源（实体数据 pollution 字段，通用：物件/建筑/植物/放置物均可配置）
@@ -354,11 +402,12 @@ func _is_near_water(cell: Vector2i, world: Vector2, radius: int) -> bool:
 	## 邻近水域判定：临海（高度接近海平面）或半径内地表类型为 water
 	if _terrain == null:
 		return false
-	var h: float = _terrain.get_height(world.x, world.y)
-	if h <= TerrainWorld.SEA_LEVEL + 0.5:
+	if _terrain.get_height(world.x, world.y) <= TerrainWorld.SEA_LEVEL + 0.5:
 		return true
-	var type: String = _terrain.get_paint_type_at(world.x, world.y)
-	if type == "water":
+	# 当前地块类型表无 water 时直接结束（临海已由高度判定；跳过 paint 查询与 25 格邻域扫描）
+	if not TerrainWorld.PAINT_TYPES.has("water"):
+		return false
+	if _terrain.get_paint_type_at(world.x, world.y) == "water":
 		return true
 	for dz in range(-radius, radius + 1):
 		for dx in range(-radius, radius + 1):
@@ -374,7 +423,7 @@ func _is_near_water(cell: Vector2i, world: Vector2, radius: int) -> bool:
 func _apply_transitions(cell: Vector2i, world: Vector2, rules: Dictionary) -> bool:
 	## 通用转换规则：条件满足按天累计（sustain_months × days_per_month），中断清零，达成即转换
 	var transitions = rules.get("transitions", [])
-	if not (transitions is Array):
+	if not (transitions is Array) or (transitions as Array).is_empty():
 		return false
 	var type_now: String = _terrain.get_paint_type_at(world.x, world.y)
 	var progress: Dictionary = _transition_days.get(cell, {})
@@ -507,6 +556,11 @@ func line_cells(from_cell: Vector2i, to_cell: Vector2i, max_cells: int = 64) -> 
 # ============================================================
 # 生成 / 持久化
 # ============================================================
+
+func get_chunk_cell_arrays(chunk_coords: Vector2i) -> Dictionary:
+	## 供地形区块顶点着色直接读取湿度/污染数组（只生成一次该块）
+	return _ensure_chunk(chunk_coords)
+
 
 func _chunk_coords(cell: Vector2i) -> Vector2i:
 	return Vector2i(int(floor(float(cell.x) / float(CHUNK_SIZE))), int(floor(float(cell.y) / float(CHUNK_SIZE))))

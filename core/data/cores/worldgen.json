@@ -492,8 +492,8 @@
   {
     "id": "worldgen.cliffs",
     "name": "悬崖生成",
-    "enabled": true,
-    "description": "噪声掩膜抬升形成高原崖壁（相邻格落差=height_step，近垂直）；崖壁默认跟随所在地块类型着色，slope_paint 可强制统一岩壁色；调试面板 抬升/下陷/连接缓坡 按钮生成与整平悬崖",
+    "enabled": false,
+    "description": "世界生成悬崖（2026-12-19 起默认关闭：连贯地形不再随机生成高台/崖壁，避免大量高高隆起与不可用区域）；保留手动调试工具（抬升/下陷/连接缓坡）与配置字段，MOD/调试可在同名条目设 enabled:true 重新开启。",
     "mask_seed_offset": 1337,
     "mask_frequency": 0.03,
     "mask_threshold": 0.42,
@@ -507,12 +507,12 @@
     "id": "worldgen.terrain",
     "name": "分阶段世界生成",
     "enabled": true,
-    "description": "泰拉瑞亚/我的世界式分阶段生成：①宏观形态（低频大陆噪声→海洋/海岸/平原/内陆高度曲线 + 外海群岛）→②地质地貌（丘陵细节 + 内陆山脉脊线）→③海平面（曲线高度以 SEA_LEVEL 8 为基准）→④区域划分（城市/乡村/野外噪声带，区域内整平保证可建造）→⑤内容散布（道路/城市建筑/植物/动物/矿物按区域分布）。enabled=false 回退旧单层噪声。MOD 覆盖本条目即可改世界形态",
+    "description": "分阶段世界生成（2026-12-19 连贯地形重定）：①宏观形态（低频大陆噪声 → 海洋/海岸/平原/内陆缓升高度曲线，大区域决定高低）→②细微地貌（极小振幅/低频丘陵，仅保留一点点起伏；山脉改为低频平滑抬升、数量少高度低）→③海平面（SEA_LEVEL 8）→④区域划分（城市/乡村/野外，区域整平并宽边缘过渡）→⑤内容散布。默认关闭世界级随机高崖，保证可连片行走使用的面积。enabled=false 回退旧单层噪声。",
     "continent": {
       "seed_offset": 401,
-      "frequency": 0.009,
-      "octaves": 3,
-      "gain": 2.2
+      "frequency": 0.0075,
+      "octaves": 2,
+      "gain": 1.9
     },
     "shape_curve": [
       {
@@ -520,71 +520,83 @@
         "h": 3.0
       },
       {
-        "t": 0.3,
-        "h": 5.5
+        "t": 0.25,
+        "h": 4.6
       },
       {
-        "t": 0.4,
-        "h": 7.6
+        "t": 0.34,
+        "h": 6.2
       },
       {
-        "t": 0.5,
-        "h": 9.5
+        "t": 0.42,
+        "h": 7.5
       },
       {
-        "t": 0.62,
-        "h": 12.0
+        "t": 0.48,
+        "h": 8.5
       },
       {
-        "t": 0.78,
-        "h": 16.0
+        "t": 0.58,
+        "h": 9.8
+      },
+      {
+        "t": 0.72,
+        "h": 11.4
+      },
+      {
+        "t": 0.86,
+        "h": 13.0
       },
       {
         "t": 1.0,
-        "h": 24.0
+        "h": 14.8
       }
     ],
     "islands": {
       "seed_offset": 577,
-      "frequency": 0.012,
-      "threshold": 0.62,
-      "height": 12.5,
+      "frequency": 0.008,
+      "threshold": 0.68,
+      "height": 10.5,
       "band_max": 0.34
     },
     "hills": {
-      "amplitude": 3.0
+      "amplitude": 0.55,
+      "frequency": 0.007,
+      "octaves": 1
     },
     "mountains": {
       "seed_offset": 613,
-      "frequency": 0.014,
-      "threshold": 0.62,
-      "amplitude": 9.0,
-      "band_min": 0.5
+      "frequency": 0.0035,
+      "threshold": 0.82,
+      "amplitude": 1.8,
+      "band_min": 0.58
     },
     "districts": {
       "seed_offset": 821,
-      "frequency": 0.006,
-      "band_min": 0.45,
+      "frequency": 0.0045,
+      "band_min": 0.42,
       "city_band": [
         0.68,
         0.84
       ],
-      "city_height": 9.5,
+      "city_height": 9.4,
       "village_band": [
         0.42,
         0.58
       ],
-      "village_height": 10.5,
+      "village_height": 10.2,
       "flatten_strength": 1.0,
-      "band_edge": 0.15,
-      "gain": 1.6
+      "band_edge": 0.18,
+      "gain": 1.45
     },
     "climate": {
       "seed_offset": 977,
       "frequency": 0.0035,
       "octaves": 2,
       "desert_threshold": 0.22
-    }
+    },
+    "height_min": 2.0,
+    "height_max": 30.0
   },
   {
     "id": "worldgen.population",
@@ -605,7 +617,23 @@
     "ecology_spawn_max": 40.0,
     "animal_day_chance": 0.75,
     "night_alpha_chance": 0.12,
-    "alpha_enemy_id": "enemy.zombie.alpha"
+    "alpha_enemy_id": "enemy.zombie.alpha",
+    "initial_surface": {
+      "enabled": true,
+      "fill_ratio": 0.7,
+      "spawn_per_frame": 2,
+      "min_spacing": 10.0,
+      "max_attempts_per_unit": 48,
+      "seed_offset": 7919,
+      "excluded_factions": [
+        "faction.player",
+        "faction.boss"
+      ],
+      "allowed_bands": [
+        "",
+        "surface"
+      ]
+    }
   },
   {
     "id": "worldgen.arrival",

@@ -138,6 +138,8 @@ var _autosave_timer: float = 60.0				## 定期自动保存（世界态 + 当前�
 var _char_session_seconds: float = 0.0			## 本次进入游戏的人物游玩时长（保存时累加进角色文件）
 var _preview_capture_pending: bool = false		## 世界预览截图进行中（防止重入）
 var _explore_timer: float = 0.5					## 战争迷雾探索揭示节流（秒）
+var _hud_refresh_timer: float = 0.0				## HUD 属性/Buff 文本节流刷新（0.2s）
+var _crop_label_timer: float = 0.0				## 作物生长标签节流刷新（0.5s）
 var _hotbar_cd_timer: float = 0.0				## 快捷栏冷却阴影刷新节流（秒）
 var _dda_inventory_warn_cd: float = 0.0			## DDA 背包接近满提示冷却（§12.3）
 var _env_modifier_timer: float = 0.0			## 火源/遮蔽体感修正重算间隔（0.5s）
@@ -605,13 +607,11 @@ func _build_world_and_player() -> void:
 		arrival_point_position = arrival.get("position", Vector3(16.5, 0, 16.5))
 		_entry_is_new = true
 	var spawn: Vector3 = arrival_point_position
-	# 同步生成降临点周围 3×3 区块，保证落地有碰撞（其余区块由流式加载补全）
+	# 仅同步生成降临点所在区块保证落地碰撞；周围区块由流式时间预算逐帧补全（避免进入地图一次性建 9 块卡顿）
 	var arrival_chunk: Vector2i = Vector2i(
 		int(floor(spawn.x / float(TerrainWorld.CHUNK_SIZE))),
 		int(floor(spawn.z / float(TerrainWorld.CHUNK_SIZE))))
-	for dz in range(-1, 2):
-		for dx in range(-1, 2):
-			terrain_world.create_chunk(arrival_chunk + Vector2i(dx, dz))
+	terrain_world.create_chunk(arrival_chunk)
 	# +0.8：网格碰撞每格两三角形（对角线），格心碰撞面可比双线性 get_height 高 ~0.3m，
 	# +0.2 会把玩家嵌进碰撞面 → 被挤到面下坠入虚空
 	spawn.y = terrain_world.get_height(spawn.x, spawn.z) + 0.8
@@ -797,6 +797,9 @@ func _build_world_and_player() -> void:
 	elif _entry_is_new:
 		_create_arrival_chests(spawn)		# 已有世界的新角色进入：只为其降临点生成补给箱（世界内容保留）
 	_load_current_character_world_state()
+	# 创建地图时在整张地图铺开地上单位（worldgen.population.initial_surface；仅新流程世界启用，逐帧实例化避免卡顿）
+	if bool(world_meta.get("initial_surface_population", false)):
+		spawn_system.begin_initial_surface_population()
 	if _entry_is_new and entry_char_id != "":
 		_persist_char_arrival(entry_char_id)	# 首次进入立即记录降临点（人物/地图界面展示用）
 	if portrait_view != null:
@@ -5150,14 +5153,21 @@ func _process(delta: float) -> void:
 		_boss_flash_timer = maxf(0.0, _boss_flash_timer - delta)
 		if _tint_rect != null:
 			_tint_rect.color = Color(0.85, 0.1, 0.1, 0.30 * (_boss_flash_timer / BOSS_FLASH_DURATION))
-	# 作物生长标签刷新（可视化进度）
-	for prop in get_tree().get_nodes_in_group("world_props"):
-		if prop is WorldProp and (prop as WorldProp).kind == WorldProp.Kind.CROP and (prop as WorldProp).is_planted:
-			(prop as WorldProp)._refresh_label()
+	# 作物生长标签刷新（可视化进度；0.5s 节流，避免每帧全量扫描 world_props）
+	_crop_label_timer -= delta
+	if _crop_label_timer <= 0.0:
+		_crop_label_timer = 0.5
+		for prop in get_tree().get_nodes_in_group("world_props"):
+			if prop is WorldProp and (prop as WorldProp).kind == WorldProp.Kind.CROP and (prop as WorldProp).is_planted:
+				(prop as WorldProp)._refresh_label()
 	_update_herb_respawns()
 	_update_campfire_cooking(delta)
-	_refresh_attr_panel()
-	_refresh_buff_icons(delta)
+	# HUD 属性/Buff 文本 0.2s 节流（避免每帧重复格式化与 Label 重排）
+	_hud_refresh_timer -= delta
+	if _hud_refresh_timer <= 0.0:
+		_hud_refresh_timer = 0.2
+		_refresh_attr_panel()
+		_refresh_buff_icons(0.2)
 	# 建造虚影：跟随鼠标 + 绿/红合法性实时刷新
 	if _placement_active:
 		_update_placement_ghost()

@@ -38,6 +38,18 @@ var _fired_once_events: Dictionary = {}	## once 事件已触发记录（event_id
 var _elite_rule: Dictionary = {}		## 精英变体规则（creatures/elite_rule）
 var _ecology_pool: Array[Dictionary] = []	## 生态分层生物（spawn_conditions.band 非空）
 var _ecology_cfg: Dictionary = {}		## 地貌带阈值与配额（worldgen/ecology）
+## 世界创建时整图地表单位初始化（worldgen.population.initial_surface）：逐帧铺开到整张地图
+var _initial_cfg: Dictionary = {}
+var _initial_surface_active: bool = false
+var _initial_population_done: bool = true
+var _initial_targets: Array[Dictionary] = []
+var _initial_rng: RandomNumberGenerator = null
+var _initial_rect: Rect2 = Rect2()
+var _initial_cell_size: Vector2 = Vector2.ZERO
+var _initial_positions: Array[Vector2] = []
+var _initial_spawned: int = 0
+var _initial_target_total: int = 0
+var _initial_is_day: bool = true
 
 
 func _is_blood_moon_night() -> bool:
@@ -220,6 +232,7 @@ func _pick_enemy_data() -> Dictionary:
 func _process(delta: float) -> void:
 	if terrain_world == null or player == null:
 		return
+	_process_initial_surface()
 	_update_event(delta)
 	_timer -= delta
 	if _timer > 0.0:
@@ -585,6 +598,186 @@ func _try_spawn_enemy() -> void:
 	EventBus.emit("enemy_spawned", {"npc_id": npc.npc_id, "position": pos})
 
 
+func begin_initial_surface_population() -> void:
+	## 世界创建时初始化整张地图的地表单位（不局限于出生点一小块）：
+	## 按阵营上限比例（fill_ratio，留运行期补刷余量）在各区域分层网格取点，条件过滤后用世界种子确定性 RNG；
+	## 实际节点实例化在后续帧按 spawn_per_frame 逐帧铺开，避免阻塞进入地图。
+	_refresh_population_cfg()
+	var cfg_v = _pop_cfg.get("initial_surface", {})
+	if not (cfg_v is Dictionary) or not bool((cfg_v as Dictionary).get("enabled", false)):
+		_initial_population_done = true
+		_initial_surface_active = false
+		return
+	if terrain_world == null or player == null:
+		_initial_population_done = true
+		_initial_surface_active = false
+		return
+	_initial_cfg = cfg_v
+	_initial_is_day = time_system == null or time_system.is_daytime()
+	_initial_rng = RandomNumberGenerator.new()
+	_initial_rng.seed = int(terrain_world.world_seed) + int(_initial_cfg.get("seed_offset", 7919))
+	if _animal_pool.is_empty():
+		_refresh_animal_pool()
+	if _enemy_pool.is_empty():
+		_refresh_enemy_pool()
+	if _ecology_pool.is_empty():
+		_refresh_ecology_pool()
+	var excluded_v = _initial_cfg.get("excluded_factions", [])
+	var excluded: Array = excluded_v if excluded_v is Array else []
+	var allowed_v = _initial_cfg.get("allowed_bands", ["", "surface"])
+	var allowed_bands: Array = allowed_v if allowed_v is Array else ["", "surface"]
+	var candidates: Array = []
+	candidates.append_array(_animal_pool)
+	candidates.append_array(_enemy_pool)
+	candidates.append_array(_ecology_pool)
+	var seen: Dictionary = {}
+	var groups: Dictionary = {}
+	for data_v in candidates:
+		if not (data_v is Dictionary):
+			continue
+		var data: Dictionary = data_v
+		var id: String = str(data.get("id", ""))
+		if id.is_empty() or seen.has(id):
+			continue
+		seen[id] = true
+		if bool(data.get("is_boss", false)) or bool(data.get("event_only", false)):
+			continue
+		var cond_v = data.get("spawn_conditions", {})
+		var cond: Dictionary = cond_v if cond_v is Dictionary else {}
+		if not allowed_bands.has(str(cond.get("band", ""))):
+			continue
+		if not _time_allows(cond, _initial_is_day):
+			continue
+		var spawn_v = data.get("spawn", {})
+		if spawn_v is Dictionary:
+			var st: String = str((spawn_v as Dictionary).get("time", "any"))
+			if (st == "night" and _initial_is_day) or (st == "day" and not _initial_is_day):
+				continue
+		var faction: String = _faction_of_data(data)
+		if faction.is_empty() or excluded.has(faction):
+			continue
+		if not groups.has(faction):
+			groups[faction] = []
+		(groups[faction] as Array).append(data)
+	var fill_ratio: float = clampf(float(_initial_cfg.get("fill_ratio", 0.7)), 0.0, 1.0)
+	var targets: Array[Dictionary] = []
+	for faction_v in groups.keys():
+		var faction: String = str(faction_v)
+		var pool: Array = (groups[faction_v] as Array).duplicate()
+		for i in range(pool.size() - 1, 0, -1):
+			var j: int = _initial_rng.randi_range(0, i)
+			var tmp = pool[i]
+			pool[i] = pool[j]
+			pool[j] = tmp
+		var cap: int = get_faction_unit_cap(faction)
+		if cap <= 0:
+			continue
+		var target_count: int = int(floor(float(cap) * fill_ratio))
+		target_count = mini(target_count, maxi(0, cap - 1))		# 至少留 1 个运行期刷新名额
+		target_count = maxi(0, target_count - get_faction_unit_count(faction))
+		for i in target_count:
+			targets.append({"data": pool[i % pool.size()]})
+	if targets.is_empty():
+		_initial_targets.clear()
+		_initial_population_done = true
+		_initial_surface_active = false
+		return
+	for i in range(targets.size() - 1, 0, -1):
+		var j2: int = _initial_rng.randi_range(0, i)
+		var tmp2: Dictionary = targets[i]
+		targets[i] = targets[j2]
+		targets[j2] = tmp2
+	_initial_rect = terrain_world.get_world_rect()
+	var cols: int = maxi(1, int(ceil(sqrt(float(targets.size()) * _initial_rect.size.x / maxf(_initial_rect.size.y, 1.0)))))
+	var rows: int = maxi(1, int(ceil(float(targets.size()) / float(cols))))
+	_initial_cell_size = Vector2(_initial_rect.size.x / float(cols), _initial_rect.size.y / float(rows))
+	var cells: Array[Vector2] = []
+	for r in rows:
+		for c in cols:
+			cells.append(Vector2(
+				_initial_rect.position.x + (float(c) + 0.5) * _initial_cell_size.x,
+				_initial_rect.position.y + (float(r) + 0.5) * _initial_cell_size.y))
+	for i in range(cells.size() - 1, 0, -1):
+		var j3: int = _initial_rng.randi_range(0, i)
+		var tmp3: Vector2 = cells[i]
+		cells[i] = cells[j3]
+		cells[j3] = tmp3
+	for i in targets.size():
+		targets[i]["cell"] = cells[i % cells.size()]
+	_initial_targets = targets
+	_initial_target_total = targets.size()
+	_initial_spawned = 0
+	_initial_positions.clear()
+	_initial_surface_active = true
+	_initial_population_done = false
+
+
+func is_initial_surface_done() -> bool:
+	return _initial_population_done
+
+
+func _process_initial_surface() -> void:
+	if not _initial_surface_active:
+		return
+	var budget: int = maxi(1, int(_initial_cfg.get("spawn_per_frame", 2)))
+	var processed: int = 0
+	while processed < budget and not _initial_targets.is_empty():
+		processed += 1
+		var tgt: Dictionary = _initial_targets.pop_front()
+		var data_v = tgt.get("data", null)
+		if not (data_v is Dictionary):
+			continue
+		var data: Dictionary = data_v
+		var cell: Vector2 = tgt.get("cell", _initial_rect.get_center())
+		var pos: Vector3 = _pick_initial_surface_position(data, cell)
+		if pos.x > 1e29:
+			continue
+		var npc: NPC3D = _spawn_creature_at(data, pos)
+		if npc != null:
+			npc.persistent_map_unit = true
+			npc.name = "MapUnit"
+			_initial_positions.append(Vector2(pos.x, pos.z))
+			_initial_spawned += 1
+	if _initial_targets.is_empty():
+		_initial_surface_active = false
+		_initial_population_done = true
+
+
+func _pick_initial_surface_position(data: Dictionary, cell_center: Vector2) -> Vector3:
+	var max_attempts: int = maxi(1, int(_initial_cfg.get("max_attempts_per_unit", 48)))
+	var min_spacing: float = float(_initial_cfg.get("min_spacing", 10.0))
+	var half: Vector2 = _initial_cell_size * 0.48
+	for attempt in max_attempts:
+		var px: float
+		var pz: float
+		if attempt * 3 < max_attempts * 2:
+			px = _initial_rng.randf_range(cell_center.x - half.x, cell_center.x + half.x)
+			pz = _initial_rng.randf_range(cell_center.y - half.y, cell_center.y + half.y)
+		else:
+			px = _initial_rng.randf_range(_initial_rect.position.x, _initial_rect.position.x + _initial_rect.size.x)
+			pz = _initial_rng.randf_range(_initial_rect.position.y, _initial_rect.position.y + _initial_rect.size.y)
+		if not terrain_world.is_inside_bounds(px, pz):
+			continue
+		if not _initial_rect.has_point(Vector2(px, pz)):
+			continue
+		var h: float = terrain_world.get_height(px, pz)
+		if h < TerrainWorld.SEA_LEVEL + 0.4:
+			continue
+		var pos: Vector3 = Vector3(px, h, pz)
+		if not _spawn_conditions_match(data, pos, _initial_is_day):
+			continue
+		var p2: Vector2 = Vector2(px, pz)
+		var too_close: bool = false
+		for q in _initial_positions:
+			if q.distance_to(p2) < min_spacing:
+				too_close = true
+				break
+		if too_close:
+			continue
+		return pos
+	return Vector3(1e30, 0.0, 0.0)
+
+
 func _pick_spawn_position(min_dist: float = -1.0, max_dist: float = -1.0) -> Vector3:
 	## 生成点：玩家周围 [min_dist, max_dist] 环带；有世界边界时只接受界内点，全部失败则钳制到界内
 	if min_dist < 0.0:
@@ -603,11 +796,16 @@ func _pick_spawn_position(min_dist: float = -1.0, max_dist: float = -1.0) -> Vec
 
 
 func _despawn_far() -> void:
-	## 超出回收距离 / 走出世界边界 / 坠入虚空的敌人直接释放
+	## 超出回收距离 / 走出世界边界 / 坠入虚空的敌人直接释放；世界创建时的整图地表单位不因远离玩家回收
 	for npc in get_tree().get_nodes_in_group("npc3d"):
 		if not (npc is NPC3D):
 			continue
 		var npc3d: NPC3D = npc
+		if npc3d.persistent_map_unit:
+			if npc3d.global_position.y < -40.0 and terrain_world != null:
+				npc3d.global_position.y = terrain_world.get_height(npc3d.global_position.x, npc3d.global_position.z) + 0.3
+				npc3d.velocity = Vector3.ZERO
+			continue
 		if npc3d.global_position.y < -20.0:
 			npc3d.queue_free()
 			continue

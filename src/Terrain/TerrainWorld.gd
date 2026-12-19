@@ -11,8 +11,8 @@ class_name TerrainWorld
 
 const CHUNK_SIZE: int = 32			# 区块边长（米）
 const SEA_LEVEL: float = 8.0		# 海平面（米）
-const LOAD_RADIUS: int = 6
-const UNLOAD_RADIUS: int = LOAD_RADIUS + 2
+const LOAD_RADIUS: int = 4
+const UNLOAD_RADIUS: int = LOAD_RADIUS + 1
 const MESH_BUDGET_PER_FRAME: int = 2
 const BRUSH_RATE: float = 2.5		# 抬升/下压中心速率（米/秒，乘强度）
 const EXPLORE_CELL: float = 8.0		# 战争迷雾探索格边长（米）
@@ -52,6 +52,15 @@ var _terrain_pipeline: Dictionary = {}
 var _terrain_pipeline_loaded: bool = false
 ## 演化批量写 paint 挂起的区块（flush_paint_edits 统一重建）
 var _pending_paint: Dictionary = {}
+## 未加载区块的批量涂刷（道路等）：chunk_coords → {local_index: paint_type}，创建区块时应用
+var _deferred_paint: Dictionary = {}
+## 基础高度缓存（世界种子/地形管线不变时可靠；大幅加速全图扫描/区块/散布/高度查询）
+var _base_height_cache: Dictionary = {}
+var _dirty_chunks: Dictionary = {}			## 状态着色等标脏区块队列（每帧限额重建）
+var _last_center_chunk: Vector2i = Vector2i(2147483647, 2147483647)
+const BASE_HEIGHT_CACHE_MAX: int = 160000
+const MESH_CHUNK_BUDGET_USEC: int = 3500	## 每帧区块生成/重建时间预算（微秒）
+const MESH_CHUNK_MAX_PER_FRAME: int = 3
 
 
 # ---------- 世界边界 ----------
@@ -158,12 +167,13 @@ func _on_mods_loaded(_data = null) -> void:
 func _setup_noise() -> void:
 	_noise.seed = world_seed
 	_noise.noise_type = FastNoiseLite.TYPE_PERLIN
-	_noise.frequency = 0.012
-	_noise.fractal_octaves = 4
+	_noise.frequency = 0.007
+	_noise.fractal_octaves = 1
 
 
 func set_world_seed(seed_value: int) -> void:
 	world_seed = seed_value
+	_base_height_cache.clear()
 	_setup_noise()
 
 
@@ -224,84 +234,94 @@ func _load_palette() -> void:
 
 # ---------- 基础高度与默认地表类型 ----------
 
+func _height_key(wx: int, wz: int) -> int:
+	return ((wx & 0xFFFFF) << 20) | (wz & 0xFFFFF)
+
+
 func get_base_height(wx: int, wz: int) -> float:
+	var key: int = _height_key(wx, wz)
+	var cached_v = _base_height_cache.get(key, null)
+	if cached_v != null:
+		return float(cached_v)
 	var n: float = _noise.get_noise_2d(wx, wz)
 	var pipeline := get_terrain_pipeline()
+	var out_h: float = 8.0
 	if pipeline.is_empty():
 		# 无管线配置（worldgen.terrain 未启用）：回退旧单层噪声
-		return clampf(8.0 + n * 6.0, 2.0, 30.0)
-	# ① 宏观形态：大陆/海洋/群岛（低频连续噪声 → 高度曲线；gain 展开分布使海陆分明）
-	var gain: float = float(pipeline.get("continent", {}).get("gain", 1.0)) if pipeline.get("continent", null) is Dictionary else 1.0
-	var t: float = clampf(0.5 + _continent_noise.get_noise_2d(float(wx), float(wz)) * gain, 0.0, 1.0)
-	var h: float = _shape_curve_h(t)
-	# 群岛：外海带内的岛屿噪声抬升（露出海面）
-	var isl_v = pipeline.get("islands", {})
-	if isl_v is Dictionary:
-		var isl: Dictionary = isl_v
-		if t < float(isl.get("band_max", 0.34)):
-			var iv: float = (_island_noise.get_noise_2d(float(wx), float(wz)) + 1.0) * 0.5
-			var thr: float = float(isl.get("threshold", 0.62))
-			if iv > thr:
-				h = maxf(h, lerpf(TerrainWorld.SEA_LEVEL + 0.4, float(isl.get("height", 12.5)),
-					(iv - thr) / maxf(1.0 - thr, 0.001)))
-	# ② 地质地貌：丘陵细节 + 山脉（内陆地 ridge 噪声尖峰）
-	var hills_v = pipeline.get("hills", {})
-	if hills_v is Dictionary:
-		h += n * float((hills_v as Dictionary).get("amplitude", 3.0))
-	var m_v = pipeline.get("mountains", {})
-	if m_v is Dictionary and t >= float((m_v as Dictionary).get("band_min", 0.5)):
-		var m: Dictionary = m_v
-		var ridge: float = 1.0 - absf(_mountain_noise.get_noise_2d(float(wx), float(wz)))
-		var mthr: float = float(m.get("threshold", 0.62))
-		if ridge > mthr:
-			h += (ridge - mthr) / maxf(1.0 - mthr, 0.001) * float(m.get("amplitude", 9.0))
-	# ④ 区域整平（城市/乡村，仅在陆地带；带内全平 + 带外宽过渡 smoothstep 渐变，避免边缘崖壁）
-	var region_kind := "wild"
-	var d_v = pipeline.get("districts", {})
-	if d_v is Dictionary:
-		var d_cfg: Dictionary = d_v
-		if t >= float(d_cfg.get("band_min", 0.45)):
-			var d_gain: float = float(d_cfg.get("gain", 1.0))
-			var d: float = clampf(0.5 + _district_noise.get_noise_2d(float(wx), float(wz)) * d_gain, 0.0, 1.0)
-			var edge: float = maxf(float(d_cfg.get("band_edge", 0.15)), 0.001)
-			var best_influence: float = 0.0
-			var best_target: float = 0.0
-			var in_band := false
-			for band_def in [[d_cfg.get("city_band", null), float(d_cfg.get("city_height", 9.5)), "city"],
-					[d_cfg.get("village_band", null), float(d_cfg.get("village_height", 10.5)), "village"]]:
-				var band = band_def[0]
-				if not (band is Array) or (band as Array).size() < 2:
-					continue
-				var lo: float = float(band[0])
-				var hi: float = float(band[1])
-				var target: float = float(band_def[1])
-				var influence: float = 0.0
-				if d >= lo and d <= hi:
-					influence = 1.0
-					in_band = true
-					region_kind = str(band_def[2])
-				elif d > lo - edge and d < lo:
-					influence = smoothstep(0.0, 1.0, (d - (lo - edge)) / edge)
-				elif d >= hi and d < hi + edge:
-					influence = 1.0 - smoothstep(0.0, 1.0, (d - hi) / edge)
-				if influence > best_influence:
-					best_influence = influence
-					best_target = target
-			if best_influence > 0.0:
-				h = lerpf(h, best_target, clampf(float(d_cfg.get("flatten_strength", 0.85)) * best_influence, 0.0, 1.0))
-	# ③ 海平面（基准 8.0）：曲线与整平都以海平面为参照，最终钳制
-	h = clampf(h, 2.0, 30.0)
-	# 悬崖（worldgen.cliffs 数据驱动）：掩膜 |noise|>阈值 的区域整体抬升 height_step，
-	# 掩膜边界在 1m 格内形成近乎垂直的崖壁（相邻顶点落差 = height_step）；
-	# 城市/乡村区域不生成悬崖（保证整平带可建造、测试与玩法稳定）
-	var rules := get_cliff_rules()
-	if not rules.is_empty() and region_kind != "city" and region_kind != "village":
-		var m: float = absf(_cliff_noise.get_noise_2d(float(wx), float(wz)))
-		if m > float(rules.get("mask_threshold", 0.6)) \
-				and h >= float(rules.get("min_base_height", 0.0)) \
-				and h <= float(rules.get("max_base_height", 30.0)):
-			h = minf(h + float(rules.get("height_step", 6.0)), 30.0)
-	return h
+		out_h = clampf(8.0 + n * 6.0, 2.0, 30.0)
+	else:
+		# ① 宏观形态：低频大陆噪声 → 大区域连贯高度（低增益避免频繁突变）
+		var gain: float = float(pipeline.get("continent", {}).get("gain", 1.0)) if pipeline.get("continent", null) is Dictionary else 1.0
+		var t: float = clampf(0.5 + _continent_noise.get_noise_2d(float(wx), float(wz)) * gain, 0.0, 1.0)
+		var h: float = _shape_curve_h(t)
+		# 群岛：外海带内的岛屿噪声抬升（露出海面）
+		var isl_v = pipeline.get("islands", {})
+		if isl_v is Dictionary:
+			var isl: Dictionary = isl_v
+			if t < float(isl.get("band_max", 0.34)):
+				var iv: float = (_island_noise.get_noise_2d(float(wx), float(wz)) + 1.0) * 0.5
+				var thr: float = float(isl.get("threshold", 0.62))
+				if iv > thr:
+					h = maxf(h, lerpf(TerrainWorld.SEA_LEVEL + 0.4, float(isl.get("height", 12.5)),
+						(iv - thr) / maxf(1.0 - thr, 0.001)))
+		# ② 细微起伏：丘陵只保留一点点局部起伏（小振幅 + 低八度）
+		var hills_v = pipeline.get("hills", {})
+		if hills_v is Dictionary:
+			h += n * float((hills_v as Dictionary).get("amplitude", 0.55))
+		# 山脉：低频、平滑抬升、少而低（不再生成大量高尖峰）
+		var m_v = pipeline.get("mountains", {})
+		if m_v is Dictionary and t >= float((m_v as Dictionary).get("band_min", 0.58)):
+			var m: Dictionary = m_v
+			var ridge: float = 1.0 - absf(_mountain_noise.get_noise_2d(float(wx), float(wz)))
+			var mthr: float = float(m.get("threshold", 0.82))
+			if ridge > mthr:
+				h += smoothstep(mthr, 1.0, ridge) * float(m.get("amplitude", 1.8))
+		# ④ 区域整平（城市/乡村，仅在陆地带；带内整平 + 宽边缘 smoothstep 渐变）
+		var region_kind := "wild"
+		var d_v = pipeline.get("districts", {})
+		if d_v is Dictionary:
+			var d_cfg: Dictionary = d_v
+			if t >= float(d_cfg.get("band_min", 0.42)):
+				var d_gain: float = float(d_cfg.get("gain", 1.0))
+				var d: float = clampf(0.5 + _district_noise.get_noise_2d(float(wx), float(wz)) * d_gain, 0.0, 1.0)
+				var edge: float = maxf(float(d_cfg.get("band_edge", 0.15)), 0.001)
+				var best_influence: float = 0.0
+				var best_target: float = 0.0
+				for band_def in [[d_cfg.get("city_band", null), float(d_cfg.get("city_height", 9.5)), "city"],
+						[d_cfg.get("village_band", null), float(d_cfg.get("village_height", 10.5)), "village"]]:
+					var band = band_def[0]
+					if not (band is Array) or (band as Array).size() < 2:
+						continue
+					var lo: float = float(band[0])
+					var hi: float = float(band[1])
+					var target: float = float(band_def[1])
+					var influence: float = 0.0
+					if d >= lo and d <= hi:
+						influence = 1.0
+						region_kind = str(band_def[2])
+					elif d > lo - edge and d < lo:
+						influence = smoothstep(0.0, 1.0, (d - (lo - edge)) / edge)
+					elif d >= hi and d < hi + edge:
+						influence = 1.0 - smoothstep(0.0, 1.0, (d - hi) / edge)
+					if influence > best_influence:
+						best_influence = influence
+						best_target = target
+				if best_influence > 0.0:
+					h = lerpf(h, best_target, clampf(float(d_cfg.get("flatten_strength", 0.85)) * best_influence, 0.0, 1.0))
+		# ③ 海平面：最终钳制
+		h = clampf(h, float(pipeline.get("height_min", 2.0)), float(pipeline.get("height_max", 30.0)))
+		# 悬崖（默认关闭；仅当 worldgen.cliffs enabled 时启用，MOD/调试可开）
+		var rules := get_cliff_rules()
+		if not rules.is_empty() and region_kind != "city" and region_kind != "village":
+			var m2: float = absf(_cliff_noise.get_noise_2d(float(wx), float(wz)))
+			if m2 > float(rules.get("mask_threshold", 0.6)) \
+					and h >= float(rules.get("min_base_height", 0.0)) \
+					and h <= float(rules.get("max_base_height", 30.0)):
+				h = minf(h + float(rules.get("height_step", 6.0)), 30.0)
+		out_h = h
+	if _base_height_cache.size() < BASE_HEIGHT_CACHE_MAX:
+		_base_height_cache[key] = out_h
+	return out_h
 
 
 func _shape_curve_h(t: float) -> float:
@@ -383,6 +403,11 @@ func get_terrain_pipeline() -> Dictionary:
 				_climate_noise.seed = world_seed + int((cl_v as Dictionary).get("seed_offset", 977))
 				_climate_noise.frequency = float((cl_v as Dictionary).get("frequency", 0.0035))
 				_climate_noise.fractal_octaves = int((cl_v as Dictionary).get("octaves", 2))
+			var hills_v = v.get("hills", null)
+			if hills_v is Dictionary:
+				_noise.frequency = float((hills_v as Dictionary).get("frequency", 0.007))
+				_noise.fractal_octaves = int((hills_v as Dictionary).get("octaves", 1))
+			_base_height_cache.clear()
 	return _terrain_pipeline
 
 
@@ -474,16 +499,23 @@ func set_paint_at(wx: float, wz: float, type_name: String, rebuild: bool = true)
 	## rebuild=true 立即重建并记录编辑数据（单点）；false 仅标脏挂起，由 flush_paint_edits 批量重建（演化成片）
 	var idx := _paint_index(type_name)
 	var chunk_coords := _chunk_coords_at(wx, wz)
-	var chunk: TerrainChunk = get_chunk(chunk_coords)
-	if chunk == null:
-		chunk = create_chunk(chunk_coords)		# 演化/道路可写入未加载区块（生成期铺路），写入即常驻
-	if chunk == null:
-		return false
 	var local_x: int = clampi(int(round(wx - float(chunk_coords.x * CHUNK_SIZE))), 0, TerrainChunk.VERTS - 1)
 	var local_z: int = clampi(int(round(wz - float(chunk_coords.y * CHUNK_SIZE))), 0, TerrainChunk.VERTS - 1)
+	var chunk: TerrainChunk = get_chunk(chunk_coords)
+	if chunk == null:
+		if not rebuild:
+			# 生成期批量铺路/演化：未加载区块仅记录延迟 paint，不同步生成整块网格（避免进入地图卡顿）
+			if not _deferred_paint.has(chunk_coords):
+				_deferred_paint[chunk_coords] = {}
+			(_deferred_paint[chunk_coords] as Dictionary)[local_z * TerrainChunk.VERTS + local_x] = idx
+			return true
+		chunk = create_chunk(chunk_coords)
+	if chunk == null:
+		return false
 	chunk.set_paint_local(local_x, local_z, idx)
 	if rebuild:
 		chunk.rebuild_mesh()
+		_dirty_chunks.erase(chunk_coords)
 		_edited_chunks[chunk_coords] = {
 			"heights": chunk.heights.duplicate(),
 			"paint": chunk.paint.duplicate(),
@@ -502,6 +534,7 @@ func flush_paint_edits() -> void:
 		if chunk == null:
 			continue
 		chunk.rebuild_mesh()
+		_dirty_chunks.erase(coords)
 		_edited_chunks[coords] = {
 			"heights": chunk.heights.duplicate(),
 			"paint": chunk.paint.duplicate(),
@@ -510,10 +543,12 @@ func flush_paint_edits() -> void:
 
 
 func mark_chunk_dirty_at(wx: float, wz: float) -> void:
-	## 状态变化（湿度/污染）后标脏对应区块，重建顶点色
-	var chunk := get_chunk(_chunk_coords_at(wx, wz))
+	## 状态变化（湿度/污染）后标脏对应区块，重建顶点色（入队限额重建）
+	var coords := _chunk_coords_at(wx, wz)
+	var chunk := get_chunk(coords)
 	if chunk != null:
 		chunk.dirty = true
+		_dirty_chunks[coords] = true
 
 
 func get_loaded_chunk_coords() -> Array:
@@ -584,9 +619,23 @@ func create_chunk(chunk_coords: Vector2i) -> TerrainChunk:
 			chunk.heights = (record["heights"] as PackedFloat32Array).duplicate()
 		if record.has("paint") and (record["paint"] is PackedByteArray) and (record["paint"] as PackedByteArray).size() == TerrainChunk.VERTS * TerrainChunk.VERTS:
 			chunk.paint = (record["paint"] as PackedByteArray).duplicate()
+	# 未加载区块的延迟涂刷（道路等）
+	if _deferred_paint.has(chunk_coords):
+		var dmap: Dictionary = _deferred_paint[chunk_coords]
+		for idx_v in dmap.keys():
+			var li: int = int(idx_v)
+			if li >= 0 and li < chunk.paint.size():
+				chunk.paint[li] = int(dmap[idx_v])
+		_deferred_paint.erase(chunk_coords)
+		_edited_chunks[chunk_coords] = {
+			"heights": chunk.heights.duplicate(),
+			"paint": chunk.paint.duplicate(),
+		}
 	add_child(chunk)
-	chunk.rebuild_mesh()
+	# 先注册再建网格：MapGrid 惰性生成状态值时可命中本区块高度/地表，避免回退基础函数重复采样
 	_chunks[chunk_coords] = chunk
+	chunk.rebuild_mesh()
+	_dirty_chunks.erase(chunk_coords)
 	return chunk
 
 
@@ -598,6 +647,9 @@ func _update_loaded_chunks() -> void:
 	if has_bounds():
 		var max_chunk: Vector2i = get_max_chunk_coords()
 		center = Vector2i(clampi(center.x, 0, max_chunk.x), clampi(center.y, 0, max_chunk.y))
+	if center == _last_center_chunk:
+		return		# 仅在跨区块时重算队列，避免每帧 13×13 扫描与排序
+	_last_center_chunk = center
 	var to_remove: Array[Vector2i] = []
 	for coords in _chunks.keys():
 		var diff: Vector2i = coords - center
@@ -606,6 +658,8 @@ func _update_loaded_chunks() -> void:
 	for coords in to_remove:
 		_chunks[coords].queue_free()
 		_chunks.erase(coords)
+		_dirty_chunks.erase(coords)
+	_mesh_task_queue.clear()
 	var missing: Array[Vector2i] = []
 	var max_chunk: Vector2i = get_max_chunk_coords()
 	for dz in range(-render_radius, render_radius + 1):
@@ -614,7 +668,7 @@ func _update_loaded_chunks() -> void:
 			# 边界外不排队（否则 create_chunk 反复返回 null，队列无限增长）
 			if has_bounds() and (coords.x < 0 or coords.y < 0 or coords.x > max_chunk.x or coords.y > max_chunk.y):
 				continue
-			if not _chunks.has(coords) and not _mesh_task_queue.has(coords):
+			if not _chunks.has(coords):
 				missing.append(coords)
 	missing.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		return _chunk_dist2(a, center) < _chunk_dist2(b, center))
@@ -628,17 +682,27 @@ func _chunk_dist2(coords: Vector2i, center: Vector2i) -> int:
 
 
 func _process_mesh_queue() -> void:
-	var budget: int = MESH_BUDGET_PER_FRAME
-	while budget > 0 and not _mesh_task_queue.is_empty():
+	## 帧时间预算切片：进入地图/移动时逐帧平滑生成区块（避免 2 块/帧硬预算造成长帧卡顿）
+	var start_us: int = Time.get_ticks_usec()
+	var made: int = 0
+	while made < MESH_CHUNK_MAX_PER_FRAME and not _mesh_task_queue.is_empty() \
+			and (made == 0 or Time.get_ticks_usec() - start_us < MESH_CHUNK_BUDGET_USEC):
 		var coords: Vector2i = _mesh_task_queue.pop_front()
 		if not _chunks.has(coords):
 			create_chunk(coords)
-		budget -= 1
-	for coords in _chunks.keys():
-		var chunk: TerrainChunk = _chunks[coords]
-		if chunk.dirty:
+		made += 1
+	if not _dirty_chunks.is_empty() and Time.get_ticks_usec() - start_us < MESH_CHUNK_BUDGET_USEC * 2:
+		var keys: Array = _dirty_chunks.keys()
+		var coords_d: Vector2i = keys[0]
+		_dirty_chunks.erase(coords_d)
+		var chunk: TerrainChunk = get_chunk(coords_d)
+		if chunk != null and chunk.dirty:
 			chunk.rebuild_mesh()
-			break	# 每帧最多重建 1 个脏区块（笔刷编辑通常只影响 1~4 个）
+	else:
+		for coords_v in _dirty_chunks.keys():
+			var chunk2: TerrainChunk = get_chunk(coords_v)
+			if chunk2 == null or not chunk2.dirty:
+				_dirty_chunks.erase(coords_v)
 
 
 # ---------- 高度查询 ----------
@@ -757,20 +821,31 @@ func apply_brush(center: Vector3, mode: String, radius: float, strength: float, 
 # ---------- 编辑持久化（策划 ⚡.6 Phase 4） ----------
 
 func get_save_snapshot() -> Dictionary:
-	## 序列化全部地形编辑（JSON 友好：heights/paint 转 Array）
-	var out: Dictionary = {"seed": world_seed, "chunks": {}}
+	## 序列化全部地形编辑（JSON 友好：heights/paint 转 Array；未加载区块延迟涂刷单独保存）
+	var out: Dictionary = {"seed": world_seed, "chunks": {}, "deferred_paint": {}}
 	for coords in _edited_chunks:
 		var record: Dictionary = _edited_chunks[coords]
 		out["chunks"]["%d,%d" % [coords.x, coords.y]] = {
 			"heights": Array(record["heights"]),
 			"paint": Array(record["paint"]),
 		}
+	for coords in _deferred_paint:
+		var dmap: Dictionary = _deferred_paint[coords]
+		var lst: Array = []
+		for li in dmap.keys():
+			lst.append([int(li), int(dmap[li])])
+		out["deferred_paint"]["%d,%d" % [coords.x, coords.y]] = lst
 	return out
 
 
 func restore_from_snapshot(snapshot: Dictionary) -> void:
 	## 从存档恢复地形编辑；已加载区块立即应用，未加载的由 create_chunk 恢复
+	if not (snapshot is Dictionary):
+		return
 	_edited_chunks.clear()
+	_deferred_paint.clear()
+	if snapshot.has("seed"):
+		set_world_seed(int(snapshot.get("seed", world_seed)))
 	var chunks: Dictionary = snapshot.get("chunks", {})
 	for key in chunks:
 		var parts: PackedStringArray = String(key).split(",")
@@ -782,7 +857,20 @@ func restore_from_snapshot(snapshot: Dictionary) -> void:
 			"heights": PackedFloat32Array(record.get("heights", [])),
 			"paint": PackedByteArray(record.get("paint", [])),
 		}
-		set_world_seed(int(snapshot.get("seed", world_seed)))
+	var def_v = snapshot.get("deferred_paint", {})
+	if def_v is Dictionary:
+		for key in (def_v as Dictionary).keys():
+			var parts2: PackedStringArray = String(key).split(",")
+			if parts2.size() != 2:
+				continue
+			var coords2: Vector2i = Vector2i(int(parts2[0]), int(parts2[1]))
+			var dmap: Dictionary = {}
+			var list_v = (def_v as Dictionary)[key]
+			if list_v is Array:
+				for pair in (list_v as Array):
+					if pair is Array and (pair as Array).size() == 2:
+						dmap[int((pair as Array)[0])] = int((pair as Array)[1])
+			_deferred_paint[coords2] = dmap
 	for coords in _chunks.keys():
 		if _edited_chunks.has(coords):
 			var chunk: TerrainChunk = _chunks[coords]

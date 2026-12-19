@@ -155,6 +155,8 @@ var _status_damage_mult: float = 1.0			## 状态效果输出伤害倍率
 var _status_cooldown_mult: float = 1.0			## 状态/buff 攻击间隔倍率
 var _status_vision_mult: float = 1.0			## 状态/buff 视野倍率
 var _status_death_fired: Dictionary = {}		## 已触发满值死亡的 status id（防重复）
+var _ambient_scan_timer: float = 0.0			## 环境触发扫描节流（0.5s）
+var _ambient_scan_cache: Dictionary = {}		## 环境触发条件缓存（键=trigger 字典 → bool）
 var is_night: bool = false						## 夜晚标记（Main3D 每帧注入，深渊套装视界用）
 var _active_set_buff: Dictionary = {}			## 当前激活的套装 buff 数据（buffs JSON）
 var _debuffs: Dictionary = {}					## 当前负面状态 id → 实例（通用容器，供敌人/环境效果接入）
@@ -2990,6 +2992,10 @@ func _update_statuses(delta: float) -> void:
 	var before: Dictionary = {}
 	for sid_v in _status_cfgs.keys():
 		before[String(sid_v)] = get_status_value(String(sid_v))
+	_ambient_scan_timer -= delta
+	if _ambient_scan_timer <= 0.0:
+		_ambient_scan_timer = 0.5
+		_ambient_scan_cache.clear()
 	var moving: bool = Vector2(velocity.x, velocity.z).length() > 0.3
 	var sprinting: bool = _sprint_timer > 0.0
 	var combatting: bool = _attack_timer > 0.0 or is_action_busy()
@@ -3040,6 +3046,15 @@ func _update_statuses(delta: float) -> void:
 
 func _ambient_trigger_met(trig: Dictionary) -> bool:
 	## 环境触发条件（status.ambient 配置）：nearby_enemies（范围内匹配前缀敌人数）/ blood_moon
+	var tkey: String = str(trig)
+	if _ambient_scan_cache.has(tkey):
+		return bool(_ambient_scan_cache[tkey])
+	var result: bool = _ambient_trigger_met_eval(trig)
+	_ambient_scan_cache[tkey] = result
+	return result
+
+
+func _ambient_trigger_met_eval(trig: Dictionary) -> bool:
 	var t := str(trig.get("type", ""))
 	if t == "nearby_enemies":
 		var prefix := str(trig.get("enemy_prefix", ""))

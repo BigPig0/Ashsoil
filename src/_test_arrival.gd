@@ -229,6 +229,47 @@ func _run_checks() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 
+	# ⑤c 整图地表单位初始化（worldgen.population.initial_surface）：铺满整张地图 + 常驻不回收 + 上限内
+	for node in get_tree().get_nodes_in_group("npc3d"):
+		node.queue_free()
+	await get_tree().process_frame
+	ss.begin_initial_surface_population()
+	for wait_i in 240:
+		if ss.is_initial_surface_done():
+			break
+		await get_tree().process_frame
+	var map_units: Array = []
+	var min_u: Vector2 = Vector2(1e9, 1e9)
+	var max_u: Vector2 = Vector2(-1e9, -1e9)
+	for node in get_tree().get_nodes_in_group("npc3d"):
+		if node is NPC3D and (node as NPC3D).persistent_map_unit:
+			map_units.append(node)
+			var up: Vector2 = Vector2((node as NPC3D).global_position.x, (node as NPC3D).global_position.z)
+			min_u = Vector2(minf(min_u.x, up.x), minf(min_u.y, up.y))
+			max_u = Vector2(maxf(max_u.x, up.x), maxf(max_u.y, up.y))
+	var span: Vector2 = max_u - min_u
+	_check("initial surface units spread across whole map", ss.is_initial_surface_done() and map_units.size() >= 8
+		and span.x > 50.0 and span.y > 50.0 and int(ss._initial_spawned) == map_units.size(),
+		"units=%d spawned=%d span=%.0fx%.0f" % [map_units.size(), ss._initial_spawned, span.x, span.y])
+	var over_cap: bool = false
+	var counts_now: Dictionary = ss.get_faction_unit_counts()
+	for fid_v in counts_now.keys():
+		var cap_now: int = ss.get_faction_unit_cap(str(fid_v))
+		if cap_now > 0 and int(counts_now[fid_v]) > cap_now:
+			over_cap = true
+	_check("initial surface units obey faction caps", not over_cap, str(counts_now))
+	ss._despawn_far()
+	var still_persistent: int = 0
+	for node in get_tree().get_nodes_in_group("npc3d"):
+		if node is NPC3D and (node as NPC3D).persistent_map_unit and is_instance_valid(node):
+			still_persistent += 1
+	_check("persistent map units not despawned far from player", still_persistent == map_units.size()
+		and still_persistent > 0, "%d/%d" % [still_persistent, map_units.size()])
+	for node in map_units:
+		if is_instance_valid(node):
+			node.queue_free()
+	await get_tree().process_frame
+
 	# ⑥ 势力单位统计：caps 来自 factions.json unit_cap；存活计数按阵营；上限拒绝生成
 	var cap_wild: int = ss.get_faction_unit_cap("faction.wildlife")
 	var cap_zombie: int = ss.get_faction_unit_cap("faction.zombie")

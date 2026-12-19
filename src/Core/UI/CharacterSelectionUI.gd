@@ -37,6 +37,11 @@ var _default_appearance: Dictionary = {}
 var _card_material: ShaderMaterial = null
 var _detail_overlay: Control = null
 
+const STATUS_BIND_LABEL_KEYS: Dictionary = {
+	"hp": "ui.hud.hp", "hunger": "ui.hud.hunger", "thirst": "ui.hud.thirst",
+	"stamina": "ui.hud.stamina", "body_temperature": "ui.hud.body_temp", "energy": "ui.hud.energy",
+}
+
 
 func _ready() -> void:
 	_build_ui()
@@ -252,9 +257,9 @@ func _build_character_card(index: int, data: Dictionary) -> void:
 	_portrait_targets[char_id] = portrait
 
 	var shade: ColorRect = ColorRect.new()
-	shade.color = Color(0.02, 0.025, 0.035, 0.62)
+	shade.color = Color(0.02, 0.025, 0.035, 0.68)
 	shade.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	shade.offset_top = -104.0
+	shade.offset_top = -146.0
 	shade.offset_bottom = 0.0
 	card.add_child(shade)
 
@@ -262,9 +267,9 @@ func _build_character_card(index: int, data: Dictionary) -> void:
 	info.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	info.offset_left = 14.0
 	info.offset_right = -14.0
-	info.offset_top = -96.0
-	info.offset_bottom = -10.0
-	info.add_theme_constant_override("separation", 2)
+	info.offset_top = -140.0
+	info.offset_bottom = -8.0
+	info.add_theme_constant_override("separation", 1)
 	card.add_child(info)
 
 	var name_val: Variant = data.get("name", I18nManager.t("ui.char_select.unnamed"))
@@ -273,6 +278,24 @@ func _build_character_card(index: int, data: Dictionary) -> void:
 	name_label.clip_text = true
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	info.add_child(name_label)
+	# 属性（力量 / 敏捷 / 速度）与状态（生命 / 饱食 / 饥渴 / 体力）
+	var attr_label: Label = UITheme3D.label(_attributes_text(data), UITheme3D.FONT_SMALL, UITheme3D.TEXT)
+	attr_label.clip_text = true
+	attr_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	attr_label.add_theme_font_size_override("font_size", 11)
+	info.add_child(attr_label)
+	var status_grid: GridContainer = GridContainer.new()
+	status_grid.columns = 2
+	status_grid.add_theme_constant_override("h_separation", 6)
+	status_grid.add_theme_constant_override("v_separation", 0)
+	for bind in _visible_status_binds():
+		if _status_cfg_by_bind(bind).is_empty():
+			continue
+		var st_label: Label = UITheme3D.label(_status_text(data, bind), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
+		st_label.add_theme_font_size_override("font_size", 10)
+		st_label.clip_text = true
+		status_grid.add_child(st_label)
+	info.add_child(status_grid)
 
 	var last_world_val: Variant = data.get("last_played_world", "")
 	var last_world: String = String(last_world_val) if last_world_val != null else ""
@@ -473,12 +496,23 @@ func _show_character_details(index: int) -> void:
 	info.add_child(UITheme3D.label(I18nManager.t("ui.char_select.attributes"), UITheme3D.FONT_BODY, UITheme3D.ACCENT))
 	var attrs_v = data.get("attributes", {})
 	var attrs: Dictionary = attrs_v if attrs_v is Dictionary else {}
-	for attr_def in [["strength", "ui.char_create.attr.strength"], ["agility", "ui.char_create.attr.agility"],
-			["speed", "ui.char_create.attr.speed"]]:
+	for attr_def in _attr_defs():
 		info.add_child(UITheme3D.label(I18nManager.t("ui.char_select.attr_value", {
-			"label": I18nManager.t(str(attr_def[1])),
+			"label": str(attr_def[1]),
 			"value": int(attrs.get(str(attr_def[0]), 0)),
 		}), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM))
+	info.add_child(UITheme3D.label(I18nManager.t("ui.char_select.status"), UITheme3D.FONT_BODY, UITheme3D.ACCENT))
+	var status_lines: Array = []
+	for bind in _visible_status_binds():
+		var scfg: Dictionary = _status_cfg_by_bind(bind)
+		var hud_v = scfg.get("hud", {})
+		status_lines.append([int((hud_v as Dictionary).get("order", 0)) if hud_v is Dictionary else 0,
+			_status_text(data, bind)])
+	status_lines.sort_custom(func(a: Array, b: Array) -> bool: return int(a[0]) < int(b[0]))
+	if status_lines.is_empty():
+		info.add_child(UITheme3D.label("-", UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM))
+	for status_row in status_lines:
+		info.add_child(UITheme3D.label(str(status_row[1]), UITheme3D.FONT_SMALL, UITheme3D.TEXT))
 	info.add_child(UITheme3D.label(I18nManager.t("ui.char_select.innate"), UITheme3D.FONT_BODY, UITheme3D.ACCENT))
 	var innate_v = data.get("skills", [])
 	var innate: Array = innate_v if innate_v is Array else []
@@ -502,6 +536,102 @@ func _show_character_details(index: int) -> void:
 	close_btn.pressed.connect(_close_details)
 	box.add_child(close_btn)
 	close_btn.grab_focus.call_deferred()
+
+
+func _attr_defs() -> Array:
+	## 角色创建属性定义（数据驱动：带 min/max 的整数 attr.*；标签优先 ui.char_create.attr.<名>）
+	var out: Array = []
+	for cfg_v in DataRegistry.get_all("status_attrs"):
+		if not (cfg_v is Dictionary):
+			continue
+		var cfg: Dictionary = cfg_v
+		var aid: String = str(cfg.get("id", ""))
+		if not aid.begins_with("attr.") or str(cfg.get("type", "")) != "integer":
+			continue
+		if not cfg.has("min_value") or not cfg.has("max_value"):
+			continue
+		var short_id: String = aid.substr(5)
+		var label: String = I18nManager.t("ui.char_create.attr." + short_id)
+		if label == "ui.char_create.attr." + short_id:
+			label = str(cfg.get("name", short_id))
+		out.append([short_id, label])
+	return out
+
+
+func _visible_status_binds() -> Array[String]:
+	## 卡片/详情显示的状态（数据驱动：hud.order 排序；hp 始终显示，其余取 hud.show）
+	var rows: Array = []
+	for cfg_v in DataRegistry.get_all("status_attrs"):
+		if not (cfg_v is Dictionary):
+			continue
+		var cfg: Dictionary = cfg_v
+		var bind: String = str(cfg.get("bind", ""))
+		if bind.is_empty() or bind == "energy":
+			continue
+		var hud_v = cfg.get("hud", {})
+		if bind != "hp" and (not (hud_v is Dictionary) or not bool((hud_v as Dictionary).get("show", false))):
+			continue
+		rows.append([int((hud_v as Dictionary).get("order", 0)) if hud_v is Dictionary else 0, bind])
+	rows.sort_custom(func(a: Array, b: Array) -> bool: return int(a[0]) < int(b[0]))
+	var out: Array[String] = []
+	for row in rows:
+		out.append(str(row[1]))
+	return out
+
+
+func _attributes_text(data: Dictionary) -> String:
+	## 卡片属性行（力量/敏捷/速度等创建属性）
+	var attrs_v = data.get("attributes", {})
+	var attrs: Dictionary = attrs_v if attrs_v is Dictionary else {}
+	var parts: Array[String] = []
+	for attr_def in _attr_defs():
+		parts.append(I18nManager.t("ui.char_select.attr_compact", {
+			"label": str(attr_def[1]),
+			"value": int(attrs.get(str(attr_def[0]), 0)),
+		}))
+	return "  ".join(parts)
+
+
+func _status_cfg_by_bind(bind: String) -> Dictionary:
+	for cfg_v in DataRegistry.get_all("status_attrs"):
+		if cfg_v is Dictionary and str((cfg_v as Dictionary).get("bind", "")) == bind:
+			return cfg_v as Dictionary
+	return {}
+
+
+func _status_value(data: Dictionary, bind: String) -> float:
+	## 角色状态值：优先角色存档 status 快照（键为 status id）→ hp 快照 → 配置默认值
+	var cfg: Dictionary = _status_cfg_by_bind(bind)
+	if cfg.is_empty():
+		return 0.0
+	var sid: String = str(cfg.get("id", "status." + bind))
+	var status_v = data.get("status", {})
+	if status_v is Dictionary and (status_v as Dictionary).has(sid):
+		var sv = (status_v as Dictionary)[sid]
+		if sv is float or sv is int:
+			return float(sv)
+	if bind == "hp":
+		var hp_v = data.get("hp", null)
+		if hp_v is float or hp_v is int:
+			return float(hp_v)
+	var def_v = cfg.get("default_value", 0.0)
+	return float(def_v) if (def_v is float or def_v is int) else 0.0
+
+
+func _format_stat_value(value: float, bind: String = "") -> String:
+	## 状态数值紧凑显示（带 unit 的状态如体温保留一位，其余取整）
+	var cfg: Dictionary = _status_cfg_by_bind(bind)
+	if not str(cfg.get("unit", "")).is_empty():
+		return "%.1f" % value
+	return str(int(round(value)))
+
+
+func _status_text(data: Dictionary, bind: String) -> String:
+	var key: String = str(STATUS_BIND_LABEL_KEYS.get(bind, ""))
+	var label: String = I18nManager.t(key) if not key.is_empty() else bind
+	return I18nManager.t("ui.char_select.status_compact", {
+		"label": label, "value": _format_stat_value(_status_value(data, bind), bind),
+	})
 
 
 func _innate_display_name(category: String, entry_id: String, entry: Dictionary) -> String:
