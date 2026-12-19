@@ -55,6 +55,12 @@ func _on_mods_loaded(_data = null) -> void:
 			out_of_bounds_chunks += 1
 	_check("no chunks outside bounds", out_of_bounds_chunks == 0, "bad=%d" % out_of_bounds_chunks)
 	_check("create_chunk rejects outside", world.create_chunk(Vector2i(7, 0)) == null, "")
+	# 区域内容流式生成：新流程世界在玩家周围已加载区块标记生成
+	var region_flags: int = 0
+	for key in main._world_flags.keys():
+		if str(key).begins_with("region_done:"):
+			region_flags += 1
+	_check("region content streamed around player", region_flags >= 1, "chunks=%d" % region_flags)
 
 	# ② 生成点全部在界内
 	var spawn_outside: int = 0

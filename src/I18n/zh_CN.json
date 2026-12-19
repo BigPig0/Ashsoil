@@ -389,7 +389,7 @@
   "ui.world_create.cycle": "昼夜周期（秒）",
   "ui.world_create.sunset": "日落",
   "ui.world_create.sun_times": "日出 / 日落",
-  "ui.world_create.preview_hint": "地形预览（随种子实时生成，与进游戏一致）",
+  "ui.world_create.preview_hint": "点击「创建」按步骤生成世界预览；完成后确认创建，不满意可重新生成",
   "ui.world_create.default_name": "新世界",
   "ui.world_select.title": "选择世界",
   "ui.world_select.details_title": "{name} · 世界详情",
@@ -850,5 +850,17 @@
   "ui.hud.hp": "生命",
   "ui.char_select.status": "角色状态",
   "ui.char_select.status_compact": "{label} {value}",
-  "ui.char_select.attr_compact": "{label} {value}"
+  "ui.char_select.attr_compact": "{label} {value}",
+  "ui.world_create.preview_empty": "尚未生成世界预览\n填写设置后点击「创建」开始按步骤生成",
+  "ui.world_create.preview_generating": "正在生成世界预览…",
+  "ui.world_create.generating_step": "生成中 {step}/{total}：{name}",
+  "ui.world_create.step.terrain": "地形与地貌",
+  "ui.world_create.step.regions": "区域划分（城市 / 乡村 / 森林）",
+  "ui.world_create.step.city": "城市建筑",
+  "ui.world_create.step.village": "乡村农田与作物",
+  "ui.world_create.step.forest": "森林与植被",
+  "ui.world_create.step.units": "野生动物",
+  "ui.world_create.generated_ready": "世界预览生成完成：点击「确认创建」保存这个种子，或点击「重新生成」换一个世界",
+  "ui.world_create.regenerate": "重新生成",
+  "ui.world_create.confirm": "确认创建"
 }

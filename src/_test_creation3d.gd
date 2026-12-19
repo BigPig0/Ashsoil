@@ -124,10 +124,13 @@ func _run_checks() -> void:
 		_:
 			_check("innate item granted", main3d.player.get_item_count(innate_id) >= 1, "%s x%d" % [innate_id, main3d.player.get_item_count(innate_id)])
 
-	# ④ 3D 世界创建表单：字段 → create_new_world meta 全量
+	# ④ 3D 世界创建表单：表单字段 → 分步预览生成 → 玩家确认/重新生成 → meta 与预览图
 	var world_creation: WorldCreationUI3D = WorldCreationUI3D.new()
 	add_child(world_creation)
 	world_creation.open()
+	_check("no preview before world generation", world_creation._preview_texture != null
+		and world_creation._preview_texture.texture == null and world_creation._gen_state == WorldCreationUI3D.GenState.READY,
+		"state=%d" % world_creation._gen_state)
 	world_creation._name_input.text = "3D新世界"
 	world_creation._size_option.selected = 2
 	world_creation._seed_input.text = "myseed3d"
@@ -140,8 +143,53 @@ func _run_checks() -> void:
 		meta_confirmed.clear()
 		meta_confirmed.append(meta))
 	world_creation._on_confirm()
+	var seen_status: Dictionary = {}
+	var seen_textures: Dictionary = {}
+	var saw_confirm_before_done: bool = world_creation._confirm_btn.visible
+	for wait_i in 1500:
+		if world_creation.is_generation_done():
+			break
+		if world_creation._preview_status != null:
+			seen_status[world_creation._preview_status.text] = true
+		if world_creation._preview_texture != null and world_creation._preview_texture.texture != null:
+			seen_textures[str(world_creation._preview_texture.texture.get_rid())] = true
+		await get_tree().process_frame
+	_check("preview updates across staged generation", world_creation.is_generation_done()
+		and seen_status.size() >= 4 and seen_textures.size() >= 4,
+		"statuses=%d textures=%d" % [seen_status.size(), seen_textures.size()])
+	_check("not confirmed automatically after generation", meta_confirmed.is_empty() and not saw_confirm_before_done
+		and world_creation._confirm_btn.visible and world_creation._regenerate_btn.visible
+		and not world_creation._create_btn.visible, "")
+	var first_img: Image = world_creation.get_generated_preview_image()
+	var first_img_bytes: PackedByteArray = first_img.get_data() if first_img != null else PackedByteArray()
+	var first_seed_text: String = world_creation._seed_input.text
+	# 不满意 → 重新生成（新种子 + 新预览，不创建世界）
+	world_creation._on_regenerate()
+	for wait_i in 1500:
+		if world_creation.is_generation_done():
+			break
+		await get_tree().process_frame
+	var second_img: Image = world_creation.get_generated_preview_image()
+	var second_bytes: PackedByteArray = second_img.get_data() if second_img != null else PackedByteArray()
+	_check("regenerate rerolls seed and preview", world_creation._seed_input.text != first_seed_text
+		and second_bytes.size() > 0 and second_bytes != first_img_bytes and meta_confirmed.is_empty(),
+		"seed %s→%s" % [first_seed_text, world_creation._seed_input.text])
+	# 改回原种子并重新生成 → 确认创建
+	world_creation._seed_input.text = "myseed3d"
+	world_creation._on_confirm()
+	for wait_i in 1500:
+		if world_creation.is_generation_done():
+			break
+		await get_tree().process_frame
+	_check("confirm kept pending before final click", meta_confirmed.is_empty() and world_creation.is_generation_done(), "")
+	world_creation._on_confirm_final()
 	_check("world form meta full", meta_confirmed.size() == 1 and (meta_confirmed[0] as Dictionary).get("world_name", "") == "3D新世界" and int((meta_confirmed[0] as Dictionary).get("seed", 0)) == String("myseed3d").hash() and int((meta_confirmed[0] as Dictionary).get("difficulty", 0)) == 2 and str((meta_confirmed[0] as Dictionary).get("temperature_mode", "")) == "cold" and str((meta_confirmed[0] as Dictionary).get("death_rule", "")) == "hotbar" and float((meta_confirmed[0] as Dictionary).get("cycle_duration_seconds", 0)) == 600.0, "")
 	_check("world size stored", meta_confirmed.size() == 1 and (meta_confirmed[0] as Dictionary).get("world_size", []) == [2048, 2048], str(meta_confirmed))
+	_check("new world uses preview image as initial card preview", meta_confirmed.size() == 1
+		and SaveSystem.load_world_preview(str((meta_confirmed[0] as Dictionary).get("world_id", ""))) != null, "")
+	_check("new world flags enabled", meta_confirmed.size() == 1
+		and bool((meta_confirmed[0] as Dictionary).get("region_content", false))
+		and bool((meta_confirmed[0] as Dictionary).get("initial_surface_population", false)), "")
 
 	print("RESULT: %s (%d fails)" % ["ALL PASS" if _fails == 0 else "HAS FAILS", _fails])
 	get_tree().quit(0 if _fails == 0 else 1)

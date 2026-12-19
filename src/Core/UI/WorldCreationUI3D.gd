@@ -1,10 +1,14 @@
 extends CanvasLayer
 class_name WorldCreationUI3D
 ## 3D 原生世界创建（V4.0）：字段与 2D 一致（名称/大小/种子/难度/死亡规则/昼夜周期/日出日落/过渡）
-## 确认数据 = GameManager.create_new_world(config) 的 world_meta，游戏内全部消费（种子/昼夜/死亡规则/难度）
+## 点击「创建」后按阶段生成世界并逐步更新俯视预览图；完成后由玩家确认创建或重新生成；
+## 确认时用最终预览图作为新世界的初始卡面（进入游戏后由真实截图覆盖）。
 
 signal confirmed(world_meta: Dictionary)
 signal cancelled
+
+enum GenState { READY, GENERATING, DONE }
+const STEP_DELAY: float = 0.12
 
 ## §2.1.1 世界大小：小 512×512 / 中 1024×1024 / 大 2048×2048（单位：米，1 tile = 1 m）
 const SIZE_OPTIONS: Array[Vector2] = [
@@ -31,6 +35,15 @@ const TEMPERATURE_MODE_NAME_KEYS: Array[String] = [
 	"ui.world_create.temperature.ice_age"
 ]
 const TEMPERATURE_MODE_VALUES: Array[String] = ["normal", "hot", "inferno", "cold", "ice_age"]
+## 分步预览阶段（key 为 i18n 文案键；顺序与 WorldPreviewBuilder 各层一致）
+const PREVIEW_STEPS: Array = [
+	"ui.world_create.step.terrain",
+	"ui.world_create.step.regions",
+	"ui.world_create.step.city",
+	"ui.world_create.step.village",
+	"ui.world_create.step.forest",
+	"ui.world_create.step.units",
+]
 
 var _root: Control = null
 var _name_input: LineEdit = null
@@ -43,28 +56,19 @@ var _creative_check: CheckBox = null
 var _cycle_input: SpinBox = null
 var _sunrise_option: OptionButton = null
 var _sunset_option: OptionButton = null
-var _preview_subviewport: SubViewport = null
-var _preview_terrain: TerrainWorld = null
-var _seed_debounce_timer: Timer = null
+var _preview_texture: TextureRect = null
+var _preview_placeholder: Label = null
+var _preview_status: Label = null
+var _create_btn: Button = null
+var _regenerate_btn: Button = null
+var _confirm_btn: Button = null
 
-
-func _rebuild_preview() -> void:
-	## 用当前种子重建地形预览（与进游戏同一生成器/噪声参数）
-	if _preview_terrain == null:
-		return
-	var seed_value: int = 12345
-	if _seed_input != null and _seed_input.text.strip_edges() != "":
-		seed_value = int(_seed_input.text.strip_edges().hash())
-	_preview_terrain.set_world_seed(seed_value)
-	# 清空旧区块
-	for coords in _preview_terrain._chunks.keys():
-		(_preview_terrain._chunks[coords] as TerrainChunk).queue_free()
-	_preview_terrain._chunks.clear()
-	_preview_terrain._mesh_task_queue.clear()
-	# 同步生成 2×2 区块（64×64 m 俯瞰）
-	for cz in 2:
-		for cx in 2:
-			_preview_terrain.create_chunk(Vector2i(cx, cz))
+var _preview_builder: WorldPreviewBuilder = null
+var _generated_preview_image: Image = null
+var _pending_config: Dictionary = {}
+var _gen_state: int = GenState.READY
+var _generation_token: int = 0
+var _form_dirty_suppress: bool = false
 
 
 func _ready() -> void:
@@ -77,6 +81,9 @@ func _on_language_changed(_lang: String) -> void:
 	## 语言切换：保留表单当前值重建界面文案
 	var was_visible: bool = visible
 	var snapshot: Dictionary = _snapshot_form()
+	_generation_token += 1
+	_discard_preview_builder()
+	_gen_state = GenState.READY
 	if _root != null:
 		remove_child(_root)
 		_root.queue_free()
@@ -105,6 +112,7 @@ func _snapshot_form() -> Dictionary:
 func _apply_snapshot(snapshot: Dictionary) -> void:
 	if snapshot.is_empty():
 		return
+	_form_dirty_suppress = true
 	_name_input.text = str(snapshot.get("name", ""))
 	_size_option.select(int(snapshot.get("size", 1)))
 	_seed_input.text = str(snapshot.get("seed", ""))
@@ -115,10 +123,15 @@ func _apply_snapshot(snapshot: Dictionary) -> void:
 	_cycle_input.value = float(snapshot.get("cycle", 900.0))
 	_sunrise_option.select(int(snapshot.get("sunrise", 2)))
 	_sunset_option.select(int(snapshot.get("sunset", 2)))
-	_rebuild_preview()
+	_form_dirty_suppress = false
+	_invalidate_preview()
 
 
 func _build_ui() -> void:
+	_preview_builder = null
+	_generated_preview_image = null
+	_pending_config = {}
+	_gen_state = GenState.READY
 	_root = Control.new()
 	_root.name = "Root"
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -162,8 +175,6 @@ func _build_ui() -> void:
 	seed_row.add_theme_constant_override("separation", 10)
 	_seed_input = LineEdit.new()
 	_seed_input.text = str(randi() % 999999)
-	_seed_input.text_changed.connect(func(_t: String) -> void:
-		_seed_debounce_timer.start())
 	UITheme3D.apply_line_edit(_seed_input, Vector2(180, 34))
 	seed_row.add_child(_seed_input)
 	var seed_rand: Button = UITheme3D.ghost_button(I18nManager.t("ui.world_create.random_seed"), Vector2(96, 34))
@@ -171,8 +182,7 @@ func _build_ui() -> void:
 	seed_rand.pressed.connect(func() -> void:
 		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 		rng.randomize()
-		_seed_input.text = str(rng.randi() % 999999)
-		_rebuild_preview())
+		_seed_input.text = str(rng.randi() % 999999))
 	seed_row.add_child(seed_rand)
 	form.add_child(UITheme3D.form_row(I18nManager.t("ui.world_create.seed"), seed_row))
 
@@ -231,88 +241,148 @@ func _build_ui() -> void:
 	sun_row.add_child(_sunset_option)
 	form.add_child(UITheme3D.form_row(I18nManager.t("ui.world_create.sun_times"), sun_row))
 
-	# 右：地形预览画框（与进游戏同一生成器，种子实时重建）
+	# 右：世界生成预览画框（点击「创建」后按阶段绘制并更新；不提前显示未生成世界的假预览）
 	var preview_frame: PanelContainer = PanelContainer.new()
 	preview_frame.name = "PreviewFrame"
 	preview_frame.add_theme_stylebox_override("panel", UITheme3D.panel_style())
 	preview_frame.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	preview_frame.position = Vector2(945, 100)
 	_root.add_child(preview_frame)
-	var preview_container: SubViewportContainer = SubViewportContainer.new()
-	preview_container.custom_minimum_size = Vector2(560, 430)
-	preview_container.size = Vector2(560, 430)
-	preview_container.stretch = true
-	preview_frame.add_child(preview_container)
-	_preview_subviewport = SubViewport.new()
-	_preview_subviewport.size = Vector2(560, 430)
-	_preview_subviewport.own_world_3d = true
-	preview_container.add_child(_preview_subviewport)
-	var preview_world: Node3D = Node3D.new()
-	_preview_subviewport.add_child(preview_world)
-	var env: WorldEnvironment = WorldEnvironment.new()
-	var e: Environment = Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.1, 0.12, 0.16)
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.85, 0.85, 0.9)
-	e.ambient_light_energy = 0.8
-	env.environment = e
-	preview_world.add_child(env)
-	var sun: DirectionalLight3D = DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-55, 30, 0)
-	preview_world.add_child(sun)
-	_preview_terrain = TerrainWorld.new()
-	preview_world.add_child(_preview_terrain)
-	# 正交俯视相机（俯瞰 2×2 chunk = 64×64 m 地形，与游戏观感一致）
-	var cam: Camera3D = Camera3D.new()
-	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.size = 64.0
-	cam.position = Vector3(32, 40, 32)
-	cam.look_at_from_position(Vector3(32, 40, 32), Vector3(32, 0, 32), Vector3(0, 0, -1))
-	preview_world.add_child(cam)
-	var preview_hint: Label = UITheme3D.label(I18nManager.t("ui.world_create.preview_hint"), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
-	preview_hint.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	preview_hint.position = Vector2(957, 566)
-	_root.add_child(preview_hint)
-	_seed_debounce_timer = Timer.new()
-	_seed_debounce_timer.wait_time = 0.6
-	_seed_debounce_timer.one_shot = true
-	_seed_debounce_timer.timeout.connect(_rebuild_preview)
-	preview_world.add_child(_seed_debounce_timer)
-	_rebuild_preview()
+	var preview_box: Control = Control.new()
+	preview_box.custom_minimum_size = Vector2(560, 430)
+	preview_frame.add_child(preview_box)
+	_preview_texture = TextureRect.new()
+	_preview_texture.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_preview_texture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_preview_texture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_preview_texture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	preview_box.add_child(_preview_texture)
+	_preview_placeholder = UITheme3D.label(I18nManager.t("ui.world_create.preview_empty"), UITheme3D.FONT_BODY, UITheme3D.TEXT_DIM)
+	_preview_placeholder.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_preview_placeholder.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_preview_placeholder.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_preview_placeholder.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_preview_placeholder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	preview_box.add_child(_preview_placeholder)
+	_preview_status = UITheme3D.label(I18nManager.t("ui.world_create.preview_hint"), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
+	_preview_status.position = Vector2(953, 560)
+	_preview_status.size = Vector2(560, 70)
+	_preview_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_root.add_child(_preview_status)
 
-	# 底部操作条（屏幕居中）
+	# 底部操作条（屏幕居中）：返回 / 创建（开始生成） / 重新生成 / 确认创建
 	var bar: HBoxContainer = HBoxContainer.new()
 	bar.name = "BottomBar"
 	bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	bar.position.y = -36
-	bar.add_theme_constant_override("separation", 20)
+	bar.add_theme_constant_override("separation", 16)
 	_root.add_child(bar)
 	var cancel: Button = UITheme3D.ghost_button(I18nManager.t("ui.common.back"), Vector2(140, 48))
-	cancel.focus_mode = Control.FOCUS_NONE
-	cancel.pressed.connect(func() -> void: cancelled.emit())
+	cancel.pressed.connect(func() -> void:
+		_generation_token += 1
+		_discard_preview_builder()
+		_gen_state = GenState.READY
+		cancelled.emit())
 	bar.add_child(cancel)
-	var confirm: Button = UITheme3D.primary_button(I18nManager.t("ui.world_create.create"), Vector2(220, 48))
-	confirm.focus_mode = Control.FOCUS_NONE
-	confirm.pressed.connect(_on_confirm)
-	bar.add_child(confirm)
+	_create_btn = UITheme3D.primary_button(I18nManager.t("ui.world_create.create"), Vector2(200, 48))
+	_create_btn.pressed.connect(_on_confirm)
+	bar.add_child(_create_btn)
+	_regenerate_btn = UITheme3D.ghost_button(I18nManager.t("ui.world_create.regenerate"), Vector2(180, 48))
+	_regenerate_btn.pressed.connect(_on_regenerate)
+	bar.add_child(_regenerate_btn)
+	_confirm_btn = UITheme3D.primary_button(I18nManager.t("ui.world_create.confirm"), Vector2(200, 48))
+	_confirm_btn.pressed.connect(_on_confirm_final)
+	bar.add_child(_confirm_btn)
+
+	# 输入变化会使已生成预览失效（避免预览与实际创建配置不一致）
+	_name_input.text_changed.connect(func(_t: String) -> void: _on_form_changed())
+	_seed_input.text_changed.connect(func(_t: String) -> void: _on_form_changed())
+	_size_option.item_selected.connect(func(_i: int) -> void: _on_form_changed())
+	_difficulty_option.item_selected.connect(func(_i: int) -> void: _on_form_changed())
+	_temperature_option.item_selected.connect(func(_i: int) -> void: _on_form_changed())
+	_death_rule_option.item_selected.connect(func(_i: int) -> void: _on_form_changed())
+	_creative_check.toggled.connect(func(_p: bool) -> void: _on_form_changed())
+	_cycle_input.value_changed.connect(func(_v: float) -> void: _on_form_changed())
+	_sunrise_option.item_selected.connect(func(_i: int) -> void: _on_form_changed())
+	_sunset_option.item_selected.connect(func(_i: int) -> void: _on_form_changed())
+	_update_action_buttons()
 	visible = false
 
 
 func open() -> void:
 	visible = true
+	_generation_token += 1
+	_discard_preview_builder()
+	_gen_state = GenState.READY
+	_generated_preview_image = null
+	_pending_config = {}
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.randomize()
+	_form_dirty_suppress = true
 	_seed_input.text = str(rng.randi() % 999999)
+	_form_dirty_suppress = false
+	if _preview_texture != null:
+		_preview_texture.texture = null
+	if _preview_placeholder != null:
+		_preview_placeholder.visible = true
+		_preview_placeholder.text = I18nManager.t("ui.world_create.preview_empty")
+	if _preview_status != null:
+		_preview_status.text = I18nManager.t("ui.world_create.preview_hint")
+	_update_action_buttons()
 
 
-func _on_confirm() -> void:
+func is_generation_done() -> bool:
+	return _gen_state == GenState.DONE
+
+
+func get_generated_preview_image() -> Image:
+	return _generated_preview_image
+
+
+func _update_action_buttons() -> void:
+	if _create_btn != null:
+		_create_btn.visible = _gen_state == GenState.READY
+	if _regenerate_btn != null:
+		_regenerate_btn.visible = _gen_state == GenState.DONE
+	if _confirm_btn != null:
+		_confirm_btn.visible = _gen_state == GenState.DONE
+
+
+func _discard_preview_builder() -> void:
+	if _preview_builder != null:
+		_preview_builder.cleanup()
+		_preview_builder = null
+
+
+func _on_form_changed() -> void:
+	if _form_dirty_suppress:
+		return
+	_invalidate_preview()
+
+
+func _invalidate_preview() -> void:
+	_generation_token += 1
+	_discard_preview_builder()
+	_gen_state = GenState.READY
+	_generated_preview_image = null
+	_pending_config = {}
+	if _preview_texture != null:
+		_preview_texture.texture = null
+	if _preview_placeholder != null:
+		_preview_placeholder.visible = true
+		_preview_placeholder.text = I18nManager.t("ui.world_create.preview_empty")
+	if _preview_status != null:
+		_preview_status.text = I18nManager.t("ui.world_create.preview_hint")
+	_update_action_buttons()
+
+
+func _build_config() -> Dictionary:
 	var world_name: String = _name_input.text.strip_edges()
 	if world_name.is_empty():
 		world_name = I18nManager.t("ui.world_create.default_name")
-	var config: Dictionary = {
+	return {
 		"world_name": world_name,
 		"world_size": SIZE_OPTIONS[_size_option.selected],
 		"seed_str": _seed_input.text.strip_edges(),
@@ -324,5 +394,124 @@ func _on_confirm() -> void:
 		"sunrise_time": _sunrise_option.get_item_text(_sunrise_option.selected),
 		"sunset_time": _sunset_option.get_item_text(_sunset_option.selected),
 	}
+
+
+func _on_confirm() -> void:
+	## 「创建」按钮：开始分步生成预览（完成后仍需玩家确认创建才真正保存世界）
+	if _gen_state == GenState.GENERATING:
+		return
+	if _seed_input.text.strip_edges().is_empty():
+		_form_dirty_suppress = true
+		_seed_input.text = str(randi() % 999999)
+		_form_dirty_suppress = false
+	_run_generation(_build_config())
+
+
+func _preview_seed_for_config(config: Dictionary) -> int:
+	var seed_str: String = str(config.get("seed_str", ""))
+	if not seed_str.is_empty():
+		return seed_str.hash()
+	return int(config.get("seed", 12345))
+
+
+func _preview_bounds_for_config(config: Dictionary) -> Vector2i:
+	var size_val = config.get("world_size", Vector2(1024, 1024))
+	if size_val is Vector2:
+		return Vector2i(int((size_val as Vector2).x), int((size_val as Vector2).y))
+	if size_val is Array and (size_val as Array).size() >= 2:
+		return Vector2i(int((size_val as Array)[0]), int((size_val as Array)[1]))
+	return Vector2i(1024, 1024)
+
+
+func _set_step_status(step_key: String, step: int, total: int) -> void:
+	var text: String = I18nManager.t("ui.world_create.generating_step", {
+		"step": step, "total": total, "name": I18nManager.t(step_key),
+	})
+	if _preview_status != null:
+		_preview_status.text = text
+	if _preview_placeholder != null:
+		_preview_placeholder.text = text
+
+
+func _run_generation(config: Dictionary) -> void:
+	_discard_preview_builder()
+	_generation_token += 1
+	var token: int = _generation_token
+	_gen_state = GenState.GENERATING
+	_pending_config = config.duplicate(true)
+	_generated_preview_image = null
+	_update_action_buttons()
+	if _preview_texture != null:
+		_preview_texture.texture = null
+	if _preview_placeholder != null:
+		_preview_placeholder.visible = true
+	var builder: WorldPreviewBuilder = WorldPreviewBuilder.new()
+	builder.setup(_preview_seed_for_config(config), _preview_bounds_for_config(config))
+	_preview_builder = builder
+	var total: int = PREVIEW_STEPS.size()
+	for i in total:
+		if token != _generation_token:
+			builder.cleanup()
+			return
+		_set_step_status(str(PREVIEW_STEPS[i]), i + 1, total)
+		await get_tree().process_frame
+		if token != _generation_token:
+			builder.cleanup()
+			return
+		var img: Image
+		match i:
+			0: img = builder.build_terrain()
+			1: img = builder.build_regions()
+			2: img = builder.build_city()
+			3: img = builder.build_village()
+			4: img = builder.build_forest()
+			_: img = builder.build_units()
+		if token != _generation_token:
+			builder.cleanup()
+			return
+		if _preview_texture != null:
+			_preview_texture.texture = ImageTexture.create_from_image(img)
+		if _preview_placeholder != null:
+			_preview_placeholder.visible = false
+		await get_tree().create_timer(STEP_DELAY).timeout
+	if token != _generation_token:
+		builder.cleanup()
+		return
+	_generated_preview_image = builder.get_image().duplicate()
+	builder.cleanup()
+	_preview_builder = null
+	_gen_state = GenState.DONE
+	if _preview_status != null:
+		_preview_status.text = I18nManager.t("ui.world_create.generated_ready")
+	_update_action_buttons()
+	if _confirm_btn != null:
+		_confirm_btn.grab_focus()
+
+
+func _on_regenerate() -> void:
+	## 「重新生成」：重掷新种子并重新走分步预览生成（不保存世界）
+	if _gen_state == GenState.GENERATING:
+		return
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.randomize()
+	_form_dirty_suppress = true
+	_seed_input.text = str(rng.randi() % 999999)
+	_form_dirty_suppress = false
+	_run_generation(_build_config())
+
+
+func _on_confirm_final() -> void:
+	## 「确认创建」：按当前预览配置创建世界元数据，并用预览图作为初始世界卡面
+	if _gen_state != GenState.DONE or _pending_config.is_empty() or _generated_preview_image == null:
+		return
+	var config: Dictionary = _pending_config.duplicate(true)
 	var world_meta: Dictionary = GameManager.create_new_world(config)
+	var world_id: String = str(world_meta.get("world_id", ""))
+	if not world_id.is_empty():
+		SaveSystem.save_world_preview(world_id, _generated_preview_image)
+	_generation_token += 1
+	_gen_state = GenState.READY
+	_generated_preview_image = null
+	_pending_config.clear()
+	_update_action_buttons()
 	confirmed.emit(world_meta)

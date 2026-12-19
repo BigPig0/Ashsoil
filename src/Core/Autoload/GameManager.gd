@@ -143,7 +143,8 @@ func create_new_world(config: Dictionary) -> Dictionary:
 		"last_played_at": 0,
 		"game_day": 1,
 		"play_time": 0.0,
-		"initial_surface_population": true
+		"initial_surface_population": true,
+		"region_content": true
 	}
 	SaveSystem.save_world_meta(world_id, world_meta)
 	# 保存当前启用的 MOD 列表

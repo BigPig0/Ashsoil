@@ -174,6 +174,8 @@ func _setup_noise() -> void:
 func set_world_seed(seed_value: int) -> void:
 	world_seed = seed_value
 	_base_height_cache.clear()
+	_forest_noise = null
+	_forest_cfg = {}
 	_setup_noise()
 
 
@@ -239,12 +241,13 @@ func _height_key(wx: int, wz: int) -> int:
 
 
 func get_base_height(wx: int, wz: int) -> float:
+	# 先加载管线配置（会配置 _noise 频率并清空缓存），避免首个缓存点用旧频率噪声
+	var pipeline := get_terrain_pipeline()
 	var key: int = _height_key(wx, wz)
 	var cached_v = _base_height_cache.get(key, null)
 	if cached_v != null:
 		return float(cached_v)
 	var n: float = _noise.get_noise_2d(wx, wz)
-	var pipeline := get_terrain_pipeline()
 	var out_h: float = 8.0
 	if pipeline.is_empty():
 		# 无管线配置（worldgen.terrain 未启用）：回退旧单层噪声
@@ -262,8 +265,10 @@ func get_base_height(wx: int, wz: int) -> float:
 				var iv: float = (_island_noise.get_noise_2d(float(wx), float(wz)) + 1.0) * 0.5
 				var thr: float = float(isl.get("threshold", 0.62))
 				if iv > thr:
-					h = maxf(h, lerpf(TerrainWorld.SEA_LEVEL + 0.4, float(isl.get("height", 12.5)),
-						(iv - thr) / maxf(1.0 - thr, 0.001)))
+					# 宽缓坡抬升：从海面以下 base_depth 平滑升到岛屿高度（smoothstep 起点斜率为 0，消除断崖海岸）
+					var f_isl: float = smoothstep(thr, 1.0, iv)
+					var base_floor: float = TerrainWorld.SEA_LEVEL - float(isl.get("base_depth", 2.5))
+					h = maxf(h, lerpf(base_floor, float(isl.get("height", 10.6)), f_isl))
 		# ② 细微起伏：丘陵只保留一点点局部起伏（小振幅 + 低八度）
 		var hills_v = pipeline.get("hills", {})
 		if hills_v is Dictionary:
@@ -307,7 +312,11 @@ func get_base_height(wx: int, wz: int) -> float:
 						best_influence = influence
 						best_target = target
 				if best_influence > 0.0:
-					h = lerpf(h, best_target, clampf(float(d_cfg.get("flatten_strength", 0.85)) * best_influence, 0.0, 1.0))
+					# 海岸/海面附近不做区域整平（避免把海洋/海岸线强行抬成平台形成环岸断崖）：随高度平滑介入
+					var coastal_gate: float = smoothstep(TerrainWorld.SEA_LEVEL - 0.5, TerrainWorld.SEA_LEVEL + 2.5, h)
+					var flatten_infl: float = clampf(float(d_cfg.get("flatten_strength", 0.85))
+						* best_influence * coastal_gate, 0.0, 1.0)
+					h = lerpf(h, best_target, flatten_infl)
 		# ③ 海平面：最终钳制
 		h = clampf(h, float(pipeline.get("height_min", 2.0)), float(pipeline.get("height_max", 30.0)))
 		# 悬崖（默认关闭；仅当 worldgen.cliffs enabled 时启用，MOD/调试可开）
@@ -440,6 +449,46 @@ func get_climate_at(wx: float, wz: float) -> String:
 	var th_v = (cl_v as Dictionary).get("desert_threshold", 0.22)
 	var th: float = float(th_v) if (th_v is float or th_v is int) else 0.22
 	return "desert" if _climate_noise.get_noise_2d(wx, wz) > th else "temperate"
+
+
+# ---------- 区域内容：森林密度因子（worldgen.region_content.forest 数据驱动） ----------
+
+var _forest_noise: FastNoiseLite = null
+var _forest_cfg: Dictionary = {}
+
+
+func _ensure_forest_noise() -> void:
+	if _forest_noise != null:
+		return
+	if not DataRegistry.is_ready():
+		return
+	var v = DataRegistry.get_data("worldgen", "worldgen.region_content")
+	if not (v is Dictionary):
+		return
+	var f_v = (v as Dictionary).get("forest", {})
+	if not (f_v is Dictionary) or not bool((f_v as Dictionary).get("enabled", true)):
+		return
+	_forest_cfg = f_v
+	_forest_noise = FastNoiseLite.new()
+	_forest_noise.noise_type = FastNoiseLite.TYPE_PERLIN
+	_forest_noise.seed = world_seed + int(_forest_cfg.get("seed_offset", 4011))
+	_forest_noise.frequency = float(_forest_cfg.get("frequency", 0.014))
+	_forest_noise.fractal_octaves = int(_forest_cfg.get("octaves", 2))
+
+
+func get_forest_factor_at(wx: float, wz: float) -> float:
+	## 森林密度因子 0..1：仅野外(wild)陆地；由 region_content.forest 噪声阈值/柔化带驱动
+	_ensure_forest_noise()
+	if _forest_noise == null:
+		return 0.0
+	if get_region_at(wx, wz) != "wild":
+		return 0.0
+	var h: float = get_height(wx, wz)
+	if h < SEA_LEVEL + float(_forest_cfg.get("min_height_above_sea", 0.8)):
+		return 0.0
+	var thr: float = float(_forest_cfg.get("threshold", -0.05))
+	var soft: float = maxf(float(_forest_cfg.get("softness", 0.30)), 0.001)
+	return smoothstep(thr, thr + soft, _forest_noise.get_noise_2d(wx, wz))
 
 
 func default_paint_at(wx: float, wz: float, h: float) -> int:

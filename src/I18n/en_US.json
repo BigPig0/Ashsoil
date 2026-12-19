@@ -389,7 +389,7 @@
   "ui.world_create.cycle": "Day-Night Cycle (seconds)",
   "ui.world_create.sunset": "Sunset",
   "ui.world_create.sun_times": "Sunrise / Sunset",
-  "ui.world_create.preview_hint": "Terrain preview (generated live from seed, identical in game)",
+  "ui.world_create.preview_hint": "Click Create to generate the world preview step by step; confirm to save, or regenerate if unsatisfied",
   "ui.world_create.default_name": "New World",
   "ui.world_select.title": "Select World",
   "ui.world_select.details_title": "{name} · World Details",
@@ -850,5 +850,17 @@
   "ui.hud.hp": "HP",
   "ui.char_select.status": "Character Status",
   "ui.char_select.status_compact": "{label} {value}",
-  "ui.char_select.attr_compact": "{label} {value}"
+  "ui.char_select.attr_compact": "{label} {value}",
+  "ui.world_create.preview_empty": "No world preview yet\nFill settings and click Create to generate step by step",
+  "ui.world_create.preview_generating": "Generating world preview...",
+  "ui.world_create.generating_step": "Generating {step}/{total}: {name}",
+  "ui.world_create.step.terrain": "Terrain & landforms",
+  "ui.world_create.step.regions": "Regions (city / village / forest)",
+  "ui.world_create.step.city": "City buildings",
+  "ui.world_create.step.village": "Village farms & crops",
+  "ui.world_create.step.forest": "Forests & vegetation",
+  "ui.world_create.step.units": "Wildlife",
+  "ui.world_create.generated_ready": "World preview ready: click Confirm to create this world, or Regenerate for another seed",
+  "ui.world_create.regenerate": "Regenerate",
+  "ui.world_create.confirm": "Confirm & Create"
 }

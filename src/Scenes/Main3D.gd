@@ -140,6 +140,9 @@ var _preview_capture_pending: bool = false		## 世界预览截图进行中（防
 var _explore_timer: float = 0.5					## 战争迷雾探索揭示节流（秒）
 var _hud_refresh_timer: float = 0.0				## HUD 属性/Buff 文本节流刷新（0.2s）
 var _crop_label_timer: float = 0.0				## 作物生长标签节流刷新（0.5s）
+var _region_content_enabled: bool = false		## 新流程世界：按区域流式生成城市/乡村/森林内容
+var _region_content_cfg: Dictionary = {}
+var _region_content_timer: float = 0.0			## 区域内容生成节流（秒）
 var _hotbar_cd_timer: float = 0.0				## 快捷栏冷却阴影刷新节流（秒）
 var _dda_inventory_warn_cd: float = 0.0			## DDA 背包接近满提示冷却（§12.3）
 var _env_modifier_timer: float = 0.0			## 火源/遮蔽体感修正重算间隔（0.5s）
@@ -553,6 +556,7 @@ func _build_world_and_player() -> void:
 	terrain_world.name = "TerrainWorld"
 	# 世界配置（主菜单创建世界流程传入：seed/昼夜时长/死亡规则/世界名，与 2D 流程一致）
 	var world_meta: Dictionary = GameManager.current_world_meta if GameManager.current_world_meta is Dictionary else {}
+	_region_content_enabled = bool(world_meta.get("region_content", false))
 	var world_seed: int = int(world_meta.get("seed", WORLD_SEED))
 	if world_seed <= 0:
 		world_seed = WORLD_SEED
@@ -816,6 +820,9 @@ func _build_world_and_player() -> void:
 			large_map.mark_terrain_dirty())
 	# 世界预览截图：进入世界后延迟 2 秒拍一张（之后随自动存档更新）
 	get_tree().create_timer(2.0).timeout.connect(_capture_world_preview)
+	# 区域内容（新流程世界）：玩家周围已加载区块按帧预算生成城市/乡村/森林内容
+	if _region_content_enabled:
+		_update_region_content(0.0)
 
 
 func _rebake_navmesh() -> void:
@@ -2216,6 +2223,343 @@ func _scatter_small_objects(spawn: Vector3, cfg: Dictionary, key: String, kind: 
 			add_child(prop)
 			prop.global_position = pos
 			placed += 1
+
+
+# ---------- 区域内容流式生成（worldgen.region_content 数据驱动：城市建筑 / 乡村农田 / 森林植被） ----------
+
+func _get_region_content_cfg() -> Dictionary:
+	if not _region_content_cfg.is_empty():
+		return _region_content_cfg
+	var v = DataRegistry.get_data("worldgen", "worldgen.region_content")
+	if v is Dictionary:
+		_region_content_cfg = v
+	return _region_content_cfg
+
+
+func _region_hash01(gx: int, gz: int, salt: int) -> float:
+	## 确定性格点哈希 0..1（与区块生成顺序无关）
+	var h: int = (gx * 73856093) ^ (gz * 19349663) ^ ((terrain_world.world_seed + salt) * 83492791)
+	h = h & 0x7FFFFFFF
+	h = ((h ^ (h >> 13)) * 1274126177) & 0x7FFFFFFF
+	h = h ^ (h >> 16)
+	return float(h & 0xFFFFFF) / 16777216.0
+
+
+func _region_cell_pos(gx: int, gz: int, cell: float, salt: int, jitter_ratio: float) -> Vector2:
+	## 格点中心 + 确定性抖动
+	var cx: float = (float(gx) + 0.5) * cell
+	var cz: float = (float(gz) + 0.5) * cell
+	var jx: float = (_region_hash01(gx, gz, salt + 1) - 0.5) * 2.0 * jitter_ratio * cell
+	var jz: float = (_region_hash01(gx, gz, salt + 2) - 0.5) * 2.0 * jitter_ratio * cell
+	return Vector2(cx + jx, cz + jz)
+
+
+func _region_pick_weighted_id(entries: Array, roll: float) -> String:
+	var total: float = 0.0
+	for entry in entries:
+		if entry is Dictionary:
+			total += maxf(float((entry as Dictionary).get("weight", 1.0)), 0.0)
+	if total <= 0.0:
+		return ""
+	var r: float = clampf(roll, 0.0, 0.999999) * total
+	var acc: float = 0.0
+	for entry in entries:
+		if not (entry is Dictionary):
+			continue
+		var w: float = maxf(float((entry as Dictionary).get("weight", 1.0)), 0.0)
+		acc += w
+		if r < acc:
+			return str((entry as Dictionary).get("id", ""))
+	return ""
+
+
+func _update_region_content(delta: float) -> void:
+	if not _region_content_enabled or terrain_world == null or player == null or map_grid == null:
+		return
+	_region_content_timer -= delta
+	if _region_content_timer > 0.0:
+		return
+	_region_content_timer = 0.05
+	var cfg: Dictionary = _get_region_content_cfg()
+	if cfg.is_empty() or not bool(cfg.get("enabled", true)):
+		return
+	var radius: int = maxi(int(cfg.get("active_radius_chunks", 2)), 0)
+	var center: Vector2i = terrain_world._chunk_coords_at(player.global_position.x, player.global_position.z)
+	var max_chunk: Vector2i = terrain_world.get_max_chunk_coords()
+	var pending: Array[Vector2i] = []
+	for dz in range(-radius, radius + 1):
+		for dx in range(-radius, radius + 1):
+			var coords: Vector2i = center + Vector2i(dx, dz)
+			if terrain_world.has_bounds() and (coords.x < 0 or coords.y < 0 or coords.x > max_chunk.x or coords.y > max_chunk.y):
+				continue
+			if _world_flags.has("region_done:%d,%d" % [coords.x, coords.y]):
+				continue
+			if terrain_world.get_chunk(coords) == null:
+				continue
+			pending.append(coords)
+	if pending.is_empty():
+		return
+	pending.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return (a - center).length_squared() < (b - center).length_squared())
+	var start_us: int = Time.get_ticks_usec()
+	var budget_us: int = maxi(int(cfg.get("frame_budget_usec", 3500)), 500)
+	var made: int = 0
+	for coords in pending:
+		_generate_region_chunk_content(coords, cfg)
+		_world_flags["region_done:%d,%d" % [coords.x, coords.y]] = true
+		made += 1
+		if Time.get_ticks_usec() - start_us >= budget_us:
+			break
+	if made > 0:
+		if not terrain_world._pending_paint.is_empty():
+			terrain_world.flush_paint_edits()
+		_world_live_save_debounce = 3.0
+
+
+func _generate_region_chunk_content(coords: Vector2i, cfg: Dictionary) -> void:
+	## 为单个 32m 地形区块生成区域内容（位置由世界种子+格点哈希确定，跨区块不重复；按区块边界归属）
+	var cs: int = TerrainWorld.CHUNK_SIZE
+	var base_x: int = coords.x * cs
+	var base_z: int = coords.y * cs
+	var min_x: float = float(base_x)
+	var min_z: float = float(base_z)
+	var max_x: float = float(base_x + cs)
+	var max_z: float = float(base_z + cs)
+	var base_off: int = int(cfg.get("seed_offset", 3301))
+
+	# ① 城市：密集房屋/市场/水井
+	var city_v = cfg.get("city", {})
+	if city_v is Dictionary and bool((city_v as Dictionary).get("enabled", true)):
+		var city: Dictionary = city_v
+		var cell: float = maxf(float(city.get("cell_size", 9.0)), 2.0)
+		var density: float = clampf(float(city.get("density", 0.55)), 0.0, 1.0)
+		var b_v = city.get("buildings", [])
+		var buildings: Array = b_v if b_v is Array else []
+		if density > 0.0 and not buildings.is_empty():
+			var salt: int = base_off + 101
+			var gx0: int = int(floor(min_x / cell)) - 1
+			var gx1: int = int(floor((max_x - 0.001) / cell)) + 1
+			var gz0: int = int(floor(min_z / cell)) - 1
+			var gz1: int = int(floor((max_z - 0.001) / cell)) + 1
+			for gz in range(gz0, gz1 + 1):
+				for gx in range(gx0, gx1 + 1):
+					var p: Vector2 = _region_cell_pos(gx, gz, cell, salt, 0.32)
+					if p.x < min_x or p.x >= max_x or p.y < min_z or p.y >= max_z:
+						continue
+					if not terrain_world.is_inside_bounds(p.x, p.y):
+						continue
+					if _region_hash01(gx, gz, salt + 3) > density:
+						continue
+					if terrain_world.get_region_at(p.x, p.y) != "city":
+						continue
+					if _is_road_cell(Vector3(p.x, 0.0, p.y)):
+						continue
+					var h: float = terrain_world.get_height(p.x, p.y)
+					if h < TerrainWorld.SEA_LEVEL + 0.35:
+						continue
+					var bid: String = _region_pick_weighted_id(buildings, _region_hash01(gx, gz, salt + 4))
+					if bid.is_empty():
+						continue
+					var bdata_v = DataRegistry.get_building(bid)
+					if not (bdata_v is Dictionary) or (bdata_v as Dictionary).is_empty():
+						continue
+					var bdata: Dictionary = bdata_v as Dictionary
+					var yaw: float = float(int(_region_hash01(gx, gz, salt + 5) * 4.0)) * PI * 0.5
+					var bpos: Vector3 = Vector3(p.x, h + 0.2, p.y)
+					if not _can_place_at(bpos, bdata, yaw):
+						continue
+					var on_road: bool = false
+					for c_v in building_cells_for(bpos, bdata, yaw):
+						if _road_cells.has(c_v):
+							on_road = true
+							break
+					if on_road:
+						continue
+					_spawn_building_entity(bdata, bpos, yaw)
+
+	# ② 乡村：农舍/谷仓等 + 成片农田作物
+	var village_v = cfg.get("village", {})
+	if village_v is Dictionary and bool((village_v as Dictionary).get("enabled", true)):
+		var village: Dictionary = village_v
+		var bcell: float = maxf(float(village.get("building_cell_size", 18.0)), 4.0)
+		var bchance: float = clampf(float(village.get("building_chance", 0.42)), 0.0, 1.0)
+		var vb_v = village.get("buildings", [])
+		var vbuildings: Array = vb_v if vb_v is Array else []
+		if bchance > 0.0 and not vbuildings.is_empty():
+			var bsalt: int = base_off + 201
+			var gx0: int = int(floor(min_x / bcell)) - 1
+			var gx1: int = int(floor((max_x - 0.001) / bcell)) + 1
+			var gz0: int = int(floor(min_z / bcell)) - 1
+			var gz1: int = int(floor((max_z - 0.001) / bcell)) + 1
+			for gz in range(gz0, gz1 + 1):
+				for gx in range(gx0, gx1 + 1):
+					var p: Vector2 = _region_cell_pos(gx, gz, bcell, bsalt, 0.32)
+					if p.x < min_x or p.x >= max_x or p.y < min_z or p.y >= max_z:
+						continue
+					if not terrain_world.is_inside_bounds(p.x, p.y):
+						continue
+					if _region_hash01(gx, gz, bsalt + 3) > bchance:
+						continue
+					if terrain_world.get_region_at(p.x, p.y) != "village":
+						continue
+					if _is_road_cell(Vector3(p.x, 0.0, p.y)):
+						continue
+					var h: float = terrain_world.get_height(p.x, p.y)
+					if h < TerrainWorld.SEA_LEVEL + 0.45:
+						continue
+					var bid: String = _region_pick_weighted_id(vbuildings, _region_hash01(gx, gz, bsalt + 4))
+					if bid.is_empty():
+						continue
+					var bdata_v = DataRegistry.get_building(bid)
+					if not (bdata_v is Dictionary) or (bdata_v as Dictionary).is_empty():
+						continue
+					var bdata: Dictionary = bdata_v as Dictionary
+					var yaw: float = float(int(_region_hash01(gx, gz, bsalt + 5) * 4.0)) * PI * 0.5
+					var bpos: Vector3 = Vector3(p.x, h + 0.2, p.y)
+					if not _can_place_at(bpos, bdata, yaw):
+						continue
+					var on_road: bool = false
+					for c_v in building_cells_for(bpos, bdata, yaw):
+						if _road_cells.has(c_v):
+							on_road = true
+							break
+					if on_road:
+						continue
+					_spawn_building_entity(bdata, bpos, yaw)
+		var fcell: float = maxf(float(village.get("field_cell_size", 13.0)), 4.0)
+		var fdensity: float = clampf(float(village.get("field_density", 0.42)), 0.0, 1.0)
+		var patch_n: int = clampi(int(village.get("patch_size", 3)), 1, 8)
+		var crop_spacing: float = maxf(float(village.get("crop_spacing", 1.8)), 0.8)
+		var crop_ids_v = village.get("crop_ids", [])
+		var crop_ids: Array = crop_ids_v if crop_ids_v is Array else []
+		var field_paint: String = str(village.get("field_paint", "dirt"))
+		if fdensity > 0.0 and not crop_ids.is_empty():
+			var half: float = float(patch_n - 1) * crop_spacing * 0.5
+			var fsalt: int = base_off + 301
+			var gx0: int = int(floor(min_x / fcell)) - 1
+			var gx1: int = int(floor((max_x - 0.001) / fcell)) + 1
+			var gz0: int = int(floor(min_z / fcell)) - 1
+			var gz1: int = int(floor((max_z - 0.001) / fcell)) + 1
+			for gz in range(gz0, gz1 + 1):
+				for gx in range(gx0, gx1 + 1):
+					var p: Vector2 = _region_cell_pos(gx, gz, fcell, fsalt, 0.28)
+					# 整片农田必须完整落在一个区块内（避免跨区块裁剪/重复）
+					if p.x - half < min_x or p.x + half >= max_x or p.y - half < min_z or p.y + half >= max_z:
+						continue
+					if not terrain_world.is_inside_bounds(p.x - half, p.y - half) or not terrain_world.is_inside_bounds(p.x + half, p.y + half):
+						continue
+					if _region_hash01(gx, gz, fsalt + 3) > fdensity:
+						continue
+					if terrain_world.get_region_at(p.x, p.y) != "village":
+						continue
+					if _is_road_cell(Vector3(p.x, 0.0, p.y)):
+						continue
+					var hcenter: float = terrain_world.get_height(p.x, p.y)
+					if hcenter < TerrainWorld.SEA_LEVEL + 0.55:
+						continue
+					var cid: String = _region_pick_weighted_id(crop_ids, _region_hash01(gx, gz, fsalt + 4))
+					if cid.is_empty():
+						continue
+					var plant_v = DataRegistry.get_data("plants", cid)
+					if not (plant_v is Dictionary) or (plant_v as Dictionary).is_empty():
+						continue
+					var plant: Dictionary = plant_v as Dictionary
+					var field_ok: bool = false
+					for iz in patch_n:
+						for ix in patch_n:
+							var cx: float = p.x + (float(ix) - float(patch_n - 1) * 0.5) * crop_spacing
+							var cz: float = p.y + (float(iz) - float(patch_n - 1) * 0.5) * crop_spacing
+							if not terrain_world.is_inside_bounds(cx, cz):
+								continue
+							if _is_road_cell(Vector3(cx, 0.0, cz)):
+								continue
+							if terrain_world.get_region_at(cx, cz) != "village":
+								continue
+							if map_grid.is_occupied(map_grid.world_to_cell(Vector3(cx, 0.0, cz))):
+								continue
+							var hc: float = terrain_world.get_height(cx, cz)
+							if hc < TerrainWorld.SEA_LEVEL + 0.45:
+								continue
+							var crop: WorldProp = WorldProp.new()
+							crop.setup_plant(plant)
+							crop.is_planted = true
+							crop.planted_in_plot = true
+							crop.growth_progress = crop.growth_time
+							crop.is_mature = true
+							crop._stage_index = crop.current_stage()
+							crop.prop_destroyed.connect(_on_prop_destroyed)
+							add_child(crop)
+							crop.global_position = Vector3(cx, hc, cz)
+							crop._refresh_crop_visual()
+							field_ok = true
+					if field_ok and not field_paint.is_empty():
+						for dz in range(-3, 4):
+							for dx in range(-3, 4):
+								var fpx: float = p.x + float(dx)
+								var fpz: float = p.y + float(dz)
+								if not terrain_world.is_inside_bounds(fpx, fpz):
+									continue
+								if _road_cells.has(Vector2i(int(round(fpx)), int(round(fpz)))):
+									continue
+								terrain_world.set_paint_at(fpx, fpz, field_paint, false)
+
+	# ③ 森林：野外森林因子区域密集树木 + 林下灌木/草药
+	var forest_v = cfg.get("forest", {})
+	if forest_v is Dictionary and bool((forest_v as Dictionary).get("enabled", true)):
+		var forest: Dictionary = forest_v
+		var cell: float = maxf(float(forest.get("cell_size", 5.0)), 2.0)
+		var density: float = clampf(float(forest.get("density", 0.55)), 0.0, 1.0)
+		var tree_v = forest.get("tree_ids", [])
+		var trees: Array = tree_v if tree_v is Array else []
+		var under_chance: float = clampf(float(forest.get("understory_chance", 0.14)), 0.0, 1.0)
+		var under_v = forest.get("understory_ids", [])
+		var understory: Array = under_v if under_v is Array else []
+		var min_h: float = TerrainWorld.SEA_LEVEL + float(forest.get("min_height_above_sea", 0.8))
+		var salt: int = base_off + 401
+		var gx0: int = int(floor(min_x / cell)) - 1
+		var gx1: int = int(floor((max_x - 0.001) / cell)) + 1
+		var gz0: int = int(floor(min_z / cell)) - 1
+		var gz1: int = int(floor((max_z - 0.001) / cell)) + 1
+		for gz in range(gz0, gz1 + 1):
+			for gx in range(gx0, gx1 + 1):
+				var p: Vector2 = _region_cell_pos(gx, gz, cell, salt, 0.38)
+				if p.x < min_x or p.x >= max_x or p.y < min_z or p.y >= max_z:
+					continue
+				if not terrain_world.is_inside_bounds(p.x, p.y):
+					continue
+				var h: float = terrain_world.get_height(p.x, p.y)
+				if h < min_h:
+					continue
+				var ff: float = terrain_world.get_forest_factor_at(p.x, p.y)
+				if ff <= 0.02:
+					continue
+				if _is_road_cell(Vector3(p.x, 0.0, p.y)) or map_grid.is_occupied(map_grid.world_to_cell(Vector3(p.x, 0.0, p.y))):
+					continue
+				if not trees.is_empty() and _region_hash01(gx, gz, salt + 3) < density * ff:
+					var oid: String = _region_pick_weighted_id(trees, _region_hash01(gx, gz, salt + 4))
+					if oid.is_empty():
+						continue
+					var obj_v = DataRegistry.get_data("objects", oid)
+					if not (obj_v is Dictionary) or (obj_v as Dictionary).is_empty():
+						continue
+					var prop: WorldProp = WorldProp.new()
+					prop.setup_object(obj_v as Dictionary, WorldProp.Kind.TREE)
+					prop.prop_destroyed.connect(_on_prop_destroyed)
+					add_child(prop)
+					prop.global_position = Vector3(p.x, h, p.y)
+					prop.rotation.y = _region_hash01(gx, gz, salt + 5) * TAU
+				elif not understory.is_empty() and _region_hash01(gx, gz, salt + 6) < under_chance:
+					var uid: String = _region_pick_weighted_id(understory, _region_hash01(gx, gz, salt + 7))
+					if uid.is_empty():
+						continue
+					var uobj_v = DataRegistry.get_data("objects", uid)
+					if not (uobj_v is Dictionary) or (uobj_v as Dictionary).is_empty():
+						continue
+					var uprop: WorldProp = WorldProp.new()
+					uprop.setup_object(uobj_v as Dictionary, WorldProp.Kind.HERB)
+					uprop.prop_destroyed.connect(_on_prop_destroyed)
+					add_child(uprop)
+					uprop.global_position = Vector3(p.x, h, p.y)
 
 
 func _on_prop_destroyed(prop: WorldProp) -> void:
@@ -5231,6 +5575,7 @@ func _process(delta: float) -> void:
 						and (node as ItemPickup).global_position.distance_to(player.global_position) <= player.get_pickup_radius():
 					_pickup_item(node as ItemPickup)
 					break
+		_update_region_content(delta)
 	if not edit_mode or player == null or terrain_world == null:
 		return
 	if not Input.is_action_pressed("attack"):

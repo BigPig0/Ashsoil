@@ -254,6 +254,7 @@ func _show_world_creation() -> void:
 		_world_creation.confirmed.connect(_on_world_created)
 		_world_creation.cancelled.connect(_show_world_selection)
 		add_child(_world_creation)
+	_world_creation.open()
 	_world_creation.visible = true
 	GameManager.change_state(GameManager.GameState.WORLD_CREATE)
 

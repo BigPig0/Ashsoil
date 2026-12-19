@@ -214,3 +214,104 @@ func _run_checks() -> void:
 		_check("seagull matches island land", island_ok, "")
 	else:
 		_check("seagull island condition evaluated (no island on map, skip)", true, "skip")
+
+	# ⑤ 区域内容生成（worldgen.region_content）：在 512m 采样范围挑选城市/乡村/森林区块生成
+	# 清空降临点附近原有散布物/建筑并把玩家移远，避免随机降临点占格干扰确定性数量断言
+	for grp in ["world_props", "buildings3d", "npc3d"]:
+		for node in get_tree().get_nodes_in_group(str(grp)):
+			node.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_main.map_grid.clear_occupancy()
+	_main.player.global_position = Vector3(-999.0, 0.0, -999.0)
+	tw.world_bounds = Vector2i(512, 512)
+	var already_b: Dictionary = {}
+	for node in get_tree().get_nodes_in_group("buildings3d"):
+		already_b[node.get_instance_id()] = true
+	var already_p: Dictionary = {}
+	for node in get_tree().get_nodes_in_group("world_props"):
+		already_p[node.get_instance_id()] = true
+	var rc_cfg: Dictionary = _main._get_region_content_cfg()
+	_check("region content config loaded", not rc_cfg.is_empty()
+		and (rc_cfg.get("forest", {}) as Dictionary).has("tree_ids")
+		and (rc_cfg.get("city", {}) as Dictionary).has("buildings")
+		and (rc_cfg.get("village", {}) as Dictionary).has("crop_ids"), str(rc_cfg.keys()))
+	if not rc_cfg.is_empty():
+		var city_chunks: Array[Vector2i] = []
+		var village_chunks: Array[Vector2i] = []
+		var forest_chunks: Array[Vector2i] = []
+		for cz in 16:
+			for cx in 16:
+				var coords: Vector2i = Vector2i(cx, cz)
+				var has_city: bool = false
+				var has_village: bool = false
+				var has_forest: bool = false
+				for sz in 4:
+					for sx in 4:
+						var px: float = float(cx * 32) + (float(sx) + 0.5) * 8.0
+						var pz: float = float(cz * 32) + (float(sz) + 0.5) * 8.0
+						if tw.get_height(px, pz) < TerrainWorld.SEA_LEVEL + 0.8:
+							continue
+						var reg: String = tw.get_region_at(px, pz)
+						if reg == "city":
+							has_city = true
+						elif reg == "village":
+							has_village = true
+						elif tw.get_forest_factor_at(px, pz) > 0.25:
+							has_forest = true
+				if has_city and city_chunks.size() < 8:
+					city_chunks.append(coords)
+				elif has_village and village_chunks.size() < 12:
+					village_chunks.append(coords)
+				elif has_forest and forest_chunks.size() < 6:
+					forest_chunks.append(coords)
+		var test_chunks: Array[Vector2i] = []
+		for c in city_chunks:
+			test_chunks.append(c)
+		for c in village_chunks:
+			if not test_chunks.has(c):
+				test_chunks.append(c)
+		for c in forest_chunks:
+			if not test_chunks.has(c):
+				test_chunks.append(c)
+		for coords in test_chunks:
+			_main._generate_region_chunk_content(coords, rc_cfg)
+		var city_new: int = 0
+		var village_b_new: int = 0
+		var b_bad: int = 0
+		for node in get_tree().get_nodes_in_group("buildings3d"):
+			if not (node is Node3D) or already_b.has(node.get_instance_id()):
+				continue
+			var pos: Vector3 = (node as Node3D).global_position
+			var reg: String = tw.get_region_at(pos.x, pos.z)
+			if reg == "city":
+				city_new += 1
+			elif reg == "village":
+				village_b_new += 1
+			else:
+				b_bad += 1
+		var crops_new: int = 0
+		var crops_bad: int = 0
+		var trees_new: int = 0
+		var trees_bad: int = 0
+		for node in get_tree().get_nodes_in_group("world_props"):
+			if not (node is WorldProp) or already_p.has(node.get_instance_id()):
+				continue
+			var prop: WorldProp = node
+			var pos2: Vector3 = prop.global_position
+			if prop.kind == WorldProp.Kind.CROP:
+				crops_new += 1
+				if tw.get_region_at(pos2.x, pos2.z) != "village":
+					crops_bad += 1
+			elif prop.kind == WorldProp.Kind.TREE:
+				var oid: String = str(prop.object_data.get("id", ""))
+				if oid == "object.tree.oak" or oid == "object.pine_tree":
+					trees_new += 1
+					if tw.get_forest_factor_at(pos2.x, pos2.z) <= 0.02:
+						trees_bad += 1
+		_check("city region generates houses", city_new >= 5 and b_bad == 0,
+			"city=%d bad=%d village_b=%d chunks=%d" % [city_new, b_bad, village_b_new, test_chunks.size()])
+		_check("village region generates crops and farm buildings", crops_new >= 10 and village_b_new >= 1 and crops_bad == 0,
+			"crops=%d bad=%d village_b=%d" % [crops_new, crops_bad, village_b_new])
+		_check("forest region generates dense trees", trees_new >= 10 and trees_bad == 0,
+			"trees=%d bad=%d" % [trees_new, trees_bad])

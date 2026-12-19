@@ -507,7 +507,7 @@
     "id": "worldgen.terrain",
     "name": "分阶段世界生成",
     "enabled": true,
-    "description": "分阶段世界生成（2026-12-19 连贯地形重定）：①宏观形态（低频大陆噪声 → 海洋/海岸/平原/内陆缓升高度曲线，大区域决定高低）→②细微地貌（极小振幅/低频丘陵，仅保留一点点起伏；山脉改为低频平滑抬升、数量少高度低）→③海平面（SEA_LEVEL 8）→④区域划分（城市/乡村/野外，区域整平并宽边缘过渡）→⑤内容散布。默认关闭世界级随机高崖，保证可连片行走使用的面积。enabled=false 回退旧单层噪声。",
+    "description": "分阶段世界生成（2026-12-19 连贯地形修订）：①宏观形态（低频大陆噪声 → 海洋/海岸/平原/内陆缓升高度曲线，大区域决定高低）→②细微地貌（极小振幅/低频丘陵；山脉低频低幅平滑抬升）→③海平面（SEA_LEVEL 8）→④区域划分（城市/乡村/野外，区域整平+宽边缘过渡）→⑤内容散布。海岸与群岛采用宽缓坡过渡（无断崖），世界级随机悬崖默认关闭。enabled=false 回退旧单层噪声。",
     "continent": {
       "seed_offset": 401,
       "frequency": 0.0075,
@@ -520,55 +520,64 @@
         "h": 3.0
       },
       {
-        "t": 0.25,
-        "h": 4.6
+        "t": 0.18,
+        "h": 4.0
       },
       {
-        "t": 0.34,
-        "h": 6.2
+        "t": 0.32,
+        "h": 5.8
       },
       {
-        "t": 0.42,
-        "h": 7.5
+        "t": 0.4,
+        "h": 7.0
       },
       {
-        "t": 0.48,
-        "h": 8.5
+        "t": 0.46,
+        "h": 7.7
       },
       {
-        "t": 0.58,
-        "h": 9.8
+        "t": 0.5,
+        "h": 8.0
       },
       {
-        "t": 0.72,
-        "h": 11.4
+        "t": 0.56,
+        "h": 8.4
       },
       {
-        "t": 0.86,
-        "h": 13.0
+        "t": 0.64,
+        "h": 9.0
+      },
+      {
+        "t": 0.76,
+        "h": 10.4
+      },
+      {
+        "t": 0.88,
+        "h": 12.2
       },
       {
         "t": 1.0,
-        "h": 14.8
+        "h": 15.0
       }
     ],
     "islands": {
       "seed_offset": 577,
       "frequency": 0.008,
-      "threshold": 0.68,
-      "height": 10.5,
-      "band_max": 0.34
+      "threshold": 0.62,
+      "height": 10.6,
+      "band_max": 0.34,
+      "base_depth": 2.5
     },
     "hills": {
-      "amplitude": 0.55,
-      "frequency": 0.007,
+      "amplitude": 0.4,
+      "frequency": 0.0065,
       "octaves": 1
     },
     "mountains": {
       "seed_offset": 613,
       "frequency": 0.0035,
       "threshold": 0.82,
-      "amplitude": 1.8,
+      "amplitude": 1.2,
       "band_min": 0.58
     },
     "districts": {
@@ -579,14 +588,14 @@
         0.68,
         0.84
       ],
-      "city_height": 9.4,
+      "city_height": 9.5,
       "village_band": [
         0.42,
         0.58
       ],
-      "village_height": 10.2,
+      "village_height": 10.0,
       "flatten_strength": 1.0,
-      "band_edge": 0.18,
+      "band_edge": 0.24,
       "gain": 1.45
     },
     "climate": {
@@ -1107,6 +1116,140 @@
         0.45,
         0.78,
         0.95
+      ]
+    }
+  },
+  {
+    "id": "worldgen.region_content",
+    "name": "地域内容生成",
+    "description": "按区域（城市/乡村/森林）在玩家周围已加载区块内确定性生成建筑/农田作物/树木（数据驱动：密度/间距/建筑与作物池/森林噪声）；逐帧预算增量生成，只生成一次并在世界 flags 记录。",
+    "enabled": true,
+    "active_radius_chunks": 1,
+    "frame_budget_usec": 3500,
+    "seed_offset": 3301,
+    "forest": {
+      "enabled": true,
+      "seed_offset": 4011,
+      "frequency": 0.014,
+      "octaves": 2,
+      "threshold": -0.05,
+      "softness": 0.3,
+      "cell_size": 5.0,
+      "density": 0.55,
+      "min_height_above_sea": 0.8,
+      "tree_ids": [
+        {
+          "id": "object.tree.oak",
+          "weight": 3
+        },
+        {
+          "id": "object.pine_tree",
+          "weight": 2
+        }
+      ],
+      "understory_chance": 0.14,
+      "understory_ids": [
+        {
+          "id": "object.fiber_bush",
+          "weight": 3
+        },
+        {
+          "id": "object.raspberry_bush",
+          "weight": 2
+        },
+        {
+          "id": "object.mushroom",
+          "weight": 1
+        },
+        {
+          "id": "object.heal_herb",
+          "weight": 1
+        }
+      ]
+    },
+    "city": {
+      "enabled": true,
+      "cell_size": 9.0,
+      "density": 0.42,
+      "buildings": [
+        {
+          "id": "building.house",
+          "weight": 10
+        },
+        {
+          "id": "building.market_stall",
+          "weight": 1
+        },
+        {
+          "id": "building.well",
+          "weight": 1
+        }
+      ]
+    },
+    "village": {
+      "enabled": true,
+      "field_cell_size": 14.0,
+      "field_density": 0.5,
+      "field_paint": "dirt",
+      "patch_size": 3,
+      "crop_spacing": 1.8,
+      "crop_ids": [
+        {
+          "id": "plant.crop.wheat",
+          "weight": 3
+        },
+        {
+          "id": "plant.crop.carrot",
+          "weight": 2
+        },
+        {
+          "id": "plant.crop.potato",
+          "weight": 2
+        },
+        {
+          "id": "plant.crop.corn",
+          "weight": 2
+        },
+        {
+          "id": "plant.crop.tomato",
+          "weight": 1
+        },
+        {
+          "id": "plant.crop.cabbage",
+          "weight": 1
+        },
+        {
+          "id": "plant.crop.pumpkin",
+          "weight": 1
+        }
+      ],
+      "building_cell_size": 18.0,
+      "building_chance": 0.42,
+      "buildings": [
+        {
+          "id": "ashsoil.farming:building.barn",
+          "weight": 1
+        },
+        {
+          "id": "ashsoil.farming:building.chicken_coop",
+          "weight": 1
+        },
+        {
+          "id": "ashsoil.farming:building.silo",
+          "weight": 1
+        },
+        {
+          "id": "ashsoil.farming:building.kitchen",
+          "weight": 1
+        },
+        {
+          "id": "ashsoil.farming:building.scarecrow",
+          "weight": 2
+        },
+        {
+          "id": "building.well",
+          "weight": 1
+        }
       ]
     }
   }
