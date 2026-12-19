@@ -188,6 +188,78 @@
     "name_key": "ui.char_create.eyes.upturned"
   },
   {
+    "id": "custom.eyes.standard",
+    "kind": "eyes",
+    "style": 4,
+    "name_key": "ui.char_create.eyes.standard"
+  },
+  {
+    "id": "custom.eyes.hawk",
+    "kind": "eyes",
+    "style": 5,
+    "name_key": "ui.char_create.eyes.hawk"
+  },
+  {
+    "id": "custom.eyes.slit",
+    "kind": "eyes",
+    "style": 6,
+    "name_key": "ui.char_create.eyes.slit"
+  },
+  {
+    "id": "custom.eyes.small",
+    "kind": "eyes",
+    "style": 7,
+    "name_key": "ui.char_create.eyes.small"
+  },
+  {
+    "id": "custom.eyes.droopy",
+    "kind": "eyes",
+    "style": 8,
+    "name_key": "ui.char_create.eyes.droopy"
+  },
+  {
+    "id": "custom.eyes.lazy",
+    "kind": "eyes",
+    "style": 9,
+    "name_key": "ui.char_create.eyes.lazy"
+  },
+  {
+    "id": "custom.eyes.round",
+    "kind": "eyes",
+    "style": 10,
+    "name_key": "ui.char_create.eyes.round"
+  },
+  {
+    "id": "custom.eyes.almond",
+    "kind": "eyes",
+    "style": 11,
+    "name_key": "ui.char_create.eyes.almond"
+  },
+  {
+    "id": "custom.eyes.crescent",
+    "kind": "eyes",
+    "style": 12,
+    "name_key": "ui.char_create.eyes.crescent"
+  },
+  {
+    "id": "custom.eyes.bright",
+    "kind": "eyes",
+    "style": 13,
+    "name_key": "ui.char_create.eyes.bright"
+  },
+  {
+    "id": "custom.eyes.tender",
+    "kind": "eyes",
+    "style": 14,
+    "name_key": "ui.char_create.eyes.tender"
+  },
+  {
+    "id": "custom.eyes.sweet",
+    "kind": "eyes",
+    "style": 15,
+    "name_key": "ui.char_create.eyes.sweet"
+  },
+  {
     "id": "custom.brows.sword",
     "kind": "brows",
     "style": 0,
@@ -210,6 +282,78 @@
     "kind": "brows",
     "style": 3,
     "name_key": "ui.char_create.brows.arch"
+  },
+  {
+    "id": "custom.brows.flat",
+    "kind": "brows",
+    "style": 4,
+    "name_key": "ui.char_create.brows.flat"
+  },
+  {
+    "id": "custom.brows.thick",
+    "kind": "brows",
+    "style": 5,
+    "name_key": "ui.char_create.brows.thick"
+  },
+  {
+    "id": "custom.brows.heavy",
+    "kind": "brows",
+    "style": 6,
+    "name_key": "ui.char_create.brows.heavy"
+  },
+  {
+    "id": "custom.brows.angled",
+    "kind": "brows",
+    "style": 7,
+    "name_key": "ui.char_create.brows.angled"
+  },
+  {
+    "id": "custom.brows.stern",
+    "kind": "brows",
+    "style": 8,
+    "name_key": "ui.char_create.brows.stern"
+  },
+  {
+    "id": "custom.brows.bold",
+    "kind": "brows",
+    "style": 9,
+    "name_key": "ui.char_create.brows.bold"
+  },
+  {
+    "id": "custom.brows.willow",
+    "kind": "brows",
+    "style": 10,
+    "name_key": "ui.char_create.brows.willow"
+  },
+  {
+    "id": "custom.brows.thin",
+    "kind": "brows",
+    "style": 11,
+    "name_key": "ui.char_create.brows.thin"
+  },
+  {
+    "id": "custom.brows.higharch",
+    "kind": "brows",
+    "style": 12,
+    "name_key": "ui.char_create.brows.higharch"
+  },
+  {
+    "id": "custom.brows.rounded",
+    "kind": "brows",
+    "style": 13,
+    "name_key": "ui.char_create.brows.rounded"
+  },
+  {
+    "id": "custom.brows.crescent",
+    "kind": "brows",
+    "style": 14,
+    "name_key": "ui.char_create.brows.crescent"
+  },
+  {
+    "id": "custom.brows.natural",
+    "kind": "brows",
+    "style": 15,
+    "name_key": "ui.char_create.brows.natural"
   },
   {
     "id": "custom.nose.straight",
@@ -258,6 +402,78 @@
     "kind": "mouth",
     "style": 3,
     "name_key": "ui.char_create.mouth.small"
+  },
+  {
+    "id": "custom.mouth.flat",
+    "kind": "mouth",
+    "style": 4,
+    "name_key": "ui.char_create.mouth.flat"
+  },
+  {
+    "id": "custom.mouth.smile",
+    "kind": "mouth",
+    "style": 5,
+    "name_key": "ui.char_create.mouth.smile"
+  },
+  {
+    "id": "custom.mouth.pursed",
+    "kind": "mouth",
+    "style": 6,
+    "name_key": "ui.char_create.mouth.pursed"
+  },
+  {
+    "id": "custom.mouth.thick",
+    "kind": "mouth",
+    "style": 7,
+    "name_key": "ui.char_create.mouth.thick"
+  },
+  {
+    "id": "custom.mouth.wide",
+    "kind": "mouth",
+    "style": 8,
+    "name_key": "ui.char_create.mouth.wide"
+  },
+  {
+    "id": "custom.mouth.thin",
+    "kind": "mouth",
+    "style": 9,
+    "name_key": "ui.char_create.mouth.thin"
+  },
+  {
+    "id": "custom.mouth.upturned",
+    "kind": "mouth",
+    "style": 10,
+    "name_key": "ui.char_create.mouth.upturned"
+  },
+  {
+    "id": "custom.mouth.downturned",
+    "kind": "mouth",
+    "style": 11,
+    "name_key": "ui.char_create.mouth.downturned"
+  },
+  {
+    "id": "custom.mouth.straight",
+    "kind": "mouth",
+    "style": 12,
+    "name_key": "ui.char_create.mouth.straight"
+  },
+  {
+    "id": "custom.mouth.soft",
+    "kind": "mouth",
+    "style": 13,
+    "name_key": "ui.char_create.mouth.soft"
+  },
+  {
+    "id": "custom.mouth.bow",
+    "kind": "mouth",
+    "style": 14,
+    "name_key": "ui.char_create.mouth.bow"
+  },
+  {
+    "id": "custom.mouth.plump",
+    "kind": "mouth",
+    "style": 15,
+    "name_key": "ui.char_create.mouth.plump"
   },
   {
     "id": "custom.torso.burly",

@@ -38,7 +38,8 @@ func _on_mods_loaded(_data = null) -> void:
 		rig.update(1.0 / 60.0, 0.0)
 	var inv: Transform3D = model.global_transform.affine_inverse()
 	var hand_local: Vector3 = inv * model.hand_left.global_position
-	var target: Vector3 = Vector3(-0.26, 0.97, -0.10)
+	var clear_x: float = model.get_hand_clearance_x()
+	var target: Vector3 = Vector3(-maxf(0.26, clear_x), 0.97, -0.10)
 	_check("ik_reach_idle", hand_local.distance_to(target) < 0.06, "hand=%s" % str(hand_local))
 	var shoulder_local: Vector3 = inv * model.arm_left.global_position
 	var elbow_local: Vector3 = inv * model.elbow_left.global_position

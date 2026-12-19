@@ -840,6 +840,18 @@ func import_2d_appearance(data: Dictionary) -> void:
 
 # ---------------------------------------------------------------- 程序化动画
 
+func _arm_idle_spread() -> float:
+	## 待机手臂外张角（弧度）：随体型肩宽/髋宽略增，避免手臂贴住或插入躯干
+	var s: float = _torso_shoulder_scale()
+	return clampf(0.335 + (1.0 - s) * 0.20, 0.30, 0.40)
+
+
+func get_hand_clearance_x() -> float:
+	## 待机手部最小外张 X（模型局部坐标）：由肩枢轴/体型推出，IK 用
+	var arm_x: float = absf(arm_right.position.x) if arm_right != null else 0.178
+	return maxf(0.33, arm_x + 0.155)
+
+
 func animate(delta: float, moving_speed: float, attacking: bool = false,
 		swimming: bool = false, crouching: bool = false) -> void:
 	## 由宿主每帧调用：moving_speed 为当前水平速度模长
@@ -870,12 +882,13 @@ func animate(delta: float, moving_speed: float, attacking: bool = false,
 			leg_left.rotation.x = lerpf(leg_left.rotation.x, kick * 0.62 - 0.10, blend_slow)
 		if leg_right != null:
 			leg_right.rotation.x = lerpf(leg_right.rotation.x, -kick * 0.62 - 0.10, blend_slow)
+		var swim_spread: float = _arm_idle_spread() * 0.72 + kick * 0.10
 		if arm_left != null:
 			arm_left.rotation.x = lerpf(arm_left.rotation.x, 1.45 + kick * 0.55, blend_slow)
-			arm_left.rotation.z = lerpf(arm_left.rotation.z, 0.16 + kick * 0.10, blend_slow)
+			arm_left.rotation.z = lerpf(arm_left.rotation.z, -swim_spread, blend_slow)
 		if arm_right != null:
 			arm_right.rotation.x = lerpf(arm_right.rotation.x, 1.45 - kick * 0.55, blend_slow)
-			arm_right.rotation.z = lerpf(arm_right.rotation.z, -0.16 - kick * 0.10, blend_slow)
+			arm_right.rotation.z = lerpf(arm_right.rotation.z, swim_spread, blend_slow)
 		position.y = sin(_swim_time * 2.2) * 0.055
 		scale.y = lerpf(scale.y, 1.0, blend_fast)
 		_move_blend = lerpf(_move_blend, 0.0, blend_slow)
@@ -950,25 +963,29 @@ func animate(delta: float, moving_speed: float, attacking: bool = false,
 		_torso_mesh.rotation.x += attack_pose * 0.10
 
 	# 手臂：NPC/预览（无 IK）走反相摆臂 + 呼吸；前伸型（丧尸）保持前举攻击
+	# 注意：Godot 中左臂外张 = rotation.z 负、右臂外张 = rotation.z 正（与 Blender A-pose 对应）
 	var arm_amp: float = lerpf(0.20, 0.62, clampf(speed_ratio, 0.0, 1.0)) * move_b
 	var arm_bias: float = 0.05 * breath
+	var spread: float = _arm_idle_spread()
 	if _arms_forward:
 		if arm_left != null:
 			arm_left.rotation.x = lerpf(arm_left.rotation.x, 1.22 + sin(_idle_time * 2.1) * 0.08 + move_b * 0.06, blend_slow)
+			arm_left.rotation.z = lerpf(arm_left.rotation.z, -spread * 0.86, blend_slow)
 		if arm_right != null:
 			arm_right.rotation.x = lerpf(arm_right.rotation.x, 1.22 + sin(_idle_time * 2.1 + 0.6) * 0.08 + attack_pose, blend_slow)
+			arm_right.rotation.z = lerpf(arm_right.rotation.z, spread * 0.86, blend_slow)
 	else:
 		if arm_left != null:
 			arm_left.rotation.x = lerpf(arm_left.rotation.x, -sin_st * arm_amp + arm_bias, blend_slow)
-			arm_left.rotation.z = lerpf(arm_left.rotation.z, 0.05 + breath * 0.02, blend_slow)
+			arm_left.rotation.z = lerpf(arm_left.rotation.z, -(spread + breath * 0.018 + sin_st * 0.025 * move_b), blend_slow)
 		if arm_right != null:
 			arm_right.rotation.x = lerpf(arm_right.rotation.x, sin_st * arm_amp + arm_bias + attack_pose, blend_slow)
-			arm_right.rotation.z = lerpf(arm_right.rotation.z, -0.05 - breath * 0.02, blend_slow)
+			arm_right.rotation.z = lerpf(arm_right.rotation.z, spread + breath * 0.018 - sin_st * 0.025 * move_b, blend_slow)
 
-	# 发束次级运动：阻尼跟随躯干俯仰与左右摆（滞后 1~2 帧）
+	# 发束次级运动：阻尼跟随躯干俯仰与左右摆（滞后 1~2 帧）+ 待机微风
 	if hair_node != null:
-		var target_x: float = lean * 0.55 - bounce * 2.2
-		var target_z: float = -cos_st * 0.06 * move_b
+		var target_x: float = lean * 0.72 - bounce * 2.8 + sin(_idle_time * 1.35) * 0.014
+		var target_z: float = -cos_st * 0.095 * move_b + sin(_idle_time * 0.95 + 0.6) * 0.012
 		_hair_sway_x = lerpf(_hair_sway_x, target_x, clampf(delta * 5.0, 0.0, 1.0))
 		_hair_sway_z = lerpf(_hair_sway_z, target_z, clampf(delta * 5.0, 0.0, 1.0))
 		hair_node.rotation.x = lerp_angle(hair_node.rotation.x, _hair_sway_x, blend_slow)

@@ -1019,12 +1019,12 @@
         "subsurf": 0.35
       },
       "hair": {
-        "roughness": 0.46,
+        "roughness": 0.64,
         "metallic": 0.0,
-        "rim": 0.3,
-        "rim_tint": 0.6,
-        "clearcoat": 0.2,
-        "specular": 0.55
+        "rim": 0.22,
+        "rim_tint": 0.5,
+        "clearcoat": 0.0,
+        "specular": 0.42
       },
       "eye": {
         "roughness": 0.18,

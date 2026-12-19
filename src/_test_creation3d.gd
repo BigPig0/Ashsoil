@@ -33,9 +33,9 @@ func _run_checks() -> void:
 		and creation._style_tiles.has("face") and creation._style_tiles.has("eyes")
 		and creation._style_tiles.has("outfit_top") and creation._style_tiles.has("outfit_shoes"),
 		"styles=%d" % creation._style_tiles.size())
-	_check("creation facial 4 styles", creation._style_tiles.has("face") and creation._style_tiles["face"].size() == 4
-		and creation._style_tiles["eyes"].size() == 4 and creation._style_tiles["brows"].size() == 4
-		and creation._style_tiles["nose"].size() == 4 and creation._style_tiles["mouth"].size() == 4,
+	_check("creation facial 4/16 styles", creation._style_tiles.has("face") and creation._style_tiles["face"].size() == 4
+		and creation._style_tiles["eyes"].size() == 16 and creation._style_tiles["brows"].size() == 16
+		and creation._style_tiles["nose"].size() == 4 and creation._style_tiles["mouth"].size() == 16,
 		"face=%d" % creation._style_tiles.get("face", {}).size())
 	_check("creation hair/torso styles", creation._style_tiles.has("hair") and creation._style_tiles["hair"].size() == 20
 		and creation._style_tiles.has("torso") and creation._style_tiles["torso"].size() == 4,

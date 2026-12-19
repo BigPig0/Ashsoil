@@ -220,8 +220,11 @@ func update(delta: float, moving_speed: float) -> void:
 			_clip = {}
 			_time = 0.0
 			action_finished.emit(finished_id)
-	# 行走时手部轻微反向摆动（不与动作层叠加）
+	# 待机/行走：手部外张到体型净空（不贴躯干/不插入髋部），行走时轻微反向摆动
 	if _action_id.is_empty():
+		var clear_x: float = model.get_hand_clearance_x() if model != null else 0.33
+		target_r.x = maxf(absf(target_r.x), clear_x)
+		target_l.x = -maxf(absf(target_l.x), clear_x)
 		target_r += Vector3(0.0, 0.03 * swing, 0.10 * swing)
 		target_l += Vector3(0.0, -0.03 * swing, -0.10 * swing)
 	var k: float = clampf(delta * MOVE_SMOOTH, 0.0, 1.0)

@@ -79,7 +79,7 @@ func _run_checks() -> void:
 	cm.set_customization_enabled(true)
 	_check("character smart materials (skin/hair/upper rim+roughness)",
 		cm._skin_mat.rim_enabled and is_equal_approx(cm._skin_mat.roughness, 0.58)
-		and cm._hair_mat.rim_enabled and is_equal_approx(cm._hair_mat.roughness, 0.46)
+		and cm._hair_mat.rim_enabled and is_equal_approx(cm._hair_mat.roughness, 0.64)
 		and cm._upper_mat.rim_enabled and cm._pupil_mat.albedo_color.r < 0.2,
 		"skin_r=%.2f hair_r=%.2f" % [cm._skin_mat.roughness, cm._hair_mat.roughness])
 
@@ -108,6 +108,11 @@ func _run_checks() -> void:
 		cm.animate(0.016, 0.0, false)
 	var a1: float = cm._torso_mesh.rotation.x if cm._torso_mesh != null else 0.0
 	_check("idle breathing animates torso", absf(a1 - a0) > 0.001, "%.4f→%.4f" % [a0, a1])
+	_check("idle arms spread outward (not clipping torso)",
+		cm.arm_left.rotation.z < -0.2 and cm.arm_right.rotation.z > 0.2
+		and cm.get_hand_clearance_x() >= 0.33,
+		"L=%.2f R=%.2f clear=%.2f" % [cm.arm_left.rotation.z, cm.arm_right.rotation.z,
+			cm.get_hand_clearance_x()])
 	cm.play_attack()
 	var arm_before: float = cm.arm_right.rotation.x if cm.arm_right != null else 0.0
 	for i in 8:

@@ -26,8 +26,8 @@ func _on_mods_loaded(_data = null) -> void:
 			kinds[kind] = int(kinds.get(kind, 0)) + 1
 	_check("customization_kinds", int(kinds.get("hair", 0)) == 20 and int(kinds.get("torso", 0)) == 4
 		and int(kinds.get("face", 0)) == 4
-		and int(kinds.get("eyes", 0)) == 4 and int(kinds.get("brows", 0)) == 4
-		and int(kinds.get("nose", 0)) == 4 and int(kinds.get("mouth", 0)) == 4
+		and int(kinds.get("eyes", 0)) == 16 and int(kinds.get("brows", 0)) == 16
+		and int(kinds.get("nose", 0)) == 4 and int(kinds.get("mouth", 0)) == 16
 		and int(kinds.get("outfit_top", 0)) == 4
 		and int(kinds.get("outfit_bottom", 0)) == 4 and int(kinds.get("outfit_shoes", 0)) == 4,
 		str(kinds))

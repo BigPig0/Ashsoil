@@ -879,48 +879,64 @@ func _draw_face_icon(ci: Control, c: Vector2, style_value: int, skin: Color, hai
 
 
 func _draw_eyes_icon(ci: Control, c: Vector2, style_value: int, eye: Color) -> void:
-	## 四眼型：锐利窄眼 / 沉静 / 明亮大圆 / 上挑猫眼
+	## 16 眼型：锐利/沉静/明亮圆眼/上挑猫眼/标准/鹰眼/细长/小眼/下垂/慵懒/圆润/杏眼/月牙/明亮/温柔/甜美
 	var defs: Array = [
-		[4.8, 2.0, -8.0], [4.4, 2.7, 0.0], [4.6, 4.0, 0.0], [5.0, 2.9, 11.0],
+		[4.9, 1.8, 10.0, 0.70, 0, 1], [4.4, 2.5, 0.0, 0.70, 0, 0],
+		[4.4, 4.0, -2.0, 0.82, 1, 0], [5.0, 2.9, 12.0, 0.72, 1, 1],
+		[4.4, 2.6, 2.0, 0.72, 0, 0], [4.8, 2.0, 13.0, 0.66, 0, 1],
+		[5.0, 1.4, 6.0, 0.64, 0, 0], [3.4, 1.9, 3.0, 0.70, 0, 0],
+		[4.5, 2.6, -10.0, 0.68, 0, 0], [4.4, 1.8, -3.0, 0.64, 0, 0],
+		[4.2, 3.6, 0.0, 0.78, 1, 0], [4.8, 2.5, 5.0, 0.74, 1, 0],
+		[4.4, 1.7, 4.0, 0.62, 0, 0], [4.8, 3.1, 2.0, 0.82, 1, 0],
+		[4.3, 2.9, -4.0, 0.76, 1, 0], [5.0, 3.4, 3.0, 0.80, 1, 1],
 	]
-	var d: Array = defs[clampi(style_value, 0, 3)]
+	var d: Array = defs[clampi(style_value, 0, 15)]
 	var ew: float = float(d[0])
 	var eh: float = float(d[1])
 	var tilt: float = deg_to_rad(float(d[2]))
+	var ir_ratio: float = float(d[3])
+	var sparkle: bool = int(d[4]) != 0
+	var flick: bool = int(d[5]) != 0
 	for sx in [-1.0, 1.0]:
-		var ec: Vector2 = c + Vector2(sx * 5.8, 0.0)
-		_draw_ellipse(ci, ec, Vector2(ew, eh), Color(0.95, 0.95, 0.93), tilt * sx)
-		var ir: float = maxf(eh * (0.80 if style_value >= 2 else 0.72), 1.3)
+		var ec: Vector2 = c + Vector2(sx * 5.9, 0.0)
+		_draw_ellipse(ci, ec, Vector2(ew, eh), Color(0.96, 0.96, 0.94), tilt * sx)
+		var ir: float = maxf(minf(eh * ir_ratio * 1.15, ew * 0.55), 1.25)
 		ci.draw_circle(ec, ir, eye)
 		ci.draw_circle(ec, maxf(ir * 0.46, 0.7), Color(0.05, 0.05, 0.06))
-		if style_value >= 2:
-			ci.draw_circle(ec + Vector2(-ir * 0.35, -ir * 0.35), 0.7, Color(0.98, 0.98, 0.98))
-		# 上眼线（眼尾加粗/上挑）
-		var top_a: Vector2 = ec + Vector2(-ew * 0.98, -eh * 0.25 - tilt * 4.0)
-		var top_b: Vector2 = ec + Vector2(ew * 1.02, -eh * 0.45 + tilt * 4.0)
-		ci.draw_line(top_a, top_b, Color(0.16, 0.14, 0.13), 1.5 if style_value != 2 else 1.2, true)
-		if style_value == 3:
-			ci.draw_line(top_b, top_b + Vector2(sx * 2.0, -1.4), Color(0.16, 0.14, 0.13), 1.2, true)
+		if sparkle:
+			ci.draw_circle(ec + Vector2(-ir * 0.36, -ir * 0.36), maxf(ir * 0.22, 0.6), Color(0.98, 0.98, 0.98))
+		var top_a: Vector2 = ec + Vector2(-ew * 0.98, -eh * 0.30 - tilt * 4.5)
+		var top_b: Vector2 = ec + Vector2(ew * 1.02, -eh * 0.42 + tilt * 4.5)
+		ci.draw_line(top_a, top_b, Color(0.16, 0.14, 0.13), 1.5 if style_value != 10 else 1.1, true)
+		if flick:
+			ci.draw_line(top_b, top_b + Vector2(sx * 2.0, -1.3), Color(0.16, 0.14, 0.13), 1.2, true)
+		if style_value == 12:
+			ci.draw_arc(ec, maxf(eh, 1.5), 3.45, 5.98, 8, Color(0.20, 0.16, 0.14), 1.3, true)
 
 
 func _draw_brows_icon(ci: Control, c: Vector2, style_value: int, hair: Color) -> void:
-	## 四眉型：剑眉 / 直眉 / 柔眉 / 弯眉
+	## 16 眉型：剑/直/柔/弯/平/粗/浓/斜/冷峻/英气/柳/细/高挑/圆/月/自然
+	var defs: Array = [
+		[2.6, -3.4, -0.4, 2.8], [0.6, 0.0, -0.2, 2.4], [1.4, 0.8, -1.8, 1.8], [2.2, -0.4, -2.8, 1.4],
+		[0.2, 0.2, 0.0, 1.9], [0.6, 0.2, -0.5, 3.2], [0.8, -0.2, -0.8, 3.6], [2.4, -3.0, -0.2, 2.6],
+		[2.8, -3.6, 0.0, 2.8], [1.0, -1.6, -0.5, 2.6], [1.2, 1.8, -2.4, 1.2], [0.4, -0.8, -1.0, 1.0],
+		[2.0, -0.8, -3.8, 1.3], [1.4, 0.8, -2.6, 1.8], [1.2, 1.0, -3.2, 1.4], [1.2, -0.4, -1.6, 2.0],
+	]
+	var d: Array = defs[clampi(style_value, 0, 15)]
+	var inner_y: float = float(d[0])
+	var outer_y: float = float(d[1])
+	var arch: float = float(d[2])
+	var thick: float = float(d[3])
 	for sx in [-1.0, 1.0]:
-		match style_value:
-			0:
-				ci.draw_line(c + Vector2(sx * 2.0, 3.2), c + Vector2(sx * 9.2, -3.6), hair, 2.8, true)
-			1:
-				ci.draw_line(c + Vector2(sx * 2.2, 0.4), c + Vector2(sx * 9.0, -0.4), hair, 2.4, true)
-			2:
-				var pts: PackedVector2Array = PackedVector2Array([
-					c + Vector2(sx * 2.2, 1.2), c + Vector2(sx * 5.2, -1.6), c + Vector2(sx * 8.8, -0.6),
-				])
-				ci.draw_polyline(pts, hair, 1.8, true)
-			3:
-				var pts2: PackedVector2Array = PackedVector2Array([
-					c + Vector2(sx * 1.8, 2.8), c + Vector2(sx * 5.4, -4.4), c + Vector2(sx * 9.4, -2.4),
-				])
-				ci.draw_polyline(pts2, hair, 1.4, true)
+		var p0: Vector2 = c + Vector2(sx * 2.0, inner_y)
+		var p2: Vector2 = c + Vector2(sx * 9.3, outer_y)
+		var ctrl: Vector2 = c + Vector2(sx * 5.6, (inner_y + outer_y) * 0.5 + arch)
+		var pts: PackedVector2Array = PackedVector2Array()
+		for i in 7:
+			var t: float = float(i) / 6.0
+			var q: Vector2 = p0.lerp(ctrl, t).lerp(ctrl.lerp(p2, t), t)
+			pts.append(q)
+		ci.draw_polyline(pts, hair, thick, true)
 
 
 func _draw_nose_icon(ci: Control, c: Vector2, style_value: int, skin: Color) -> void:
@@ -965,39 +981,66 @@ func _draw_nose_icon(ci: Control, c: Vector2, style_value: int, skin: Color) -> 
 
 
 func _draw_mouth_icon(ci: Control, c: Vector2, style_value: int, lip: Color, hair: Color) -> void:
-	## 四嘴型：坚毅短须 / 络腮胡笑 / 丰润柔唇 / 樱桃小唇
+	## 16 嘴型（含坚毅短须/络腮胡笑/八字胡），按宽度/厚薄/嘴角弧度/胡须区分
+	var defs: Array = [
+		[6.2, 1.4, 2.0, 0.3, 0.4, 1], [7.6, 1.6, 2.4, 1.9, 0.2, 2],
+		[6.2, 2.6, 3.4, 1.2, 1.2, 0], [4.2, 2.0, 2.7, 0.5, 0.8, 0],
+		[5.6, 1.1, 1.5, 0.0, 0.1, 0], [6.2, 1.6, 2.1, 1.8, 0.4, 0],
+		[3.6, 2.2, 2.4, 0.1, 0.2, 0], [5.8, 2.7, 3.5, 0.5, 0.2, 0],
+		[8.0, 1.4, 1.9, 0.6, 0.2, 0], [5.8, 0.9, 1.3, 0.3, 0.2, 0],
+		[5.6, 1.7, 2.1, 2.1, 0.8, 0], [5.6, 1.6, 2.0, -1.5, 0.3, 0],
+		[6.0, 1.5, 2.1, 0.2, 0.2, 3], [5.2, 1.9, 2.4, 0.9, 0.6, 0],
+		[4.8, 2.3, 2.7, 0.7, 1.6, 0], [5.8, 2.8, 3.3, 0.7, 0.8, 0],
+	]
+	var d: Array = defs[clampi(style_value, 0, 15)]
+	var w: float = float(d[0])
+	var uh: float = float(d[1])
+	var lh: float = float(d[2])
+	var smile: float = float(d[3])
+	var bow: float = float(d[4])
+	var beard: int = int(d[5])
 	var dark: Color = lip.darkened(0.35)
-	match style_value:
-		0:
-			# 八字胡 + 山羊须
-			ci.draw_line(c + Vector2(-4.6, 0.4), c + Vector2(-1.2, 2.6), dark, 1.5, true)
-			ci.draw_line(c + Vector2(1.2, 2.6), c + Vector2(4.6, 0.4), dark, 1.5, true)
-			_draw_ellipse(ci, c + Vector2(0, 5.6), Vector2(3.2, 1.2), lip)
-			ci.draw_line(c + Vector2(-3.0, 8.2), c + Vector2(-1.8, 14.0), hair, 2.0, true)
-			ci.draw_line(c + Vector2(3.0, 8.2), c + Vector2(1.8, 14.0), hair, 2.0, true)
-			ci.draw_line(c + Vector2(-2.0, 12.0), c + Vector2(2.0, 12.0), hair, 2.4, true)
-		1:
-			# 络腮胡 + 笑口
-			ci.draw_colored_polygon(PackedVector2Array([
-				c + Vector2(-9.5, -1), c + Vector2(-7, 9), c + Vector2(-3, 15),
-				c + Vector2(3, 15), c + Vector2(7, 9), c + Vector2(9.5, -1),
-				c + Vector2(6, 4), c + Vector2(0, 6), c + Vector2(-6, 4),
-			]), hair)
-			ci.draw_line(c + Vector2(-4.4, 0), c + Vector2(-2.2, 3), dark, 1.6, true)
-			ci.draw_line(c + Vector2(4.4, 0), c + Vector2(2.2, 3), dark, 1.6, true)
-			ci.draw_arc(c + Vector2(0, 3.2), 4.2, 0.2, 2.9, 8, Color(0.96, 0.94, 0.90), 2.1, true)
-			ci.draw_arc(c + Vector2(0, 4.2), 4.6, 0.25, 2.9, 8, dark, 1.2, true)
-		2:
-			# 丰润双唇
-			_draw_ellipse(ci, c + Vector2(-1.4, 1.8), Vector2(2.2, 1.9), lip)
-			_draw_ellipse(ci, c + Vector2(1.4, 1.8), Vector2(2.2, 1.9), lip)
-			_draw_ellipse(ci, c + Vector2(0, 5.0), Vector2(5.6, 2.6), lip.lightened(0.08))
-			ci.draw_arc(c + Vector2(0, 3.6), 5.6, 0.15, 2.95, 10, dark, 1.1, true)
-		3:
-			# 樱桃小唇（微翘）
-			_draw_ellipse(ci, c + Vector2(0, 2.0), Vector2(3.2, 1.5), lip)
-			_draw_ellipse(ci, c + Vector2(0, 4.4), Vector2(3.6, 1.9), lip.lightened(0.08))
-			ci.draw_line(c + Vector2(-2.4, 3.0), c + Vector2(2.4, 3.0), dark, 0.9, true)
+	var corner_y: float = -smile * 2.2
+	if beard == 1:
+		ci.draw_line(c + Vector2(-w * 0.72, -uh - 2.0), c + Vector2(-1.2, -uh - 0.2), dark, 1.6, true)
+		ci.draw_line(c + Vector2(1.2, -uh - 0.2), c + Vector2(w * 0.72, -uh - 2.0), dark, 1.6, true)
+		ci.draw_colored_polygon(PackedVector2Array([
+			c + Vector2(-w * 0.45, lh + 1.6), c + Vector2(w * 0.45, lh + 1.6),
+			c + Vector2(w * 0.20, lh + 6.4), c + Vector2(0, lh + 7.6),
+			c + Vector2(-w * 0.20, lh + 6.4),
+		]), hair)
+	elif beard == 2:
+		ci.draw_colored_polygon(PackedVector2Array([
+			c + Vector2(-w * 1.25, -1.0), c + Vector2(-w * 0.95, lh + 3.4),
+			c + Vector2(-w * 0.40, lh + 7.0), c + Vector2(w * 0.40, lh + 7.0),
+			c + Vector2(w * 0.95, lh + 3.4), c + Vector2(w * 1.25, -1.0),
+			c + Vector2(w * 0.75, lh - 0.4), c + Vector2(0, lh + 1.6),
+			c + Vector2(-w * 0.75, lh - 0.4),
+		]), hair)
+		ci.draw_line(c + Vector2(-w * 0.64, -uh - 1.4), c + Vector2(-1.4, -uh + 0.6), hair.darkened(0.12), 2.0, true)
+		ci.draw_line(c + Vector2(1.4, -uh + 0.6), c + Vector2(w * 0.64, -uh - 1.4), hair.darkened(0.12), 2.0, true)
+	elif beard == 3:
+		ci.draw_line(c + Vector2(-w * 0.78, -uh - 1.2), c + Vector2(-2.2, -uh + 1.2), hair, 2.2, true)
+		ci.draw_line(c + Vector2(2.2, -uh + 1.2), c + Vector2(w * 0.78, -uh - 1.2), hair, 2.2, true)
+		ci.draw_circle(c + Vector2(-w * 0.80, -uh - 1.6), 1.0, hair)
+		ci.draw_circle(c + Vector2(w * 0.80, -uh - 1.6), 1.0, hair)
+	var line_y: float = 0.0
+	# 上唇（含唇峰）
+	_draw_ellipse(ci, c + Vector2(-w * 0.28, line_y - uh * 0.4), Vector2(w * 0.40, uh), lip.darkened(0.06))
+	_draw_ellipse(ci, c + Vector2(w * 0.28, line_y - uh * 0.4), Vector2(w * 0.40, uh), lip.darkened(0.06))
+	if bow > 0.9:
+		_draw_ellipse(ci, c + Vector2(0, line_y - uh * 0.85), Vector2(w * 0.20, uh * 0.70), lip.darkened(0.02))
+	# 下唇
+	_draw_ellipse(ci, c + Vector2(0, line_y + lh * 0.62), Vector2(w * 0.78, lh), lip.lightened(0.08))
+	# 唇缝/嘴角
+	var pts: PackedVector2Array = PackedVector2Array([
+		c + Vector2(-w * 0.86, line_y + corner_y),
+		c + Vector2(-w * 0.40, line_y + corner_y * 0.25),
+		c + Vector2(0, line_y + (0.4 if smile >= 0.0 else -0.4)),
+		c + Vector2(w * 0.40, line_y + corner_y * 0.25),
+		c + Vector2(w * 0.86, line_y + corner_y),
+	])
+	ci.draw_polyline(pts, dark, 1.1, true)
 
 
 func _draw_top_icon(ci: Control, c: Vector2, style_value: int, upper: Color) -> void:

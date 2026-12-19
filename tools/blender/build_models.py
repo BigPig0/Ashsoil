@@ -4763,10 +4763,24 @@ FACE_STYLES = [
 ]
 
 EYE_STYLES = [
-	dict(w=0.185, h=0.068, tilt=9.0, iris=0.66, lash=0.30, flick=False, sparkle=False),
+	# 0-7 偏硬朗/中性：锐利窄眼 / 沉静 / 标准 / 鹰眼 / 细长 / 小眼 / 下垂 / 慵懒
+	dict(w=0.185, h=0.068, tilt=9.0, iris=0.64, lash=0.30, flick=True, sparkle=False),
 	dict(w=0.165, h=0.086, tilt=0.0, iris=0.62, lash=0.25, flick=False, sparkle=False),
-	dict(w=0.172, h=0.126, tilt=-2.0, iris=0.72, lash=0.22, flick=False, sparkle=True),
+	dict(w=0.172, h=0.126, tilt=-2.0, iris=0.74, lash=0.22, flick=False, sparkle=True),
 	dict(w=0.192, h=0.094, tilt=12.0, iris=0.64, lash=0.27, flick=True, sparkle=True),
+	dict(w=0.172, h=0.090, tilt=2.0, iris=0.64, lash=0.24, flick=False, sparkle=False),
+	dict(w=0.180, h=0.074, tilt=13.0, iris=0.58, lash=0.32, flick=True, sparkle=False),
+	dict(w=0.192, h=0.052, tilt=6.0, iris=0.56, lash=0.26, flick=False, sparkle=False),
+	dict(w=0.132, h=0.070, tilt=3.0, iris=0.62, lash=0.22, flick=False, sparkle=False),
+	dict(w=0.172, h=0.090, tilt=-10.0, iris=0.60, lash=0.22, flick=False, sparkle=False),
+	dict(w=0.166, h=0.066, tilt=-3.0, iris=0.58, lash=0.30, flick=False, sparkle=False),
+	# 8-15 圆润/灵动：明亮圆眼(当前2) / 上挑猫眼(当前3) / 圆润 / 杏眼 / 月牙 / 明亮 / 温柔 / 甜美
+	dict(w=0.158, h=0.112, tilt=0.0, iris=0.68, lash=0.20, flick=False, sparkle=True),
+	dict(w=0.180, h=0.086, tilt=5.0, iris=0.66, lash=0.24, flick=False, sparkle=True),
+	dict(w=0.168, h=0.060, tilt=4.0, iris=0.55, lash=0.36, flick=False, sparkle=False),
+	dict(w=0.182, h=0.100, tilt=2.0, iris=0.72, lash=0.22, flick=False, sparkle=True),
+	dict(w=0.165, h=0.096, tilt=-4.0, iris=0.66, lash=0.20, flick=False, sparkle=True),
+	dict(w=0.190, h=0.108, tilt=3.0, iris=0.70, lash=0.25, flick=True, sparkle=True),
 ]
 
 BROW_STYLES = [
@@ -4774,6 +4788,18 @@ BROW_STYLES = [
 	dict(lat0=-0.200, lat1=0.165, base_v=0.220, slope=0.018, arch=0.008, thick=0.052, taper=0.70),
 	dict(lat0=-0.185, lat1=0.165, base_v=0.225, slope=0.005, arch=0.075, thick=0.034, taper=0.42),
 	dict(lat0=-0.175, lat1=0.190, base_v=0.240, slope=0.020, arch=0.105, thick=0.026, taper=0.34),
+	dict(lat0=-0.205, lat1=0.160, base_v=0.222, slope=0.000, arch=0.004, thick=0.040, taper=0.62),
+	dict(lat0=-0.205, lat1=0.170, base_v=0.215, slope=0.020, arch=0.020, thick=0.072, taper=0.80),
+	dict(lat0=-0.210, lat1=0.175, base_v=0.205, slope=0.045, arch=0.015, thick=0.082, taper=0.85),
+	dict(lat0=-0.220, lat1=0.165, base_v=0.200, slope=0.140, arch=0.004, thick=0.056, taper=0.68),
+	dict(lat0=-0.215, lat1=0.160, base_v=0.195, slope=0.170, arch=0.000, thick=0.062, taper=0.74),
+	dict(lat0=-0.200, lat1=0.175, base_v=0.225, slope=0.050, arch=0.018, thick=0.064, taper=0.78),
+	dict(lat0=-0.180, lat1=0.160, base_v=0.228, slope=-0.008, arch=0.085, thick=0.024, taper=0.30),
+	dict(lat0=-0.195, lat1=0.175, base_v=0.235, slope=0.012, arch=0.030, thick=0.020, taper=0.28),
+	dict(lat0=-0.170, lat1=0.175, base_v=0.250, slope=0.025, arch=0.140, thick=0.024, taper=0.26),
+	dict(lat0=-0.185, lat1=0.165, base_v=0.225, slope=0.010, arch=0.090, thick=0.036, taper=0.45),
+	dict(lat0=-0.180, lat1=0.175, base_v=0.238, slope=0.000, arch=0.120, thick=0.028, taper=0.30),
+	dict(lat0=-0.195, lat1=0.170, base_v=0.222, slope=0.030, arch=0.050, thick=0.044, taper=0.55),
 ]
 
 NOSE_STYLES = [
@@ -4792,6 +4818,18 @@ MOUTH_STYLES = [
 	dict(half_w=0.310, upper=0.038, lower=0.054, smile=0.028, bow=0.16, pout=0.0026, beard=2),
 	dict(half_w=0.255, upper=0.055, lower=0.070, smile=0.016, bow=0.48, pout=0.0036, beard=0),
 	dict(half_w=0.175, upper=0.042, lower=0.056, smile=0.008, bow=0.32, pout=0.0038, beard=0),
+	dict(half_w=0.235, upper=0.026, lower=0.036, smile=0.000, bow=0.05, pout=0.0010, beard=0),
+	dict(half_w=0.270, upper=0.036, lower=0.044, smile=0.026, bow=0.18, pout=0.0024, beard=0),
+	dict(half_w=0.150, upper=0.044, lower=0.050, smile=0.002, bow=0.10, pout=0.0042, beard=0),
+	dict(half_w=0.230, upper=0.060, lower=0.078, smile=0.006, bow=0.10, pout=0.0034, beard=0),
+	dict(half_w=0.330, upper=0.032, lower=0.042, smile=0.008, bow=0.12, pout=0.0020, beard=0),
+	dict(half_w=0.240, upper=0.020, lower=0.028, smile=0.004, bow=0.12, pout=0.0012, beard=0),
+	dict(half_w=0.235, upper=0.036, lower=0.046, smile=0.030, bow=0.30, pout=0.0028, beard=0),
+	dict(half_w=0.235, upper=0.034, lower=0.044, smile=-0.020, bow=0.15, pout=0.0022, beard=0),
+	dict(half_w=0.250, upper=0.032, lower=0.046, smile=0.002, bow=0.08, pout=0.0018, beard=3),
+	dict(half_w=0.220, upper=0.040, lower=0.052, smile=0.012, bow=0.25, pout=0.0028, beard=0),
+	dict(half_w=0.205, upper=0.050, lower=0.058, smile=0.010, bow=0.62, pout=0.0034, beard=0),
+	dict(half_w=0.240, upper=0.062, lower=0.074, smile=0.010, bow=0.30, pout=0.0040, beard=0),
 ]
 
 
@@ -5159,37 +5197,38 @@ def _top_style(m, root, arms, elbows, key, style):
 		for sx in (-1.0, 1.0):
 			side = "l" if sx < 0 else "r"
 			_epaulette(sx, m["upper"])
-			parent_to(_strap(N("strap_lo_%s" % side), (sx * 0.105, 0.086, 1.020),
-							 (sx * 0.134, 0.093, 1.240), 0.034, 0.009, m["trim"]), root)
-			parent_to(_strap(N("strap_hi_%s" % side), (sx * 0.134, 0.093, 1.240),
-							 (sx * 0.150, 0.094, 1.446), 0.034, 0.009, m["trim"]), root)
-			parent_to(box(N("strapring_%s" % side), (0.020, 0.008, 0.022),
-						  (sx * 0.134, 0.097, 1.240), m["metal"], bevel=0.003), root)
+			parent_to(_strap(N("strap_lo_%s" % side), (sx * 0.105, 0.096, 1.020),
+							 (sx * 0.134, 0.104, 1.240), 0.034, 0.010, m["trim"]), root)
+			parent_to(_strap(N("strap_hi_%s" % side), (sx * 0.134, 0.104, 1.240),
+							 (sx * 0.150, 0.105, 1.446), 0.034, 0.010, m["trim"]), root)
+			parent_to(box(N("strapring_%s" % side), (0.020, 0.010, 0.022),
+						  (sx * 0.134, 0.110, 1.240), m["metal"], bevel=0.003), root)
 			_sleeve_cap(side, sx, m["upper"])
 			_sleeve(side, sx, -0.252, 0.062, 0.055, m["upper"], seed=33)
 			cuff = torus(N("sleevecuff_%s" % side), 0.057, 0.010, (0.0, 0.0, -0.250),
 						 m["upper"], major_seg=16, minor_seg=5)
 			_parent_local(cuff, arms["L" if sx < 0 else "R"])
-		parent_to(box(N("patch"), (0.048, 0.006, 0.052), (-0.058, 0.135, 1.272),
+		parent_to(box(N("patch"), (0.048, 0.008, 0.052), (-0.058, 0.144, 1.272),
 					  m["trim"], rot=(0.0, 0.0, 0.18), bevel=0.004), root)
-		parent_to(box(N("chestpouch"), (0.056, 0.026, 0.074), (0.128, 0.108, 1.236),
+		parent_to(box(N("chestpouch"), (0.056, 0.028, 0.074), (0.124, 0.120, 1.236),
 					  m["trim"], rot=(0.0, -0.25, 0.0), bevel=0.006), root)
-		parent_to(box(N("chestflap"), (0.060, 0.030, 0.018), (0.128, 0.108, 1.276),
+		parent_to(box(N("chestflap"), (0.060, 0.032, 0.018), (0.124, 0.120, 1.276),
 					  m["trim"], rot=(0.0, -0.25, 0.0), bevel=0.004), root)
 	elif style == 1:
 		parent_to(loft_z(N("body"), [
-			(0.665, 0.198, 0.142, 0.004), (0.760, 0.186, 0.133, 0.004),
-			(0.860, 0.172, 0.123, 0.004), (0.960, 0.158, 0.114, 0.004),
-			(1.040, 0.152, 0.108, 0.006), (1.120, 0.160, 0.112, 0.008),
+			(0.665, 0.238, 0.180, 0.004), (0.760, 0.230, 0.172, 0.004),
+			(0.860, 0.222, 0.162, 0.004), (0.940, 0.214, 0.152, 0.004),
+			(0.992, 0.196, 0.140, 0.006), (1.040, 0.152, 0.108, 0.006),
+			(1.120, 0.160, 0.112, 0.008),
 			(1.200, 0.172, 0.120, 0.010), (1.280, 0.190, 0.130, 0.012),
 			(1.340, 0.208, 0.140, 0.012), (1.390, 0.216, 0.146, 0.012),
 			(1.425, 0.218, 0.146, 0.012), (1.452, 0.190, 0.133, 0.014),
 			(1.466, 0.134, 0.107, 0.016), (1.478, 0.082, 0.076, 0.016),
 			(1.492, 0.070, 0.062, 0.016),
 		], m["upper"], segments=32), root)
-		parent_to(_band(N("hem"), [(0.668, 0.200, 0.144, 0.004),
-								  (0.632, 0.205, 0.148, 0.004),
-								  (0.608, 0.202, 0.146, 0.004)],
+		parent_to(_band(N("hem"), [(0.668, 0.240, 0.182, 0.004),
+								  (0.632, 0.246, 0.187, 0.004),
+								  (0.608, 0.243, 0.184, 0.004)],
 						m["upper"], segments=32, jag=0.016, thickness=0.008, seed=34), root)
 		parent_to(_band(N("cape"), [(1.468, 0.100, 0.089, 0.014),
 								   (1.436, 0.160, 0.124, 0.012),
@@ -5205,13 +5244,16 @@ def _top_style(m, root, arms, elbows, key, style):
 			_sleeve(side, sx, -0.245, 0.064, 0.057, m["upper"], seed=37)
 			_fore_sleeve(side, sx, -0.205, 0.048, 0.044, m["upper"], seed=38)
 		parent_to(_belt(N("belt"), 1.020, 0.164, 0.122, 0.006, 0.012, m["trim"]), root)
-		parent_to(box(N("buckle"), (0.052, 0.014, 0.038), (0.0, 0.132, 1.020),
+		parent_to(box(N("buckle"), (0.052, 0.020, 0.038), (0.0, 0.146, 1.020),
 					  m["metal"], bevel=0.004), root)
-		for i, (pz, py) in enumerate(((0.790, 0.136), (1.070, 0.122), (1.330, 0.146))):
-			parent_to(box(N("placket_%d" % i), (0.026, 0.008, 0.280), (0.0, py, pz),
+		# 门襟分段贴面（随收腰/下摆曲线外移，不再插进衣身）
+		placket_rows = ((0.710, 0.194), (0.840, 0.178), (0.960, 0.164),
+						(1.075, 0.132), (1.190, 0.142), (1.305, 0.160), (1.405, 0.174))
+		for i, (pz, py) in enumerate(placket_rows):
+			parent_to(box(N("placket_%d" % i), (0.026, 0.012, 0.145), (0.0, py, pz),
 						  m["trim"], bevel=0.003), root)
-		for i, (pz, py) in enumerate(((0.980, 0.126), (1.120, 0.126), (1.260, 0.140))):
-			parent_to(box(N("button_%d" % i), (0.018, 0.010, 0.018), (0.052, py, pz),
+		for i, (pz, py) in enumerate(((0.980, 0.154), (1.120, 0.134), (1.270, 0.156))):
+			parent_to(box(N("button_%d" % i), (0.018, 0.014, 0.018), (0.052, py, pz),
 						  m["metal"], bevel=0.003), root)
 	elif style == 2:
 		parent_to(loft_z(N("body"), [
@@ -5232,12 +5274,12 @@ def _top_style(m, root, arms, elbows, key, style):
 			parent_to(_strap(N("strap_%s" % side), (sx * 0.112, 0.120, 1.330),
 							 (sx * 0.150, 0.096, 1.448), 0.032, 0.008, m["trim"]), root)
 		for i, sx in enumerate((-1.0, 1.0)):
-			parent_to(box(N("pocket_%d" % i), (0.058, 0.024, 0.064),
-						  (sx * 0.074, 0.122, 1.230), m["upper"], bevel=0.005), root)
-			parent_to(box(N("flap_%d" % i), (0.062, 0.028, 0.016),
-						  (sx * 0.074, 0.122, 1.270), m["trim"], bevel=0.004), root)
-		sling_pts = [(0.120, 0.124, 1.350), (0.020, 0.130, 1.220),
-					 (-0.100, 0.090, 1.080), (-0.135, 0.052, 0.990)]
+			parent_to(box(N("pocket_%d" % i), (0.058, 0.026, 0.064),
+						  (sx * 0.074, 0.136, 1.230), m["upper"], bevel=0.005), root)
+			parent_to(box(N("flap_%d" % i), (0.062, 0.030, 0.016),
+						  (sx * 0.074, 0.136, 1.270), m["trim"], bevel=0.004), root)
+		sling_pts = [(0.120, 0.136, 1.350), (0.020, 0.142, 1.220),
+					 (-0.100, 0.106, 1.080), (-0.135, 0.066, 0.990)]
 		for i in range(len(sling_pts) - 1):
 			parent_to(_strap(N("sling_%d" % i), sling_pts[i], sling_pts[i + 1],
 							 0.030, 0.008, m["trim"]), root)
@@ -5273,11 +5315,11 @@ def _top_style(m, root, arms, elbows, key, style):
 					  m["trim"], bevel=0.005), root)
 		for sx in (-1.0, 1.0):
 			side = "l" if sx < 0 else "r"
-			parent_to(_strap(N("draw_%s" % side), (sx * 0.045, 0.140, 1.432),
-							 (sx * 0.052, 0.152, 1.320), 0.012, 0.012, m["trim"],
+			parent_to(_strap(N("draw_%s" % side), (sx * 0.045, 0.170, 1.432),
+							 (sx * 0.052, 0.180, 1.320), 0.012, 0.012, m["trim"],
 							 bevel=0.004), root)
 			parent_to(cylinder(N("drawtip_%s" % side), 0.009, 0.009, 0.020,
-							   (sx * 0.052, 0.152, 1.310), m["metal"], segments=8), root)
+							   (sx * 0.052, 0.182, 1.310), m["metal"], segments=8), root)
 
 
 def _bottom_style(m, root, leg_scales, hip_root, key, style):
@@ -5649,184 +5691,489 @@ def _build_torso_variant(m, t, prof, root, arms, elbows, hands, legs, leg_scales
 		(0.070, 0.146, 0.104, 0.002), (0.105, 0.134, 0.097, 0.004),
 	], m["lower"], segments=26), hip_root)
 
+def _catmull_points(pts, sub=2):
+	src = [Vector(p) for p in pts]
+	out = [src[0]]
+	for i in range(len(src) - 1):
+		p0 = src[max(0, i - 1)]
+		p1 = src[i]
+		p2 = src[i + 1]
+		p3 = src[min(len(src) - 1, i + 2)]
+		for k in range(1, sub + 1):
+			t = k / sub
+			t2 = t * t
+			t3 = t2 * t
+			out.append(0.5 * ((2.0 * p1) + (-p0 + p2) * t
+							  + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
+							  + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3))
+	return out
+
+
+def _hair_lock(name, pts, radii, material, segs=8, flat=0.66, sub=2):
+	"""沿曲线生成的锥形发束（根粗尖细、椭圆截面贴合头骨），保证与发帽相连。"""
+	pts_v = [Vector(p) for p in pts]
+	sm = _catmull_points(pts_v, sub)
+	if isinstance(radii, (int, float)):
+		rs = [float(radii)] * len(sm)
+	else:
+		rr = list(radii)
+		rs = []
+		for i in range(len(rr) - 1):
+			for k in range(sub):
+				rs.append(_lerp(rr[i], rr[i + 1], k / sub))
+		rs.append(rr[-1])
+	n = len(sm)
+	cent = Vector(HEAD_CENTER)
+	tangents = []
+	for i in range(n):
+		if i == 0:
+			t = sm[1] - sm[0]
+		elif i == n - 1:
+			t = sm[-1] - sm[-2]
+		else:
+			t = sm[i + 1] - sm[i - 1]
+		tangents.append(t.normalized() if t.length > 1e-6 else Vector((0, 0, -1)))
+	normal = (sm[0] - cent)
+	normal = normal - tangents[0] * normal.dot(tangents[0])
+	if normal.length < 1e-4:
+		normal = Vector((0, 1, 0))
+	normal.normalize()
+	verts = []
+	rings = []
+	for i in range(n):
+		if i > 0:
+			if tangents[i - 1].dot(tangents[i]) < 0.999999:
+				q = tangents[i - 1].rotation_difference(tangents[i])
+				normal = q @ normal
+			normal = normal - tangents[i] * normal.dot(tangents[i])
+			if normal.length < 1e-5:
+				normal = Vector((0, 0, 1))
+			normal.normalize()
+		side = tangents[i].cross(normal).normalized()
+		ring = []
+		r = rs[i]
+		for j in range(segs):
+			a = 2.0 * math.pi * j / segs
+			off = normal * (math.cos(a) * r * flat) + side * (math.sin(a) * r * 1.08)
+			ring.append(len(verts))
+			verts.append(sm[i] + off)
+		rings.append(ring)
+	faces = []
+	for i in range(n - 1):
+		for j in range(segs):
+			k = (j + 1) % segs
+			faces.append((rings[i][j], rings[i][k], rings[i + 1][k], rings[i + 1][j]))
+	faces.append(tuple(reversed(rings[0])))
+	faces.append(tuple(rings[-1]))
+	ob = new_mesh_object(name, verts, faces, material, (0, 0, 0), (0, 0, 0),
+						 bevel=0.0, smooth=True)
+	return ob
+
+
+def _orient_radially(ob, center=(0.0, 0.008, 1.66)):
+	me = ob.data
+	me.update()
+	c = Vector(center)
+	score = 0.0
+	for poly in me.polygons:
+		vi = list(poly.vertices)
+		if len(vi) < 3:
+			continue
+		a = me.vertices[vi[0]].co
+		b = me.vertices[vi[1]].co
+		d = me.vertices[vi[2]].co
+		nrm = (b - a).cross(d - a)
+		mid = (a + b + d) / 3.0
+		score += nrm.dot(mid - c)
+	if score < 0.0:
+		bm = bmesh.new()
+		bm.from_mesh(me)
+		bmesh.ops.reverse_faces(bm, faces=bm.faces)
+		bm.to_mesh(me)
+		bm.free()
+		me.update()
+
+
+def _hair_curtain(name, m, head, z_top, z_bot, phi_deg, rx_top, rx_bot, ry_top, ry_bot,
+				  yc_top, yc_bot, wave_amp=0.0, wave_cycles=1.0, wave_phase=0.0,
+				  ridge=0.0, ridge_n=4, thickness=0.009, segs=26, rows=13,
+				  curl_in=0.0, flare=0.0, tip_jag=0.010, seed=1):
+	"""连续披发/后发幕：从颅顶发帽向下包裹后脑与两侧，可带大波浪、发束沟槽与内扣。"""
+	verts = []
+	faces = []
+	skull_span = 0.17
+	for r in range(rows):
+		s = r / (rows - 1)
+		z_row = _lerp(z_top, z_bot, s)
+		t_skull = _smoothstep(0.0, 1.0, min(1.0, (z_top - z_row) / skull_span))
+		rx = _lerp(rx_top, rx_bot, t_skull) + flare * s * s
+		ry = _lerp(ry_top, ry_bot, t_skull) + flare * 0.65 * s * s
+		if curl_in > 0.0:
+			ci = curl_in * _smoothstep(0.70, 1.0, s)
+			rx = max(0.03, rx - ci)
+			ry = max(0.02, ry - ci * 0.65)
+		yc = _lerp(yc_top, yc_bot, t_skull) - flare * 0.15 * s
+		for c in range(segs + 1):
+			u = c / segs * 2.0 - 1.0
+			ang = u * math.radians(phi_deg)
+			dx = math.sin(ang)
+			dy = -math.cos(ang)
+			wave = wave_amp * math.sin(math.tau * wave_cycles * s + wave_phase + u * 1.35)
+			ridge_f = 1.0 + ridge * math.sin(ang * ridge_n + s * 2.4 + seed)
+			x = dx * max(0.02, rx + wave) * ridge_f
+			y = yc + dy * max(0.015, ry + wave * 0.62) * ridge_f
+			z = z_row
+			if r == rows - 1:
+				z -= tip_jag * (0.5 + 0.5 * math.sin(u * 7.0 + seed * 1.7))
+			verts.append((x, y, z))
+	for r in range(rows - 1):
+		for c in range(segs):
+			a = r * (segs + 1) + c
+			b = a + 1
+			c2 = a + segs + 2
+			d2 = a + segs + 1
+			faces.append((a, b, c2, d2))
+	ob = _surface_object(name, verts, faces, m["hair"], None)
+	_orient_radially(ob, HEAD_CENTER)
+	if thickness > 0.0:
+		_add_solidify(ob, thickness)
+	parent_to(ob, head)
+	return ob
+
+
 def _build_hair_all(m, head):
 	hair_loc = (0.0, 0.004, 1.658)
+	made = {}
 
-	def _hair_cap(style, scale, seed):
-		cap = hair_cap("Hair_%d_cap" % style, m["hair"], hair_loc, scale, seed=seed)
-		parent_to(cap, head)
-		return cap
+	def cap(style, scale, seed):
+		ob = hair_cap("Hair_%d_cap" % style, m["hair"], hair_loc, scale, seed=seed)
+		parent_to(ob, head)
+		return ob
 
-	def _hair_tuft(style, tag, a, b, r):
-		tuft = capsule_between("Hair_%d_%s" % (style, tag), a, b, r, m["hair"],
-							   segments=12, rings=7)
-		parent_to(tuft, head)
-		va, vb = Vector(a), Vector(b)
-		axis = (vb - va)
-		side_a = axis.cross(Vector((0.0, 0.0, 1.0)))
-		if side_a.length < 0.01:
-			side_a = Vector((1.0, 0.0, 0.0))
-		side_a.normalize()
-		for wi, wf in enumerate((-0.58, 0.58)):
-			wa = va.lerp(vb, 0.12) + side_a * r * wf * 0.9
-			wb = va.lerp(vb, 0.92) + side_a * r * wf * 1.25 - Vector((0.0, 0.010, 0.0))
-			wisp = capsule_between("Hair_%d_%s_w%d" % (style, tag, wi), wa, wb,
-								   r * 0.46, m["hair"], segments=8, rings=5)
-			parent_to(wisp, head)
-		return tuft
+	def lock(style, tag, pts, radii, flat=0.66, segs=8, sub=2):
+		ob = _hair_lock("Hair_%d_%s" % (style, tag), pts, radii, m["hair"],
+						segs=segs, flat=flat, sub=sub)
+		parent_to(ob, head)
+		return ob
 
-	for style in (1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19):
-		for side, sx in (("l", -1.0), ("r", 1.0)):
-			burn = capsule_between("Hair_%d_burn_%s" % (style, side),
-								   (sx * 0.078, 0.034, 1.706), (sx * 0.080, 0.028, 1.650),
-								   0.0115 if style in (4, 19) else 0.0095, m["hair"],
-								   segments=10, rings=6)
-			parent_to(burn, head)
-	_hair_cap(1, (0.094, 0.110, 0.124), 11)
-	for i, px in enumerate((-0.042, 0.0, 0.042)):
-		fringe = ellipsoid("Hair_1_fringe_%d" % i, 1.0, (px, 0.076, 1.716),
-						   m["hair"], scale=(0.038, 0.018, 0.021), segments=12, rings=7)
-		parent_to(fringe, head)
-	_hair_cap(2, (0.097, 0.113, 0.126), 12)
-	back2 = ellipsoid("Hair_2_back", 1.0, (0.0, -0.060, 1.604), m["hair"],
-					  scale=(0.086, 0.050, 0.080), segments=16, rings=9)
-	parent_to(back2, head)
-	_hair_tuft(2, "tuft_l", (-0.082, 0.010, 1.702), (-0.104, -0.020, 1.660), 0.020)
-	_hair_tuft(2, "tuft_r", (0.082, 0.010, 1.702), (0.104, -0.020, 1.660), 0.020)
-	for i, (px, py) in enumerate(((-0.040, 0.070), (0.040, 0.066))):
-		_hair_tuft(2, "fringe_%d" % i, (px, py, 1.722), (px * 1.15, py + 0.030, 1.694), 0.014)
-	_hair_cap(3, (0.098, 0.114, 0.127), 13)
-	locks3 = loft_z("Hair_3_back", [
-		(1.42, 0.074, 0.042, -0.062), (1.50, 0.084, 0.048, -0.058),
-		(1.60, 0.092, 0.054, -0.050),
-	], m["hair"], segments=18)
-	parent_to(locks3, head)
+	def tie(style, tag, major_r, minor_r, loc, rot=(0.0, 0.0, 0.0)):
+		t = torus("Hair_%d_%s" % (style, tag), major_r, minor_r, loc, m["trim"],
+				  rot=rot, major_seg=12, minor_seg=5)
+		parent_to(t, head)
+		return t
+
+	def curtain(style, tag, **kw):
+		return _hair_curtain("Hair_%d_%s" % (style, tag), m, head, **kw)
+
+	def front_y(x, z, off=0.009):
+		## 前额颅面近似 + 发束厚度：让刘海真正贴在额头外表面而不是埋进头里
+		a = max(0.0, 1.0 - (x / 0.086) ** 2 - ((z - 1.66) / 0.122) ** 2)
+		return 0.008 + 0.106 * math.sqrt(a) + off
+
+	def fringe(style, n, z0, y0, len, spread, seed=0, flat=0.58):
+		## 沿前额发际生出的刘海/碎发：根部插入发帽，发梢贴在额头前方
+		_ = y0
+		for i in range(n):
+			u = (i / max(1, n - 1) * 2.0 - 1.0) if n > 1 else 0.0
+			px = u * spread
+			ln = len * (0.75 + 0.25 * math.sin(i * 2.3 + seed))
+			xm = px * 0.95
+			xt = px * 1.06 + 0.005 * math.sin(i * 1.7 + seed)
+			root = (px * 0.72, front_y(px * 0.72, z0 + 0.012, 0.002) - 0.020, z0 + 0.012)
+			mid = (xm, front_y(xm, z0 - ln * 0.45, 0.008), z0 - ln * 0.45)
+			tip = (xt, front_y(xt, z0 - ln, 0.006), z0 - ln)
+			lock(style, "fringe_%d" % i, [root, mid, tip],
+				 [0.014, 0.011, 0.0028], flat=flat, segs=7, sub=2)
+
+	def side_lock(style, side, sx, z_tip, out=0.010, rad=0.016, tag=None, front=0.040):
+		## 面颊两侧框脸发束：从太阳穴/发帽根部长垂
+		tag = tag if tag is not None else "side_%s" % side
+		p0 = (sx * 0.070, front - 0.006, 1.704)
+		p1 = (sx * (0.082 + out * 0.5), front + 0.010, 1.655)
+		p2 = (sx * (0.082 + out), front + 0.006, 1.590)
+		p3 = (sx * (0.078 + out * 0.6), front - 0.002, z_tip)
+		lock(style, tag, [p0, p1, p2, p3],
+			 [rad * 1.05, rad, rad * 0.72, 0.0035], flat=0.62, segs=8, sub=2)
+
+	# 0 光头：无发件
+
+	# 1 短寸：贴合发帽 + 极短碎刘海
+	cap(1, (0.094, 0.110, 0.123), 11)
+	for i, px in enumerate((-0.044, -0.015, 0.016, 0.044)):
+		lock(1, "buzz_%d" % i,
+			 [(px * 0.75, front_y(px * 0.75, 1.732, 0.000) - 0.012, 1.732),
+			  (px, front_y(px, 1.714, 0.006), 1.714),
+			  (px * 1.06, front_y(px * 1.06, 1.694, 0.004), 1.694)],
+			 [0.012, 0.009, 0.0035], flat=0.5, segs=7, sub=2)
 	for side, sx in (("l", -1.0), ("r", 1.0)):
-		strand = capsule_between("Hair_3_strand_%s" % side,
-								 (sx * 0.070, 0.058, 1.686), (sx * 0.082, 0.032, 1.545),
-								 0.0135, m["hair"], segments=10, rings=6)
-		parent_to(strand, head)
-	_hair_cap(4, (0.102, 0.118, 0.130), 14)
-	for i, ang in enumerate((0.5, 1.6, 2.7, 3.7, 4.8, 5.9)):
-		px = math.cos(ang) * 0.082
-		py = math.sin(ang) * 0.052 + 0.004
-		pz = 1.706 + math.sin(ang * 2.0) * 0.012
-		tuft = ellipsoid("Hair_4_tuft_%d" % i, 1.0, (px, py, pz), m["hair"],
-						 scale=(0.030, 0.030, 0.036), segments=12, rings=7)
-		parent_to(tuft, head)
-	_hair_cap(5, (0.093, 0.109, 0.122), 15)
-	tail = capsule_between("Hair_5_tail", (0.0, -0.086, 1.700), (0.0, -0.132, 1.522),
-						   0.024, m["hair"], segments=12, rings=7)
-	parent_to(tail, head)
-	tie = torus("Hair_5_tie", 0.026, 0.008, (0.0, -0.090, 1.678), m["trim"],
-				rot=(math.radians(80.0), 0.0, 0.0), major_seg=12, minor_seg=5)
-	parent_to(tie, head)
+		lock(1, "burn_%s" % side, [(sx * 0.078, 0.026, 1.700), (sx * 0.082, 0.024, 1.664)],
+			 [0.011, 0.0035], flat=0.55, segs=7, sub=2)
+
+	# 2 中乱发：后脑体积 + 两侧外翘发束 + 蓬松刘海（保留测试节点 tuft_l_w0）
+	cap(2, (0.097, 0.113, 0.126), 12)
+	curtain(2, "back", z_top=1.704, z_bot=1.555, phi_deg=108, rx_top=0.058, rx_bot=0.098,
+			ry_top=0.022, ry_bot=0.070, yc_top=-0.018, yc_bot=-0.050, wave_amp=0.006,
+			wave_cycles=0.8, wave_phase=0.8, ridge=0.055, ridge_n=5, thickness=0.008, seed=12)
+	lock(2, "tuft_l", [(-0.078, 0.016, 1.704), (-0.096, 0.006, 1.684), (-0.108, -0.020, 1.662)],
+		 [0.021, 0.017, 0.0045], flat=0.65, segs=8)
+	lock(2, "tuft_l_w0", [(-0.073, 0.020, 1.702), (-0.090, 0.004, 1.678), (-0.099, -0.017, 1.664)],
+		 [0.010, 0.008, 0.0025], flat=0.55, segs=7)
+	lock(2, "tuft_r", [(0.078, 0.016, 1.704), (0.096, 0.006, 1.684), (0.108, -0.020, 1.662)],
+		 [0.021, 0.017, 0.0045], flat=0.65, segs=8)
+	lock(2, "tuft_r_w0", [(0.073, 0.020, 1.702), (0.090, 0.004, 1.678), (0.099, -0.017, 1.664)],
+		 [0.010, 0.008, 0.0025], flat=0.55, segs=7)
+	lock(2, "crown_l", [(-0.045, 0.020, 1.730), (-0.070, 0.010, 1.706), (-0.092, -0.022, 1.690)],
+		 [0.018, 0.015, 0.004], flat=0.62)
+	lock(2, "crown_r", [(0.045, 0.020, 1.730), (0.070, 0.010, 1.706), (0.092, -0.022, 1.690)],
+		 [0.018, 0.015, 0.004], flat=0.62)
+	fringe(2, 5, 1.720, 0.074, 0.060, 0.062, seed=2)
+
+	# 3 长发：连续披肩发幕 + 两层面颊侧发
+	cap(3, (0.098, 0.114, 0.127), 13)
+	curtain(3, "back", z_top=1.706, z_bot=1.350, phi_deg=110, rx_top=0.062, rx_bot=0.098,
+			ry_top=0.024, ry_bot=0.066, yc_top=-0.020, yc_bot=-0.058, wave_amp=0.007,
+			wave_cycles=1.1, wave_phase=0.4, ridge=0.060, ridge_n=5, flare=0.012,
+			thickness=0.010, seed=13)
 	for side, sx in (("l", -1.0), ("r", 1.0)):
-		_hair_tuft(5, "fringe_%s" % side, (sx * 0.052, 0.066, 1.716),
-				   (sx * 0.072, 0.076, 1.680), 0.012)
-	_hair_cap(6, (0.091, 0.107, 0.118), 16)
-	for i, px in enumerate((-0.034, 0.0, 0.034)):
-		_hair_tuft(6, "sweep_%d" % i, (px, 0.078, 1.714), (px * 1.2, -0.058, 1.706), 0.0135)
-	_hair_cap(7, (0.093, 0.109, 0.121), 17)
-	for i, px in enumerate((-0.04, 0.0, 0.04)):
-		_hair_tuft(7, "back_%d" % i, (px, 0.090, 1.712), (px * 1.15, -0.080, 1.714), 0.0145)
-	_hair_cap(8, (0.095, 0.111, 0.124), 18)
-	tail8 = loft_z("Hair_8_tail", [
-		(1.46, 0.052, 0.030, -0.058), (1.54, 0.058, 0.034, -0.060),
-		(1.62, 0.064, 0.038, -0.056),
-	], m["hair"], segments=16)
-	parent_to(tail8, head)
+		side_lock(3, side, sx, 1.430, out=0.014, rad=0.017, front=0.040)
+		side_lock(3, side + "_w", sx, 1.470, out=0.004, rad=0.009, front=0.046,
+				  tag="strand_%s" % side)
+	fringe(3, 4, 1.720, 0.072, 0.042, 0.056, seed=3)
+
+	# 4 蓬松：多层外翻发束自帽顶放射
+	cap(4, (0.101, 0.117, 0.129), 14)
+	for i, ang in enumerate((0.35, 0.95, 1.55, 2.15, 2.75, 3.35, 3.95, 4.55, 5.15, 5.75)):
+		px = math.cos(ang) * 0.072
+		py = math.sin(ang) * 0.060 + 0.004
+		pz = 1.712 + 0.012 * math.sin(ang * 2.0)
+		tx = math.cos(ang) * 0.132
+		ty = math.sin(ang) * 0.116 + 0.004
+		tz = 1.680 + 0.020 * math.sin(ang * 3.0 + 0.6)
+		lock(4, "puff_%d" % i,
+			 [(px * 0.7, py * 0.7, pz + 0.008), (px, py, pz), ((px + tx) * 0.5, (py + ty) * 0.5, (pz + tz) * 0.5 + 0.012), (tx, ty, tz)],
+			 [0.020, 0.022, 0.017, 0.0045], flat=0.72, segs=8)
+	fringe(4, 5, 1.718, 0.076, 0.052, 0.064, seed=4)
+
+	# 5 马尾：高后马尾 + 发圈 + 刘海（3 束叠层动态发尾）
+	cap(5, (0.093, 0.109, 0.122), 15)
+	lock(5, "tail_main", [(0.0, -0.058, 1.706), (0.0, -0.090, 1.690), (0.006, -0.122, 1.620), (-0.004, -0.114, 1.552), (0.004, -0.092, 1.505)],
+		 [0.025, 0.026, 0.024, 0.017, 0.004], flat=0.72, segs=9)
+	lock(5, "tail_l", [(-0.010, -0.060, 1.704), (-0.018, -0.094, 1.678), (-0.020, -0.124, 1.602), (-0.012, -0.104, 1.535)],
+		 [0.015, 0.014, 0.011, 0.003], flat=0.6, segs=8)
+	lock(5, "tail_r", [(0.010, -0.060, 1.704), (0.020, -0.092, 1.678), (0.024, -0.118, 1.610), (0.016, -0.098, 1.548)],
+		 [0.015, 0.014, 0.011, 0.003], flat=0.6, segs=8)
+	tie(5, "tie", 0.026, 0.008, (0.0, -0.078, 1.692), rot=(math.radians(70.0), 0.0, 0.0))
+	fringe(5, 4, 1.722, 0.074, 0.045, 0.056, seed=5)
+
+	# 6 两侧铲青：紧贴侧发帽 + 顶部向后梳的束状发
+	cap(6, (0.089, 0.105, 0.117), 16)
+	for i, px in enumerate((-0.044, -0.016, 0.014, 0.044)):
+		lock(6, "sweep_%d" % i,
+			 [(px * 0.7, 0.070, 1.720), (px, 0.052, 1.734), (px * 1.05, -0.010, 1.730), (px * 1.10, -0.076, 1.704)],
+			 [0.013, 0.015, 0.014, 0.004], flat=0.55, segs=8)
 	for side, sx in (("l", -1.0), ("r", 1.0)):
-		_hair_tuft(8, "spike_%s" % side, (sx * 0.074, 0.006, 1.700),
-				   (sx * 0.092, -0.036, 1.664), 0.014)
-	_hair_cap(9, (0.094, 0.110, 0.123), 19)
-	for i, px in enumerate((-0.048, -0.016, 0.016, 0.048)):
-		fringe = ellipsoid("Hair_9_fringe_%d" % i, 1.0, (px, 0.078, 1.712 - (i % 2) * 0.006),
-						   m["hair"], scale=(0.026, 0.016, 0.020 + (i % 2) * 0.004),
-						   segments=10, rings=6)
-		parent_to(fringe, head)
-	for i, px in enumerate((-0.030, 0.030)):
-		_hair_tuft(9, "top_%d" % i, (px, 0.030, 1.726), (px * 1.3, -0.010, 1.718), 0.012)
-	_hair_cap(10, (0.098, 0.114, 0.127), 20)
-	long10 = loft_z("Hair_10_back", [
-		(1.36, 0.082, 0.040, -0.064), (1.48, 0.090, 0.047, -0.060),
-		(1.60, 0.096, 0.054, -0.052),
-	], m["hair"], segments=20)
-	parent_to(long10, head)
+		lock(6, "burn_%s" % side, [(sx * 0.076, 0.030, 1.698), (sx * 0.080, 0.022, 1.658)],
+			 [0.010, 0.003], flat=0.5, segs=7)
+
+	# 7 背头：全部向后梳的层叠发束
+	cap(7, (0.093, 0.109, 0.121), 17)
+	for i, px in enumerate((-0.050, -0.025, 0.0, 0.025, 0.050)):
+		lock(7, "back_%d" % i,
+			 [(px * 0.75, 0.078, 1.712), (px, 0.070, 1.740), (px * 1.08, 0.012, 1.742), (px * 1.12, -0.070, 1.716), (px * 1.10, -0.094, 1.680)],
+			 [0.013, 0.016, 0.016, 0.012, 0.0035], flat=0.52, segs=8)
 	for side, sx in (("l", -1.0), ("r", 1.0)):
-		_hair_tuft(10, "front_%s" % side, (sx * 0.066, 0.056, 1.688),
-				   (sx * 0.078, 0.026, 1.430), 0.0135)
-	_hair_cap(11, (0.094, 0.110, 0.123), 21)
+		lock(7, "burn_%s" % side, [(sx * 0.078, 0.026, 1.698), (sx * 0.082, 0.018, 1.656)],
+			 [0.010, 0.003], flat=0.5, segs=7)
+
+	# 8 狼尾：顶部短发帽 + 后颈长发幕 + 两侧碎发
+	cap(8, (0.095, 0.111, 0.124), 18)
+	curtain(8, "tail", z_top=1.700, z_bot=1.438, phi_deg=96, rx_top=0.056, rx_bot=0.088,
+			ry_top=0.022, ry_bot=0.058, yc_top=-0.020, yc_bot=-0.058, wave_amp=0.008,
+			wave_cycles=1.0, wave_phase=0.2, ridge=0.070, ridge_n=5, flare=0.014,
+			thickness=0.009, seed=18)
 	for side, sx in (("l", -1.0), ("r", 1.0)):
-		tie11 = torus("Hair_11_tie_%s" % side, 0.020, 0.0065, (sx * 0.078, -0.020, 1.700),
-					  m["trim"], rot=(0.0, math.radians(90.0), 0.0), major_seg=10, minor_seg=5)
-		parent_to(tie11, head)
-		_hair_tuft(11, "tail_a_%s" % side, (sx * 0.080, -0.026, 1.692),
-				   (sx * 0.104, -0.058, 1.545), 0.021)
-		_hair_tuft(11, "tail_b_%s" % side, (sx * 0.104, -0.058, 1.545),
-				   (sx * 0.112, -0.074, 1.432), 0.0145)
-	_hair_cap(12, (0.093, 0.109, 0.121), 22)
-	bun12 = ellipsoid("Hair_12_bun", 1.0, (0.0, -0.086, 1.724), m["hair"],
-					  scale=(0.035, 0.035, 0.032), segments=14, rings=8)
-	parent_to(bun12, head)
-	tie12 = torus("Hair_12_tie", 0.028, 0.006, (0.0, -0.062, 1.712), m["trim"],
-				  rot=(math.radians(72.0), 0.0, 0.0), major_seg=12, minor_seg=5)
-	parent_to(tie12, head)
-	_hair_cap(13, (0.096, 0.112, 0.125), 23)
+		lock(8, "spike_%s" % side, [(sx * 0.064, 0.010, 1.704), (sx * 0.086, -0.006, 1.688), (sx * 0.096, -0.038, 1.660)],
+			 [0.018, 0.015, 0.004], flat=0.6)
+		lock(8, "burn_%s" % side, [(sx * 0.078, 0.026, 1.700), (sx * 0.082, 0.020, 1.650)],
+			 [0.010, 0.003], flat=0.5, segs=7)
+	fringe(8, 4, 1.722, 0.074, 0.040, 0.054, seed=8)
+
+	# 9 碎盖：不规则短碎刘海 + 顶部翘发
+	cap(9, (0.094, 0.110, 0.123), 19)
+	fringe(9, 6, 1.722, 0.074, 0.058, 0.066, seed=9)
+	for i, px in enumerate((-0.032, 0.006, 0.038)):
+		lock(9, "top_%d" % i, [(px, 0.034, 1.730), (px * 1.08, 0.006, 1.734), (px * 1.26, -0.028, 1.722)],
+			 [0.013, 0.012, 0.0035], flat=0.55)
 	for side, sx in (("l", -1.0), ("r", 1.0)):
-		_hair_tuft(13, "side_%s" % side, (sx * 0.084, 0.010, 1.646),
-				   (sx * 0.086, -0.010, 1.566), 0.022)
-	_hair_tuft(13, "back", (0.0, -0.052, 1.640), (0.0, -0.066, 1.560), 0.028)
-	_hair_cap(14, (0.094, 0.110, 0.123), 24)
-	tie14 = torus("Hair_14_tie", 0.021, 0.006, (0.082, -0.012, 1.694), m["trim"],
-				  rot=(0.0, math.radians(90.0), 0.0), major_seg=10, minor_seg=5)
-	parent_to(tie14, head)
-	_hair_tuft(14, "tail_a", (0.084, -0.018, 1.688), (0.102, -0.048, 1.548), 0.021)
-	_hair_tuft(14, "tail_b", (0.102, -0.048, 1.548), (0.094, -0.070, 1.438), 0.0145)
-	_hair_cap(15, (0.099, 0.115, 0.128), 25)
-	wavy = loft_z("Hair_15_back", [
-		(1.38, 0.088, 0.050, -0.074), (1.46, 0.082, 0.044, -0.056),
-		(1.54, 0.094, 0.052, -0.070), (1.62, 0.088, 0.048, -0.050),
-	], m["hair"], segments=20)
-	parent_to(wavy, head)
+		lock(9, "burn_%s" % side, [(sx * 0.078, 0.026, 1.700), (sx * 0.082, 0.022, 1.654)],
+			 [0.010, 0.003], flat=0.5, segs=7)
+
+	# 10 长直发：连续中分披肩幕 + 两道贴颊直发
+	cap(10, (0.098, 0.114, 0.127), 20)
+	curtain(10, "back", z_top=1.706, z_bot=1.338, phi_deg=112, rx_top=0.064, rx_bot=0.096,
+			ry_top=0.024, ry_bot=0.062, yc_top=-0.020, yc_bot=-0.060, wave_amp=0.003,
+			wave_cycles=0.5, wave_phase=0.2, ridge=0.045, ridge_n=5, flare=0.014,
+			thickness=0.010, seed=20)
 	for side, sx in (("l", -1.0), ("r", 1.0)):
-		for i, (pz, py) in enumerate(((1.560, 0.030), (1.470, 0.052), (1.388, 0.026))):
-			bump = ellipsoid("Hair_15_wave_%s_%d" % (side, i), 1.0,
-							 (sx * (0.078 + i * 0.006), py, pz), m["hair"],
-							 scale=(0.020, 0.024, 0.032), segments=10, rings=6)
-			parent_to(bump, head)
-	_hair_cap(16, (0.093, 0.109, 0.121), 26)
-	tie16 = torus("Hair_16_tie", 0.022, 0.006, (0.0, -0.070, 1.728), m["trim"],
-				  rot=(math.radians(80.0), 0.0, 0.0), major_seg=10, minor_seg=5)
-	parent_to(tie16, head)
-	_hair_tuft(16, "tail_a", (0.0, -0.076, 1.722), (0.0, -0.106, 1.570), 0.023)
-	_hair_tuft(16, "tail_b", (0.0, -0.106, 1.570), (0.0, -0.120, 1.462), 0.015)
-	_hair_cap(17, (0.097, 0.113, 0.125), 27)
-	for i, px in enumerate((-0.052, -0.026, 0.0, 0.026, 0.052)):
-		bang = ellipsoid("Hair_17_bang_%d" % i, 1.0, (px, 0.082, 1.700), m["hair"],
-						 scale=(0.016, 0.014, 0.022), segments=10, rings=6)
-		parent_to(bang, head)
+		lock(10, "part_%s" % side,
+			 [(sx * 0.010, front_y(0.010, 1.730, 0.000) - 0.008, 1.730),
+			  (sx * 0.042, front_y(0.042, 1.708, 0.010), 1.708),
+			  (sx * 0.072, 0.060, 1.662), (sx * 0.078, 0.032, 1.560), (sx * 0.074, 0.022, 1.452)],
+			 [0.016, 0.018, 0.016, 0.013, 0.0035], flat=0.60, segs=8)
+		side_lock(10, side, sx, 1.430, out=0.012, rad=0.014, front=0.036)
+
+	# 11 双马尾：两侧高马尾束 + 发圈 + 刘海
+	cap(11, (0.094, 0.110, 0.123), 21)
 	for side, sx in (("l", -1.0), ("r", 1.0)):
-		_hair_tuft(17, "side_%s" % side, (sx * 0.086, 0.010, 1.652),
-				   (sx * 0.088, -0.008, 1.586), 0.019)
-	_hair_cap(18, (0.094, 0.110, 0.122), 28)
+		tie(11, "tie_%s" % side, 0.020, 0.0065, (sx * 0.079, -0.020, 1.700),
+			rot=(0.0, math.radians(90.0), 0.0))
+		lock(11, "tail_a_%s" % side,
+			 [(sx * 0.068, -0.024, 1.700), (sx * 0.096, -0.036, 1.676), (sx * 0.116, -0.052, 1.605), (sx * 0.120, -0.060, 1.520), (sx * 0.112, -0.050, 1.452)],
+			 [0.022, 0.023, 0.020, 0.015, 0.004], flat=0.68, segs=9)
+		lock(11, "tail_b_%s" % side,
+			 [(sx * 0.072, -0.028, 1.698), (sx * 0.100, -0.044, 1.662), (sx * 0.114, -0.062, 1.590), (sx * 0.116, -0.070, 1.508)],
+			 [0.014, 0.015, 0.012, 0.003], flat=0.58, segs=8)
+	fringe(11, 4, 1.722, 0.074, 0.044, 0.056, seed=11)
+
+	# 12 丸子头：盘绕发髻 + 发圈 + 侧刘海
+	cap(12, (0.093, 0.109, 0.121), 22)
+	bun_c = Vector((0.0, -0.086, 1.724))
+	tie(12, "tie", 0.028, 0.006, (0.0, -0.062, 1.712), rot=(math.radians(72.0), 0.0, 0.0))
 	for i in range(6):
-		bz = 1.610 - i * 0.034
-		bx = 0.010 if i % 2 == 0 else -0.010
-		knot = ellipsoid("Hair_18_braid_%d" % i, 1.0, (bx, -0.072 - i * 0.003, bz),
-						 m["hair"], scale=(0.020 - i * 0.0015, 0.018, 0.026),
-						 segments=10, rings=6)
-		parent_to(knot, head)
-	_hair_tuft(18, "side_l", (-0.068, 0.050, 1.684), (-0.078, 0.020, 1.520), 0.012)
-	_hair_tuft(18, "side_r", (0.068, 0.050, 1.684), (0.078, 0.020, 1.520), 0.012)
-	_hair_cap(19, (0.100, 0.116, 0.128), 29)
-	for i, ang in enumerate((0.4, 1.2, 2.0, 2.8, 3.6, 4.4, 5.2, 6.0)):
-		px = math.cos(ang) * 0.084
-		py = math.sin(ang) * 0.050 + 0.004
-		pz = 1.700 + math.sin(ang * 2.0) * 0.010
-		curl = ellipsoid("Hair_19_curl_%d" % i, 1.0, (px, py, pz), m["hair"],
-						 scale=(0.022, 0.022, 0.026), segments=10, rings=6)
-		parent_to(curl, head)
+		a0 = i * math.tau / 6.0
+		a1 = a0 + 0.95
+		a2 = a0 + 1.85
+		pts = [
+			bun_c + Vector((math.cos(a0) * 0.022, math.sin(a0) * 0.022, -0.010)),
+			bun_c + Vector((math.cos(a1) * 0.040, math.sin(a1) * 0.040, 0.004)),
+			bun_c + Vector((math.cos(a2) * 0.038, math.sin(a2) * 0.038, 0.022)),
+			bun_c + Vector((math.cos(a2 + 0.7) * 0.020, math.sin(a2 + 0.7) * 0.020, 0.034)),
+		]
+		lock(12, "coil_%d" % i, pts, [0.016, 0.019, 0.016, 0.004], flat=0.64, segs=8)
+	lock(12, "root", [(0.0, -0.058, 1.696), (0.0, -0.084, 1.710), (0.0, -0.094, 1.726)],
+		 [0.022, 0.022, 0.014], flat=0.7, segs=8)
+	fringe(12, 4, 1.722, 0.074, 0.040, 0.055, seed=12)
+
+	# 13 波波头：齐肩内扣连续发幕 + 内侧发束 + 刘海
+	cap(13, (0.096, 0.112, 0.125), 23)
+	curtain(13, "back", z_top=1.704, z_bot=1.548, phi_deg=120, rx_top=0.064, rx_bot=0.100,
+			ry_top=0.024, ry_bot=0.064, yc_top=-0.018, yc_bot=-0.030, wave_amp=0.003,
+			wave_cycles=0.6, wave_phase=0.5, ridge=0.050, ridge_n=5, curl_in=0.020,
+			thickness=0.009, seed=23)
+	for side, sx in (("l", -1.0), ("r", 1.0)):
+		lock(13, "side_%s" % side,
+			 [(sx * 0.070, 0.030, 1.700), (sx * 0.086, 0.032, 1.652), (sx * 0.090, 0.022, 1.596), (sx * 0.078, 0.014, 1.556)],
+			 [0.018, 0.021, 0.019, 0.005], flat=0.65, segs=8)
+		lock(13, "side_in_%s" % side,
+			 [(sx * 0.088, 0.004, 1.668), (sx * 0.094, -0.006, 1.610), (sx * 0.080, -0.014, 1.556)],
+			 [0.019, 0.022, 0.006], flat=0.66, segs=8)
+	fringe(13, 5, 1.720, 0.074, 0.036, 0.060, seed=13)
+
+	# 14 侧马尾：右侧高马尾束 + 发圈 + 侧刘海
+	cap(14, (0.094, 0.110, 0.123), 24)
+	tie(14, "tie", 0.021, 0.006, (0.080, -0.012, 1.694), rot=(0.0, math.radians(90.0), 0.0))
+	lock(14, "tail_a", [(0.068, -0.018, 1.692), (0.092, -0.032, 1.676), (0.108, -0.050, 1.600), (0.104, -0.066, 1.510), (0.096, -0.062, 1.446)],
+		 [0.021, 0.022, 0.019, 0.014, 0.004], flat=0.68, segs=9)
+	lock(14, "tail_b", [(0.072, -0.020, 1.690), (0.100, -0.040, 1.656), (0.110, -0.062, 1.580), (0.098, -0.076, 1.500)],
+		 [0.014, 0.015, 0.012, 0.003], flat=0.58, segs=8)
+	lock(14, "tail_c", [(0.064, -0.024, 1.688), (0.086, -0.046, 1.640), (0.092, -0.066, 1.566)],
+		 [0.011, 0.010, 0.003], flat=0.55, segs=7)
+	side_lock(14, "l", -1.0, 1.520, out=0.006, rad=0.013, front=0.042)
+	fringe(14, 4, 1.722, 0.074, 0.042, 0.056, seed=14)
+
+	# 15 大波浪：连续波浪发幕（不分离、不裂开）+ 两侧波浪长发束 + 后层叠浪
+	cap(15, (0.099, 0.115, 0.128), 25)
+	curtain(15, "wave", z_top=1.706, z_bot=1.344, phi_deg=114, rx_top=0.066, rx_bot=0.102,
+			ry_top=0.024, ry_bot=0.066, yc_top=-0.020, yc_bot=-0.058, wave_amp=0.016,
+			wave_cycles=2.3, wave_phase=0.45, ridge=0.075, ridge_n=5, flare=0.014,
+			thickness=0.010, seed=25)
+	lock(15, "wave_back_l", [(-0.030, -0.046, 1.700), (-0.052, -0.070, 1.640), (-0.046, -0.086, 1.570), (-0.062, -0.078, 1.500), (-0.052, -0.062, 1.436), (-0.064, -0.050, 1.392)],
+		 [0.026, 0.027, 0.024, 0.021, 0.015, 0.004], flat=0.7, segs=9)
+	lock(15, "wave_back_r", [(0.030, -0.046, 1.700), (0.052, -0.070, 1.640), (0.046, -0.086, 1.570), (0.062, -0.078, 1.500), (0.052, -0.062, 1.436), (0.064, -0.050, 1.392)],
+		 [0.026, 0.027, 0.024, 0.021, 0.015, 0.004], flat=0.7, segs=9)
+	for side, sx in (("l", -1.0), ("r", 1.0)):
+		lock(15, "wave_side_%s" % side,
+			 [(sx * 0.068, 0.034, 1.704), (sx * 0.088, 0.040, 1.654), (sx * 0.080, 0.036, 1.598), (sx * 0.094, 0.026, 1.536), (sx * 0.084, 0.016, 1.476), (sx * 0.090, 0.008, 1.418)],
+			 [0.019, 0.022, 0.020, 0.018, 0.012, 0.004], flat=0.64, segs=9)
+		lock(15, "wave_wisp_%s" % side,
+			 [(sx * 0.080, 0.020, 1.680), (sx * 0.096, 0.014, 1.606), (sx * 0.086, 0.004, 1.536), (sx * 0.094, -0.006, 1.468)],
+			 [0.010, 0.011, 0.009, 0.0025], flat=0.55, segs=7)
+	fringe(15, 4, 1.722, 0.072, 0.046, 0.058, seed=15)
+
+	# 16 高马尾：头顶高位束尾 + 发圈 + 利落刘海
+	cap(16, (0.093, 0.109, 0.121), 26)
+	tie(16, "tie", 0.022, 0.006, (0.0, -0.066, 1.730), rot=(math.radians(76.0), 0.0, 0.0))
+	lock(16, "tail_main", [(0.0, -0.058, 1.730), (0.0, -0.086, 1.740), (0.008, -0.112, 1.688), (-0.004, -0.114, 1.610), (0.004, -0.100, 1.525), (0.0, -0.084, 1.468)],
+		 [0.023, 0.024, 0.022, 0.018, 0.012, 0.0035], flat=0.7, segs=9)
+	lock(16, "tail_l", [(-0.012, -0.060, 1.728), (-0.024, -0.088, 1.724), (-0.026, -0.112, 1.660), (-0.014, -0.106, 1.580), (-0.010, -0.092, 1.528)],
+		 [0.015, 0.016, 0.014, 0.010, 0.003], flat=0.58, segs=8)
+	lock(16, "tail_r", [(0.012, -0.060, 1.728), (0.024, -0.088, 1.724), (0.028, -0.108, 1.666), (0.018, -0.100, 1.592)],
+		 [0.015, 0.016, 0.013, 0.003], flat=0.58, segs=8)
+	fringe(16, 4, 1.722, 0.074, 0.040, 0.054, seed=16)
+
+	# 17 齐刘海波波：内扣短波波幕 + 齐刘海发束
+	cap(17, (0.097, 0.113, 0.125), 27)
+	curtain(17, "back", z_top=1.704, z_bot=1.548, phi_deg=116, rx_top=0.064, rx_bot=0.100,
+			ry_top=0.024, ry_bot=0.064, yc_top=-0.018, yc_bot=-0.030, wave_amp=0.0025,
+			wave_cycles=0.5, wave_phase=0.3, ridge=0.045, ridge_n=5, curl_in=0.018,
+			thickness=0.009, seed=27)
+	for side, sx in (("l", -1.0), ("r", 1.0)):
+		lock(17, "side_%s" % side,
+			 [(sx * 0.072, 0.028, 1.700), (sx * 0.088, 0.028, 1.652), (sx * 0.092, 0.018, 1.596), (sx * 0.080, 0.010, 1.556)],
+			 [0.018, 0.020, 0.018, 0.005], flat=0.64, segs=8)
+	for i in range(7):
+		u = (i / 6.0 * 2.0 - 1.0)
+		px = u * 0.060
+		ln = 0.050 - abs(u) * 0.008
+		lock(17, "bang_%d" % i,
+			 [(px * 0.85, front_y(px * 0.85, 1.728, 0.000) - 0.010, 1.728),
+			  (px, front_y(px, 1.706, 0.009), 1.706),
+			  (px * 1.04, front_y(px * 1.04, 1.718 - ln * 0.82, 0.007), 1.718 - ln * 0.82)],
+			 [0.013, 0.013, 0.0035], flat=0.52, segs=7)
+
+	# 18 编发：贴后脑连续编辫（交叠发束）+ 发绳 + 侧发
+	cap(18, (0.094, 0.110, 0.122), 28)
+	for i in range(8):
+		t = i / 7.0
+		z = _lerp(1.628, 1.438, t)
+		yc = _lerp(-0.074, -0.048, t)
+		sw = math.sin(i * math.pi) * 0.014 * (1 if i % 2 == 0 else -1)
+		lock(18, "braid_%d" % i,
+			 [(sw * 0.4, yc + 0.010, z + 0.022), (sw + 0.016, yc - 0.010, z + 0.006), (sw * 0.3, yc - 0.006, z - 0.014), (-sw * 0.6, yc + 0.006, z - 0.024)],
+			 [0.017 - t * 0.005, 0.021 - t * 0.006, 0.018 - t * 0.005, 0.005], flat=0.7, segs=8, sub=2)
+	tie(18, "tie", 0.016, 0.005, (0.0, -0.046, 1.436), rot=(math.radians(12.0), 0.0, 0.0))
+	for side, sx in (("l", -1.0), ("r", 1.0)):
+		side_lock(18, side, sx, 1.510, out=0.006, rad=0.013, front=0.042)
+	fringe(18, 4, 1.722, 0.074, 0.040, 0.054, seed=18)
+
+	# 19 短卷发：密集卷曲发束自帽顶/两侧向外卷出（全部根部连接发帽）
+	cap(19, (0.100, 0.116, 0.128), 29)
+	cur_specs = []
+	for row, (zc, base_r, n) in enumerate(((1.704, 0.104, 6), (1.668, 0.116, 8), (1.632, 0.108, 8))):
+		for k in range(n):
+			ang = (k + (0.35 if row == 1 else 0.0)) / n * math.tau + row * 0.35
+			cur_specs.append((ang, zc + 0.008 * math.sin(ang * 2.0 + row), base_r))
+	kept = 0
+	for i, (ang, zc, rr) in enumerate(cur_specs):
+		# 避开正脸/眼睛区域，卷发只从两侧、后脑与发际外缘卷出（额头交给刘海发束）
+		if math.sin(ang) > 0.28 and abs(math.cos(ang)) < 0.84:
+			continue
+		dx0 = math.cos(ang)
+		dy0 = math.sin(ang)
+		root = (dx0 * 0.070, dy0 * 0.064 + 0.004, zc + 0.010)
+		crest = (dx0 * rr, dy0 * rr * 0.92 + 0.004, zc + 0.010)
+		mid = (dx0 * (rr + 0.020) + math.cos(ang + 1.1) * 0.011,
+			   dy0 * (rr + 0.018) * 0.92 + math.sin(ang + 1.1) * 0.011 + 0.004,
+			   zc - 0.010)
+		tip = (dx0 * (rr + 0.010) + math.cos(ang + 2.2) * 0.016,
+			   dy0 * (rr + 0.008) * 0.92 + math.sin(ang + 2.2) * 0.016 + 0.004,
+			   zc - 0.032)
+		lock(19, "curl_%d" % kept, [root, crest, mid, tip],
+			 [0.013, 0.016, 0.014, 0.003], flat=0.76, segs=8, sub=2)
+		kept += 1
+	fringe(19, 5, 1.720, 0.072, 0.036, 0.058, seed=19)
+
+
 
 
 def _build_features_for_all_faces(m, head):
@@ -5847,16 +6194,16 @@ def _build_features_for_all_faces(m, head):
 				v2 = -u * sa + v * ca
 				white = _face_patch("Eyes_%d_white_%s%s" % (style, side, suffix), center, fp,
 									es["w"], es["h"], es["tilt"], m["sclera"], 0.010,
-									sx=sx, segs=24, rings=3, shape_power=0.82)
+									sx=sx, segs=20, rings=2, shape_power=0.82)
 				parent_to(white, head)
 				iris_r = min(es["h"] * 1.08, es["w"] * 0.72)
 				iris = _face_patch("Eyes_%d_iris_%s%s" % (style, side, suffix), center, fp,
 								   iris_r, iris_r * 0.96, es["tilt"], m["eye"], 0.015,
-								   sx=sx, segs=18, rings=2)
+								   sx=sx, segs=14, rings=1)
 				parent_to(iris, head)
 				pupil = _face_patch("Eyes_%d_pupil_%s%s" % (style, side, suffix), center, fp,
 									iris_r * 0.46, iris_r * 0.46, es["tilt"], m["pupil"],
-									0.019, sx=sx, segs=14, rings=2)
+									0.019, sx=sx, segs=10, rings=1)
 				parent_to(pupil, head)
 				if es["sparkle"]:
 					hc = (center + u2 * (-es["h"] * 0.36) + v2 * (es["h"] * 0.42)).normalized()
@@ -5866,7 +6213,7 @@ def _build_features_for_all_faces(m, head):
 					parent_to(hl, head)
 				lverts = []
 				lfaces = []
-				lsegs = 18
+				lsegs = 14
 				for i in range(lsegs + 1):
 					t = _lerp(0.10 * math.pi, 0.90 * math.pi, i / lsegs)
 					ct = math.cos(t)
@@ -5963,8 +6310,8 @@ def _build_features_for_all_faces(m, head):
 				return (1.0 - ms["bow"] * 0.30 * math.exp(-0.5 * (x / 0.16) ** 2)
 						+ ms["bow"] * 0.16 * math.exp(-0.5 * ((x - 0.32) / 0.17) ** 2))
 
-			hseg = 16
-			vrows = 4
+			hseg = 14
+			vrows = 3
 			for upper in (True, False):
 				verts = []
 				faces = []
@@ -5993,23 +6340,23 @@ def _build_features_for_all_faces(m, head):
 									  verts, faces, m["mouth"], (0.0, 1.0, 0.0))
 				parent_to(lip, head)
 			if ms["beard"] > 0:
-				# 小胡子（上唇上方）
-				mw = ms["half_w"] * (0.96 if ms["beard"] == 1 else 1.14)
-				thick = 0.050 if ms["beard"] == 1 else 0.074
+				# 小胡子（上唇上方）：0=无 / 1=短须+山羊须 / 2=络腮胡 / 3=八字胡
+				mw = ms["half_w"] * (0.96 if ms["beard"] == 1 else (1.14 if ms["beard"] == 2 else 1.12))
+				thick = 0.050 if ms["beard"] == 1 else (0.074 if ms["beard"] == 2 else 0.062)
 				mverts = []
 				mfaces = []
-				msegs = 16
+				msegs = 14
 				for i in range(msegs + 1):
 					t = i / msegs * 2.0 - 1.0
 					x = max(-1.0, min(1.0, t))
 					sh = max(0.0, 1.0 - x * x) ** 0.45
-					vv0 = line_v(t) + ms["upper"] * bow_factor(t) * max(0.0, 1.0 - x * x) ** 0.62 + 0.010
-					curl_up = 0.020 * (abs(t) ** 1.5) * (1.0 if ms["beard"] == 2 else 0.6)
+					vv0 = line_v(t) + ms["upper"] * bow_factor(t) * max(0.0, 1.0 - x * x) ** 0.62 + (0.006 if ms["beard"] == 3 else 0.010)
+					curl_up = 0.020 * (abs(t) ** 1.5) * (1.0 if ms["beard"] == 2 else (1.15 if ms["beard"] == 3 else 0.6))
 					vv_c = vv0 + curl_up
 					th = thick * sh
 					for sign in (-0.5, 0.5):
 						d = (c + u * (t * mw) + v * (vv_c + sign * th)).normalized()
-						mverts.append(_face_dir_point(d, fp, 0.013))
+						mverts.append(_face_dir_point(d, fp, 0.028 if ms["beard"] == 3 else 0.022))
 					if i > 0:
 						a = (i - 1) * 2
 						mfaces.append((a, a + 2, a + 3, a + 1))
@@ -6017,11 +6364,15 @@ def _build_features_for_all_faces(m, head):
 									 m["hair"], (0.0, 1.0, 0.0))
 				parent_to(mo, head)
 				# 下巴/下颌胡须（贴面网格）
-				bcols = 17
-				brows = 7
+				bcols = 13
+				brows = 5
 				bverts = []
 				bfaces = []
-				if ms["beard"] == 1:
+				if ms["beard"] == 3:
+					x_span = 0.0
+					def ztop(x): return -0.56
+					def zbot(x): return -0.56
+				elif ms["beard"] == 1:
 					x_span = 0.22
 					def ztop(x, x_span=x_span): return -0.560 + 0.055 * (x / x_span) ** 2
 					def zbot(x, x_span=x_span): return -0.755 + 0.045 * (x / x_span) ** 2
@@ -6033,7 +6384,7 @@ def _build_features_for_all_faces(m, head):
 					def zbot(x):
 						ax = abs(x)
 						return -0.780 + 0.20 * (ax / 0.58) ** 1.6
-				for ri in range(brows):
+				for ri in range(brows if ms["beard"] != 3 else 0):
 					s = ri / (brows - 1)
 					for ci in range(bcols):
 						x = _lerp(-x_span, x_span, ci / (bcols - 1))
@@ -6052,9 +6403,10 @@ def _build_features_for_all_faces(m, head):
 						c2 = a + bcols + 1
 						d2 = a + bcols
 						bfaces.append((a, b, c2, d2))
-				beard = _surface_object("Mouth_%d_beard%s" % (style, suffix), bverts, bfaces,
-										m["hair"], (0.0, 1.0, 0.0))
-				parent_to(beard, head)
+				if ms["beard"] != 3:
+					beard = _surface_object("Mouth_%d_beard%s" % (style, suffix), bverts, bfaces,
+											m["hair"], (0.0, 1.0, 0.0))
+					parent_to(beard, head)
 
 
 def build_player():
