@@ -525,6 +525,8 @@ func _build_environment() -> void:
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.62, 0.65, 0.68)
 	env.fog_density = 0.004
+	# Stylized Realism 统一色调映射（两视角共用同一 Environment：Filmic/曝光/AO/辉光/雾）
+	SmartMaterial.apply_environment(env)
 	world_environment.environment = env
 	add_child(world_environment)
 
@@ -3016,8 +3018,7 @@ func _build_water() -> void:
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.albedo_color = Color(0.16, 0.4, 0.75, 0.55)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.roughness = 0.15
-	mat.metallic = 0.1
+	SmartMaterial.apply_to(mat, "water")
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	water.mesh.surface_set_material(0, mat)
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

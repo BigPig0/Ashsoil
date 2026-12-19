@@ -57,7 +57,7 @@ func setup_plant(data: Dictionary) -> void:
 
 func _ready() -> void:
 	_material = StandardMaterial3D.new()
-	_material.roughness = 1.0
+	SmartMaterial.apply_to(_material, "wood")
 	add_to_group("world_props")
 	# 优先加载数据指定的 3D 模型（本体内置或 MOD 资产）；耕地/作物为动态生长视觉，保持程序化
 	var model: Node3D = null

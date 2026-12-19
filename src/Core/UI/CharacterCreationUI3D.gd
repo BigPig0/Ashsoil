@@ -221,24 +221,48 @@ func _build_preview(root: Control) -> void:
 	_preview_model = CharacterModel.new()
 	_preview_pivot.add_child(_preview_model)
 	_preview_model.set_customization_enabled(true)
-	var light: DirectionalLight3D = DirectionalLight3D.new()
-	light.rotation_degrees = Vector3(-50, 30, 0)
-	light.light_energy = 1.1
-	world.add_child(light)
+	# Stylized Realism 三点棚拍光：暖主光 + 冷辅光 + 轮廓光（突出头肩剪影与材质层次）
+	var key_light: DirectionalLight3D = DirectionalLight3D.new()
+	key_light.name = "PreviewKey"
+	key_light.rotation_degrees = Vector3(-48, 32, 0)
+	key_light.light_energy = 1.35
+	key_light.light_color = Color(1.0, 0.95, 0.88)
+	key_light.shadow_enabled = true
+	world.add_child(key_light)
+	var fill_light: DirectionalLight3D = DirectionalLight3D.new()
+	fill_light.name = "PreviewFill"
+	fill_light.rotation_degrees = Vector3(-18, -58, 0)
+	fill_light.light_energy = 0.5
+	fill_light.light_color = Color(0.72, 0.82, 1.0)
+	world.add_child(fill_light)
+	var rim_light: DirectionalLight3D = DirectionalLight3D.new()
+	rim_light.name = "PreviewRim"
+	rim_light.rotation_degrees = Vector3(-24, 168, 0)
+	rim_light.light_energy = 0.95
+	rim_light.light_color = Color(1.0, 0.86, 0.66)
+	world.add_child(rim_light)
 	var cam: Camera3D = Camera3D.new()
-	cam.fov = 45
-	# 模型正面为 -Z：相机放在 -Z 侧看到正脸
-	cam.look_at_from_position(Vector3(0, 1.42, -2.5), Vector3(0, 1.02, 0))
+	cam.fov = 38
+	# 模型正面为 -Z：相机放在 -Z 侧看到正脸（略俯视 3/4 肖像取景）
+	cam.look_at_from_position(Vector3(0, 1.38, -2.35), Vector3(0, 1.02, 0))
 	world.add_child(cam)
 	var env: WorldEnvironment = WorldEnvironment.new()
 	var e: Environment = Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.12, 0.13, 0.16)
+	e.background_color = Color(0.10, 0.11, 0.14)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.8, 0.8, 0.85)
+	e.ambient_light_color = Color(0.78, 0.80, 0.86)
 	e.ambient_light_energy = 0.7
+	SmartMaterial.apply_environment(e)
+	e.ambient_light_energy = 0.55
 	env.environment = e
 	world.add_child(env)
+
+
+func _process(delta: float) -> void:
+	## 创建预览待机呼吸/微动（Stylized Realism 高质感肖像）
+	if _preview_model != null and visible:
+		_preview_model.animate(delta, 0.0, false)
 
 
 func _on_preview_gui_input(event: InputEvent) -> void:

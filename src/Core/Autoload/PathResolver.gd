@@ -292,6 +292,7 @@ func load_model_for_data(data: Dictionary) -> Node3D:
 	var model: Node3D = load_asset_scene(model_path_for_data(data))
 	if model == null:
 		return null
+	SmartMaterial.tune_model(model)
 	_apply_model_transform(model, data)
 	return model
 

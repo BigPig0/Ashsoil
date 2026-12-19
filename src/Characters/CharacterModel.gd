@@ -69,6 +69,7 @@ var _foot_mat: StandardMaterial3D = null
 var _trim_mat: StandardMaterial3D = null
 var _metal_mat: StandardMaterial3D = null
 var _sclera_mat: StandardMaterial3D = null
+var _pupil_mat: StandardMaterial3D = null
 
 var _model_root: Node3D = null
 var _torso_mesh: MeshInstance3D = null
@@ -100,7 +101,13 @@ var _anim_time: float = 0.0
 var _swim_time: float = 0.0
 var _crouch_blend: float = 0.0
 var _attack_timer: float = 0.0
+var _attack_duration: float = 0.42
 var _flash_timer: float = 0.0
+var _move_blend: float = 0.0						## 移动动画混合权重（静止↔行走/奔跑平滑）
+var _stride_phase: float = 0.0						## 步态相位（双步周期）
+var _idle_time: float = 0.0							## 待机呼吸计时
+var _hair_sway_x: float = 0.0						## 发束次级摆动（阻尼）
+var _hair_sway_z: float = 0.0
 var _arms_forward: bool = false						## 丧尸前伸双臂姿态
 
 
@@ -128,38 +135,39 @@ func _on_mods_loaded(_data: Variant = null) -> void:
 # ---------------------------------------------------------------- 材质
 
 func _build_materials() -> void:
-	_skin_mat = _make_material()
-	_upper_mat = _make_material()
-	_lower_mat = _make_material()
-	_shoe_mat = _make_material()
-	_hair_mat = _make_material()
-	_eye_mat = _make_material()
-	_mouth_mat = _make_material()
-	_torso_mat = _make_material()
-	_legs_mat = _make_material()
-	_arm_mat = _make_material()
-	_foot_mat = _make_material()
-	_trim_mat = _make_material()
-	_metal_mat = _make_material()
-	_sclera_mat = _make_material()
+	_skin_mat = _make_material("skin")
+	_upper_mat = _make_material("cloth")
+	_lower_mat = _make_material("cloth")
+	_shoe_mat = _make_material("leather")
+	_hair_mat = _make_material("hair")
+	_eye_mat = _make_material("eye")
+	_mouth_mat = _make_material("organic")
+	_torso_mat = _make_material("skin")
+	_legs_mat = _make_material("skin")
+	_arm_mat = _make_material("skin")
+	_foot_mat = _make_material("leather")
+	_trim_mat = _make_material("leather")
+	_metal_mat = _make_material("metal")
+	_sclera_mat = _make_material("eye")
+	_pupil_mat = _make_material("eye")
 	_mats = {
 		"skin": _skin_mat, "hair": _hair_mat, "eye": _eye_mat, "mouth": _mouth_mat,
 		"upper": _upper_mat, "lower": _lower_mat, "shoe": _shoe_mat,
 		"torso": _torso_mat, "legs": _legs_mat, "arm": _arm_mat, "foot": _foot_mat,
-		"trim": _trim_mat, "metal": _metal_mat, "sclera": _sclera_mat,
+		"trim": _trim_mat, "metal": _metal_mat, "sclera": _sclera_mat, "pupil": _pupil_mat,
 	}
 
 
-func _make_material() -> StandardMaterial3D:
+func _make_material(key: String = "cloth") -> StandardMaterial3D:
 	var m: StandardMaterial3D = StandardMaterial3D.new()
-	m.roughness = 1.0
+	SmartMaterial.apply_to(m, key)
 	return m
 
 
 func _base_materials() -> Array[StandardMaterial3D]:
 	var mats: Array[StandardMaterial3D] = [
 		_skin_mat, _upper_mat, _lower_mat, _shoe_mat, _hair_mat, _eye_mat, _mouth_mat,
-		_torso_mat, _legs_mat, _arm_mat, _foot_mat, _trim_mat, _metal_mat, _sclera_mat,
+		_torso_mat, _legs_mat, _arm_mat, _foot_mat, _trim_mat, _metal_mat, _sclera_mat, _pupil_mat,
 	]
 	return mats
 
@@ -352,8 +360,10 @@ func _material_key(mi: MeshInstance3D, group: String) -> String:
 			or n.begins_with("ArmFore") or n.begins_with("ElbowBall") \
 			or n.begins_with("HandMesh") or n.begins_with("Thumb") or n.begins_with("Nose"):
 		return "skin"
-	if n.begins_with("ArmUpper") or n.begins_with("Shoulder"):
+	if n.begins_with("ArmUpper") or n.begins_with("Shoulder") or n.begins_with("ArmDeltoid"):
 		return "arm"
+	if n.begins_with("GloveFinger") or n.begins_with("GloveThumb"):
+		return "trim"
 	if n.begins_with("LegMesh") or n.begins_with("Knee") or n.begins_with("Hip"):
 		return "legs"
 	if n.begins_with("Foot"):
@@ -590,6 +600,7 @@ func _apply_colors() -> void:
 	_eye_mat.albedo_color = eye
 	_mouth_mat.albedo_color = Color(0.46, 0.21, 0.19)
 	_sclera_mat.albedo_color = Color(0.95, 0.95, 0.93)
+	_pupil_mat.albedo_color = Color(0.05, 0.045, 0.045)
 	_upper_mat.albedo_color = upper
 	_lower_mat.albedo_color = lower
 	_shoe_mat.albedo_color = shoe
@@ -753,57 +764,136 @@ func animate(delta: float, moving_speed: float, attacking: bool = false,
 		swimming: bool = false, crouching: bool = false) -> void:
 	## 由宿主每帧调用：moving_speed 为当前水平速度模长
 	## swimming：游泳姿态（身体前倾/划水/打水/浮动）；crouching：下蹲（整体压低）
+	## Stylized Realism 动作：呼吸/重心双峰起伏/躯干反向扭转/预备-发力-收势/发束次级滞后
 	_attack_timer = maxf(_attack_timer - delta, 0.0)
 	_flash_timer = maxf(_flash_timer - delta, 0.0)
+	var blend_fast: float = clampf(delta * 12.0, 0.0, 1.0)
+	var blend_slow: float = clampf(delta * 7.0, 0.0, 1.0)
 	_crouch_blend = move_toward(_crouch_blend, 1.0 if (crouching and not swimming) else 0.0,
-		clampf(delta * 8.0, 0.0, 1.0))
+		clampf(delta * 7.0, 0.0, 1.0))
+	var speed_ratio: float = clampf(moving_speed / 5.0, 0.0, 1.45)
+	var moving_w: float = clampf(speed_ratio, 0.0, 1.0)
+	if attacking:
+		_move_blend = lerpf(_move_blend, moving_w, blend_slow)
 	if swimming:
 		_swim_time += delta
-		var paddle: float = sin(_swim_time * 6.0)
+		_idle_time += delta
+		var phase: float = _swim_time * 5.4
+		var kick: float = sin(phase)
+		var glide: float = sin(phase * 0.5)
 		if _torso_mesh != null:
-			_torso_mesh.rotation.x = lerp_angle(_torso_mesh.rotation.x, -0.55, clampf(delta * 6.0, 0.0, 1.0))
+			_torso_mesh.rotation.x = lerp_angle(_torso_mesh.rotation.x, -0.62 + glide * 0.04, blend_slow)
+			_torso_mesh.rotation.z = lerpf(_torso_mesh.rotation.z, kick * 0.03, blend_fast)
 		if head_node != null:
-			head_node.rotation.x = lerp_angle(head_node.rotation.x, 0.55, clampf(delta * 6.0, 0.0, 1.0))
+			head_node.rotation.x = lerp_angle(head_node.rotation.x, 0.52 + glide * 0.04, blend_slow)
 		if leg_left != null:
-			leg_left.rotation.x = paddle * 0.5
+			leg_left.rotation.x = lerpf(leg_left.rotation.x, kick * 0.62 - 0.10, blend_slow)
 		if leg_right != null:
-			leg_right.rotation.x = -paddle * 0.5
+			leg_right.rotation.x = lerpf(leg_right.rotation.x, -kick * 0.62 - 0.10, blend_slow)
 		if arm_left != null:
-			arm_left.rotation.x = 1.5 + paddle * 0.5
+			arm_left.rotation.x = lerpf(arm_left.rotation.x, 1.45 + kick * 0.55, blend_slow)
+			arm_left.rotation.z = lerpf(arm_left.rotation.z, 0.16 + kick * 0.10, blend_slow)
 		if arm_right != null:
-			arm_right.rotation.x = 1.5 - paddle * 0.5
-		position.y = sin(_swim_time * 2.4) * 0.05
-		scale.y = lerpf(scale.y, 1.0, clampf(delta * 8.0, 0.0, 1.0))
+			arm_right.rotation.x = lerpf(arm_right.rotation.x, 1.45 - kick * 0.55, blend_slow)
+			arm_right.rotation.z = lerpf(arm_right.rotation.z, -0.16 - kick * 0.10, blend_slow)
+		position.y = sin(_swim_time * 2.2) * 0.055
+		scale.y = lerpf(scale.y, 1.0, blend_fast)
+		_move_blend = lerpf(_move_blend, 0.0, blend_slow)
 		_apply_flash()
 		return
-	# 非游泳：恢复躯干/头部姿态与浮沉偏移
+
+	# ---------- 陆地：待机呼吸 + 行走/奔跑步态 + 下蹲 + 攻击 ----------
+	_idle_time += delta
+	_move_blend = lerpf(_move_blend, moving_w, blend_slow)
+	var move_b: float = _move_blend
+	var crouch: float = _crouch_blend
+	var stride_speed: float = 4.6 + 5.8 * clampf(speed_ratio, 0.0, 1.2)
+	_stride_phase += delta * stride_speed * (0.55 + 0.45 * move_b)
+	var stride: float = _stride_phase
+	var sin_st: float = sin(stride)
+	var cos_st: float = cos(stride)
+	var breath: float = sin(_idle_time * 1.65) * (1.0 - move_b * 0.55)
+	# 双峰重心起伏（每一步落地轻微下沉）：|sin| 周期 0.5
+	var bounce: float = (absf(sin_st) - 0.5) * 0.055 * move_b
+	var bob_y: float = bounce + breath * 0.006 - crouch * 0.015
+	position.y = lerpf(position.y, bob_y, blend_fast)
+	scale.y = lerpf(scale.y, 1.0 - 0.18 * crouch, blend_fast)
+
+	# 躯干：前倾随移速/下蹲，左右抗衡摆 + 反向扭转，呼吸微抬
+	var lean: float = -0.10 * move_b - 0.14 * crouch + breath * 0.012
 	if _torso_mesh != null:
-		_torso_mesh.rotation.x = lerp_angle(_torso_mesh.rotation.x, 0.0, clampf(delta * 8.0, 0.0, 1.0))
+		_torso_mesh.rotation.x = lerp_angle(_torso_mesh.rotation.x, lean, blend_slow)
+		_torso_mesh.rotation.y = lerpf(_torso_mesh.rotation.y, -sin_st * 0.10 * move_b, blend_slow)
+		_torso_mesh.rotation.z = lerpf(_torso_mesh.rotation.z, cos_st * 0.045 * move_b, blend_slow)
+	if _hip_root != null:
+		_hip_root.rotation.y = lerpf(_hip_root.rotation.y, sin_st * 0.06 * move_b, blend_slow)
+		_hip_root.rotation.z = lerpf(_hip_root.rotation.z, -cos_st * 0.025 * move_b, blend_slow)
+
+	# 头部稳定：抵消躯干前倾与扭转，待机时轻微环顾
 	if head_node != null:
-		head_node.rotation.x = lerp_angle(head_node.rotation.x, 0.0, clampf(delta * 8.0, 0.0, 1.0))
-	position.y = lerpf(position.y, 0.0, clampf(delta * 8.0, 0.0, 1.0))
-	scale.y = lerpf(1.0, 0.82, _crouch_blend)
-	_anim_time += delta * clampf(moving_speed / 4.3, 0.0, 1.6)
-	var swing: float = sin(_anim_time * 6.0) * clampf(moving_speed / 4.3, 0.0, 1.0) * 0.6
+		head_node.rotation.x = lerp_angle(head_node.rotation.x, -lean * 0.65 + breath * 0.015, blend_slow)
+		head_node.rotation.y = lerpf(head_node.rotation.y, sin_st * 0.045 * move_b + sin(_idle_time * 0.45) * 0.035 * (1.0 - move_b), blend_slow)
+		head_node.rotation.z = lerpf(head_node.rotation.z, -cos_st * 0.02 * move_b, blend_slow)
+
+	# 下肢步态：摆幅随速度增大，下蹲时屈膝收幅
+	var leg_amp: float = lerpf(0.30, 0.82, clampf((speed_ratio - 0.15) / 1.05, 0.0, 1.0)) * move_b
+	leg_amp *= lerpf(1.0, 0.62, crouch)
+	var leg_bias: float = -0.05 * move_b - 0.16 * crouch
 	if leg_left != null:
-		leg_left.rotation.x = swing
+		leg_left.rotation.x = lerpf(leg_left.rotation.x, sin_st * leg_amp + leg_bias, blend_slow)
+		leg_left.rotation.z = lerpf(leg_left.rotation.z, 0.015 * move_b, blend_slow)
 	if leg_right != null:
-		leg_right.rotation.x = -swing
-	var arm_swing: float = -swing * 0.7
+		leg_right.rotation.x = lerpf(leg_right.rotation.x, -sin_st * leg_amp + leg_bias, blend_slow)
+		leg_right.rotation.z = lerpf(leg_right.rotation.z, -0.015 * move_b, blend_slow)
+
+	# 攻击曲线：预备后拉(0~0.22) → 快速挥出(0.22~0.62) → 收势回弹(0.62~1)
 	var attack_pose: float = 0.0
-	if _attack_timer > 0.0:
-		attack_pose = sin(_attack_timer / 0.35 * PI) * 1.4		# 挥臂前劈
+	var attack_twist: float = 0.0
+	if _attack_timer > 0.0 and _attack_duration > 0.001:
+		var t: float = clampf(1.0 - _attack_timer / _attack_duration, 0.0, 1.0)
+		if t < 0.22:
+			var u: float = t / 0.22
+			attack_pose = -0.55 * (u * u)
+			attack_twist = -0.20 * (u * u)
+		elif t < 0.62:
+			var u2: float = (t - 0.22) / 0.40
+			var ease_out: float = 1.0 - (1.0 - u2) * (1.0 - u2)
+			attack_pose = lerpf(-0.55, 1.55, ease_out)
+			attack_twist = lerpf(-0.20, 0.32, ease_out)
+		else:
+			var u3: float = (t - 0.62) / 0.38
+			var settle: float = u3 * u3 * (3.0 - 2.0 * u3)
+			attack_pose = lerpf(1.55, 0.0, settle)
+			attack_twist = lerpf(0.32, 0.0, settle)
+	if _torso_mesh != null and _attack_timer > 0.0:
+		_torso_mesh.rotation.y += attack_twist
+		_torso_mesh.rotation.x += attack_pose * 0.10
+
+	# 手臂：NPC/预览（无 IK）走反相摆臂 + 呼吸；前伸型（丧尸）保持前举攻击
+	var arm_amp: float = lerpf(0.20, 0.62, clampf(speed_ratio, 0.0, 1.0)) * move_b
+	var arm_bias: float = 0.05 * breath
 	if _arms_forward:
-		# 模型正面为 -Z，绕 X 正向旋转使手臂前伸
 		if arm_left != null:
-			arm_left.rotation.x = 1.2 + sin(_anim_time * 6.0) * 0.1
+			arm_left.rotation.x = lerpf(arm_left.rotation.x, 1.22 + sin(_idle_time * 2.1) * 0.08 + move_b * 0.06, blend_slow)
 		if arm_right != null:
-			arm_right.rotation.x = 1.2 + attack_pose
+			arm_right.rotation.x = lerpf(arm_right.rotation.x, 1.22 + sin(_idle_time * 2.1 + 0.6) * 0.08 + attack_pose, blend_slow)
 	else:
 		if arm_left != null:
-			arm_left.rotation.x = arm_swing + (sin(_anim_time * 6.0) * 0.1)
+			arm_left.rotation.x = lerpf(arm_left.rotation.x, -sin_st * arm_amp + arm_bias, blend_slow)
+			arm_left.rotation.z = lerpf(arm_left.rotation.z, 0.05 + breath * 0.02, blend_slow)
 		if arm_right != null:
-			arm_right.rotation.x = -arm_swing + attack_pose
+			arm_right.rotation.x = lerpf(arm_right.rotation.x, sin_st * arm_amp + arm_bias + attack_pose, blend_slow)
+			arm_right.rotation.z = lerpf(arm_right.rotation.z, -0.05 - breath * 0.02, blend_slow)
+
+	# 发束次级运动：阻尼跟随躯干俯仰与左右摆（滞后 1~2 帧）
+	if hair_node != null:
+		var target_x: float = lean * 0.55 - bounce * 2.2
+		var target_z: float = -cos_st * 0.06 * move_b
+		_hair_sway_x = lerpf(_hair_sway_x, target_x, clampf(delta * 5.0, 0.0, 1.0))
+		_hair_sway_z = lerpf(_hair_sway_z, target_z, clampf(delta * 5.0, 0.0, 1.0))
+		hair_node.rotation.x = lerp_angle(hair_node.rotation.x, _hair_sway_x, blend_slow)
+		hair_node.rotation.z = lerpf(hair_node.rotation.z, _hair_sway_z, blend_slow)
+
 	_apply_flash()
 
 
@@ -818,7 +908,8 @@ func _apply_flash() -> void:
 
 
 func play_attack() -> void:
-	_attack_timer = 0.35
+	_attack_timer = 0.42
+	_attack_duration = 0.42
 
 
 func play_flash() -> void:

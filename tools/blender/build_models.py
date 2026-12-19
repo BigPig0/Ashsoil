@@ -135,14 +135,19 @@ def _make_surface_images(name, base, style, size=192):
 			else:
 				shade = 0.9 + 0.15 * c
 				h = 0.5 * c + 0.5 * f
+			# Stylized Realism: controlled hue shift + wear variation
+			warm = (c - 0.5) * 0.10
+			r = r * (1.0 + warm) + 0.02 * (f - 0.5)
+			g = g * (1.0 - 0.01 * abs(c - 0.5)) + 0.01 * (f - 0.5)
+			b = b * (1.0 - warm) - 0.015 * (c - 0.5)
 			alb[i * 4] = clampf(r * shade, 0.0, 1.0)
 			alb[i * 4 + 1] = clampf(g * shade, 0.0, 1.0)
 			alb[i * 4 + 2] = clampf(b * shade, 0.0, 1.0)
 			alb[i * 4 + 3] = 1.0
 			height[i] = h
-	# 法线：高度场中心差分
+	# normal: height-field central difference (slightly stronger micro-surface)
 	nrm = [0.0] * (size * size * 4)
-	strength = 2.2
+	strength = 2.6
 	for y in range(size):
 		ym = ((y - 1) % size) * size
 		yp = ((y + 1) % size) * size
@@ -169,12 +174,22 @@ def _make_surface_images(name, base, style, size=192):
 	return img_a, img_n
 
 
+STYLE_PBR = {
+	'wood': (0.72, 0.0), 'stone': (0.88, 0.0), 'fur': (0.86, 0.0),
+	'skin': (0.58, 0.0), 'cloth': (0.90, 0.0), 'leather': (0.60, 0.0),
+	'bone': (0.78, 0.0), 'plain': (0.5, 0.0),
+}
+
+
 def tex_material(name, color, roughness=0.95, style='cloth', normal_strength=0.55,
 				 size=192, normal=True, metallic=0.0):
 	"""贴图材质：程序化反照率（+ 可选法线），glTF 导出为内嵌 PNG。
 
 	size/normal 用于控制纹理体积预算：小物件 96 且关闭法线，单位/建筑 128~192 开法线。
 	"""
+	if roughness >= 0.94 and style in STYLE_PBR:
+		roughness = STYLE_PBR[style][0]
+	size = max(size, 192 if normal else 128)
 	if name in _TEX_CACHE:
 		return _TEX_CACHE[name]
 	m = bpy.data.materials.new(name)
@@ -426,8 +441,8 @@ def ragged_limb(name, a, b, r0, r1, material, segments=16, jag=0.04, thickness=0
 
 def sculpted_head(name, material, loc, scale, rot=(0.0, 0.0, 0.0), jaw_width=1.0,
 				  nose_strength=1.0, chin_drop=1.0, cheek_hollow=1.0):
-	"""程序化雕刻头部：单张连续网格，带眼窝凹陷/眉骨/鼻/嘴缝，避免积木脸。"""
-	bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=18, radius=1.0, location=(0, 0, 0))
+	"""Stylized Realism sculpted head: single continuous mesh with brow/eye socket/cheek/nose/lips/jaw/chin anatomy."""
+	bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=22, radius=1.0, location=(0, 0, 0))
 	ob = bpy.context.active_object
 	ob.name = name
 	me = ob.data
@@ -437,58 +452,76 @@ def sculpted_head(name, material, loc, scale, rot=(0.0, 0.0, 0.0), jaw_width=1.0
 
 	for v in me.vertices:
 		x, y, z = v.co.x, v.co.y, v.co.z
-		# 后脑略扁、颅顶收窄
 		if y < 0.0:
-			y *= 0.94
-		if z > 0.6:
-			x *= 1.0 - 0.10 * (z - 0.6) / 0.4
-		# 下颌前伸、收窄、下压
-		if z < -0.2:
-			t = min(1.0, (-z - 0.2) / 0.8)
-			if y > 0.0:
-				y += 0.16 * t * y
-			z -= 0.08 * t * chin_drop
-			x *= 1.0 - 0.20 * t
-		# 眼窝凹陷（加深、加宽）
+			y *= 0.92
+		if z > 0.55:
+			t = (z - 0.55) / 0.45
+			x *= 1.0 - 0.12 * t
+			y *= 1.0 - 0.05 * t
+		if y > 0.0:
+			for sx in (-1.0, 1.0):
+				k = g(math.sqrt((abs(x) - 0.68) ** 2 + (abs(z) - 0.28) ** 2), 0.16)
+				y -= 0.028 * k
+			k = g(math.sqrt(x * x + (z - 0.56) ** 2), 0.34)
+			y += 0.030 * k
 		for sx in (-1.0, 1.0):
-			d = math.sqrt((x - sx * 0.36) ** 2 + (y - 0.90) ** 2 + (z - 0.16) ** 2)
-			k = g(d, 0.19)
-			x -= x * 0.34 * k
-			y -= 0.060 * k
-			z -= z * 0.07 * k
-		# 颧骨下方凹陷（消瘦感）
-		for sx in (-1.0, 1.0):
-			d = math.sqrt((x - sx * 0.58) ** 2 + (y - 0.80) ** 2 + (z + 0.12) ** 2)
+			d = math.sqrt(((x - sx * 0.36) * 0.95) ** 2 + ((y - 0.86) * 0.72) ** 2 + ((z - 0.10) * 1.5) ** 2)
 			k = g(d, 0.17)
 			if y > 0.0:
-				y -= 0.040 * k * cheek_hollow
-				x -= x * 0.06 * k
-		# 眉骨
-		for sx in (-1.0, 1.0):
-			d = math.sqrt((x - sx * 0.36) ** 2 + (y - 0.88) ** 2 + (z - 0.40) ** 2)
-			k = g(d, 0.14)
+				x -= (x - sx * 0.33) * 0.20 * k
+				y -= 0.075 * k
+			k_lid = g(math.sqrt((x - sx * 0.36) ** 2 + (z - 0.25) ** 2), 0.115)
 			if y > 0.0:
-				y += 0.050 * k
-		# 鼻梁
-		d = math.sqrt(x * x + (y - 0.98) ** 2 + (z + 0.02) ** 2)
-		k = g(d, 0.13)
-		if y > 0.0:
-			y += 0.160 * k * nose_strength
-		# 嘴缝内凹
-		d = math.sqrt(x * x + (y - 0.95) ** 2 + (z + 0.36) ** 2)
-		k = g(d, 0.10)
-		if y > 0.0:
-			y -= 0.045 * k
-		# 颧骨
+				y += 0.028 * k_lid
 		for sx in (-1.0, 1.0):
-			d = math.sqrt((x - sx * 0.55) ** 2 + (y - 0.70) ** 2 + (z + 0.12) ** 2)
-			k = g(d, 0.16)
+			k = g(math.sqrt((x - sx * 0.36) ** 2 + (y - 0.84) ** 2 + (z - 0.38) ** 2), 0.135)
 			if y > 0.0:
-				y += 0.022 * k
-		# 下颌宽度（脸型变体）：越靠下越宽/窄
-		if jaw_width != 1.0 and z < -0.15:
-			t = min(1.0, (-z - 0.15) / 0.85)
-			x *= 1.0 + (jaw_width - 1.0) * t
+				y += 0.060 * k
+				z += 0.006 * k
+		for sx in (-1.0, 1.0):
+			k = g(math.sqrt((x - sx * 0.56) ** 2 + (y - 0.68) ** 2 + (z + 0.02) ** 2), 0.155)
+			if y > 0.0:
+				y += 0.042 * k
+				x += sx * 0.020 * k
+			k2 = g(math.sqrt((x - sx * 0.58) ** 2 + (y - 0.78) ** 2 + (z + 0.24) ** 2), 0.165)
+			if y > 0.0:
+				y -= 0.052 * k2 * cheek_hollow
+		if y > 0.0:
+			nb = g(math.sqrt(x * x + ((y - 0.93) * 0.35) ** 2 + ((z - 0.16) * 0.42) ** 2), 0.21)
+			y += 0.085 * nb * nose_strength
+			nt = g(math.sqrt((x * 1.15) ** 2 + ((y - 0.97) * 0.40) ** 2 + ((z + 0.10) * 0.55) ** 2), 0.145)
+			y += 0.105 * nt * nose_strength
+			z -= 0.012 * nt * nose_strength
+			for sx in (-1.0, 1.0):
+				nw = g(math.sqrt((x - sx * 0.145) ** 2 + ((y - 0.93) * 0.45) ** 2 + ((z + 0.12) * 0.60) ** 2), 0.105)
+				y += 0.042 * nw * nose_strength
+				x += sx * 0.010 * nw
+			ph = g(math.sqrt(x * x + (z + 0.265) ** 2), 0.075)
+			y -= 0.018 * ph
+			ul = g(math.sqrt((x * 0.85) ** 2 + ((z + 0.345) * 1.45) ** 2), 0.145)
+			y += 0.036 * ul
+			ll = g(math.sqrt((x * 0.90) ** 2 + ((z + 0.455) * 1.55) ** 2), 0.135)
+			y += 0.042 * ll
+			crease = g(math.sqrt((x * 0.58) ** 2 + ((z + 0.405) * 2.8) ** 2), 0.13)
+			y -= 0.040 * crease
+			for sx in (-1.0, 1.0):
+				corner = g(math.sqrt((x - sx * 0.26) ** 2 + ((z + 0.405) * 1.2) ** 2), 0.085)
+				y -= 0.022 * corner
+			ch = g(math.sqrt((x * 1.2) ** 2 + ((y - 0.72) * 0.35) ** 2 + ((z + 0.64) * 0.80) ** 2), 0.19)
+			y += 0.062 * ch * chin_drop
+			z -= 0.050 * ch * chin_drop
+		if z < -0.18:
+			t = min(1.0, (-z - 0.18) / 0.82)
+			if y > 0.0:
+				y += 0.055 * t * t * y
+			z -= 0.045 * t * chin_drop
+			x *= 1.0 - 0.30 * t
+		if z < -0.72 and y > 0.0:
+			y -= 0.04 * (-z - 0.72) / 0.28
+		if jaw_width != 1.0 and z < -0.10:
+			t = min(1.0, (-z - 0.10) / 0.80)
+			k_j = g(math.sqrt((abs(x) - 0.52) ** 2 + (z + 0.42) ** 2), 0.24)
+			x *= 1.0 + (jaw_width - 1.0) * (0.55 * t + 0.45 * k_j)
 		v.co = Vector((x, y, z))
 	me.update()
 	for poly in me.polygons:
@@ -516,7 +549,8 @@ def hair_cap(name, material, loc, scale, rot=(0.0, 0.0, 0.0), segments=28, rings
 			x = math.sin(theta) * math.sin(a)
 			y = math.sin(theta) * math.cos(a)
 			z = math.cos(theta)
-			r = 1.045
+			strand = math.sin(a * 26.0 + 2.4 * math.sin(a * 3.0 + 0.7) + 0.35 * math.sin(theta * 5.0))
+			r = 1.045 * (1.0 + 0.020 * strand)
 			ring.append(len(verts))
 			verts.append((x * r, y * r, z * r * 0.97))
 		ring_idx.append(ring)
@@ -4686,11 +4720,11 @@ for _elem, _col in ELEMENT_COLORS.items():
 # ---------------------------------------------------------------- 模型：玩家（分件 GLB：捏脸/服装变体）
 
 
-PLAYER_SHOULDER_X = 0.195
+PLAYER_SHOULDER_X = 0.178
 PLAYER_SHOULDER_Y = 1.40
 PLAYER_UPPER_LEN = 0.26
 PLAYER_FORE_LEN = 0.24
-PLAYER_HIP_X = 0.095
+PLAYER_HIP_X = 0.090
 PLAYER_LEG_LEN = 0.92
 PLAYER_HEAD_Z = 1.66
 
@@ -4698,20 +4732,21 @@ PLAYER_HEAD_Z = 1.66
 def _player_materials():
 	"""(白基色纯色材质 + Godot 端 albedo 染色) 的材质表；名称用于 Godot 识别槽位。"""
 	m = {}
-	m["skin"] = make_material("m_skin", (1.0, 1.0, 1.0), 0.86)
-	m["hair"] = make_material("m_hair", (1.0, 1.0, 1.0), 0.94)
-	m["upper"] = make_material("m_upper", (1.0, 1.0, 1.0), 0.96)
-	m["lower"] = make_material("m_lower", (1.0, 1.0, 1.0), 0.96)
-	m["shoe"] = make_material("m_shoe", (1.0, 1.0, 1.0), 0.88)
-	m["torso"] = make_material("m_torso", (1.0, 1.0, 1.0), 0.88)
-	m["legs"] = make_material("m_legs", (1.0, 1.0, 1.0), 0.94)
-	m["arm"] = make_material("m_arm", (1.0, 1.0, 1.0), 0.90)
-	m["foot"] = make_material("m_foot", (1.0, 1.0, 1.0), 0.90)
-	m["trim"] = make_material("m_trim", (1.0, 1.0, 1.0), 0.82)
-	m["metal"] = make_material("m_metal", (0.62, 0.64, 0.68), 0.34, metallic=0.72)
-	m["sclera"] = make_material("m_sclera", (0.95, 0.95, 0.93), 0.35)
-	m["eye"] = make_material("m_eye", (0.50, 0.62, 0.80), 0.30)
-	m["mouth"] = make_material("m_mouth", (0.55, 0.30, 0.27), 0.70)
+	m["skin"] = make_material("m_skin", (1.0, 1.0, 1.0), 0.56)
+	m["hair"] = make_material("m_hair", (1.0, 1.0, 1.0), 0.44)
+	m["upper"] = make_material("m_upper", (1.0, 1.0, 1.0), 0.88)
+	m["lower"] = make_material("m_lower", (1.0, 1.0, 1.0), 0.88)
+	m["shoe"] = make_material("m_shoe", (1.0, 1.0, 1.0), 0.62)
+	m["torso"] = make_material("m_torso", (1.0, 1.0, 1.0), 0.58)
+	m["legs"] = make_material("m_legs", (1.0, 1.0, 1.0), 0.62)
+	m["arm"] = make_material("m_arm", (1.0, 1.0, 1.0), 0.58)
+	m["foot"] = make_material("m_foot", (1.0, 1.0, 1.0), 0.62)
+	m["trim"] = make_material("m_trim", (1.0, 1.0, 1.0), 0.60)
+	m["metal"] = make_material("m_metal", (0.62, 0.64, 0.68), 0.30, metallic=0.86)
+	m["sclera"] = make_material("m_sclera", (0.95, 0.95, 0.93), 0.25)
+	m["eye"] = make_material("m_eye", (0.50, 0.62, 0.80), 0.18)
+	m["pupil"] = make_material("m_pupil", (0.06, 0.05, 0.05), 0.16)
+	m["mouth"] = make_material("m_mouth", (0.55, 0.30, 0.27), 0.62)
 	return m
 
 
@@ -4790,35 +4825,45 @@ def _local_limb(name, z_top, z_bottom, r_top, r_bottom, material, segments=18):
 
 
 def _player_foot(name, material):
-	return ellipsoid(name, 1.0, (0.0, 0.052, -0.888), material,
-					 scale=(0.054, 0.106, 0.030), segments=16, rings=9)
+	return ellipsoid(name, 1.0, (0.0, 0.050, -0.886), material,
+					 scale=(0.050, 0.100, 0.028), segments=16, rings=9)
 
 
-def _player_eye_pair(m, head, style, sclera_scale, iris_scale, x=0.031, y=0.1065, z=1.6645,
-					 iris_y=0.1105, rot_z=0.0):
+def _player_eye_pair(m, head, style, sclera_scale, iris_scale, x=0.031, y=0.1035, z=1.6625,
+					 iris_y=0.1072, rot_z=0.0):
 	"""窄眼裂 + 上眼睑压边：降低卡通感，贴近成年拾荒者气质。"""
 	for side, sx in (("l", -1.0), ("r", 1.0)):
 		white = ellipsoid("Eyes_%d_white_%s" % (style, side), 1.0,
 						  (sx * x, y, z), m["sclera"], scale=sclera_scale,
-						  rot=(0.0, 0.0, rot_z * sx), segments=14, rings=8)
+						  rot=(0.0, 0.0, rot_z * sx), segments=16, rings=10)
 		parent_to(white, head)
 		iris = ellipsoid("Eyes_%d_iris_%s" % (style, side), 1.0,
 						 (sx * x, iris_y, z), m["eye"], scale=iris_scale,
-						 rot=(0.0, 0.0, rot_z * sx), segments=12, rings=7)
+						 rot=(0.0, 0.0, rot_z * sx), segments=12, rings=8)
 		parent_to(iris, head)
+		pupil = ellipsoid("Eyes_%d_pupil_%s" % (style, side), 1.0,
+						  (sx * x, iris_y + 0.0012, z), m["pupil"],
+						  scale=(iris_scale[0] * 0.42, iris_scale[1] * 0.55, iris_scale[2] * 0.46),
+						  segments=10, rings=6)
+		parent_to(pupil, head)
 		lid = ellipsoid("Eyes_%d_lid_%s" % (style, side), 1.0,
-						(sx * x, y + 0.0015, z + sclera_scale[2] * 0.75), m["skin"],
-						scale=(sclera_scale[0] * 1.04, 0.0038, sclera_scale[2] * 0.36),
-						segments=12, rings=6)
+						(sx * x, y + 0.0012, z + sclera_scale[2] * 0.70), m["skin"],
+						scale=(sclera_scale[0] * 1.06, 0.0040, sclera_scale[2] * 0.40),
+						rot=(0.0, 0.0, rot_z * sx), segments=12, rings=6)
 		parent_to(lid, head)
+		lash = ellipsoid("Eyes_%d_lash_%s" % (style, side), 1.0,
+						 (sx * x, y + 0.0022, z + sclera_scale[2] * 0.92), m["hair"],
+						 scale=(sclera_scale[0] * 0.96, 0.0026, sclera_scale[2] * 0.13),
+						 rot=(0.0, 0.0, rot_z * sx), segments=10, rings=5)
+		parent_to(lash, head)
 
 
 def _player_brow(m, head, style, radius, inner, outer, y, z, tilt):
 	for side, sx in (("l", -1.0), ("r", 1.0)):
 		a = (sx * inner, y, z - tilt)
 		b = (sx * outer, y - 0.006, z + tilt)
-		brow = capsule_between("Brows_%d_%s" % (style, side), a, b, radius, m["hair"],
-							   segments=10, rings=6)
+		brow = capsule_between("Brows_%d_%s" % (style, side), a, b, radius * 1.35, m["hair"],
+							   segments=12, rings=7)
 		parent_to(brow, head)
 
 
@@ -4836,19 +4881,19 @@ def build_player():
 
 	# ---------- 裸身基础（被服装覆盖；NPC 关闭定制时作为身体直接染色） ----------
 	torso = loft_z("BodyTorso", [
-		(0.86, 0.140, 0.098, 0.000),
-		(0.92, 0.148, 0.104, 0.002),
-		(1.00, 0.132, 0.096, 0.004),
-		(1.08, 0.138, 0.100, 0.006),
-		(1.16, 0.150, 0.108, 0.008),
-		(1.24, 0.166, 0.118, 0.010),
-		(1.31, 0.186, 0.128, 0.012),
-		(1.36, 0.202, 0.134, 0.012),
-		(1.40, 0.212, 0.136, 0.012),
-		(1.425, 0.210, 0.132, 0.012),
-		(1.450, 0.168, 0.114, 0.014),
-		(1.466, 0.108, 0.088, 0.016),
-		(1.474, 0.068, 0.060, 0.016),
+		(0.86, 0.134, 0.094, 0.000),
+		(0.92, 0.142, 0.100, 0.002),
+		(1.00, 0.124, 0.090, 0.004),
+		(1.08, 0.128, 0.094, 0.006),
+		(1.16, 0.140, 0.102, 0.008),
+		(1.24, 0.156, 0.114, 0.010),
+		(1.31, 0.174, 0.124, 0.012),
+		(1.36, 0.188, 0.130, 0.012),
+		(1.40, 0.196, 0.132, 0.012),
+		(1.425, 0.194, 0.128, 0.012),
+		(1.450, 0.158, 0.112, 0.014),
+		(1.466, 0.102, 0.086, 0.016),
+		(1.474, 0.064, 0.058, 0.016),
 	], m["torso"], segments=32)
 	parent_to(torso, root)
 
@@ -4856,10 +4901,10 @@ def build_player():
 	parent_to(neck, root)
 
 	# 颈间围巾：两层布卷 + 背后垂尾，压住高领口接缝
-	for i, (sz, sr, sy) in enumerate(((1.500, 0.090, 0.006), (1.514, 0.084, 0.004))):
-		scarf_wrap = torus("GearScarf_%d" % i, sr, 0.013, (0.0, sy, sz), m["trim"],
+	for i, (sz, sr, sy) in enumerate(((1.496, 0.078, 0.004), (1.508, 0.072, 0.003))):
+		scarf_wrap = torus("GearScarf_%d" % i, sr, 0.010, (0.0, sy, sz), m["trim"],
 						   major_seg=22, minor_seg=6)
-		scarf_wrap.scale = (1.0, 0.94, 1.0)
+		scarf_wrap.scale = (1.0, 0.88, 1.0)
 		_bake_rs(scarf_wrap)
 		parent_to(scarf_wrap, root)
 	scarf_tail = capsule_between("GearScarfTail", (0.030, -0.072, 1.500),
@@ -4874,15 +4919,15 @@ def build_player():
 					rot=(0.0, math.radians(-18.0 * sx), 0.0))
 		parent_to(arm, root)
 		# 三角肌纵向拉长、顶点收进衣肩斜坡内，抬臂时轮廓稳定
-		delt = ellipsoid("ArmDeltoid" + side, 1.0, (0.0, 0.002, -0.046), m["arm"],
-						 scale=(0.064, 0.066, 0.076), segments=22, rings=12)
+		delt = ellipsoid("ArmDeltoid" + side, 1.0, (0.0, 0.002, -0.040), m["arm"],
+						 scale=(0.058, 0.060, 0.070), segments=22, rings=12)
 		_parent_local(delt, arm)
 		upper = loft_z("ArmUpper" + side, [
-			(0.020, 0.058, 0.061, 0.001),
-			(-0.070, 0.056, 0.059, 0.002),
-			(-0.150, 0.050, 0.052, 0.001),
-			(-0.230, 0.043, 0.045, 0.0),
-			(-0.258, 0.041, 0.043, 0.0),
+			(0.020, 0.053, 0.056, 0.001),
+			(-0.070, 0.051, 0.054, 0.002),
+			(-0.150, 0.046, 0.048, 0.001),
+			(-0.230, 0.040, 0.042, 0.0),
+			(-0.258, 0.038, 0.040, 0.0),
 		], m["arm"], segments=20)
 		_parent_local(upper, arm)
 		elbow = empty("Elbow" + side, (0.0, 0.0, -PLAYER_UPPER_LEN))
@@ -4914,10 +4959,10 @@ def build_player():
 			fx = (fi - 1.5) * 0.020
 			finger = capsule_between("GloveFinger%s_%d" % (side, fi),
 									 (fx, 0.008, -0.092), (fx, 0.018, -0.128),
-									 0.0095, m["skin"], segments=10, rings=6)
+									 0.0095, m["trim"], segments=10, rings=6)
 			_parent_local(finger, hand)
 		thumb = capsule_between("GloveThumb" + side, (-sx * 0.028, 0.024, -0.042),
-								(-sx * 0.040, 0.044, -0.078), 0.011, m["skin"],
+								(-sx * 0.040, 0.044, -0.078), 0.011, m["trim"],
 								segments=10, rings=6)
 		_parent_local(thumb, hand)
 
@@ -4928,16 +4973,16 @@ def build_player():
 		leg_scale = empty("LegScale" + side, (0, 0, 0))
 		_parent_local(leg_scale, leg)
 		limb = loft_z("LegMesh" + side, [
-			(0.020, 0.090, 0.096, 0.0),
-			(-0.100, 0.082, 0.088, 0.0),
-			(-0.240, 0.072, 0.078, 0.0),
-			(-0.380, 0.062, 0.067, 0.0),
-			(-0.440, 0.058, 0.063, 0.002),
-			(-0.520, 0.058, 0.066, -0.004),
-			(-0.620, 0.054, 0.068, -0.008),
-			(-0.720, 0.047, 0.056, -0.004),
-			(-0.820, 0.038, 0.044, 0.0),
-			(-0.890, 0.034, 0.039, 0.0),
+			(0.020, 0.080, 0.086, 0.0),
+			(-0.100, 0.074, 0.080, 0.0),
+			(-0.240, 0.065, 0.071, 0.0),
+			(-0.380, 0.056, 0.061, 0.0),
+			(-0.440, 0.052, 0.057, 0.002),
+			(-0.520, 0.052, 0.060, -0.004),
+			(-0.620, 0.049, 0.062, -0.008),
+			(-0.720, 0.043, 0.051, -0.004),
+			(-0.820, 0.035, 0.040, 0.0),
+			(-0.890, 0.031, 0.036, 0.0),
 		], m["legs"], segments=22)
 		_parent_local(limb, leg_scale)
 		knee = ellipsoid("Knee" + side, 1.0, (0.0, 0.014, -0.442), m["legs"],
@@ -4970,8 +5015,15 @@ def build_player():
 		parent_to(face, head)
 	for side, sx in (("L", -1.0), ("R", 1.0)):
 		ear = ellipsoid("Ear" + side, 0.020, (sx * 0.082, 0.0, 1.648), m["skin"],
-						scale=(0.40, 0.72, 0.96), segments=12, rings=7)
+						scale=(0.40, 0.72, 0.96), segments=16, rings=10)
 		parent_to(ear, head)
+		helix = torus("EarHelix" + side, 0.0146, 0.0042, (sx * 0.086, 0.004, 1.654), m["skin"],
+					  rot=(0.0, math.radians(90.0 * sx), math.radians(10.0 * sx)),
+					  major_seg=16, minor_seg=6)
+		parent_to(helix, head)
+		lobe = ellipsoid("EarLobe" + side, 0.009, (sx * 0.083, 0.004, 1.628), m["skin"],
+						 scale=(0.55, 0.80, 0.85), segments=12, rings=8)
+		parent_to(lobe, head)
 
 	# 眼睛 20 款（0-9 窄长/上挑显硬朗，10-19 圆大/柔和显秀气）
 	eye_defs = [
@@ -5096,8 +5148,20 @@ def build_player():
 
 	def _hair_tuft(style, tag, a, b, r):
 		tuft = capsule_between("Hair_%d_%s" % (style, tag), a, b, r, m["hair"],
-							   segments=10, rings=6)
+							   segments=12, rings=7)
 		parent_to(tuft, head)
+		va, vb = Vector(a), Vector(b)
+		axis = (vb - va)
+		side_a = axis.cross(Vector((0.0, 0.0, 1.0)))
+		if side_a.length < 0.01:
+			side_a = Vector((1.0, 0.0, 0.0))
+		side_a.normalize()
+		for wi, wf in enumerate((-0.58, 0.58)):
+			wa = va.lerp(vb, 0.12) + side_a * r * wf * 0.9
+			wb = va.lerp(vb, 0.92) + side_a * r * wf * 1.25 - Vector((0.0, 0.010, 0.0))
+			wisp = capsule_between("Hair_%d_%s_w%d" % (style, tag, wi), wa, wb,
+								   r * 0.46, m["hair"], segments=8, rings=5)
+			parent_to(wisp, head)
 		return tuft
 
 	for style in (1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19):
@@ -5290,11 +5354,11 @@ def build_player():
 		parent_to(curl, head)
 
 	# ---------- 上衣（4 型：旧夹克 / 长风衣 / 工装背心 / 厚罩衣） ----------
-	def _sleeve_cap(style, side, sx, material, scale=(0.95, 0.94, 0.93), r=0.068):
+	def _sleeve_cap(style, side, sx, material, scale=(0.98, 0.97, 0.96), r=0.064):
 		owner = bpy.data.objects.get("Arm" + ("L" if sx < 0.0 else "R"))
 		if owner is None:
 			return
-		cap = ellipsoid("Top_%d_sleevecap_%s" % (style, side), r, (0.0, 0.002, -0.032),
+		cap = ellipsoid("Top_%d_sleevecap_%s" % (style, side), r, (-sx * 0.008, 0.002, -0.026),
 						material, scale=scale, segments=22, rings=12)
 		_parent_local(cap, owner)
 

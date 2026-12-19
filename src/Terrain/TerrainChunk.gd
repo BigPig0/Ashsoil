@@ -143,7 +143,7 @@ func rebuild_mesh() -> void:
 	arr_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 1.0
+	SmartMaterial.apply_to(mat, "terrain")
 	mat.cull_mode = BaseMaterial3D.CULL_BACK
 	arr_mesh.surface_set_material(0, mat)
 
