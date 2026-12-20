@@ -82,11 +82,15 @@ func _run_checks() -> void:
 	player.add_item("item.wood", 2)
 	var pickup_count_before: int = get_tree().get_nodes_in_group("item_pickups").size()
 	_main._on_player_died()
-	var cleared_on_death: bool = inv.is_empty()
+	var non_skills_cleared: bool = inv.count_item("test.t_wood") == 0 and inv.count_item("test.fish") == 0
+	var skills_kept: bool = false
+	for slot in inv.hotbar:
+		if slot is Dictionary and InventoryData.is_protected_item(slot):
+			skills_kept = true
 	await get_tree().process_frame
 	var pickup_count_after: int = get_tree().get_nodes_in_group("item_pickups").size()
 	_check("death drops items as pickups", pickup_count_after > pickup_count_before, "%d→%d" % [pickup_count_before, pickup_count_after])
-	_check("inventory cleared on death", cleared_on_death, str(inv.get_save_snapshot()))
+	_check("non-skill inventory cleared on death, skills kept", non_skills_cleared and skills_kept, str(inv.get_save_snapshot()))
 	_check("player respawned full hp", player.hp == player.max_hp, "hp=%.0f/%.0f" % [player.hp, player.max_hp])
 
 	print("RESULT: %s (%d fails)" % ["ALL PASS" if _fails == 0 else "HAS FAILS", _fails])

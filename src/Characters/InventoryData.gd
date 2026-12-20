@@ -71,8 +71,19 @@ func count_item(item_id: String) -> int:
 	return total
 
 
+static func is_protected_item(item) -> bool:
+	## 技能类物品（核心 skill.* / 异能 ability.* / category=skill）受保护：
+	## 不可丢弃、不可消耗、不可存入储物箱、死亡不掉落
+	if not (item is Dictionary) or (item as Dictionary).is_empty():
+		return false
+	if str((item as Dictionary).get("category", "")) == "skill":
+		return true
+	var item_id: String = str((item as Dictionary).get("id", ""))
+	return item_id.begins_with("skill.") or item_id.begins_with("ability.")
+
+
 func consume_item(item_id: String, quantity: int = 1) -> bool:
-	## 消耗（先背包后快捷栏，跨堆叠扣减）
+	## 消耗（先背包后快捷栏，跨堆叠扣减）；技能物品受保护不参与消耗
 	if count_item(item_id) < quantity:
 		return false
 	var remaining: int = quantity
@@ -80,7 +91,7 @@ func consume_item(item_id: String, quantity: int = 1) -> bool:
 		if remaining <= 0:
 			break
 		var slot = inventory[i]
-		if slot is Dictionary and String(slot.get("id", "")) == item_id:
+		if slot is Dictionary and not is_protected_item(slot) and String(slot.get("id", "")) == item_id:
 			var q: int = int(slot.get("quantity", 1))
 			var take: int = mini(q, remaining)
 			if q - take <= 0:
@@ -92,7 +103,7 @@ func consume_item(item_id: String, quantity: int = 1) -> bool:
 		if remaining <= 0:
 			break
 		var slot = hotbar[i]
-		if slot is Dictionary and String(slot.get("id", "")) == item_id:
+		if slot is Dictionary and not is_protected_item(slot) and String(slot.get("id", "")) == item_id:
 			var q: int = int(slot.get("quantity", 1))
 			var take: int = mini(q, remaining)
 			if q - take <= 0:
@@ -205,17 +216,30 @@ func sort_inventory() -> void:
 	changed()
 
 
-# ---------- 死亡掉落 / 存档 ----------
+# ---------- 主动丢弃 / 死亡掉落 / 存档 ----------
+
+func discard_slot(slot: int, from_hotbar: bool = false) -> Dictionary:
+	## 主动丢弃整格物品；技能物品受保护拒绝并返回空字典
+	var arr: Array = hotbar if from_hotbar else inventory
+	if slot < 0 or slot >= arr.size() or not (arr[slot] is Dictionary):
+		return {}
+	if is_protected_item(arr[slot]):
+		return {}
+	var item: Dictionary = arr[slot]
+	arr[slot] = null
+	changed()
+	return item
+
 
 func drop_all() -> Array:
-	## 死亡掉落：返回全部物品字典列表并清空（策划 §2.12 全部掉落默认）
+	## 死亡掉落：返回全部可掉落物品并清空（技能物品永久保留）
 	var dropped: Array = []
 	for i in inventory.size():
-		if inventory[i] is Dictionary:
+		if inventory[i] is Dictionary and not is_protected_item(inventory[i]):
 			dropped.append(inventory[i])
 			inventory[i] = null
 	for i in hotbar.size():
-		if hotbar[i] is Dictionary:
+		if hotbar[i] is Dictionary and not is_protected_item(hotbar[i]):
 			dropped.append(hotbar[i])
 			hotbar[i] = null
 	changed()
@@ -223,10 +247,10 @@ func drop_all() -> Array:
 
 
 func drop_inventory_only() -> Array:
-	## 死亡掉落规则 hotbar：只掉落背包格（快捷栏保留）
+	## 死亡掉落规则 hotbar：只掉落背包格非技能物品（快捷栏与技能物品保留）
 	var dropped: Array = []
 	for i in inventory.size():
-		if inventory[i] is Dictionary:
+		if inventory[i] is Dictionary and not is_protected_item(inventory[i]):
 			dropped.append(inventory[i])
 			inventory[i] = null
 	changed()

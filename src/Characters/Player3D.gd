@@ -174,6 +174,9 @@ const SHIELD_DURATION: float = 8.0			## 异能护盾持续时间（秒）
 const SPEED_BUFF_DURATION: float = 6.0		## 异能加速持续时间（秒）
 var _shield_timer: float = 0.0
 var _speed_buff_timer: float = 0.0
+var _run_timer: float = 0.0
+var _run_duration: float = 0.0
+var _run_bonus: float = 0.0
 
 ## 属性（§2.11 创建界面 B2 随机生成，V4.0 移植接入）
 var attributes: Dictionary = {"strength": 10, "agility": 10, "speed": 10, "defense": 10, "intelligence": 10, "ability": 10, "charisma": 10, "luck": 10}
@@ -590,6 +593,16 @@ func get_active_buffs() -> Array:
 			"duration": SPEED_BUFF_DURATION,
 			"color": Color(0.40, 0.85, 0.90),
 		})
+	if _run_timer > 0.0:
+		result.append({
+			"id": "buff.run",
+			"name": I18nManager.t("game.buff.run.name"),
+			"short": I18nManager.t("game.buff.run.short"),
+			"desc": I18nManager.t("game.buff.run.desc", {"value": int(roundf(_run_bonus * 100.0))}),
+			"remaining": _run_timer,
+			"duration": _run_duration,
+			"color": Color(0.45, 0.92, 0.45),
+		})
 	for key in _debuffs.keys():
 		var inst: Dictionary = (_debuffs[key] as Dictionary).duplicate()
 		inst["negative"] = true
@@ -721,6 +734,8 @@ func get_move_speed_multiplier() -> float:
 	var multiplier: float = 1.5 if _speed_buff_timer > 0.0 else 1.0
 	if _sprint_timer > 0.0:
 		multiplier *= 1.0 + float(_active_set_buff.get("move_bonus", 0.15))
+	if _run_timer > 0.0:
+		multiplier *= 1.0 + maxf(_run_bonus, 0.0)
 	var debuff_speed: float = 0.0
 	for inst in _debuffs.values():
 		var effects_v = (inst as Dictionary).get("effects", null)
@@ -962,6 +977,7 @@ func _physics_process(delta: float) -> void:
 			_item_cooldowns.erase(item_id)
 	_shield_timer = maxf(_shield_timer - delta, 0.0)
 	_speed_buff_timer = maxf(_speed_buff_timer - delta, 0.0)
+	_run_timer = maxf(_run_timer - delta, 0.0)
 	_update_armor_set_timers(delta)
 	_update_debuffs(delta)
 	_update_status(delta)
@@ -1197,14 +1213,15 @@ func _handle_attack_move(delta: float) -> bool:
 	var to_target: Vector3 = _attack_target.global_position - global_position
 	to_target.y = 0.0
 	var dist: float = to_target.length()
+	var chase_speed: float = WALK_SPEED * get_move_speed_multiplier()
 	if dist > ATTACK_RANGE:
 		var dir: Vector3 = _nav_dir_to(_attack_target.global_position)
-		velocity.x = dir.x * WALK_SPEED
-		velocity.z = dir.z * WALK_SPEED
+		velocity.x = dir.x * chase_speed
+		velocity.z = dir.z * chase_speed
 		rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), minf(TURN_SPEED * delta, 1.0))
 	else:
-		velocity.x = move_toward(velocity.x, 0, WALK_SPEED * delta * 10.0)
-		velocity.z = move_toward(velocity.z, 0, WALK_SPEED * delta * 10.0)
+		velocity.x = move_toward(velocity.x, 0, chase_speed * delta * 10.0)
+		velocity.z = move_toward(velocity.z, 0, chase_speed * delta * 10.0)
 		rotation.y = lerp_angle(rotation.y, atan2(-to_target.x, -to_target.z), minf(TURN_SPEED * delta, 1.0))
 		if _attack_timer <= 0.0:
 			if _action_rig != null and _action_rig.is_busy():
@@ -1684,6 +1701,9 @@ func cast_skill_with_action(skill_item: Dictionary, target_pos: Vector3, target_
 	## 施法动作入口：门禁提前校验，效果在动作 release 帧由 cast_skill_at 结算
 	if not is_active_skill_item(skill_item):
 		return false
+	var effects_v = skill_item.get("effects", [])
+	if effects_v is Array and "sprint" in (effects_v as Array):
+		return cast_skill_at(skill_item, target_pos, target_node)		# 奔跑为即时增益，不播放施法动作、不锁移动
 	if _action_rig == null or _action_rig.is_busy():
 		return false
 	var skill_id: String = str(skill_item.get("id", ""))
@@ -3039,7 +3059,7 @@ func _update_statuses(delta: float) -> void:
 		_ambient_scan_timer = 0.5
 		_ambient_scan_cache.clear()
 	var moving: bool = Vector2(velocity.x, velocity.z).length() > 0.3
-	var sprinting: bool = _sprint_timer > 0.0
+	var sprinting: bool = _sprint_timer > 0.0 or _run_timer > 0.0
 	var combatting: bool = _attack_timer > 0.0 or is_action_busy()
 	var time_scale: float = GameManager.game_time_scale
 	for sid_v in _status_cfgs.keys():
@@ -3530,6 +3550,17 @@ func consume_item(item_id: String, count: int = 1) -> bool:
 	return inv.consume_item(item_id, count)
 
 
+func drop_hotbar_selected() -> Dictionary:
+	## Q 丢弃当前快捷栏选中物品；技能物品受保护不可丢弃
+	if inv.hotbar_index < 0 or inv.hotbar_index >= inv.hotbar.size():
+		return {}
+	var slot = inv.hotbar[inv.hotbar_index]
+	if slot is Dictionary and InventoryData.is_protected_item(slot):
+		notify_toast.emit(I18nManager.t("game.inventory.skill_protected"))
+		return {}
+	return inv.discard_slot(inv.hotbar_index, true)
+
+
 func get_item_count(item_id: String) -> int:
 	return inv.count_item(item_id)
 
@@ -3602,12 +3633,21 @@ func cast_skill_at(skill_item: Dictionary, target_pos: Vector3, target_node: Nod
 	var skill_id: String = str(skill_item.get("id", ""))
 	var cd: float = float(skill_item.get("base_cooldown", 3.0))
 	var cost: float = float(skill_item.get("energy_cost", 0))
+	var stamina_cost: float = float(skill_item.get("stamina_cost", 0.0))
+	var effects_v = skill_item.get("effects", [])
+	if effects_v is Array and "sprint" in (effects_v as Array) and _run_timer > 0.0:
+		return false
 	if float(_skill_cooldowns.get(skill_id, 0.0)) > 0.0:
 		return false
 	if not creative_mode:
 		if energy < cost:
 			return false
+		if stamina_cost > 0.0 and stamina < stamina_cost:
+			return false
 		energy -= cost
+		if stamina_cost > 0.0:
+			stamina = maxf(0.0, stamina - stamina_cost)
+			status_changed.emit()
 		energy_changed.emit(energy, ENERGY_MAX)
 	_skill_cooldowns[skill_id] = cd
 	_skill_cooldown_totals[skill_id] = cd
@@ -3623,7 +3663,7 @@ func cast_skill_at(skill_item: Dictionary, target_pos: Vector3, target_node: Nod
 	var sound_path := str(skill_item.get("sound", ""))
 	if not sound_path.is_empty():
 		AudioManager.play_audio_asset(sound_path)
-	var effects: Array = skill_item.get("effects", [])
+	var effects: Array = effects_v if effects_v is Array else []
 	if _model != null:
 		_model.play_attack()
 	var dispatched: bool = _dispatch_skill_effects(skill_item, effects, damage, target_pos, target_node)
@@ -3652,6 +3692,12 @@ func _dispatch_skill_effects(skill_item: Dictionary, effects: Array, damage: flo
 			"speed_boost", "haste", "swift":
 				_speed_buff_timer = SPEED_BUFF_DURATION
 				_spawn_skill_ring(global_position, 1.2, Color(0.4, 0.9, 0.9))
+				dispatched = true
+			"sprint":
+				_run_duration = float(skill_item.get("duration", 5.0))
+				_run_timer = _run_duration
+				_run_bonus = float(skill_item.get("move_bonus", 0.5))
+				_spawn_skill_ring(global_position, 1.2, Color(0.45, 0.92, 0.45))
 				dispatched = true
 			"teleport":
 				_teleport_to(target_pos)

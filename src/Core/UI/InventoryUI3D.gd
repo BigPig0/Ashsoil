@@ -323,6 +323,9 @@ func _storage_place(index: int, held: Dictionary) -> Dictionary:
 	## 统一存放规则：同 ID 可堆叠先合并（目标补满、余量留手持、满格不交换），不同物品才交换
 	if index < 0 or index >= _storage_items.size() or held.is_empty():
 		return held
+	if InventoryData.is_protected_item(held):
+		notify.emit(I18nManager.t("game.inventory.skill_protected"))
+		return held		# 技能物品不可存入储物箱
 	var cur_v = _storage_items[index]
 	if not (cur_v is Dictionary) or (cur_v as Dictionary).is_empty():
 		_storage_items[index] = held
@@ -699,6 +702,9 @@ func _on_cell_right(slot: int, from_hotbar: bool) -> void:
 func _on_storage_cell_right(slot: int) -> void:
 	## 储物格右键：无手持时拆 1 个/拾起整组；持同物放回 1 个；持异物交换
 	if player == null or slot < 0 or slot >= _storage_items.size():
+		return
+	if not _held_item.is_empty() and InventoryData.is_protected_item(_held_item):
+		notify.emit(I18nManager.t("game.inventory.skill_protected"))
 		return
 	var cell_item = _storage_items[slot]
 	if _held_item.is_empty():

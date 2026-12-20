@@ -32,9 +32,9 @@
     "default_value": 10,
     "min_value": 8,
     "max_value": 14,
-    "description": "影响移动速度（每点+2%）",
+    "description": "影响移动速度（每点±5%，默认10）",
     "effects": {
-      "move_speed_mod": 0.02
+      "move_speed_mod": 0.05
     }
   },
   {

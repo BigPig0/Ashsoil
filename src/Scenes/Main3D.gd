@@ -800,6 +800,9 @@ func _build_world_and_player() -> void:
 		var heal: Dictionary = _get_skill_data("ability.healing.healing_light")
 		if not heal.is_empty():
 			player.inv.hotbar[1] = heal.duplicate(true)
+		var sprint: Dictionary = _get_skill_data("skill.core.sprint")
+		if not sprint.is_empty():
+			player.inv.hotbar[2] = sprint.duplicate(true)
 	# 初始快捷栏写入后刷新手持显示
 	player.hotbar_changed.emit(player.inv.hotbar_index)
 	player.terrain_ref_world(terrain_world)
@@ -3440,6 +3443,20 @@ func _on_building_destroyed(prop: Node3D) -> void:
 	prop.queue_free()
 
 
+func _drop_selected_hotbar_item() -> void:
+	## Q 丢弃当前快捷栏选中物品；技能物品由 Player3D.drop_hotbar_selected 拒绝并提示
+	if player == null or terrain_world == null:
+		return
+	var item: Dictionary = player.drop_hotbar_selected()
+	if item.is_empty():
+		return
+	var forward: Vector3 = player.get_aim_direction()
+	var pos: Vector3 = player.global_position + forward * 0.9
+	pos.y = terrain_world.get_height(pos.x, pos.z) + 0.15
+	_spawn_item_pickup(item, pos)
+	_world_live_save_debounce = 3.0
+
+
 func _spawn_item_pickup(item: Dictionary, pos: Vector3, offset: Vector3 = Vector3.ZERO) -> ItemPickup:
 	## 生成地面可拾取物品小块（靠近自动入包；随世界快照 pickups 持久化）
 	var pickup: ItemPickup = ItemPickup.new()
@@ -5266,6 +5283,12 @@ func _input(event: InputEvent) -> void:
 		return
 	## 暂停时屏蔽其余游戏输入
 	if pause_menu != null and pause_menu.is_open():
+		return
+	# Q：丢弃当前快捷栏选中物品（技能物品受保护不可丢弃；面板/编辑/建造/放置期间不触发）
+	if event.is_action_pressed("drop") and player != null and not _panels_open() \
+			and not edit_mode and not build_mode and not _placement_active and not _held_place_active:
+		_drop_selected_hotbar_item()
+		get_viewport().set_input_as_handled()
 		return
 	# 互动键（默认 F / 可重绑定 interact_key；右键 interact 亦可）：按附近目标执行打开宝箱/储物箱、开关门
 	if event.is_action_pressed("interact_key") or event.is_action_pressed("interact"):
