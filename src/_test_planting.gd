@@ -133,6 +133,8 @@ func _run_checks() -> void:
 			break
 	_check("oak planted on ground", tree_crop != null and not tree_crop.planted_in_plot and player.get_item_count("item.oak_seed") == 2, "")
 	if tree_crop != null:
+		_check("newly planted seed is ungerminated", not tree_crop.germinated and not tree_crop.can_harvest(), "")
+		tree_crop.germinated = true
 		_check("sapling stage no drops", tree_crop.current_stage() == 0 and not tree_crop.can_harvest(), "stage=%d" % tree_crop.current_stage())
 		# 推进到幼树阶段（35%~75%）
 		tree_crop.growth_progress = tree_crop.growth_time * 0.5

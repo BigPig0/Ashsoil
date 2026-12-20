@@ -58,6 +58,7 @@ func _run_checks() -> void:
 	var crop: WorldProp = WorldProp.new()
 	crop.setup_plant({"growth_time": 100.0})
 	crop.is_planted = true
+	crop.germinated = true
 	add_child(crop)
 	ts._current_weather = TimeSystem.Weather.SNOW
 	crop._physics_process(1.0)

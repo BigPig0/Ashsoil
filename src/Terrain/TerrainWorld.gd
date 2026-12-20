@@ -51,6 +51,12 @@ var _district_noise: FastNoiseLite = null
 var _climate_noise: FastNoiseLite = null
 var _terrain_pipeline: Dictionary = {}
 var _terrain_pipeline_loaded: bool = false
+## 世界创建时选择的地形类型（multiselect：mountains/rainforest/desert/coast/island/archipelago）
+var terrain_types: Array[String] = []
+var _feature_regions: Array[Dictionary] = []		## 保证存在的强制地形区域（确定性：种子+边界+已选类型）
+var _feature_regions_built: bool = false
+var _feature_cfg: Dictionary = {}
+var _feature_type_cfg: Dictionary = {}
 ## 演化批量写 paint 挂起的区块（flush_paint_edits 统一重建）
 var _pending_paint: Dictionary = {}
 ## 未加载区块的批量涂刷（道路等）：chunk_coords → {local_index: paint_type}，创建区块时应用
@@ -177,7 +183,225 @@ func set_world_seed(seed_value: int) -> void:
 	_base_height_cache.clear()
 	_forest_noise = null
 	_forest_cfg = {}
+	_feature_regions.clear()
+	_feature_regions_built = false
 	_setup_noise()
+
+
+func set_terrain_types(types: Array) -> void:
+	## 设置创建世界时勾选的地形类型（去重保序）；重建强制区域与基础高度缓存
+	var normalized: Array[String] = []
+	for t_v in types:
+		var tid: String = str(t_v)
+		if not tid.is_empty() and not normalized.has(tid):
+			normalized.append(tid)
+	if normalized == terrain_types:
+		return
+	terrain_types = normalized
+	_base_height_cache.clear()
+	_feature_regions.clear()
+	_feature_regions_built = false
+
+
+func get_feature_type_defs() -> Array:
+	## 可供世界创建界面选择的地形类型定义（worldgen.terrain.feature_regions.types，按 order 排序）
+	var pipeline := get_terrain_pipeline()
+	var fr_v = pipeline.get("feature_regions", {})
+	if not (fr_v is Dictionary):
+		return []
+	var tv = (fr_v as Dictionary).get("types", [])
+	if not (tv is Array):
+		return []
+	var defs: Array = []
+	for d in (tv as Array):
+		if d is Dictionary:
+			defs.append((d as Dictionary).duplicate(true))
+	defs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float(a.get("order", 999.0)) < float(b.get("order", 999.0)))
+	return defs
+
+
+func get_feature_type_config(type_id: String) -> Dictionary:
+	_ensure_feature_regions()
+	return _feature_type_cfg.get(type_id, {})
+
+
+func _ensure_feature_regions() -> void:
+	## 依据已选 terrain_types 在确定性格子内放置至少一块对应区域（不依赖地形修改，避免递归）
+	if _feature_regions_built:
+		return
+	_feature_regions_built = true
+	_feature_regions.clear()
+	_feature_type_cfg.clear()
+	_feature_cfg = {}
+	if terrain_types.is_empty():
+		return
+	var pipeline := get_terrain_pipeline()
+	var fr_v = pipeline.get("feature_regions", {})
+	if not (fr_v is Dictionary):
+		return
+	_feature_cfg = fr_v
+	var cfg_types_v = _feature_cfg.get("types", [])
+	if not (cfg_types_v is Array):
+		return
+	var cfg_by_id: Dictionary = {}
+	for td_v in (cfg_types_v as Array):
+		if td_v is Dictionary:
+			var td: Dictionary = td_v
+			var tid: String = str(td.get("id", ""))
+			if not tid.is_empty():
+				cfg_by_id[tid] = td.duplicate(true)
+				_feature_type_cfg[tid] = cfg_by_id[tid]
+	# 过滤未勾选类型并按配置 order 排序
+	var selected: Array[Dictionary] = []
+	for td2_v in (cfg_types_v as Array):
+		if td2_v is Dictionary:
+			var td2: Dictionary = td2_v
+			var tid2: String = str(td2.get("id", ""))
+			if terrain_types.has(tid2) and cfg_by_id.has(tid2):
+				selected.append(cfg_by_id[tid2])
+	if selected.is_empty():
+		return
+	selected.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float(a.get("order", 999.0)) < float(b.get("order", 999.0)))
+	# 每种类型分配独立格子，区域内缩保证至少一块区域不与其它强制区域重叠
+	var rect: Rect2 = _feature_world_rect()
+	var count: int = selected.size()
+	var cols: int = int(ceil(sqrt(float(count))))
+	var rows: int = int(ceil(float(count) / float(cols)))
+	var cell: Vector2 = Vector2(rect.size.x / float(cols), rect.size.y / float(rows))
+	var margin_ratio: float = clampf(float(_feature_cfg.get("cell_margin_ratio", 0.12)), 0.0, 0.4)
+	for i in selected.size():
+		var td3: Dictionary = selected[i]
+		var type_id: String = str(td3.get("id", ""))
+		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+		rng.seed = world_seed + int(_feature_cfg.get("seed_offset", 1907)) + (i + 1) * 7919 + int(td3.get("order", i)) * 131
+		var cell_origin: Vector2 = rect.position + Vector2(float(i % cols) * cell.x, float(i / cols) * cell.y)
+		var min_cell: float = minf(cell.x, cell.y)
+		var desired: float = float(_feature_cfg.get("radius", 48.0))
+		var radius: float = clampf(desired, 6.0, maxf(min_cell * 0.42, 6.0))
+		var margin: float = maxf(min_cell * margin_ratio, 1.0)
+		var lo: Vector2 = Vector2(margin, margin)
+		var hi: Vector2 = Vector2(maxf(cell.x - margin, margin + 0.01), maxf(cell.y - margin, margin + 0.01))
+		var local_center: Vector2 = Vector2(rng.randf_range(lo.x, hi.x), rng.randf_range(lo.y, hi.y))
+		var center: Vector2 = cell_origin + local_center
+		if has_bounds():
+			center.x = clampf(center.x, minf(radius * 0.6, float(world_bounds.x) * 0.5), maxf(float(world_bounds.x) - radius * 0.6, float(world_bounds.x) * 0.5))
+			center.y = clampf(center.y, minf(radius * 0.6, float(world_bounds.y) * 0.5), maxf(float(world_bounds.y) - radius * 0.6, float(world_bounds.y) * 0.5))
+		var region: Dictionary = {
+			"type": type_id,
+			"center": center,
+			"radius": radius,
+			"sub_islands": [],
+			"sea_dir": Vector2(cos(rng.randf() * TAU), sin(rng.randf() * TAU)),
+		}
+		var mode: String = str(td3.get("mode", "land"))
+		if mode == "island":
+			(region["sub_islands"] as Array).append(center)
+		elif mode == "archipelago":
+			var sub_n: int = clampi(int(td3.get("sub_island_count", 4)), 2, 8)
+			var orbit: float = radius * clampf(float(td3.get("sub_island_orbit_ratio", 0.48)), 0.2, 0.7)
+			var base_ang: float = rng.randf() * TAU
+			(region["sub_islands"] as Array).append(center)
+			var orbit_n: int = sub_n - 1
+			for s_i in orbit_n:
+				var ang: float = base_ang + TAU * float(s_i) / float(orbit_n)
+				(region["sub_islands"] as Array).append(center + Vector2(cos(ang), sin(ang)) * orbit)
+		_feature_regions.append(region)
+
+
+func _feature_world_rect() -> Rect2:
+	if has_bounds():
+		return Rect2(Vector2.ZERO, Vector2(world_bounds.x, world_bounds.y))
+	return Rect2(Vector2(-300, -300), Vector2(600, 600))
+
+
+func get_terrain_feature_at(wx: float, wz: float) -> String:
+	## 该点所属强制地形区域类型（未勾选/不在区域内 → 空字符串）
+	_ensure_feature_regions()
+	if _feature_regions.is_empty():
+		return ""
+	var p: Vector2 = Vector2(wx, wz)
+	for region_v in _feature_regions:
+		var region: Dictionary = region_v
+		var c: Vector2 = region.get("center", Vector2.ZERO)
+		var r: float = float(region.get("radius", 0.0))
+		if p.distance_to(c) <= r:
+			return str(region.get("type", ""))
+	return ""
+
+
+func has_feature_region(type_id: String) -> bool:
+	_ensure_feature_regions()
+	for region_v in _feature_regions:
+		if str((region_v as Dictionary).get("type", "")) == type_id:
+			return true
+	return false
+
+
+func get_feature_region_center(type_id: String) -> Vector2:
+	_ensure_feature_regions()
+	for region_v in _feature_regions:
+		if str((region_v as Dictionary).get("type", "")) == type_id:
+			return (region_v as Dictionary).get("center", Vector2.ZERO)
+	return Vector2(-1, -1)
+
+
+func _apply_feature_height(wx: float, wz: float, h: float) -> float:
+	## 强制地形区域对基础高度的塑形（山体抬升 / 雨林沙漠陆地 / 海滨海陆过渡 / 岛屿与群岛）
+	_ensure_feature_regions()
+	if _feature_regions.is_empty():
+		return h
+	var p: Vector2 = Vector2(float(wx), float(wz))
+	for region_v in _feature_regions:
+		var region: Dictionary = region_v
+		var c: Vector2 = region.get("center", Vector2.ZERO)
+		var r: float = maxf(float(region.get("radius", 0.0)), 0.001)
+		var d: float = p.distance_to(c)
+		if d >= r:
+			continue
+		var tc: Dictionary = _feature_type_cfg.get(str(region.get("type", "")), {})
+		if tc.is_empty():
+			continue
+		var influence: float = 1.0 - smoothstep(r * 0.68, r, d)
+		if influence <= 0.0:
+			continue
+		match str(tc.get("mode", "land")):
+			"mountain":
+				var target: float = SEA_LEVEL + float(tc.get("height_above_sea", 11.5))
+				var ridge: float = 1.0 - absf(_mountain_noise.get_noise_2d(float(wx), float(wz))) if _mountain_noise != null else 1.0
+				target += ridge * float(tc.get("ridge_amplitude", 1.8))
+				h = lerpf(h, maxf(h, target), influence)
+			"coast":
+				var dir: Vector2 = region.get("sea_dir", Vector2.RIGHT)
+				if dir.length_squared() < 0.001:
+					dir = Vector2.RIGHT
+				var s: float = (p - c).dot(dir.normalized()) / r
+				var coast_h: float = clampf(SEA_LEVEL + 0.9 - s * 3.2, SEA_LEVEL - 2.4, SEA_LEVEL + 4.0)
+				h = lerpf(h, coast_h, influence)
+			"island", "archipelago":
+				var water_h: float = SEA_LEVEL - 2.2
+				h = lerpf(h, water_h, influence)
+				var subs: Array = region.get("sub_islands", [])
+				var land_ratio: float = float(tc.get("island_radius_ratio", 0.42 if str(tc.get("mode", "")) == "island" else 0.2))
+				var land_r: float = r * clampf(land_ratio, 0.08, 0.6)
+				var best_bump: float = 0.0
+				for sv in subs:
+					if not (sv is Vector2):
+						continue
+					var sd: float = p.distance_to(sv as Vector2)
+					var bump: float = 1.0 - smoothstep(land_r * 0.55, land_r * 1.25, sd)
+					if bump > best_bump:
+						best_bump = bump
+				if best_bump > 0.0:
+					var island_h: float = lerpf(SEA_LEVEL - 2.2, SEA_LEVEL + float(tc.get("height_above_sea", 2.2)), best_bump)
+					h = maxf(h, island_h)
+			_:
+				var min_target: float = SEA_LEVEL + float(tc.get("min_height_above_sea", 2.0))
+				if h < min_target:
+					h = lerpf(h, min_target, influence)
+	var pipeline := get_terrain_pipeline()
+	return clampf(h, float(pipeline.get("height_min", 2.0)), float(pipeline.get("height_max", 30.0)))
 
 
 # ---------- 悬崖生成（worldgen.cliffs 数据驱动：噪声掩膜落差 → 近垂直崖壁） ----------
@@ -318,6 +542,8 @@ func get_base_height(wx: int, wz: int) -> float:
 					var flatten_infl: float = clampf(float(d_cfg.get("flatten_strength", 0.85))
 						* best_influence * coastal_gate, 0.0, 1.0)
 					h = lerpf(h, best_target, flatten_infl)
+		# 强制地形区域（创建世界勾选的地形类型，保证至少一块对应区域存在）
+		h = _apply_feature_height(float(wx), float(wz), h)
 		# ③ 海平面：最终钳制
 		h = clampf(h, float(pipeline.get("height_min", 2.0)), float(pipeline.get("height_max", 30.0)))
 		# 悬崖（默认关闭；仅当 worldgen.cliffs enabled 时启用，MOD/调试可开）
@@ -359,6 +585,8 @@ func get_region_at(wx: float, wz: float) -> String:
 	var h := get_base_height(int(wx), int(wz))
 	if h < TerrainWorld.SEA_LEVEL - 0.2:
 		return "ocean"
+	if not get_terrain_feature_at(wx, wz).is_empty():
+		return "wild"
 	var d_v = pipeline.get("districts", {})
 	if d_v is Dictionary:
 		var d_cfg: Dictionary = d_v
@@ -432,17 +660,25 @@ func get_continent_t(wx: float, wz: float) -> float:
 
 
 func is_island_land(wx: float, wz: float) -> bool:
-	## 小岛：位于外海群岛带（continent t < islands.band_max）且露出海面的陆地
+	## 小岛：位于外海群岛带（continent t < islands.band_max）或勾选的岛屿/群岛强制区域，且露出海面的陆地
 	var pipeline := get_terrain_pipeline()
 	if pipeline.is_empty():
 		return false
+	var ft: String = get_terrain_feature_at(wx, wz)
+	if ft == "island" or ft == "archipelago":
+		return get_base_height(int(floor(wx)), int(floor(wz))) >= SEA_LEVEL + 0.8
 	var isl_v = pipeline.get("islands", null)
 	var band_max: float = float((isl_v as Dictionary).get("band_max", 0.34)) if isl_v is Dictionary else 0.34
 	return get_continent_t(wx, wz) < band_max and get_base_height(int(floor(wx)), int(floor(wz))) >= SEA_LEVEL + 0.8
 
 
 func get_climate_at(wx: float, wz: float) -> String:
-	## 气候带（worldgen.terrain.climate：干旱噪声 > desert_threshold → desert，其余 temperate）
+	## 气候带（worldgen.terrain.climate：干旱噪声 > desert_threshold → desert，其余 temperate；强制区域可指定 desert/rainforest）
+	var ft: String = get_terrain_feature_at(wx, wz)
+	if not ft.is_empty():
+		var ft_climate: String = str(_feature_type_cfg.get(ft, {}).get("climate", ""))
+		if not ft_climate.is_empty():
+			return ft_climate
 	var pipeline := get_terrain_pipeline()
 	var cl_v = pipeline.get("climate", null)
 	if pipeline.is_empty() or _climate_noise == null or not (cl_v is Dictionary):
@@ -478,7 +714,8 @@ func _ensure_forest_noise() -> void:
 
 
 func get_forest_factor_at(wx: float, wz: float) -> float:
-	## 森林密度因子 0..1：仅野外(wild)陆地；由 region_content.forest 噪声阈值/柔化带驱动
+	## 森林密度因子 0..1：仅野外(wild)陆地；由 region_content.forest 噪声阈值/柔化带驱动；
+	## 勾选的地形区域按配置 forest_factor 保底/提升（雨林高覆盖、海滨/岛屿棕榈等）
 	_ensure_forest_noise()
 	if _forest_noise == null:
 		return 0.0
@@ -489,15 +726,25 @@ func get_forest_factor_at(wx: float, wz: float) -> float:
 		return 0.0
 	var thr: float = float(_forest_cfg.get("threshold", -0.05))
 	var soft: float = maxf(float(_forest_cfg.get("softness", 0.30)), 0.001)
-	return smoothstep(thr, thr + soft, _forest_noise.get_noise_2d(wx, wz))
+	var base: float = smoothstep(thr, thr + soft, _forest_noise.get_noise_2d(wx, wz))
+	var ft: String = get_terrain_feature_at(wx, wz)
+	if not ft.is_empty():
+		var boost: float = clampf(float(_feature_type_cfg.get(ft, {}).get("forest_factor", 0.0)), 0.0, 1.0)
+		if boost >= 0.99:
+			return 1.0
+		return clampf(maxf(base, boost), 0.0, 1.0)
+	return base
 
 
 func default_paint_at(wx: float, wz: float, h: float) -> int:
-	## 初始地表类型（与高度/气候数据驱动）：水缘沙地 / 高地岩石 / 沙漠沙地 / 其余草地
+	## 初始地表类型（与高度/气候/强制区域数据驱动）：水缘沙地 / 高地岩石 / 沙漠沙地 / 海滨沙滩 / 其余草地
 	if h < SEA_LEVEL + 0.6:
 		return _paint_index("sand")		# 水缘沙地
 	if h > SEA_LEVEL + 4.5:
 		return _paint_index("stone")	# 高地岩石
+	var ft: String = get_terrain_feature_at(wx, wz)
+	if ft == "coast" or ((ft == "island" or ft == "archipelago") and h < SEA_LEVEL + 1.4):
+		return _paint_index("sand")		# 海滨/岛屿沙滩
 	if get_climate_at(wx, wz) == "desert":
 		return _paint_index("sand")		# 沙漠
 	return _paint_index("grass")

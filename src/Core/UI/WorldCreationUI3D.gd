@@ -52,6 +52,7 @@ var _seed_input: LineEdit = null
 var _difficulty_option: OptionButton = null
 var _temperature_option: OptionButton = null
 var _death_rule_option: OptionButton = null
+var _terrain_checks: Dictionary = {}
 var _creative_check: CheckBox = null
 var _cycle_input: SpinBox = null
 var _sunrise_option: OptionButton = null
@@ -102,6 +103,7 @@ func _snapshot_form() -> Dictionary:
 		"difficulty": _difficulty_option.selected,
 		"temperature": _temperature_option.selected,
 		"death_rule": _death_rule_option.selected,
+		"terrain_types": _selected_terrain_types(),
 		"creative": _creative_check.button_pressed,
 		"cycle": _cycle_input.value,
 		"sunrise": _sunrise_option.selected,
@@ -119,6 +121,10 @@ func _apply_snapshot(snapshot: Dictionary) -> void:
 	_difficulty_option.select(int(snapshot.get("difficulty", 1)))
 	_temperature_option.select(int(snapshot.get("temperature", 0)))
 	_death_rule_option.select(int(snapshot.get("death_rule", 0)))
+	var tsel_v = snapshot.get("terrain_types", [])
+	var tsel: Array = tsel_v if tsel_v is Array else []
+	for tid in _terrain_checks.keys():
+		(_terrain_checks[tid] as CheckBox).button_pressed = tsel.has(tid)
 	_creative_check.button_pressed = bool(snapshot.get("creative", false))
 	_cycle_input.value = float(snapshot.get("cycle", 900.0))
 	_sunrise_option.select(int(snapshot.get("sunrise", 2)))
@@ -208,6 +214,35 @@ func _build_ui() -> void:
 	_death_rule_option.select(0)
 	UITheme3D.apply_option_button(_death_rule_option, Vector2(200, 34))
 	form.add_child(UITheme3D.form_row(I18nManager.t("ui.world_create.death_rule"), _death_rule_option))
+
+	# 地形类型多选（worldgen.terrain.feature_regions.types 数据驱动；勾选类型创建地图时必有对应区域）
+	_terrain_checks = {}
+	var tdefs: Array = _terrain_type_defs()
+	if not tdefs.is_empty():
+		var terrain_box: VBoxContainer = VBoxContainer.new()
+		terrain_box.add_theme_constant_override("separation", 4)
+		var terrain_label: Label = UITheme3D.label(I18nManager.t("ui.world_create.terrain_types"), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
+		terrain_label.tooltip_text = I18nManager.t("ui.world_create.terrain_types_tooltip")
+		terrain_box.add_child(terrain_label)
+		var terrain_grid: GridContainer = GridContainer.new()
+		terrain_grid.columns = 3
+		terrain_grid.add_theme_constant_override("h_separation", 14)
+		terrain_grid.add_theme_constant_override("v_separation", 2)
+		for td_v in tdefs:
+			if not (td_v is Dictionary):
+				continue
+			var td: Dictionary = td_v
+			var tid: String = str(td.get("id", ""))
+			if tid.is_empty():
+				continue
+			var cb: CheckBox = CheckBox.new()
+			cb.text = I18nManager.t(str(td.get("name_key", tid)))
+			cb.tooltip_text = I18nManager.t("ui.world_create.terrain_types_tooltip")
+			cb.toggled.connect(func(_p: bool) -> void: _on_form_changed())
+			terrain_grid.add_child(cb)
+			_terrain_checks[tid] = cb
+		terrain_box.add_child(terrain_grid)
+		form.add_child(terrain_box)
 
 	_creative_check = CheckBox.new()
 	_creative_check.text = I18nManager.t("ui.world_create.creative")
@@ -378,6 +413,34 @@ func _invalidate_preview() -> void:
 	_update_action_buttons()
 
 
+func _terrain_type_defs() -> Array:
+	## 可选地形类型（worldgen.terrain.feature_regions.types，按 order 排序）
+	var defs: Array = []
+	var terrain_v = DataRegistry.get_data("worldgen", "worldgen.terrain")
+	if not (terrain_v is Dictionary):
+		return defs
+	var fr_v = (terrain_v as Dictionary).get("feature_regions", {})
+	if not (fr_v is Dictionary):
+		return defs
+	var tv = (fr_v as Dictionary).get("types", [])
+	if not (tv is Array):
+		return defs
+	for d in (tv as Array):
+		if d is Dictionary:
+			defs.append((d as Dictionary).duplicate(true))
+	defs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float(a.get("order", 999.0)) < float(b.get("order", 999.0)))
+	return defs
+
+
+func _selected_terrain_types() -> Array:
+	var out: Array = []
+	for tid in _terrain_checks.keys():
+		if (_terrain_checks[tid] as CheckBox).button_pressed:
+			out.append(str(tid))
+	return out
+
+
 func _build_config() -> Dictionary:
 	var world_name: String = _name_input.text.strip_edges()
 	if world_name.is_empty():
@@ -389,6 +452,7 @@ func _build_config() -> Dictionary:
 		"difficulty": _difficulty_option.selected,
 		"temperature_mode": TEMPERATURE_MODE_VALUES[_temperature_option.selected],
 		"death_rule": DEATH_RULE_VALUES[_death_rule_option.selected],
+		"terrain_types": _selected_terrain_types(),
 		"creative_mode": _creative_check.button_pressed,
 		"cycle_duration_seconds": float(_cycle_input.value),
 		"sunrise_time": _sunrise_option.get_item_text(_sunrise_option.selected),
@@ -446,7 +510,7 @@ func _run_generation(config: Dictionary) -> void:
 	if _preview_placeholder != null:
 		_preview_placeholder.visible = true
 	var builder: WorldPreviewBuilder = WorldPreviewBuilder.new()
-	builder.setup(_preview_seed_for_config(config), _preview_bounds_for_config(config))
+	builder.setup(_preview_seed_for_config(config), _preview_bounds_for_config(config), config.get("terrain_types", []))
 	_preview_builder = builder
 	var total: int = PREVIEW_STEPS.size()
 	for i in total:

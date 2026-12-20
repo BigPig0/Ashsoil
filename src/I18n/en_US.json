@@ -879,5 +879,18 @@
   "game.interact.inventory_full": "Inventory full, cannot take",
   "game.interact.storage_full": "Storage chest is full",
   "game.interact.storage_not_empty": "Storage chest is not empty; empty it before harvesting",
-  "game.interact.nothing_held": "No held item to store"
+  "game.interact.nothing_held": "No held item to store",
+  "ui.world_create.terrain_types": "Terrain Types (multi-select)",
+  "ui.world_create.terrain_types_tooltip": "Each checked terrain is guaranteed to have at least one region on the generated map",
+  "ui.world_create.terrain_type.mountains": "Mountains",
+  "ui.world_create.terrain_type.rainforest": "Rainforest",
+  "ui.world_create.terrain_type.desert": "Desert",
+  "ui.world_create.terrain_type.coast": "Coast",
+  "ui.world_create.terrain_type.island": "Island",
+  "ui.world_create.terrain_type.archipelago": "Archipelago",
+  "game.farm.seed_ungerminated": "{name} (seed, ungerminated)",
+  "game.farm.buried_seed": "{name} (buried seed, waiting to sprout)",
+  "game.farm.drought_stress": "{name} drought-stressed (HP {hp}%)",
+  "game.farm.drought_death": "{name} died from drought",
+  "game.farm.seed_buried": "{name} died naturally; its seed was buried in the soil"
 }

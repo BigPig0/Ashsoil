@@ -17,7 +17,6 @@ const ATTACK_RANGE: float = 1.6
 const ATTACK_COOLDOWN: float = 1.4
 const WANDER_RADIUS: float = 6.0
 const DEAD_FADE_TIME: float = 1.5
-const FAR_SLEEP_DIST_SQ: float = 64.0 * 64.0	## 远离玩家的地图单位休眠距离（仅保留极低频检查）
 
 var npc_id: String = ""
 var npc_name: String = I18nManager.t("game.npc.unknown")
@@ -38,7 +37,6 @@ var hate_duration: float = 15.0			## 受击仇恨持续时间（秒，数据字�
 var _hate_timer: float = 0.0
 var _sunlight_damage: float = 0.0		## 日照伤害/秒（数据字段 sunlight_damage；0 = 不惧阳光）
 var _sun_tick: float = 0.0
-var _far_tick_accum: float = 0.0
 var persistent_map_unit: bool = false			## 世界创建时生成的整图地表单位（不因远离玩家被回收）
 var movement_mode: String = "walking"			## 行动方式：walking 路行 / flying 飞行 / aquatic 水生 / amphibious 两栖
 var _move_cfg: Dictionary = {}					## 行动方式参数缓存（worldgen.locomotion.modes[mode]）
@@ -450,19 +448,7 @@ func _physics_process(delta: float) -> void:
 	if _overhead_tick <= 0.0:
 		_overhead_tick = 0.15
 		_update_overhead_ui()
-	# 远距离休眠：整图散布的地表单位仅在玩家靠近时恢复完整 AI/动画/日照/碰撞移动
-	if player_ref != null and is_instance_valid(player_ref):
-		var ddx: float = global_position.x - player_ref.global_position.x
-		var ddz: float = global_position.z - player_ref.global_position.z
-		if ddx * ddx + ddz * ddz > FAR_SLEEP_DIST_SQ:
-			_far_tick_accum += delta
-			if _far_tick_accum < 0.5:
-				return
-			_far_tick_accum = 0.0
-			velocity.x = 0.0
-			velocity.z = 0.0
-			return
-		_far_tick_accum = 0.0
+	# 全图单位实时计算状态：无论距离角色多远均执行完整 AI/日照/环境结算（渲染由引擎按相机可见性剔除）
 	if is_boss and not _arena_initialized:
 		_boss_arena_center = global_position
 		_arena_initialized = true

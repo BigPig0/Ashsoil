@@ -113,6 +113,7 @@ var _held_place_pos: Vector3 = Vector3.ZERO
 var _held_place_basis: Basis = Basis.IDENTITY
 var _held_place_wall_mounted: bool = false
 var _held_place_target_plot: WorldProp = null
+var map_crop_sim: MapCropSimulation = null	## 全图作物分块多线程数据模拟（仅玩家附近区块渲染节点）
 var _plant_by_seed: Dictionary = {}		# seed_item id → plant data
 ## 批量建造（建筑数据 batch_build=true，如木篱笆）：按住左键拖出一排虚影，松手批量落成
 var _placement_batch: bool = false
@@ -308,14 +309,27 @@ func _on_boss_defeated(data) -> void:
 
 
 func _on_crop_temp_death(data) -> void:
-	## 作物冻死/热死（§2.5.6 植物温度应激）：提示 + 世界态保存（耕地已由 WorldProp 复原）
+	## 作物自然死亡（冻死/热死/旱死）：近处提示 + 世界态保存；全图远距死亡只更新数据不刷屏
 	if not (data is Dictionary):
 		return
+	_world_live_save_debounce = 3.0
 	var cause: String = str((data as Dictionary).get("cause", "cold"))
 	var plant_name: String = str((data as Dictionary).get("name", "game.crop"))
-	_show_toast(I18nManager.t("game.farm.frozen_death" if cause == "cold" else "game.farm.heat_death",
-		{"name": plant_name}))
-	_world_live_save_debounce = 3.0
+	var notify_dist: float = 48.0
+	var sim_cfg_v = DataRegistry.get_data("worldgen", "worldgen.map_simulation")
+	if sim_cfg_v is Dictionary:
+		notify_dist = float((sim_cfg_v as Dictionary).get("death_notify_distance", 48.0))
+	var pos_v = (data as Dictionary).get("position", null)
+	if pos_v is Vector3 and player != null and is_instance_valid(player):
+		var death_pos: Vector3 = pos_v as Vector3
+		if death_pos.distance_squared_to(player.global_position) > notify_dist * notify_dist:
+			return
+	var key: String = "game.farm.heat_death"
+	if cause == "cold":
+		key = "game.farm.frozen_death"
+	elif cause == "drought":
+		key = "game.farm.drought_death"
+	_show_toast(I18nManager.t(key, {"name": plant_name}))
 
 
 func _on_damage_number(data) -> void:
@@ -582,6 +596,7 @@ func _build_world_and_player() -> void:
 		terrain_world.world_bounds = Vector2i(int((size_val as Vector2).x), int((size_val as Vector2).y))
 	elif size_val is Array and (size_val as Array).size() == 2:
 		terrain_world.world_bounds = Vector2i(int((size_val as Array)[0]), int((size_val as Array)[1]))
+	terrain_world.set_terrain_types(world_meta.get("terrain_types", []))
 	add_child(terrain_world)
 	_build_water()
 	# 地图网格系统：逐格肥力/湿度/保水度/污染度/建筑占用（种植、地形演化、建筑放置共用）
@@ -820,6 +835,14 @@ func _build_world_and_player() -> void:
 		})
 	_setup_hud_portrait()
 	_build_skill_hud(_hud_canvas)
+	# 全图作物分块数据模拟（按 32m 区块多线程实时更新状态；仅玩家附近区块实例化渲染节点）
+	map_crop_sim = MapCropSimulation.new()
+	map_crop_sim.name = "MapCropSimulation"
+	map_crop_sim.terrain_world = terrain_world
+	map_crop_sim.map_grid = map_grid
+	map_crop_sim.player = player
+	map_crop_sim.time_system = time_system
+	add_child(map_crop_sim)
 	# 泰拉瑞亚式持久层：先载世界态（地形改动/游戏时间/探索/实体），无实体快照时首次散布采集物
 	var has_live_entities: bool = _load_world_live()
 	if not has_live_entities:
@@ -1331,6 +1354,7 @@ func _place_held_placeable() -> void:
 			crop.setup_plant(_held_place_plant)
 			crop.is_planted = true
 			crop.planted_in_plot = false
+			crop.map_grid = map_grid
 			add_child(crop)
 			crop.global_position = _held_place_pos
 			_show_toast(I18nManager.t("game.farm.planted", {"name": I18nManager.data_display_name(_held_place_plant)}))
@@ -2501,6 +2525,23 @@ func _update_region_content(delta: float) -> void:
 
 func _generate_region_chunk_content(coords: Vector2i, cfg: Dictionary) -> void:
 	## 为单个 32m 地形区块生成区域内容（位置由世界种子+格点哈希确定，跨区块不重复；按区块边界归属）
+	# 先认领全图模拟中该区块的作物数据（若后台已模拟：继承发芽/生长/埋种状态；尚无数据则现场生成）
+	var sim_claim: Dictionary = {}
+	var using_sim_crops: bool = false
+	if map_crop_sim != null:
+		sim_claim = map_crop_sim.claim_chunk_for_render(coords)
+		using_sim_crops = bool(sim_claim.get("claimed", false))
+	var sim_records_by_key: Dictionary = {}
+	if using_sim_crops:
+		var claim_recs_v = sim_claim.get("records", [])
+		if claim_recs_v is Array:
+			for rec_v in (claim_recs_v as Array):
+				if rec_v is Dictionary:
+					var rec: Dictionary = rec_v
+					var key: Vector2i = Vector2i(
+						int(round(float(rec.get("x", 0.0)) * 100.0)),
+						int(round(float(rec.get("z", 0.0)) * 100.0)))
+					sim_records_by_key[key] = rec
 	var cs: int = TerrainWorld.CHUNK_SIZE
 	var base_x: int = coords.x * cs
 	var base_z: int = coords.y * cs
@@ -2663,18 +2704,30 @@ func _generate_region_chunk_content(coords: Vector2i, cfg: Dictionary) -> void:
 							var hc: float = terrain_world.get_height(cx, cz)
 							if hc < TerrainWorld.SEA_LEVEL + 0.45:
 								continue
-							var crop: WorldProp = WorldProp.new()
-							crop.setup_plant(plant)
-							crop.is_planted = true
-							crop.planted_in_plot = true
-							crop.growth_progress = crop.growth_time
-							crop.is_mature = true
-							crop._stage_index = crop.current_stage()
-							crop.prop_destroyed.connect(_on_prop_destroyed)
-							add_child(crop)
-							crop.global_position = Vector3(cx, hc, cz)
-							crop._refresh_crop_visual()
-							field_ok = true
+							var crop: WorldProp = null
+							if using_sim_crops:
+								var rec_key: Vector2i = Vector2i(int(round(cx * 100.0)), int(round(cz * 100.0)))
+								if not sim_records_by_key.has(rec_key):
+									continue
+								crop = _spawn_crop_from_sim_record(sim_records_by_key[rec_key] as Dictionary, Vector3(cx, hc, cz), true)
+								sim_records_by_key.erase(rec_key)
+							else:
+								crop = WorldProp.new()
+								crop.setup_plant(plant)
+								crop.is_planted = true
+								crop.planted_in_plot = true
+								crop.germinated = true
+								crop.buried_seed = false
+								crop.germ_timer = 0.0
+								crop.growth_progress = crop.growth_time
+								crop.is_mature = true
+								crop._stage_index = crop.current_stage()
+								crop.map_grid = map_grid
+								crop.prop_destroyed.connect(_on_prop_destroyed)
+								add_child(crop)
+								crop.global_position = Vector3(cx, hc, cz)
+								crop._refresh_crop_visual()
+							field_ok = crop != null or field_ok
 					if field_ok and not field_paint.is_empty():
 						for dz in range(-3, 4):
 							for dx in range(-3, 4):
@@ -2685,6 +2738,23 @@ func _generate_region_chunk_content(coords: Vector2i, cfg: Dictionary) -> void:
 								if _road_cells.has(Vector2i(int(round(fpx)), int(round(fpz)))):
 									continue
 								terrain_world.set_paint_at(fpx, fpz, field_paint, false)
+
+	# 认领到的剩余作物记录（未被上面网格循环匹配到的合法位置）同样实例化，保证整图作物不丢失
+	if using_sim_crops and not sim_records_by_key.is_empty():
+		for rec_v in sim_records_by_key.values():
+			if not (rec_v is Dictionary):
+				continue
+			var rec2: Dictionary = rec_v as Dictionary
+			var rx: float = float(rec2.get("x", 0.0))
+			var rz: float = float(rec2.get("z", 0.0))
+			if not terrain_world.is_inside_bounds(rx, rz) or terrain_world.get_region_at(rx, rz) != "village":
+				continue
+			var rh: float = terrain_world.get_height(rx, rz)
+			if rh < TerrainWorld.SEA_LEVEL + 0.45:
+				continue
+			if _is_road_cell(Vector3(rx, 0.0, rz)) or map_grid.is_occupied(map_grid.world_to_cell(Vector3(rx, 0.0, rz))):
+				continue
+			_spawn_crop_from_sim_record(rec2, Vector3(rx, rh, rz), true)
 
 	# ③ 森林：野外森林因子区域密集树木 + 林下灌木/草药
 	var forest_v = cfg.get("forest", {})
@@ -2718,8 +2788,15 @@ func _generate_region_chunk_content(coords: Vector2i, cfg: Dictionary) -> void:
 					continue
 				if _is_road_cell(Vector3(p.x, 0.0, p.y)) or map_grid.is_occupied(map_grid.world_to_cell(Vector3(p.x, 0.0, p.y))):
 					continue
-				if not trees.is_empty() and _region_hash01(gx, gz, salt + 3) < density * ff:
-					var oid: String = _region_pick_weighted_id(trees, _region_hash01(gx, gz, salt + 4))
+				var tree_pool: Array = trees
+				var ft: String = terrain_world.get_terrain_feature_at(p.x, p.y)
+				if not ft.is_empty():
+					var ft_cfg: Dictionary = terrain_world.get_feature_type_config(ft)
+					var ft_trees_v = ft_cfg.get("trees", [])
+					if ft_trees_v is Array and not (ft_trees_v as Array).is_empty():
+						tree_pool = ft_trees_v
+				if not tree_pool.is_empty() and _region_hash01(gx, gz, salt + 3) < density * ff:
+					var oid: String = _region_pick_weighted_id(tree_pool, _region_hash01(gx, gz, salt + 4))
 					if oid.is_empty():
 						continue
 					var obj_v = DataRegistry.get_data("objects", oid)
@@ -3394,6 +3471,7 @@ func _on_placed_item_destroyed(prop: Node3D) -> void:
 func create_farm_plot(pos: Vector3) -> WorldProp:
 	var plot: WorldProp = WorldProp.new()
 	plot.setup_object({"id": "farm.plot", "name": "耕地"}, WorldProp.Kind.PLOT)
+	plot.map_grid = map_grid
 	add_child(plot)
 	plot.global_position = Vector3(pos.x, terrain_world.get_height(pos.x, pos.z), pos.z)
 	_world_live_save_debounce = 3.0
@@ -3406,12 +3484,41 @@ func try_plant_seed(plot: WorldProp, seed_item: String) -> bool:
 		if str(plant.get("seed_item", "")) == seed_item:
 			if not GameManager.is_creative() and not player.consume_item(seed_item, 1):
 				return false
+			if plot.map_grid == null:
+				plot.map_grid = map_grid
 			plot.plant_crop(plant)
 			_show_toast(I18nManager.t("game.farm.planted", {"name": I18nManager.data_display_name(plant)}))
 			_world_live_save_debounce = 3.0
 			return true
 	_show_toast(I18nManager.t("game.farm.no_crop_data"))
 	return false
+
+
+func _spawn_crop_from_sim_record(rec: Dictionary, pos: Vector3, in_plot: bool = true) -> WorldProp:
+	## 把后台分块模拟的作物数据记录实例化为可见 WorldProp 节点（玩家附近区块渲染与交互）
+	var pid: String = str(rec.get("pid", ""))
+	var plant_v = DataRegistry.get_data("plants", pid)
+	if not (plant_v is Dictionary) or (plant_v as Dictionary).is_empty():
+		return null
+	var crop: WorldProp = WorldProp.new()
+	crop.setup_plant(plant_v as Dictionary)
+	crop.is_planted = true
+	crop.planted_in_plot = in_plot
+	crop.germinated = bool(rec.get("germinated", true))
+	crop.buried_seed = bool(rec.get("buried", false))
+	crop.germ_timer = float(rec.get("germ_timer", 0.0))
+	crop.growth_progress = float(rec.get("growth", 0.0))
+	crop.is_mature = bool(rec.get("mature", false))
+	crop.hp = clampf(float(rec.get("hp", crop.max_hp)), 0.01, crop.max_hp)
+	crop._temp_status = str(rec.get("ts", ""))
+	crop._stage_index = crop.current_stage()
+	crop.map_grid = map_grid
+	crop.prop_destroyed.connect(_on_prop_destroyed)
+	add_child(crop)
+	crop.global_position = pos
+	crop._refresh_crop_visual()
+	crop._refresh_label()
+	return crop
 
 
 func _harvest_crop(prop: WorldProp) -> void:
@@ -3431,6 +3538,9 @@ func _harvest_crop(prop: WorldProp) -> void:
 	prop.plant_data = {}
 	prop.is_planted = false
 	prop.is_mature = false
+	prop.germinated = false
+	prop.germ_timer = 0.0
+	prop.buried_seed = false
 	prop.growth_progress = 0.0
 	prop._refresh_label()
 	# 移除作物视觉节点（保留碰撞与标签）
@@ -3461,7 +3571,7 @@ func _select_arrival_point(origin: Vector3, rng_override: RandomNumberGenerator 
 	if not (types_v is Array) or (types_v as Array).is_empty():
 		return {"type": "forest", "position": _find_dry_spawn(origin)}
 	var types: Array = types_v
-	var cache_key: int = hash([terrain_world.world_seed, terrain_world.world_bounds, cfg])
+	var cache_key: int = hash([terrain_world.world_seed, terrain_world.world_bounds, terrain_world.terrain_types, cfg])
 	var roster: Dictionary = {}
 	if _arrival_roster_cache.has(cache_key):
 		roster = _arrival_roster_cache[cache_key]
@@ -5348,6 +5458,7 @@ func _save_world_live() -> void:
 		"explored": terrain_world.get_explored_snapshot(),
 		"grid": map_grid.get_save_snapshot() if map_grid != null else {},
 		"entities": _collect_entities_snapshot(),
+		"crop_sim": map_crop_sim.get_save_snapshot() if map_crop_sim != null else {},
 		"flags": _world_flags.duplicate(true),
 	}
 	SaveSystem.save_world_live(_world_id(), state)
@@ -5401,6 +5512,12 @@ func _load_world_live() -> bool:
 	var flags_v = live.get("flags", {})
 	if flags_v is Dictionary:
 		_world_flags = flags_v
+	if map_crop_sim != null:
+		var sim_v = live.get("crop_sim", null)
+		if sim_v is Dictionary and not (sim_v as Dictionary).is_empty():
+			map_crop_sim.restore_from_snapshot(sim_v as Dictionary)
+		else:
+			map_crop_sim.mark_claimed_from_flags(_world_flags)
 	return _restore_entities(live.get("entities", {}))
 
 
@@ -5424,6 +5541,9 @@ func _collect_entities_snapshot() -> Dictionary:
 			"planted": p.is_planted,
 			"mature": p.is_mature,
 			"planted_in_plot": p.planted_in_plot,
+			"germinated": p.germinated,
+			"buried_seed": p.buried_seed,
+			"germ_timer": p.germ_timer,
 		}
 		if p.kind == WorldProp.Kind.CHEST:
 			prop_entry["object_data"] = p.object_data.duplicate(true)		# 补给箱 fixed_loot 随箱持久化
@@ -5502,6 +5622,10 @@ func _restore_entities(snapshot: Dictionary) -> bool:
 			p.growth_progress = float(entry.get("growth", 0.0))
 			p.is_mature = bool(entry.get("mature", false))
 			p.planted_in_plot = bool(entry.get("planted_in_plot", true))
+			p.germinated = bool(entry.get("germinated", p.is_mature))
+			p.buried_seed = bool(entry.get("buried_seed", false))
+			p.germ_timer = float(entry.get("germ_timer", 0.0))
+			p.map_grid = map_grid
 			p._stage_index = p.current_stage()
 		else:
 			var data: Dictionary = {}
@@ -5519,6 +5643,8 @@ func _restore_entities(snapshot: Dictionary) -> bool:
 			p.setup_object(data, kind)
 		p.hp = float(entry.get("hp", p.hp))
 		p.max_hp = float(entry.get("max_hp", p.max_hp))
+		if p.map_grid == null:
+			p.map_grid = map_grid
 		p.prop_destroyed.connect(_on_prop_destroyed)
 		add_child(p)
 		var pos: Array = entry.get("pos", [])

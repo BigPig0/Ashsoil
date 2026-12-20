@@ -60,7 +60,11 @@
     "swim_body_offset_m": 0.75,
     "swim_stamina_per_sec": 5.0,
     "walk_stamina_per_sec": 0.5,
-    "crouch_speed_mult": 0.5
+    "crouch_speed_mult": 0.5,
+    "plant_germination_time_seconds": 8.0,
+    "plant_germination_moisture_min": 15.0,
+    "plant_drought_moisture_threshold": 5.0,
+    "plant_drought_damage_per_sec": 0.8
   },
   {
     "id": "worldgen.rules.default",
@@ -605,7 +609,139 @@
       "desert_threshold": 0.22
     },
     "height_min": 2.0,
-    "height_max": 30.0
+    "height_max": 30.0,
+    "feature_regions": {
+      "seed_offset": 1907,
+      "radius": 48.0,
+      "min_radius": 16.0,
+      "cell_margin_ratio": 0.12,
+      "types": [
+        {
+          "id": "mountains",
+          "name_key": "ui.world_create.terrain_type.mountains",
+          "order": 1,
+          "mode": "mountain",
+          "height_above_sea": 11.5,
+          "ridge_amplitude": 1.8,
+          "forest_factor": 0.35,
+          "preview_color": [
+            0.56,
+            0.52,
+            0.46
+          ],
+          "trees": [
+            {
+              "id": "object.pine_tree",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "id": "rainforest",
+          "name_key": "ui.world_create.terrain_type.rainforest",
+          "order": 2,
+          "mode": "land",
+          "climate": "rainforest",
+          "min_height_above_sea": 2.2,
+          "forest_factor": 1.0,
+          "preview_color": [
+            0.1,
+            0.42,
+            0.16
+          ],
+          "trees": [
+            {
+              "id": "object.tree.oak",
+              "weight": 2
+            },
+            {
+              "id": "object.pine_tree",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "id": "desert",
+          "name_key": "ui.world_create.terrain_type.desert",
+          "order": 3,
+          "mode": "land",
+          "climate": "desert",
+          "min_height_above_sea": 2.0,
+          "forest_factor": 0.18,
+          "preview_color": [
+            0.85,
+            0.75,
+            0.45
+          ],
+          "trees": [
+            {
+              "id": "object.cactus",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "id": "coast",
+          "name_key": "ui.world_create.terrain_type.coast",
+          "order": 4,
+          "mode": "coast",
+          "forest_factor": 0.5,
+          "preview_color": [
+            0.8,
+            0.78,
+            0.55
+          ],
+          "trees": [
+            {
+              "id": "object.palm_tree",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "id": "island",
+          "name_key": "ui.world_create.terrain_type.island",
+          "order": 5,
+          "mode": "island",
+          "height_above_sea": 2.2,
+          "island_radius_ratio": 0.42,
+          "forest_factor": 0.6,
+          "preview_color": [
+            0.35,
+            0.72,
+            0.55
+          ],
+          "trees": [
+            {
+              "id": "object.palm_tree",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "id": "archipelago",
+          "name_key": "ui.world_create.terrain_type.archipelago",
+          "order": 6,
+          "mode": "archipelago",
+          "height_above_sea": 1.9,
+          "island_radius_ratio": 0.2,
+          "sub_island_count": 4,
+          "sub_island_orbit_ratio": 0.48,
+          "forest_factor": 0.6,
+          "preview_color": [
+            0.32,
+            0.68,
+            0.62
+          ],
+          "trees": [
+            {
+              "id": "object.palm_tree",
+              "weight": 1
+            }
+          ]
+        }
+      ]
+    }
   },
   {
     "id": "worldgen.population",
@@ -1134,11 +1270,11 @@
       "seed_offset": 4011,
       "frequency": 0.014,
       "octaves": 2,
-      "threshold": -0.05,
-      "softness": 0.3,
-      "cell_size": 5.0,
-      "density": 0.55,
-      "min_height_above_sea": 0.8,
+      "threshold": -0.28,
+      "softness": 0.42,
+      "cell_size": 4.0,
+      "density": 0.82,
+      "min_height_above_sea": 0.6,
       "tree_ids": [
         {
           "id": "object.tree.oak",
@@ -1149,7 +1285,7 @@
           "weight": 2
         }
       ],
-      "understory_chance": 0.14,
+      "understory_chance": 0.22,
       "understory_ids": [
         {
           "id": "object.fiber_bush",
@@ -1319,7 +1455,17 @@
     "combat_hold_seconds": 5.0,
     "bar_width": 1.0,
     "bar_height": 0.12,
-    "bar_y_offset": 0.30,
+    "bar_y_offset": 0.3,
     "value_y_offset": 0.52
+  },
+  {
+    "id": "worldgen.map_simulation",
+    "name": "全图单位分块模拟",
+    "description": "整张地图的作物/单位按 32m 区块分块多线程实时模拟（状态全图计算），仅玩家周围区块实例化渲染节点；温度过高/过低等自然死亡全图同步生效。",
+    "enabled": true,
+    "tick_seconds": 0.2,
+    "generation_budget_usec": 3500,
+    "death_notify_distance": 48.0,
+    "tasks_per_group": 0
   }
 ]

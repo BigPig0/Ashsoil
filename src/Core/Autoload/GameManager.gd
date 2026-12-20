@@ -101,6 +101,16 @@ func select_world(world_meta: Dictionary) -> void:
 	current_world_meta = world_meta.duplicate(true)
 	EventBus.emit("world_selected", current_world_meta)
 
+func _sanitize_terrain_types(types_v: Variant) -> Array:
+	var out: Array = []
+	if types_v is Array:
+		for t in (types_v as Array):
+			var tid: String = str(t)
+			if not tid.is_empty() and not out.has(tid):
+				out.append(tid)
+	return out
+
+
 func create_new_world(config: Dictionary) -> Dictionary:
 	## 玩家在世界创建界面确认创建新世界
 	## config: { world_name, world_size, seed, difficulty, temperature_mode, death_rule,
@@ -134,6 +144,7 @@ func create_new_world(config: Dictionary) -> Dictionary:
 		"difficulty": int(config.get("difficulty", 1)),
 		"temperature_mode": String(config.get("temperature_mode", "normal")),
 		"death_rule": String(config.get("death_rule", "all")),
+		"terrain_types": _sanitize_terrain_types(config.get("terrain_types", [])),
 		"creative_mode": bool(config.get("creative_mode", false)),
 		"cycle_duration_seconds": float(config.get("cycle_duration_seconds", 900.0)),
 		"sunrise_time": String(config.get("sunrise_time", "06:00")),

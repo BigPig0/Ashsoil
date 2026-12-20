@@ -24,6 +24,10 @@ var growth_progress: float = 0.0
 var is_mature: bool = false
 var is_planted: bool = false
 var planted_in_plot: bool = true		## 是否种在耕地上（false=直接种在地面，收获后移除节点）
+var germinated: bool = false			## 是否已发芽（播种/埋种初始为 false，需温度与土壤湿度满足才发芽）
+var germ_timer: float = 0.0				## 发芽条件累计时间（满足条件时累积）
+var buried_seed: bool = false			## 成熟作物自然死亡后自动埋下的种子（等待条件发芽）
+var map_grid: MapGrid = null			## 土壤湿度来源（Main3D 注入；缺失回退默认湿度）
 var _stage_index: int = 0
 var _harvested: bool = false		## 可再生采集物（HERB）是否处于采空状态
 
@@ -53,6 +57,9 @@ func setup_plant(data: Dictionary) -> void:
 	hp = float(data.get("hp", 10))
 	max_hp = hp
 	_stage_index = 0
+	germinated = false
+	germ_timer = 0.0
+	buried_seed = false
 
 
 func _ready() -> void:
@@ -89,7 +96,13 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	if kind == Kind.CROP and is_planted:
-		# 温度应激先结算（冻伤/热伤 → 掉血，回到耐受区间缓慢恢复）；死亡后转耕地/移除
+		# 未发芽种子/埋种：只等待温度与土壤湿度满足发芽条件，不受温度应激/不生长
+		if not germinated:
+			_update_germination(delta)
+			if _flash_timer > 0.0:
+				_flash_timer = maxf(_flash_timer - delta, 0.0)
+			return
+		# 温度/干旱应激先结算（冻伤/热伤/干旱 → 掉血，回到耐受区间缓慢恢复）；死亡后转耕地/移除/埋种
 		_update_temperature_stress(delta)
 		if hp <= 0.0 or not is_planted:
 			if _flash_timer > 0.0:
@@ -160,6 +173,59 @@ func _current_outdoor_temperature() -> float:
 	return _time_system.get_current_temperature() if _time_system != null else 20.0
 
 
+func _current_soil_moisture() -> float:
+	## 当前格土壤湿度（MapGrid；无网格/独立测试回退 50）
+	if map_grid != null:
+		return map_grid.get_moisture(global_position.x, global_position.z)
+	return 50.0
+
+
+func get_germination_bounds() -> Dictionary:
+	## 发芽条件（植物 germination 可覆盖，否则用最适生长温度带 + 环境默认湿度/时长配置）
+	var cfg: Dictionary = _get_plant_cfg()
+	var g_v = plant_data.get("germination", {})
+	var g: Dictionary = g_v if g_v is Dictionary else {}
+	var tb: Dictionary = get_temp_bounds()
+	return {
+		"temp_min": float(g.get("temp_min", tb["growth_min"])),
+		"temp_max": float(g.get("temp_max", tb["growth_max"])),
+		"moisture_min": float(g.get("moisture_min", cfg.get("plant_germination_moisture_min", 15.0))),
+		"time": maxf(float(g.get("time", cfg.get("plant_germination_time_seconds", 8.0))), 0.01),
+	}
+
+
+func can_germinate() -> bool:
+	if germinated or not is_planted:
+		return false
+	var b: Dictionary = get_germination_bounds()
+	var temp: float = _current_outdoor_temperature()
+	if temp < float(b["temp_min"]) or temp > float(b["temp_max"]):
+		return false
+	return _current_soil_moisture() >= float(b["moisture_min"])
+
+
+func _update_germination(delta: float) -> void:
+	if not is_planted or germinated:
+		return
+	if not can_germinate():
+		return
+	var b: Dictionary = get_germination_bounds()
+	germ_timer += delta * GameManager.game_time_scale
+	if germ_timer < float(b["time"]):
+		return
+	# 条件满足足够时间 → 发芽成幼苗（生命回满、生长从零开始）
+	germinated = true
+	buried_seed = false
+	germ_timer = 0.0
+	growth_progress = 0.0
+	is_mature = false
+	_stage_index = 0
+	hp = max_hp
+	_temp_status = ""
+	_refresh_crop_visual()
+	_refresh_label()
+
+
 func get_temp_bounds() -> Dictionary:
 	## 植物温度耐受区间：min/max = 存活界限（之外受伤），growth_min/growth_max = 最适生长区间
 	## 旧数据只有 min/max 时，最适区间取中间 50%
@@ -198,7 +264,7 @@ func get_temperature_growth_mult(temp: float) -> float:
 
 
 func _update_temperature_stress(delta: float) -> void:
-	## 温度应激（类似角色中暑 Buff）：超出存活界限持续掉 HP，越界越多伤害越高；回到区间缓慢回血
+	## 温度/干旱应激：超出存活界限或土壤过干持续掉 HP，越界越多伤害越高；回到区间缓慢回血
 	if not is_planted:
 		return
 	var cfg: Dictionary = _get_plant_cfg()
@@ -215,6 +281,13 @@ func _update_temperature_stress(delta: float) -> void:
 		rate = float(cfg.get("plant_heat_damage_per_sec", 1.2)) \
 			* (1.0 + clampf((temp - float(b["max"])) / full_delta, 0.0, 1.0))
 		status = "heat"
+	elif bool(plant_data.get("needs_water", false)):
+		var dry_threshold: float = float(cfg.get("plant_drought_moisture_threshold", 5.0))
+		var moist: float = _current_soil_moisture()
+		if moist < dry_threshold:
+			var deficit: float = clampf((dry_threshold - moist) / maxf(dry_threshold, 0.1), 0.0, 1.0)
+			rate = float(cfg.get("plant_drought_damage_per_sec", 0.8)) * (1.0 + deficit)
+			status = "drought"
 	if not status.is_empty():
 		hp = maxf(0.0, hp - rate * delta)
 		if _temp_status != status:
@@ -231,12 +304,26 @@ func _update_temperature_stress(delta: float) -> void:
 
 
 func _die_from_temperature(cause: String) -> void:
-	## 冻死/热死：耕地作物恢复为空耕地；地面种植/树木直接移除
+	## 自然死亡（冻死/热死/旱死）：成熟作物不掉落物品，自动埋一颗种子等待发芽条件；未成熟耕地复原为空耕地/地面移除
 	var plant_name: String = I18nManager.data_display_name(plant_data, "game.crop")
+	var was_mature: bool = is_mature or growth_progress >= growth_time - 0.001
 	EventBus.emit("crop_temp_death", {
 		"name": plant_name, "cause": cause, "position": global_position,
+		"mature": was_mature, "buried_seed": was_mature,
+		"plant_id": str(plant_data.get("id", "")),
 	})
 	_temp_status = ""
+	if was_mature:
+		buried_seed = true
+		germinated = false
+		germ_timer = 0.0
+		growth_progress = 0.0
+		is_mature = false
+		_stage_index = 0
+		hp = max_hp
+		_refresh_crop_visual()
+		_refresh_label()
+		return
 	if not planted_in_plot:
 		queue_free()
 		return
@@ -253,6 +340,9 @@ func _die_from_temperature(cause: String) -> void:
 	plant_data = {}
 	is_planted = false
 	is_mature = false
+	germinated = false
+	germ_timer = 0.0
+	buried_seed = false
 	growth_progress = 0.0
 	_build_plot()
 
@@ -593,10 +683,19 @@ func _refresh_label() -> void:
 		Kind.CROP:
 			if not is_planted:
 				_label.text = I18nManager.t("game.farm.plot_empty")
+			elif not germinated:
+				_label.text = I18nManager.t(
+					"game.farm.buried_seed" if buried_seed else "game.farm.seed_ungerminated",
+					{"name": I18nManager.data_display_name(plant_data, "game.crop")})
 			elif not _temp_status.is_empty():
 				var hp_pct: int = int(roundf(hp / maxf(max_hp, 0.001) * 100.0))
+				var stress_key: String = "game.farm.overheating"
+				if _temp_status == "cold":
+					stress_key = "game.farm.freezing"
+				elif _temp_status == "drought":
+					stress_key = "game.farm.drought_stress"
 				_label.text = I18nManager.t(
-					"game.farm.freezing" if _temp_status == "cold" else "game.farm.overheating",
+					stress_key,
 					{"name": I18nManager.data_display_name(plant_data, "game.crop"), "hp": hp_pct})
 			elif can_harvest():
 				var stage_name: String = current_stage_name()
@@ -627,8 +726,11 @@ func _refresh_label() -> void:
 
 
 func _refresh_crop_visual() -> void:
-	## 作物生长视觉：按阶段缩放模型/幼苗；程序化作物成熟时结果
+	## 作物生长视觉：未发芽/埋种呈极小种子状态；发芽后按阶段缩放模型/幼苗；程序化作物成熟时结果
 	if _visual == null:
+		return
+	if not germinated:
+		_visual.scale = Vector3.ONE * (0.08 if buried_seed else 0.12)
 		return
 	var t: float = clampf(growth_progress / growth_time, 0.0, 1.0)
 	var scale_value: float = lerpf(0.4, 1.0, t)
@@ -691,7 +793,9 @@ func current_stage_drops() -> Array:
 
 
 func can_harvest() -> bool:
-	## 可收获：有阶段掉落则当前阶段非空；否则必须成熟
+	## 可收获：未发芽/埋种不可收获；有阶段掉落则当前阶段非空；否则必须成熟
+	if not germinated:
+		return false
 	var defs: Array = plant_data.get("stage_defs", [])
 	if not defs.is_empty():
 		return not current_stage_drops().is_empty()
@@ -708,6 +812,9 @@ func plant_crop(plant: Dictionary, in_plot: bool = true) -> void:
 	growth_progress = 0.0
 	is_mature = false
 	_stage_index = 0
+	germinated = false
+	germ_timer = 0.0
+	buried_seed = false
 	hp = float(plant.get("hp", 10))
 	max_hp = hp
 	# 移除旧视觉，保留碰撞/标签

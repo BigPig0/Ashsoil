@@ -879,5 +879,18 @@
   "game.interact.inventory_full": "背包已满，无法取出",
   "game.interact.storage_full": "储物箱已满，无法存入",
   "game.interact.storage_not_empty": "储物箱内还有物品，清空后才能采集回收",
-  "game.interact.nothing_held": "没有手持物品可存入"
+  "game.interact.nothing_held": "没有手持物品可存入",
+  "ui.world_create.terrain_types": "地形类型（多选）",
+  "ui.world_create.terrain_types_tooltip": "勾选的地形在创建地图时保证至少存在一块对应区域",
+  "ui.world_create.terrain_type.mountains": "山区",
+  "ui.world_create.terrain_type.rainforest": "雨林",
+  "ui.world_create.terrain_type.desert": "沙漠",
+  "ui.world_create.terrain_type.coast": "海滨",
+  "ui.world_create.terrain_type.island": "岛屿",
+  "ui.world_create.terrain_type.archipelago": "群岛",
+  "game.farm.seed_ungerminated": "{name}（种子未发芽）",
+  "game.farm.buried_seed": "{name}（已埋种，等待发芽）",
+  "game.farm.drought_stress": "{name} 干旱（生命 {hp}%）",
+  "game.farm.drought_death": "{name} 被旱死了",
+  "game.farm.seed_buried": "{name} 自然死亡后种子已埋入土中"
 }

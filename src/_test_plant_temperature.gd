@@ -38,6 +38,7 @@ func _make_crop(plant_id: String, in_plot: bool = true) -> WorldProp:
 	crop.setup_plant(plant if plant is Dictionary else {})
 	crop.planted_in_plot = in_plot
 	crop.is_planted = true
+	crop.germinated = true
 	add_child(crop)
 	crop.set_physics_process(false)		# 测试内手动驱动，避免帧间自动结算干扰
 	return crop

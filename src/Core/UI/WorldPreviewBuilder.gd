@@ -16,12 +16,13 @@ var _city_cfg: Dictionary = {}
 var _village_cfg: Dictionary = {}
 
 
-func setup(world_seed: int, world_bounds: Vector2i) -> void:
+func setup(world_seed: int, world_bounds: Vector2i, terrain_types: Array = []) -> void:
 	_seed = world_seed
 	_bounds = world_bounds if world_bounds.x > 0 and world_bounds.y > 0 else Vector2i(1024, 1024)
 	_tw = TerrainWorld.new()
 	_tw.set_world_seed(world_seed)
 	_tw.world_bounds = _bounds
+	_tw.set_terrain_types(terrain_types)
 	_tw.get_terrain_pipeline()
 	_tw._load_palette()
 	_image = Image.create(RES, RES, false, Image.FORMAT_RGBA8)
@@ -120,6 +121,13 @@ func build_regions() -> Image:
 				c = c.lerp(Color(0.72, 0.67, 0.32), 0.48)
 			elif reg == "wild":
 				c = c.lerp(Color(0.60, 0.72, 0.40), 0.10)
+			var ft: String = _tw.get_terrain_feature_at(wx, wz)
+			if not ft.is_empty():
+				var ft_cfg: Dictionary = _tw.get_feature_type_config(ft)
+				var rgb_v = ft_cfg.get("preview_color", null)
+				if rgb_v is Array and (rgb_v as Array).size() >= 3:
+					var fc: Color = Color(float((rgb_v as Array)[0]), float((rgb_v as Array)[1]), float((rgb_v as Array)[2]))
+					c = c.lerp(fc, 0.44)
 			_image.set_pixel(px, py, c)
 	return _image
 
