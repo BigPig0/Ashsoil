@@ -350,6 +350,132 @@ func _run_checks() -> void:
 	_check("storage closes inventory and restores input", not _main._is_storage_open()
 		and not inv_ui.is_open() and inv_ui._storage_panel != null and not inv_ui._storage_panel.visible
 		and _player.input_enabled, "")
+	# ⑦ 可放置物回收：采集攻击拆成可拾取物品小块 → 拾取入包 → 从背包重新放置
+	storage.storage_items[1] = {"id": "item.wood", "name": "木材", "quantity": 2, "max_stack": 99}
+	var stone_before: int = _player.get_item_count("item.stone")
+	var wood_before_reclaim: int = _player.get_item_count("item.wood")
+	var reclaim_err: String = storage.hit_by_tool([{"attack_type": "harvest"}], 5.0, _player)
+	var chest_pickup: ItemPickup = null
+	var stone_pickup: ItemPickup = null
+	var wood_pickup: ItemPickup = null
+	for node in get_tree().get_nodes_in_group("item_pickups"):
+		if not (node is ItemPickup):
+			continue
+		var pid: String = str((node as ItemPickup).item_data.get("id", ""))
+		if pid == "building.chest":
+			chest_pickup = node as ItemPickup
+		elif pid == "item.stone":
+			stone_pickup = node as ItemPickup
+		elif pid == "item.wood":
+			wood_pickup = node as ItemPickup
+	_check("harvest reclaims storage chest into pickup blocks", reclaim_err == ""
+		and storage.is_queued_for_deletion() and chest_pickup != null
+		and int(chest_pickup.item_data.get("quantity", 0)) == 1,
+		"err=%s chest=%s" % [reclaim_err, str(chest_pickup.item_data) if chest_pickup != null else "none"])
+	_check("storage contents drop as pickup blocks", stone_pickup != null and wood_pickup != null
+		and int(stone_pickup.item_data.get("quantity", 0)) == 3
+		and int(wood_pickup.item_data.get("quantity", 0)) == 2, "")
+	await get_tree().process_frame
+	if chest_pickup != null:
+		_main._pickup_item(chest_pickup)
+	if stone_pickup != null:
+		_main._pickup_item(stone_pickup)
+	if wood_pickup != null:
+		_main._pickup_item(wood_pickup)
+	_check("pickup blocks enter backpack", _player.get_item_count("building.chest") == 1
+		and _player.get_item_count("item.stone") == stone_before + 3
+		and _player.get_item_count("item.wood") == wood_before_reclaim + 2,
+		"chest=%d stone=%d wood=%d" % [_player.get_item_count("building.chest"),
+			_player.get_item_count("item.stone"), _player.get_item_count("item.wood")])
+	# 放回背包的储物箱可重新放置为储物建筑
+	var chest_item_slot: int = -1
+	for i in _player.inv.inventory.size():
+		var slot = _player.inv.inventory[i]
+		if slot is Dictionary and str((slot as Dictionary).get("id", "")) == "building.chest":
+			chest_item_slot = i
+			break
+	if chest_item_slot >= 0:
+		var chest_item: Dictionary = _player.inv.inventory[chest_item_slot]
+		_player.inv.inventory[chest_item_slot] = null
+		for i in _player.inv.hotbar.size():
+			if _player.inv.hotbar[i] == null:
+				_player.inv.hotbar[i] = chest_item
+				_player.inv.hotbar_index = i
+				break
+		_player.inv.changed()
+		_player.hotbar_changed.emit(_player.inv.hotbar_index)
+	await get_tree().process_frame
+	_check("reclaimed chest becomes placeable hotbar item", _main._held_place_active
+		and _main._held_place_kind == "item" and str(_main._held_place_item.get("id", "")) == "building.chest",
+		"active=%s id=%s" % [_main._held_place_active, str(_main._held_place_item.get("id", ""))])
+	var re_pos: Vector3 = _find_free_ground()
+	if re_pos != Vector3.ZERO:
+		_main._held_place_pos = re_pos
+		_main._held_place_valid = true
+		_main._place_held_placeable()
+		await get_tree().process_frame
+	var replaced: BuildingProp = null
+	for node in get_tree().get_nodes_in_group("buildings3d"):
+		if node is BuildingProp and str((node as BuildingProp).building_data.get("id", "")) == "building.chest" \
+				and node != storage:
+			replaced = node as BuildingProp
+			break
+	_check("reclaimed chest places back into world", replaced != null
+		and _player.get_item_count("building.chest") == 0
+		and replaced.is_storage() and replaced.storage_items.size() == int(storage_data.get("storage_slots", 0)),
+		"pos=%s" % str(re_pos))
+	# ⑧ 火把/篝火同样支持采集攻击拆回物品小块
+	var torch_item: Dictionary = DataRegistry.get_item("item.torch").duplicate(true)
+	torch_item["quantity"] = 1
+	var torch_prop: PlacedItemProp = PlacedItemProp.new()
+	torch_prop.setup(torch_item)
+	torch_prop.destroyed.connect(_main._on_placed_item_destroyed)
+	_main.add_child(torch_prop)
+	torch_prop.global_position = Vector3(base_pos.x + 2.5, tw.get_height(base_pos.x + 2.5, base_pos.z), base_pos.z)
+	await get_tree().process_frame
+	var torch_before: int = _player.get_item_count("item.torch")
+	var torch_err: String = torch_prop.hit_by_tool([{"attack_type": "harvest"}], 2.0, _player)
+	var torch_pickup: ItemPickup = null
+	for node in get_tree().get_nodes_in_group("item_pickups"):
+		if node is ItemPickup and str((node as ItemPickup).item_data.get("id", "")) == "item.torch":
+			torch_pickup = node as ItemPickup
+	if torch_pickup != null:
+		_main._pickup_item(torch_pickup)
+	_check("harvest reclaims placed torch into pickup", torch_err == ""
+		and torch_prop.is_queued_for_deletion() and torch_pickup != null
+		and _player.get_item_count("item.torch") == torch_before + 1,
+		"err=%s" % torch_err)
+	var fire: CampfireProp = CampfireProp.new()
+	fire.destroyed.connect(_main._on_building_destroyed)
+	_main.add_child(fire)
+	fire.global_position = Vector3(base_pos.x + 3.5, tw.get_height(base_pos.x + 3.5, base_pos.z), base_pos.z)
+	await get_tree().process_frame
+	var fire_reject: String = fire.hit_by_tool([{"attack_type": "slash"}], 5.0, _player)
+	_check("non-gathering attack does not reclaim campfire", fire_reject != ""
+		and is_equal_approx(fire.hp, 50.0) and is_instance_valid(fire), fire_reject)
+	var fire_err: String = fire.hit_by_tool([{"attack_type": "chop"}], 5.0, _player)
+	var fire_pickup: ItemPickup = null
+	for node in get_tree().get_nodes_in_group("item_pickups"):
+		if node is ItemPickup and str((node as ItemPickup).item_data.get("id", "")) == "building.campfire":
+			fire_pickup = node as ItemPickup
+	_check("harvest reclaims campfire into pickup", fire_err == ""
+		and fire.is_queued_for_deletion() and fire_pickup != null, "err=%s" % fire_err)
+	if fire_pickup != null:
+		_main._pickup_item(fire_pickup)
+	_check("campfire item enters backpack", _player.get_item_count("building.campfire") == 1, "")
+
+
+func _find_free_ground() -> Vector3:
+	var origin: Vector3 = _player.global_position
+	for radius in range(3, 14):
+		for angle_deg in range(0, 360, 20):
+			var angle: float = deg_to_rad(float(angle_deg))
+			var x: float = floorf(origin.x + cos(angle) * float(radius)) + 0.5
+			var z: float = floorf(origin.z + sin(angle) * float(radius)) + 0.5
+			var pos: Vector3 = Vector3(x, _main.terrain_world.get_height(x, z), z)
+			if _main._can_place_at(pos, {"size": [1, 1]}, 0.0):
+				return pos
+	return Vector3.ZERO
 
 
 func _mouse_button(button: int, pressed: bool, pos: Vector2) -> InputEventMouseButton:

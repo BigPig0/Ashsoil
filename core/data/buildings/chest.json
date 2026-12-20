@@ -28,6 +28,11 @@
   "blocks_movement": true,
   "blocks_vision": false,
   "destructible": true,
+  "placeable": true,
+  "max_stack": 1,
+  "reclaim_attack_types": ["harvest", "chop", "mine"],
+  "pickup_scale": 0.45,
+  "held_scale": 0.3,
   "salvage": [
     {
       "id": "item.wood",

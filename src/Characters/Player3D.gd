@@ -1270,6 +1270,11 @@ func _resolve_attack_now(ctx: Dictionary, target: Node3D, release_as_ranged: boo
 		if err_c != "":
 			notify_toast.emit(err_c)
 			_attack_target = null
+	elif target is PlacedItemProp:
+		var err_p: String = (target as PlacedItemProp).hit_by_tool(ctx.get("attack_types", []), ctx.get("damage", FIST_DAMAGE), self)
+		if err_p != "":
+			notify_toast.emit(err_p)
+			_attack_target = null
 	_consume_durability()
 
 
@@ -1453,8 +1458,8 @@ func _resolve_melee_forward(ctx: Dictionary) -> void:
 			if push_dir.length() > 0.001:
 				npc.velocity += push_dir.normalized() * 3.5 * kb_mult
 		hit_count += 1
-	# 物件/建筑（同一挥击可命中范围内多个）
-	for group in ["world_props", "buildings3d"]:
+	# 物件/建筑/可放置物品（同一挥击可命中范围内多个）
+	for group in ["world_props", "buildings3d", "placed_items3d"]:
 		for node in get_tree().get_nodes_in_group(str(group)):
 			if not (node is Node3D):
 				continue
@@ -1464,6 +1469,8 @@ func _resolve_melee_forward(ctx: Dictionary) -> void:
 				radius = 0.9
 			elif node is CampfireProp:
 				radius = 0.5
+			elif node is PlacedItemProp:
+				radius = 0.35
 			if first_person:
 				var c3: Vector3 = n3.global_position + Vector3(0, 0.5, 0)
 				var r3: Vector3 = c3 - origin
@@ -1487,6 +1494,8 @@ func _resolve_melee_forward(ctx: Dictionary) -> void:
 				err = (node as CampfireProp).hit_by_tool(ctx.get("attack_types", []), ctx.get("damage", FIST_DAMAGE), self)
 			elif node is BuildingProp:
 				err = (node as BuildingProp).hit_by_tool(ctx.get("attack_types", []), ctx.get("damage", FIST_DAMAGE), self)
+			elif node is PlacedItemProp:
+				err = (node as PlacedItemProp).hit_by_tool(ctx.get("attack_types", []), ctx.get("damage", FIST_DAMAGE), self)
 			if err != "":
 				if first_err.is_empty():
 					first_err = err
@@ -2729,9 +2738,11 @@ func _resolved_item_data(item: Dictionary) -> Dictionary:
 	if item_id.is_empty():
 		return item
 	var data_v = DataRegistry.get_data("tools", item_id)
-	if not (data_v is Dictionary):
+	if not (data_v is Dictionary) or (data_v as Dictionary).is_empty():
 		data_v = DataRegistry.get_item(item_id)
-	if not (data_v is Dictionary):
+	if not (data_v is Dictionary) or (data_v as Dictionary).is_empty():
+		data_v = DataRegistry.get_data("buildings", item_id)
+	if not (data_v is Dictionary) or (data_v as Dictionary).is_empty():
 		return item
 	var merged: Dictionary = (data_v as Dictionary).duplicate(true)
 	for key in item.keys():
@@ -2800,6 +2811,9 @@ func _refresh_temp_held() -> void:
 	var model: Node3D = PathResolver.load_model_for_data(data)
 	if model == null:
 		return
+	var held_scale: float = float(data.get("held_scale", 1.0))
+	if held_scale > 0.0:
+		model.scale *= held_scale
 	var pivot: Node3D = Node3D.new()
 	pivot.name = "HeldTemp"
 	pivot.rotation_degrees = _profile_vec(grip.get("rotation", [0.0, 0.0, 0.0]), Vector3.ZERO)
@@ -3395,20 +3409,23 @@ func set_combat_system(system: CombatSystem) -> void:
 
 # ---------- 背包（InventoryData 数据层 + 便捷接口） ----------
 
-func add_item(item_id: String, count: int = 1) -> void:
-	## 按 items/tools 数据构建物品字典入包（堆叠语义在 InventoryData）
+func add_item(item_id: String, count: int = 1) -> bool:
+	## 按 items/tools/buildings 数据构建物品字典入包（堆叠语义在 InventoryData）；返回是否成功放入
 	var item = DataRegistry.get_item(item_id)
-	if not (item is Dictionary) or item.is_empty():
+	if not (item is Dictionary) or (item as Dictionary).is_empty():
 		var tool_result = DataRegistry.get_data("tools", item_id)
 		item = tool_result if tool_result is Dictionary else {}
-	if not (item is Dictionary) or item.is_empty():
+	if not (item is Dictionary) or (item as Dictionary).is_empty():
+		var building_result = DataRegistry.get_data("buildings", item_id)
+		item = building_result if building_result is Dictionary else {}
+	if not (item is Dictionary):
 		item = {}
 	item = item.duplicate(true)
 	if str(item.get("id", "")) != item_id:
 		item["id"] = item_id
 	if str(item.get("name", "")) == "":
 		item["name"] = item_id
-	inv.store_item(item, count)
+	return inv.store_item(item, count) >= 0
 
 
 func get_selected_tool() -> Dictionary:

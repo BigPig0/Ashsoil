@@ -339,6 +339,8 @@
   "game.building.name": "建筑",
   "game.building.campfire": "篝火",
   "game.building.removed": "已拆除 {name}",
+  "game.building.reclaimed": "已回收 {name}，靠近自动拾取",
+  "game.building.need_gather_tool": "需要采集攻击（空手/斧/镐）才能拆下",
   "game.building.sold": "已出售 {name}，返还全部建造材料",
   "game.building.sell_click": "出售模式：请点击一座已建成的建筑",
   "game.item.missing": "缺少 {name}",

@@ -339,6 +339,8 @@
   "game.building.name": "Building",
   "game.building.campfire": "Campfire",
   "game.building.removed": "Removed {name}",
+  "game.building.reclaimed": "Reclaimed {name}; walk over to pick it up",
+  "game.building.need_gather_tool": "Use a gathering attack (bare hand/axe/pickaxe) to take it down",
   "game.building.sold": "Sold {name} — all build materials refunded",
   "game.building.sell_click": "Sell mode: click a built structure",
   "game.item.missing": "Missing {name}",

@@ -21,6 +21,9 @@ func _ready() -> void:
 	# 优先加载数据指定的 3D 模型（本体内置或 MOD 资产）；缺失回退占位方块
 	var model: Node3D = PathResolver.load_model_for_data(item_data)
 	if model != null:
+		var pickup_scale: float = float(item_data.get("pickup_scale", 0.0))
+		if pickup_scale > 0.0:
+			model.scale *= pickup_scale
 		_model = model
 		add_child(model)
 	else:

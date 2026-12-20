@@ -12,6 +12,7 @@ var building_data: Dictionary = {}
 var light_radius: float = 6.0
 var hp: float = 50.0
 var max_hp: float = 50.0
+var _reclaimed: bool = false
 
 var _light: OmniLight3D = null
 var _flame: MeshInstance3D = null
@@ -40,6 +41,17 @@ func _on_weather_changed(_weather: String) -> void:
 
 
 func hit_by_tool(attack_types: Array, damage: float, _source: Node) -> String:
+	## 可放置篝火：采集攻击拆下为可拾取物品小块；否则走拆除（仅镐类）
+	if bool(building_data.get("placeable", false)):
+		if not bool(building_data.get("destructible", true)):
+			return I18nManager.t("game.building.cannot_demolish")
+		if _reclaimed:
+			return ""
+		if not BuildingProp.reclaim_attack_matches(attack_types, building_data.get("reclaim_attack_types", null)):
+			return I18nManager.t("game.building.need_gather_tool")
+		_reclaimed = true
+		destroyed.emit(self)
+		return ""
 	## 拆除（§2.10）：仅镐类工具（attack_type=mine）可拆；hp 归零发出 destroyed
 	if not bool(building_data.get("destructible", true)):
 		return I18nManager.t("game.building.cannot_demolish")

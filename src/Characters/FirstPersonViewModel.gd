@@ -146,6 +146,9 @@ func show_item(data: Dictionary, grip: Dictionary) -> void:
 	var model: Node3D = PathResolver.load_model_for_data(data)
 	if model == null:
 		return
+	var held_scale: float = float(data.get("held_scale", 1.0))
+	if held_scale > 0.0:
+		model.scale *= held_scale
 	var hand: String = str(grip.get("hand", "right"))
 	# 手腕基准沿用握持档案（idle_rrot/idle_lrot），使武器朝向与第三人称一致
 	_hand_rot_r = _vec_degrees(grip.get("idle_rrot", REST_HAND_R), REST_HAND_R)

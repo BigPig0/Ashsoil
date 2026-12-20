@@ -2,13 +2,28 @@ extends StaticBody3D
 class_name PlacedItemProp
 ## 放置到世界中的物品（如火把）：数据驱动模型 + 可选光源 + 小碰撞体
 ## 与建筑区分：不占用建筑网格，可在任意已校验地面放置；随世界实体快照持久化。
+## 回收：采集攻击拆回可拾取物品小块（信号由 Main3D 生成 ItemPickup 并持久化）
+
+signal destroyed(prop: Node3D)
 
 var item_data: Dictionary = {}
 var _label: Label3D = null
+var _reclaimed: bool = false
 
 
 func setup(data: Dictionary) -> void:
 	item_data = data
+
+
+func hit_by_tool(attack_types: Array, _damage: float, _source: Node) -> String:
+	## 可放置物品（火把等）：采集攻击拆回掉落物小块
+	if _reclaimed:
+		return ""
+	if not BuildingProp.reclaim_attack_matches(attack_types, item_data.get("reclaim_attack_types", null)):
+		return I18nManager.t("game.building.need_gather_tool")
+	_reclaimed = true
+	destroyed.emit(self)
+	return ""
 
 
 func _ready() -> void:

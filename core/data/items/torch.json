@@ -12,5 +12,6 @@
   "heat_bonus": 5,
   "heat_radius": 3,
   "active_below_c": 30,
-  "placeable": true
+  "placeable": true,
+  "reclaim_attack_types": ["harvest", "chop", "mine"]
 }

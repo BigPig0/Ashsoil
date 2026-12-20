@@ -17,6 +17,7 @@ var storage_items: Array = []		## 储物箱/储罐格物品（长度 = storage_s
 var _model: Node3D = null			## 外部模型根（门开关旋转用）
 var _col: CollisionShape3D = null	## 碰撞体（门开启时禁用）
 var _blocks_movement: bool = false
+var _reclaimed: bool = false
 
 var _label: Label3D = null
 var _material: StandardMaterial3D = null
@@ -31,6 +32,21 @@ static func footprint(data: Dictionary) -> Vector2:
 	if s is Dictionary:
 		return Vector2(maxf(float(s.get("width", 1)), 0.5), maxf(float(s.get("height", 1)), 0.5))
 	return Vector2.ONE
+
+
+static func reclaim_attack_matches(attack_types: Array, configured: Variant = null) -> bool:
+	## 可放置物回收攻击判定：默认接受采集/砍伐/挖掘（空手 harvest 亦可）
+	var allowed: Array = ["harvest", "chop", "mine"]
+	if configured is Array and not (configured as Array).is_empty():
+		allowed = configured
+	for at in attack_types:
+		if not (at is Dictionary):
+			continue
+		var provided: String = str((at as Dictionary).get("attack_type", ""))
+		for req in allowed:
+			if DataRegistry.attack_type_matches(provided, str(req)):
+				return true
+	return false
 
 
 func setup(data: Dictionary) -> void:
@@ -89,6 +105,17 @@ func _ready() -> void:
 
 
 func hit_by_tool(attack_types: Array, damage: float, _source: Node) -> String:
+	## 可放置建筑（储物箱/篝火等）：采集攻击直接拆下为可拾取物品小块（不经 HP/回收材料）
+	if bool(building_data.get("placeable", false)):
+		if not bool(building_data.get("destructible", true)):
+			return I18nManager.t("game.building.cannot_demolish")
+		if _reclaimed:
+			return ""
+		if not reclaim_attack_matches(attack_types, building_data.get("reclaim_attack_types", null)):
+			return I18nManager.t("game.building.need_gather_tool")
+		_reclaimed = true
+		destroyed.emit(self)
+		return ""
 	## 拆除（§2.10）：仅镐类工具（attack_type=mine）可拆；hp 归零发出 destroyed
 	if not bool(building_data.get("destructible", true)):
 		return I18nManager.t("game.building.cannot_demolish")

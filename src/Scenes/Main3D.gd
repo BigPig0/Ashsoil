@@ -1176,14 +1176,29 @@ func _place_held_placeable() -> void:
 	var creative: bool = GameManager.is_creative()
 	if _held_place_kind == "item":
 		var item_id: String = str(_held_place_item.get("id", ""))
-		if not creative and not player.consume_item(item_id, 1):
-			_show_toast(I18nManager.t("game.item.missing", {"name": I18nManager.data_display_name(_held_place_item, item_id)}))
-			return
-		var prop: PlacedItemProp = PlacedItemProp.new()
-		prop.setup(_held_place_item)
-		add_child(prop)
-		prop.global_position = _held_place_pos
-		_show_toast(I18nManager.t("game.item.placed", {"name": I18nManager.data_display_name(_held_place_item, item_id)}))
+		var building_v = DataRegistry.get_data("buildings", item_id) if item_id.begins_with("building.") else {}
+		var building_data: Dictionary = building_v if building_v is Dictionary else {}
+		if not building_data.is_empty():
+			# 回收得到的可放置建筑（储物箱/篝火等）：直接从背包物品落成建筑实体
+			var max_placed: int = int(building_data.get("max_placed", 99))
+			if max_placed > 0 and _count_placed_buildings(item_id) >= max_placed:
+				_show_toast(I18nManager.t("game.building.limit", {"max": max_placed}))
+				return
+			if not creative and not player.consume_item(item_id, 1):
+				_show_toast(I18nManager.t("game.item.missing", {"name": I18nManager.data_display_name(_held_place_item, item_id)}))
+				return
+			_spawn_building_entity(building_data, _held_place_pos, 0.0)
+			_show_toast(I18nManager.t("game.building.built", {"name": I18nManager.data_display_name(building_data, item_id)}))
+		else:
+			if not creative and not player.consume_item(item_id, 1):
+				_show_toast(I18nManager.t("game.item.missing", {"name": I18nManager.data_display_name(_held_place_item, item_id)}))
+				return
+			var prop: PlacedItemProp = PlacedItemProp.new()
+			prop.setup(_held_place_item)
+			prop.destroyed.connect(_on_placed_item_destroyed)
+			add_child(prop)
+			prop.global_position = _held_place_pos
+			_show_toast(I18nManager.t("game.item.placed", {"name": I18nManager.data_display_name(_held_place_item, item_id)}))
 	else:
 		var seed_id: String = str(_held_place_item.get("id", ""))
 		var plot: WorldProp = _held_place_target_plot
@@ -3097,27 +3112,77 @@ func _is_combat_item(item: Dictionary) -> bool:
 
 
 func _on_building_destroyed(prop: Node3D) -> void:
-	## 建筑拆除（§2.10）：按 salvage 回收材料；复活点被拆则重置复活位置
-	var salvage: Array = []
-	var display_name: String = I18nManager.t("game.building.name")
+	## 建筑拆除（§2.10）：普通建筑按 salvage 回收材料；可放置建筑（placeable）拆回可拾取物品小块
+	var data: Dictionary = {}
 	if prop is BuildingProp:
-		var data: Dictionary = (prop as BuildingProp).building_data
-		salvage = data.get("salvage", [])
-		display_name = I18nManager.data_display_name(data, "game.building.name")
-		if map_grid != null:
-			map_grid.free_cells(building_cells_for(prop.global_position, data, prop.rotation.y))
-		if str(data.get("id", "")) == "building.spawn_point" and player != null \
-				and player.respawn_point.distance_to(prop.global_position) <= 2.0:
-			player.respawn_point = Vector3.ZERO
-			_show_toast(I18nManager.t("game.respawn.removed"))
+		data = (prop as BuildingProp).building_data
 	elif prop is CampfireProp:
-		var fire: CampfireProp = prop
-		salvage = fire.building_data.get("salvage", [])
-		display_name = I18nManager.data_display_name(fire.building_data, "game.building.campfire")
-		if map_grid != null:
-			map_grid.free_cells(building_cells_for(prop.global_position, fire.building_data, prop.rotation.y))
-	_apply_drops_to_player(salvage)
-	_show_toast(I18nManager.t("game.building.removed", {"name": display_name}))
+		data = (prop as CampfireProp).building_data
+	if data.is_empty():
+		prop.queue_free()
+		return
+	if _storage_open_prop == prop:
+		_close_storage()
+	var display_name: String = I18nManager.data_display_name(data, "game.building.name")
+	var pos: Vector3 = prop.global_position
+	var yaw: float = prop.rotation.y
+	if map_grid != null:
+		map_grid.free_cells(building_cells_for(pos, data, yaw))
+	if str(data.get("id", "")) == "building.spawn_point" and player != null \
+			and player.respawn_point.distance_to(pos) <= 2.0:
+		player.respawn_point = Vector3.ZERO
+		_show_toast(I18nManager.t("game.respawn.removed"))
+	_drop_storage_contents(prop, pos)
+	if bool(data.get("placeable", false)):
+		var item_drop: Dictionary = data.duplicate(true)
+		item_drop["quantity"] = 1
+		_spawn_item_pickup(item_drop, pos)
+		_show_toast(I18nManager.t("game.building.reclaimed", {"name": display_name}))
+	else:
+		var salvage_v = data.get("salvage", [])
+		_apply_drops_to_player(salvage_v if salvage_v is Array else [])
+		_show_toast(I18nManager.t("game.building.removed", {"name": display_name}))
+	_world_live_save_debounce = 3.0
+	prop.queue_free()
+
+
+func _spawn_item_pickup(item: Dictionary, pos: Vector3, offset: Vector3 = Vector3.ZERO) -> ItemPickup:
+	## 生成地面可拾取物品小块（靠近自动入包；随世界快照 pickups 持久化）
+	var pickup: ItemPickup = ItemPickup.new()
+	pickup.setup(item)
+	add_child(pickup)
+	pickup.global_position = pos + offset
+	return pickup
+
+
+func _drop_storage_contents(prop: Node3D, pos: Vector3) -> void:
+	## 储物建筑被拆/回收时把箱内物品逐个掉成可拾取小块，避免物品丢失
+	if not (prop is BuildingProp):
+		return
+	var storage: Array = (prop as BuildingProp).storage_items
+	if storage.is_empty():
+		return
+	var dropped: int = 0
+	for i in storage.size():
+		var slot = storage[i]
+		if not (slot is Dictionary) or (slot as Dictionary).is_empty():
+			continue
+		var angle: float = TAU * float(dropped) / float(maxi(storage.size(), 1))
+		var off: Vector3 = Vector3(cos(angle), 0.0, sin(angle)) * 0.45
+		_spawn_item_pickup((slot as Dictionary).duplicate(true), pos, off)
+		storage[i] = null
+		dropped += 1
+
+
+func _on_placed_item_destroyed(prop: Node3D) -> void:
+	## 可放置物品（火把等）被采集攻击拆下：生成物品小块，靠近自动拾取
+	if not (prop is PlacedItemProp) or not is_instance_valid(prop):
+		return
+	var data: Dictionary = (prop as PlacedItemProp).item_data.duplicate(true)
+	data["quantity"] = 1
+	var pos: Vector3 = prop.global_position
+	_spawn_item_pickup(data, pos)
+	_show_toast(I18nManager.t("game.building.reclaimed", {"name": I18nManager.data_display_name(data, "?")}))
 	_world_live_save_debounce = 3.0
 	prop.queue_free()
 
@@ -4140,6 +4205,9 @@ func _sell_building(node: Node3D) -> void:
 	if str(data.get("id", "")) == "building.spawn_point" and player != null \
 			and player.respawn_point.distance_to(node.global_position) <= 2.0:
 		player.respawn_point = Vector3.ZERO
+	if _storage_open_prop == node:
+		_close_storage()
+	_drop_storage_contents(node, node.global_position)
 	node.queue_free()
 	_world_live_save_debounce = 3.0
 	_show_toast(I18nManager.t("game.building.sold", {"name": display_name}))
@@ -5310,6 +5378,7 @@ func _restore_entities(snapshot: Dictionary) -> bool:
 			continue
 		var placed_prop: PlacedItemProp = PlacedItemProp.new()
 		placed_prop.setup(item)
+		placed_prop.destroyed.connect(_on_placed_item_destroyed)
 		add_child(placed_prop)
 		placed_prop.global_position = world_pos
 		placed_prop.rotation.y = float(entry.get("rot", 0.0))
@@ -5692,7 +5761,10 @@ func _show_move_marker(pos: Vector3, color: Color = Color(0.3, 0.85, 0.4)) -> vo
 
 
 func _pickup_item(pickup: ItemPickup) -> void:
-	player.add_item(str(pickup.item_data.get("id", "")), int(pickup.item_data.get("quantity", 1)))
+	if not is_instance_valid(pickup):
+		return
+	if not player.add_item(str(pickup.item_data.get("id", "")), int(pickup.item_data.get("quantity", 1))):
+		return		# 背包已满：保留掉落物，腾出空间后自动重试
 	_show_toast(I18nManager.t("game.item.picked", {
 		"item": I18nManager.data_display_name(pickup.item_data, "?"),
 		"count": int(pickup.item_data.get("quantity", 1)),
