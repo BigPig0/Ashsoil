@@ -5920,13 +5920,8 @@ func _unhandled_input(event: InputEvent) -> void:	## 正常模式左键路由（
 		if held_id.begins_with("tool."):
 			var held_data = DataRegistry.get_data("tools", held_id)
 			if held_data is Dictionary and (held_data as Dictionary).has("fishing"):
-				var frozen_water: bool = false
-				if cell_temperature != null:
-					var hit_pos: Vector3 = hit.get("position", Vector3.ZERO)
-					frozen_water = cell_temperature.is_water_frozen_at(hit_pos.x, hit_pos.z)
-				elif time_system != null:
-					frozen_water = time_system.is_water_frozen()
-				if frozen_water:
+				var hit_pos: Vector3 = hit.get("position", Vector3.ZERO)
+				if cell_temperature != null and cell_temperature.is_water_frozen_at(hit_pos.x, hit_pos.z):
 					_show_toast(I18nManager.t("game.fishing.frozen"))
 					get_viewport().set_input_as_handled()
 					return

@@ -659,54 +659,8 @@ func get_transition_hours() -> float:
 	return transition_duration / 3600.0
 
 # ============================================================
-# §2.5.2 温度对游戏环境的影响（5 项查询接口）
+# §2.5.2 温度对游戏环境的影响（查询接口）
 # ============================================================
-# 水面状态枚举
-enum WaterState {
-	NORMAL,     # 按季节结冰（冬季结冰，其他不结冰）
-	NEVER_FROZEN,  # 不结冰（高温模式）
-	BOILING,    # 持续沸腾冒泡（烈火地狱）
-	OF10_FROZEN,  # 经常结冰（寒冷：春秋冬都结冰）
-	PERMAFROST  # 永久冻结（冰河时代）
-}
-
-## 水面状态：按温度模式返回当前水 tile 的状态
-## season 用于 NORMAL 模式判定是否结冰（仅冬季结冰）
-func get_water_state() -> int:
-	var season: int = get_current_season_int()
-	match _temperature_mode:
-		TemperatureMode.NORMAL:
-			return WaterState.PERMAFROST if season == Season.WINTER else WaterState.NORMAL
-		TemperatureMode.HOT:
-			return WaterState.NEVER_FROZEN
-		TemperatureMode.INFERNO:
-			return WaterState.BOILING
-		TemperatureMode.COLD:
-			# 寒冷：冬季、春季、秋季都结冰（"经常结冰"）
-			if season == Season.SUMMER:
-				return WaterState.NORMAL
-			return WaterState.PERMAFROST
-		TemperatureMode.ICE_AGE:
-			return WaterState.PERMAFROST
-	return WaterState.NORMAL
-
-## 水是否冻结（结冰可通行）
-func is_water_frozen() -> bool:
-	var state: int = get_water_state()
-	return state == WaterState.PERMAFROST
-
-## 植物生长速度倍率（§2.5.2）
-##   正常 1.0 / 高温 1.2 / 烈火地狱 0.0（仅耐热植物存活，简化为停止生长）
-##                / 寒冷 0.7 / 冰河时代 0.0（无自然植物）
-func get_plant_growth_mult() -> float:
-	match _temperature_mode:
-		TemperatureMode.NORMAL: return 1.0
-		TemperatureMode.HOT: return 1.2
-		TemperatureMode.INFERNO: return 0.0
-		TemperatureMode.COLD: return 0.7
-		TemperatureMode.ICE_AGE: return 0.0
-	return 1.0
-
 ## 天气雪概率修正（§2.5.2）
 ## 返回最终雪天概率（0.0 ~ 1.0）
 ##   正常：仅冬季 40%

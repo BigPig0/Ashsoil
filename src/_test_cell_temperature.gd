@@ -72,6 +72,26 @@ func _find_cells() -> Dictionary:
 	return {"grass": grass, "stone": stone, "shallow": shallow, "deep": deep}
 
 
+func _find_open_water() -> Vector2i:
+	## 找一块周围 5×5 全是水面的开阔水域（用于冰面行走测试，避免几步就走上岸）
+	var bounds: Vector2i = _tw.world_bounds
+	var max_x: int = mini(bounds.x, 128) - 2
+	var max_z: int = mini(bounds.y, 128) - 2
+	for z in range(2, max_z):
+		for x in range(2, max_x):
+			var all_water: bool = true
+			for dz in range(-2, 3):
+				for dx in range(-2, 3):
+					if TerrainWorld.SEA_LEVEL - _tw.get_height(float(x + dx) + 0.5, float(z + dz) + 0.5) < 0.6:
+						all_water = false
+						break
+				if not all_water:
+					break
+			if all_water:
+				return Vector2i(x, z)
+	return Vector2i(-1, -1)
+
+
 func _reset_cell(cell: Vector2i, base_air: float) -> float:
 	_ct.invalidate_cell(cell)
 	_ct.set_air_temperature_override(base_air)
@@ -219,6 +239,55 @@ func _run_checks() -> void:
 	_check("deep water freezes below -50C", deep_t2 <= -50.0 and _ct.is_water_frozen_cell(deep_cell)
 		and _ct.get_water_state_at(float(deep_cell.x) + 0.5, float(deep_cell.y) + 0.5) == "deep_frozen",
 		"deep=%.1f" % deep_t2)
+	_check("terrain exposes walkable frozen surface height/depth", is_equal_approx(
+		_tw.get_walk_surface_height(float(deep_cell.x) + 0.5, float(deep_cell.y) + 0.5), TerrainWorld.SEA_LEVEL)
+		and is_zero_approx(_tw.get_walk_water_depth(float(deep_cell.x) + 0.5, float(deep_cell.y) + 0.5)), "")
+
+	# ⑥b 冰冻水面上可以行走：玩家站上冰面不游泳/不沉入水下，可横向移动；路行单位可在冰面行走
+	_ct.set_air_temperature_override(-60.0)
+	var ice_cell: Vector2i = _find_open_water()
+	_check("open water area found for ice walk test", ice_cell.x >= 0, str(ice_cell))
+	if ice_cell.x >= 0:
+		var ice_pos: Vector3 = Vector3(float(ice_cell.x) + 0.5, TerrainWorld.SEA_LEVEL + 0.8, float(ice_cell.y) + 0.5)
+		_check("open water freezes at extreme cold", _ct.is_water_frozen_at(ice_pos.x, ice_pos.z)
+			or _ct.get_temperature_at_world(ice_pos) <= -10.0, "t=%.1f" % _ct.get_temperature_at_world(ice_pos))
+		_main.player.set_creative_mode(false)
+		_main.player.input_enabled = true
+		_main.player.set_physics_process(true)
+		_main.player.global_position = ice_pos
+		_main.player.velocity = Vector3.ZERO
+		_main.player._cam_yaw = 0.0
+		await _wait_physics_frames(25)
+		_check("player stands on frozen water instead of swimming",
+			_main.player.is_on_ice and not _main.player.is_swimming
+			and absf(_main.player.global_position.y - TerrainWorld.SEA_LEVEL) < 0.1,
+			"on_ice=%s swim=%s y=%.2f" % [_main.player.is_on_ice, _main.player.is_swimming, _main.player.global_position.y])
+		var ice_start: Vector3 = _main.player.global_position
+		Input.action_press("move_right")
+		await _wait_physics_frames(18)
+		Input.action_release("move_right")
+		var ice_walked: float = Vector2(_main.player.global_position.x - ice_start.x, _main.player.global_position.z - ice_start.z).length()
+		_check("player walks across frozen ice surface",
+			ice_walked > 0.15 and absf(_main.player.global_position.y - TerrainWorld.SEA_LEVEL) < 0.12
+			and _main.player.is_on_ice and not _main.player.is_swimming,
+			"moved=%.2f y=%.2f on_ice=%s swim=%s" % [ice_walked, _main.player.global_position.y,
+				_main.player.is_on_ice, _main.player.is_swimming])
+		# 路行 NPC 同样可在冰面站立/行走（Locomotion 允许 + 冰面支撑）
+		var ice_npc_data: Dictionary = DataRegistry.get_data("enemies", "enemy.zombie.normal")
+		var ice_npc: NPC3D = NPC3D.new()
+		ice_npc.setup(ice_npc_data, _tw, _main.player)
+		ice_npc.time_system = _main.time_system
+		ice_npc.aggro_range = 100.0
+		ice_npc.day_aggro_range = 100.0
+		_main.add_child(ice_npc)
+		ice_npc.global_position = Vector3(float(ice_cell.x) + 0.5, TerrainWorld.SEA_LEVEL + 0.5, float(ice_cell.y) + 0.5)
+		await _wait_physics_frames(30)
+		_check("walking NPC stands/walks on frozen ice",
+			ice_npc.is_on_ice and absf(ice_npc.global_position.y - TerrainWorld.SEA_LEVEL) < 0.15
+			and Locomotion.can_occupy(_tw, Locomotion.WALKING, float(ice_cell.x) + 0.5, float(ice_cell.y) + 0.5,
+				Locomotion.mode_cfg(Locomotion.WALKING)),
+			"on_ice=%s y=%.2f" % [ice_npc.is_on_ice, ice_npc.global_position.y])
+		ice_npc.queue_free()
 
 	# ⑦ 角色：environment_temperature 读取所在格温度
 	_ct.set_air_temperature_override(25.0)
@@ -226,6 +295,7 @@ func _run_checks() -> void:
 	var p_cell: Vector2i = g0
 	_main.player.set_physics_process(false)
 	_main.player.global_position = Vector3(float(p_cell.x) + 0.5, _tw.get_height(float(p_cell.x) + 0.5, float(p_cell.y) + 0.5) + 1.0, float(p_cell.y) + 0.5)
+	await get_tree().process_frame
 	await get_tree().process_frame
 	var p_cell_temp: float = _ct.get_temperature_at_world(_main.player.global_position)
 	_check("player environment temperature follows local cell",

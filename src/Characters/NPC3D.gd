@@ -101,6 +101,7 @@ var _value_y_offset: float = 0.52
 var _terrain_world: TerrainWorld = null
 var cell_temperature: CellTemperatureSystem = null	## 单元格温度系统（按所在格结算环境温度与极端温度伤害）
 var environment_temperature: float = 20.0			## 单位所在单元格温度（°C）
+var is_on_ice: bool = false						## 站在结冰水面（路行/两栖单位可行走冰面）
 var temperature_stress: String = ""					## "" / heat / cold
 var _temperature_tick: float = 0.0
 var _cell_temp_resolved: bool = false
@@ -458,9 +459,12 @@ func _physics_process(delta: float) -> void:
 	if is_boss and not _arena_initialized:
 		_boss_arena_center = global_position
 		_arena_initialized = true
-	# 垂直运动：飞行/水生/两栖游泳不受重力（改由 _apply_locomotion 控高）；路行为标准重力
+	# 垂直运动：飞行/水生/两栖游泳不受重力（改由 _apply_locomotion 控高）；路行为标准重力；结冰水面提供可行走支撑
+	var on_ice_cell: bool = _is_walkable_ice_cell(global_position.x, global_position.z)
 	if movement_mode != Locomotion.FLYING and not _is_in_water_swim():
-		if not is_on_floor():
+		if on_ice_cell and global_position.y <= TerrainWorld.SEA_LEVEL + 0.35 and velocity.y <= 0.05:
+			velocity.y = 0.0
+		elif not is_on_floor():
 			velocity.y -= GRAVITY * delta
 	_update_hate(delta)
 	_update_sunlight(delta)
@@ -474,6 +478,21 @@ func _physics_process(delta: float) -> void:
 		_update_boss_skills(delta)
 	_apply_locomotion(delta)
 	move_and_slide()
+	if movement_mode != Locomotion.FLYING and movement_mode != Locomotion.AQUATIC:
+		# 冰面行走：落地/站立夹取到海平面冰面高度，不坠入冰下
+		if _terrain_world != null and _terrain_world.is_water_frozen_at(global_position.x, global_position.z):
+			if global_position.y < TerrainWorld.SEA_LEVEL:
+				global_position.y = TerrainWorld.SEA_LEVEL
+				if velocity.y < 0.0:
+					velocity.y = 0.0
+			elif global_position.y <= TerrainWorld.SEA_LEVEL + 0.35 and velocity.y <= 0.0:
+				global_position.y = TerrainWorld.SEA_LEVEL
+				velocity.y = 0.0
+			is_on_ice = global_position.y <= TerrainWorld.SEA_LEVEL + 0.05 and velocity.y <= 0.05
+		else:
+			is_on_ice = false
+	else:
+		is_on_ice = false
 	_enforce_world_bounds()
 	# 程序化动画（§2.19 V4.0）+ 异能冷却
 	if _visual != null and _visual.has_method("animate"):
@@ -548,12 +567,25 @@ func _move_float(key: String, fallback: float) -> float:
 	return v
 
 
+func _is_walkable_ice_cell(wx: float, wz: float) -> bool:
+	## 路行/两栖单位可在结冰水面上行走；飞行与水生不走冰面
+	if _terrain_world == null or movement_mode == Locomotion.FLYING or movement_mode == Locomotion.AQUATIC:
+		return false
+	if _terrain_world.has_bounds() and not _terrain_world.is_inside_bounds(wx, wz):
+		return false
+	return _terrain_world.is_water_frozen_at(wx, wz)
+
+
 func _is_in_water_swim() -> bool:
-	## 当前是否处于水域游泳态（水生恒真；两栖水深达 swim_depth；飞行/路行否）
+	## 当前是否处于水域游泳态（水生恒真；两栖水深达 swim_depth 且未结冰；飞行/路行否）
 	if _terrain_world == null:
 		return false
 	if movement_mode == Locomotion.AQUATIC:
 		return true
+	if movement_mode == Locomotion.FLYING:
+		return false
+	if _is_walkable_ice_cell(global_position.x, global_position.z):
+		return false
 	if movement_mode == Locomotion.AMPHIBIOUS:
 		var depth: float = Locomotion.water_depth_at(_terrain_world, global_position.x, global_position.z)
 		return depth >= _move_float("swim_depth", 0.9)

@@ -136,6 +136,7 @@ const ENERGY_REGEN: float = 6.0
 const SPRINT_DOUBLE_TAP_WINDOW: float = 0.35	## 双击方向判定窗口（秒）
 const SPRINT_ACTIONS: Array = ["move_up", "move_down", "move_left", "move_right"]
 var is_swimming: bool = false					## 游泳状态（脚下水深 ≥ swim_depth_m）
+var is_on_ice: bool = false						## 站在结冰水面（冰面高度 = 海平面，可行走/跳跃）
 var is_crouching: bool = false					## 下蹲状态（Alt 在地面按住）
 var _water_depth: float = 0.0					## 脚下水深（海平面 - 地表高度）
 var _crouch_blend: float = 0.0					## 下蹲过渡（0 站立 → 1 全蹲）
@@ -889,6 +890,12 @@ func _physics_process(delta: float) -> void:
 			velocity.y = -fly_speed
 		else:
 			velocity.y = move_toward(velocity.y, 0.0, GRAVITY * delta)
+	elif is_on_ice:
+		# 冰面支撑：等同地面（可起跳），离开冰面下落由下方冰面夹取落地
+		velocity.y = 0.0
+		if input_enabled and Input.is_action_just_pressed("jump") and can_jump() and not is_crouching:
+			velocity.y = JUMP_VELOCITY
+			_consume_stamina_jump()
 	elif not is_on_floor():
 		velocity.y -= GRAVITY * delta
 		if velocity.y < 0.0:
@@ -904,21 +911,34 @@ func _physics_process(delta: float) -> void:
 	if not _handle_attack_move(delta):
 		_handle_click_move(delta)
 	move_and_slide()
+	# 结冰水面可行走：冰面高度 = SEA_LEVEL；站立/落地夹取到冰面，不穿入水下
+	if not creative_mode and terrain_ref != null and terrain_ref.is_water_frozen_at(global_position.x, global_position.z):
+		if global_position.y < TerrainWorld.SEA_LEVEL:
+			global_position.y = TerrainWorld.SEA_LEVEL
+			if velocity.y < 0.0:
+				velocity.y = 0.0
+		elif global_position.y <= TerrainWorld.SEA_LEVEL + 0.35 and velocity.y <= 0.0:
+			global_position.y = TerrainWorld.SEA_LEVEL
+			velocity.y = 0.0
+		is_on_ice = global_position.y <= TerrainWorld.SEA_LEVEL + 0.05 and velocity.y <= 0.05
+	else:
+		is_on_ice = false
 	# 摔落伤害（damage_type.falling，damage_types 配置 armor_scale=0 → 护甲无效）：落入深水免伤
-	if is_on_floor():
+	var grounded: bool = is_on_floor() or is_on_ice
+	if grounded:
 		if not _was_on_floor and _fall_peak_speed > 0.0 and not is_swimming and _water_depth < 0.3:
 			_apply_fall_damage(_fall_peak_speed)
 		_fall_peak_speed = 0.0
 	elif is_swimming:
 		_fall_peak_speed = 0.0
-	_was_on_floor = is_on_floor()
+	_was_on_floor = grounded
 	# 游泳/行走体力消耗（游泳远大于走路；站立/游泳外静止时由 _update_status 回复）
 	if not creative_mode:
 		var move_cfg: Dictionary = _get_environment_cfg()
 		var horizontal_speed: float = Vector2(velocity.x, velocity.z).length()
 		if is_swimming:
 			stamina = maxf(0.0, stamina - float(move_cfg.get("swim_stamina_per_sec", 5.0)) * delta)
-		elif is_on_floor() and horizontal_speed > 0.3:
+		elif grounded and horizontal_speed > 0.3:
 			stamina = maxf(0.0, stamina - float(move_cfg.get("walk_stamina_per_sec", 0.5)) * delta)
 	# 世界边界：角色不可走出创建世界时圈定的范围（防界外无地形坠入虚空）
 	if terrain_ref != null and terrain_ref.has_bounds():
@@ -962,17 +982,24 @@ func _physics_process(delta: float) -> void:
 # ---------- 游泳 / 下蹲（2026-12-13） ----------
 
 func _update_water_and_crouch(delta: float) -> void:
-	## 水深达到配置阈值（默认 0.9m ≈ 半人高）进入游泳；Alt 在地面按下 = 下蹲
+	## 水深达到配置阈值（默认 0.9m ≈ 半人高）进入游泳；结冰水面视为可行走冰面（不游泳）；Alt 在冰面/地面按下 = 下蹲
 	var cfg: Dictionary = _get_environment_cfg()
-	if terrain_ref != null:
-		_water_depth = maxf(TerrainWorld.SEA_LEVEL - terrain_ref.get_height(global_position.x, global_position.z), 0.0)
-	else:
+	var frozen_water: bool = terrain_ref != null and terrain_ref.is_water_frozen_at(global_position.x, global_position.z)
+	if frozen_water and not creative_mode:
 		_water_depth = 0.0
-	var swim_depth: float = float(cfg.get("swim_depth_m", 0.9))
-	var near_surface: bool = global_position.y <= TerrainWorld.SEA_LEVEL + 0.25
-	is_swimming = (not creative_mode) and _water_depth >= swim_depth and near_surface
+		is_swimming = false
+	else:
+		if terrain_ref != null:
+			_water_depth = maxf(TerrainWorld.SEA_LEVEL - terrain_ref.get_height(global_position.x, global_position.z), 0.0)
+		else:
+			_water_depth = 0.0
+		var swim_depth: float = float(cfg.get("swim_depth_m", 0.9))
+		var near_surface: bool = global_position.y <= TerrainWorld.SEA_LEVEL + 0.25
+		is_swimming = (not creative_mode) and _water_depth >= swim_depth and near_surface
+	is_on_ice = (not creative_mode) and frozen_water \
+		and global_position.y <= TerrainWorld.SEA_LEVEL + 0.05 and velocity.y <= 0.05
 	var descend_held: bool = Input.is_action_pressed("descend") or Input.is_key_pressed(KEY_ALT)
-	is_crouching = descend_held and is_on_floor() and not is_swimming
+	is_crouching = descend_held and (is_on_floor() or is_on_ice) and not is_swimming
 	_crouch_blend = move_toward(_crouch_blend, 1.0 if is_crouching else 0.0, delta * 6.0)
 
 
@@ -3755,7 +3782,7 @@ func _teleport_to(target_pos: Vector3) -> void:
 		offset = offset.normalized() * 8.0
 	var dest: Vector3 = global_position + offset
 	if terrain_ref != null:
-		dest.y = terrain_ref.get_height(dest.x, dest.z) + 0.2
+		dest.y = terrain_ref.get_walk_surface_height(dest.x, dest.z) + 0.2
 	_spawn_skill_ring(global_position, 1.0, Color(0.7, 0.4, 0.9))
 	global_position = dest
 	_spawn_skill_ring(global_position, 1.0, Color(0.7, 0.4, 0.9))

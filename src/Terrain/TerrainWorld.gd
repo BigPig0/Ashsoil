@@ -493,6 +493,20 @@ func get_water_state_at(wx: float, wz: float) -> String:
 	return "land"
 
 
+func get_walk_surface_height(wx: float, wz: float) -> float:
+	## 可行走表面高度：结冰水面视作海平面高度的冰面，其余为地形高度
+	if is_water_frozen_at(wx, wz):
+		return SEA_LEVEL
+	return get_height(wx, wz)
+
+
+func get_walk_water_depth(wx: float, wz: float) -> float:
+	## 可行走位置的水深：结冰水面为 0（冰面行走，不触发游泳/涉水）
+	if is_water_frozen_at(wx, wz):
+		return 0.0
+	return maxf(SEA_LEVEL - get_height(wx, wz), 0.0)
+
+
 # ---------- 基础高度与默认地表类型 ----------
 
 func _height_key(wx: int, wz: int) -> int:

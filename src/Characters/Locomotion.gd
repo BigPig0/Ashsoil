@@ -55,6 +55,8 @@ static func param(mode: String, key: String, fallback: float) -> float:
 static func water_depth_at(tw: TerrainWorld, wx: float, wz: float) -> float:
 	if tw == null:
 		return 0.0
+	if tw.is_water_frozen_at(wx, wz):
+		return 0.0
 	return maxf(TerrainWorld.SEA_LEVEL - tw.get_height(wx, wz), 0.0)
 
 
@@ -67,6 +69,9 @@ static func can_occupy(tw: TerrainWorld, mode: String, wx: float, wz: float, cfg
 	var m: String = normalize_mode(mode)
 	if m == FLYING or m == AMPHIBIOUS:
 		return true
+	var frozen: bool = tw.is_water_frozen_at(wx, wz)
+	if m == WALKING and frozen:
+		return true		# 结冰水面可通行（冰面行走）
 	var h: float = tw.get_height(wx, wz)
 	var depth: float = maxf(TerrainWorld.SEA_LEVEL - h, 0.0)
 	if m == AQUATIC:
@@ -101,6 +106,9 @@ static func target_y(tw: TerrainWorld, mode: String, wx: float, wz: float, cfg: 
 	var m: String = normalize_mode(mode)
 	if tw == null:
 		return TerrainWorld.SEA_LEVEL
+	var frozen: bool = tw.is_water_frozen_at(wx, wz)
+	if frozen and (m == WALKING or m == AMPHIBIOUS):
+		return TerrainWorld.SEA_LEVEL + 0.2		# 冰面高度（与陆地路行脚点偏移一致）
 	var h: float = tw.get_height(wx, wz)
 	var depth: float = maxf(TerrainWorld.SEA_LEVEL - h, 0.0)
 	match m:
