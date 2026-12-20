@@ -218,7 +218,7 @@ func _run_checks() -> void:
 	_check("F closes door again", not door.is_open and door._col != null and not door._col.disabled
 		and is_zero_approx(door._model.rotation.y), "open=%s" % door.is_open)
 
-	# ⑥ 储物箱：提示 打开；F 打开面板；存入/取出；快照字段
+	# ⑥ 储物箱：F 同时打开背包 + 储物面板（存储面板在背包上方），统一拖拽到背包/快捷栏/装备
 	var storage_data: Dictionary = DataRegistry.get_data("buildings", "building.chest")
 	var storage: BuildingProp = BuildingProp.new()
 	storage.setup(storage_data.duplicate(true))
@@ -233,17 +233,102 @@ func _run_checks() -> void:
 		and _main._interact_prompt.text.contains(I18nManager.t("game.interact.open")),
 		_main._interact_prompt.text)
 	_main._perform_interaction()
-	_check("F opens storage panel", _main._is_storage_open() and _main._storage_open_prop == storage
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var inv_ui: InventoryUI3D = _main.inventory_ui
+	_check("F opens storage and inventory together", _main._is_storage_open() and _main._storage_open_prop == storage
+		and inv_ui != null and inv_ui.is_open() and inv_ui.has_storage_open()
 		and storage.storage_items.size() == int(storage_data.get("storage_slots", 0)),
 		"slots=%d" % storage.storage_items.size())
-	var hb: int = _player.inv.hotbar_index
-	_player.inv.hotbar[hb] = {"id": "item.wood", "name": "木材", "quantity": 5, "max_stack": 99}
-	_main._on_storage_store_held()
-	var stored_ok: bool = _player.inv.hotbar[hb] == null and storage.storage_items[0] is Dictionary \
-		and str((storage.storage_items[0] as Dictionary).get("id", "")) == "item.wood" \
-		and int((storage.storage_items[0] as Dictionary).get("quantity", 0)) == 5
-	_check("store held item into storage", stored_ok, str(storage.storage_items[0]))
+	_check("storage panel sits above inventory panel", inv_ui._storage_panel != null and inv_ui._panel != null
+		and inv_ui._storage_panel.visible
+		and inv_ui._storage_panel.get_global_rect().end.y <= inv_ui._panel.get_global_rect().position.y,
+		"storage_bottom=%.0f inv_top=%.0f" % [inv_ui._storage_panel.get_global_rect().end.y,
+			inv_ui._panel.get_global_rect().position.y])
+	# 拖拽幽灵层级：装备面板之上
+	var ghost_layer: CanvasLayer = inv_ui._ghost_layer
+	_check("drag ghost layer above equipment panel", ghost_layer != null and inv_ui._ghost.get_parent() == ghost_layer
+		and ghost_layer.layer > (_main.equipment_ui.layer if _main.equipment_ui != null else 0),
+		"ghost_layer=%d eq_layer=%d" % [ghost_layer.layer if ghost_layer != null else -1,
+			_main.equipment_ui.layer if _main.equipment_ui != null else -1])
+	# 背包 → 储物箱（拖拽）；先清空默认开局物品避免目标格被占触发交换
+	for si in _player.inv.inventory.size():
+		_player.inv.inventory[si] = null
+	for si in _player.inv.hotbar.size():
+		_player.inv.hotbar[si] = null
+	inv_ui._held_item = {}
+	inv_ui._drag_key = ""
+	_player.inv.inventory[0] = {"id": "item.wood", "name": "木材", "quantity": 5, "max_stack": 99}
+	inv_ui.refresh()
+	await get_tree().process_frame
+	var inv_cell0: Control = inv_ui._cells[0] as Control
+	var stor_cell0: Control = inv_ui._storage_cells[0] as Control
+	inv_ui._input(_mouse_button(MOUSE_BUTTON_LEFT, true, inv_cell0.get_global_rect().get_center()))
+	inv_ui._input(_mouse_button(MOUSE_BUTTON_LEFT, false, stor_cell0.get_global_rect().get_center()))
+	_check("drag inventory item into storage", _player.inv.inventory[0] == null
+		and storage.storage_items[0] is Dictionary
+		and str((storage.storage_items[0] as Dictionary).get("id", "")) == "item.wood"
+		and int((storage.storage_items[0] as Dictionary).get("quantity", 0)) == 5,
+		str(storage.storage_items[0]))
+	# 储物箱 → 背包格（拖拽）
+	var inv_cell2: Control = inv_ui._cells[2] as Control
+	inv_ui.refresh()
+	await get_tree().process_frame
+	stor_cell0 = inv_ui._storage_cells[0] as Control
+	inv_ui._input(_mouse_button(MOUSE_BUTTON_LEFT, true, stor_cell0.get_global_rect().get_center()))
+	inv_ui._input(_mouse_button(MOUSE_BUTTON_LEFT, false, inv_cell2.get_global_rect().get_center()))
+	_check("drag storage item into inventory", storage.storage_items[0] == null
+		and _player.inv.inventory[2] is Dictionary
+		and str((_player.inv.inventory[2] as Dictionary).get("id", "")) == "item.wood"
+		and int((_player.inv.inventory[2] as Dictionary).get("quantity", 0)) == 5,
+		str(_player.inv.inventory[2]))
+	# 背包 → 快捷栏（拖拽）
+	var hotbar_cell0: Control = inv_ui._hotbar_cells[0] as Control
+	inv_ui.refresh()
+	await get_tree().process_frame
+	inv_cell2 = inv_ui._cells[2] as Control
+	hotbar_cell0 = inv_ui._hotbar_cells[0] as Control
+	inv_ui._input(_mouse_button(MOUSE_BUTTON_LEFT, true, inv_cell2.get_global_rect().get_center()))
+	inv_ui._input(_mouse_button(MOUSE_BUTTON_LEFT, false, hotbar_cell0.get_global_rect().get_center()))
+	_check("drag inventory item into hotbar", _player.inv.inventory[2] == null
+		and _player.inv.hotbar[0] is Dictionary
+		and str((_player.inv.hotbar[0] as Dictionary).get("id", "")) == "item.wood",
+		str(_player.inv.hotbar[0]))
+	# 储物箱 -> 装备面板（储物箱打开时打开装备面板，不收起储物箱）
+	_main._toggle_equipment_pair()
+	await get_tree().process_frame
+	_check("equipment panel opens alongside storage", _main.equipment_ui != null and _main.equipment_ui.is_open()
+		and _main._is_storage_open() and inv_ui.is_open(), "")
+	var helm: Dictionary = DataRegistry.get_item("item.helmet_leather").duplicate(true)
+	storage.storage_items[0] = helm
+	inv_ui.refresh()
+	await get_tree().process_frame
+	stor_cell0 = inv_ui._storage_cells[0] as Control
+	var eq_slot: Control = inv_ui._equipment_slots.get("head", null) as Control
+	_check("equipment slot registered for unified drag", eq_slot != null and eq_slot.is_visible_in_tree(), "")
+	if eq_slot != null:
+		inv_ui._input(_mouse_button(MOUSE_BUTTON_LEFT, true, stor_cell0.get_global_rect().get_center()))
+		inv_ui._input(_mouse_button(MOUSE_BUTTON_LEFT, false, eq_slot.get_global_rect().get_center()))
+	var head_equipped = _player.equipment.get("head", {})
+	_check("drag storage item into equipment slot", storage.storage_items[0] == null
+		and head_equipped is Dictionary and not (head_equipped as Dictionary).is_empty()
+		and str((head_equipped as Dictionary).get("id", "")) == "item.helmet_leather", str(head_equipped))
+	# 装备槽 → 储物箱（拖拽：按下装备槽 → 移动触发拖起 → 在储物格松开）
+	if eq_slot != null and head_equipped is Dictionary and not (head_equipped as Dictionary).is_empty():
+		inv_ui.refresh()
+		await get_tree().process_frame
+		stor_cell0 = inv_ui._storage_cells[0] as Control
+		var eq_center: Vector2 = eq_slot.get_global_rect().get_center()
+		inv_ui._input(_mouse_button(MOUSE_BUTTON_LEFT, true, eq_center))
+		inv_ui._input(_mouse_motion(eq_center + Vector2(12, 0)))
+		inv_ui._input(_mouse_button(MOUSE_BUTTON_LEFT, false, stor_cell0.get_global_rect().get_center()))
+	var head_after = _player.equipment.get("head", {})
+	_check("drag equipped item back into storage", (head_after is Dictionary and (head_after as Dictionary).is_empty())
+		and storage.storage_items[0] is Dictionary
+		and str((storage.storage_items[0] as Dictionary).get("id", "")) == "item.helmet_leather",
+		"slot=%s head=%s" % [str(storage.storage_items[0]), str(head_after)])
 	# 快照记录储物内容与门状态
+	storage.storage_items[0] = {"id": "item.stone", "name": "石块", "quantity": 3, "max_stack": 99}
 	var snap: Dictionary = _main._collect_entities_snapshot()
 	var saved_storage: bool = false
 	var saved_door_open: bool = false
@@ -252,13 +337,31 @@ func _run_checks() -> void:
 			continue
 		if str((ent as Dictionary).get("id", "")) == "building.chest":
 			var st = (ent as Dictionary).get("storage", null)
-			if st is Array and (st as Array).size() > 0 and (st as Array)[0] is Dictionary:
+			if st is Array and (st as Array).size() > 0 and (st as Array)[0] is Dictionary \
+					and str(((st as Array)[0] as Dictionary).get("id", "")) == "item.stone":
 				saved_storage = true
 		if str((ent as Dictionary).get("id", "")) == "building.door":
 			saved_door_open = (ent as Dictionary).has("open")
 	_check("storage contents and door state snapshotted", saved_storage and saved_door_open, "")
-	_main._on_storage_slot_pressed(0)
-	_check("take item from storage", _player.get_item_count("item.wood") >= 5 and storage.storage_items[0] == null,
-		"wood=%d" % _player.get_item_count("item.wood"))
+	# 关闭装备面板后关闭储物箱（连带背包）并恢复操作
+	_main._toggle_equipment_pair()
+	await get_tree().process_frame
 	_main._close_storage()
-	_check("storage closes and restores input", not _main._is_storage_open() and _player.input_enabled, "")
+	_check("storage closes inventory and restores input", not _main._is_storage_open()
+		and not inv_ui.is_open() and inv_ui._storage_panel != null and not inv_ui._storage_panel.visible
+		and _player.input_enabled, "")
+
+
+func _mouse_button(button: int, pressed: bool, pos: Vector2) -> InputEventMouseButton:
+	var ev: InputEventMouseButton = InputEventMouseButton.new()
+	ev.button_index = button
+	ev.pressed = pressed
+	ev.position = pos
+	return ev
+
+
+func _mouse_motion(pos: Vector2) -> InputEventMouseMotion:
+	var ev: InputEventMouseMotion = InputEventMouseMotion.new()
+	ev.position = pos
+	ev.relative = Vector2(12, 0)
+	return ev

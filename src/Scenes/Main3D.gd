@@ -180,14 +180,7 @@ var _interaction_prompt_key: String = ""
 var _interaction_height: float = 1.5
 var _interaction_timer: float = 0.0
 var _interaction_cfg: Dictionary = {}
-## 储物箱面板（building.chest / storage）
-var _storage_layer: CanvasLayer = null
-var _storage_root: Control = null
-var _storage_panel: PanelContainer = null
-var _storage_title_label: Label = null
-var _storage_info_label: Label = null
-var _storage_grid: GridContainer = null
-var _storage_store_btn: Button = null
+## 储物箱面板（由 InventoryUI3D 统一显示在背包上方并共用拖拽系统）
 var _storage_open_prop: BuildingProp = null
 var _hud_buttons: Dictionary = {}			## 按钮名 → Button
 var _build_panel_title: Label = null
@@ -213,7 +206,6 @@ func _ready() -> void:
 	_build_hud()
 	_build_cursor()
 	_build_interaction_prompt()
-	_build_storage_ui()
 	_build_fx_root()
 	_load_camera_config()
 	# 事件公告（内容体系 §12.2）
@@ -687,6 +679,7 @@ func _build_world_and_player() -> void:
 	# 面板关闭时恢复操作
 	inventory_ui.closed.connect(_on_panel_closed)
 	inventory_ui.closed.connect(_on_inventory_closed)
+	inventory_ui.storage_changed.connect(_on_storage_changed)
 	inventory_ui.notify.connect(_show_toast)
 	crafting_ui.closed.connect(_on_panel_closed)
 	talent_ui = TalentUI3D.new()
@@ -1451,7 +1444,10 @@ func _update_cursor(delta: float) -> void:
 	if camera == null or hit.is_empty():
 		_set_os_cursor_hidden(false)
 		_cursor_icon.position = mouse_pos - Vector2(CursorIcon.ICON_SIZE, CursorIcon.ICON_SIZE) * 0.5
-		_clear_target_highlight()
+		if _interaction_target != null and is_instance_valid(_interaction_target):
+			_apply_target_highlight(_interaction_target, "interact")
+		else:
+			_clear_target_highlight()
 		return
 	var target_pos: Vector3 = hit["position"]
 	var max_range: float = player.get_selected_attack_range()
@@ -2677,6 +2673,9 @@ func _update_interaction(delta: float) -> void:
 		_interaction_prompt_key = prompt_key
 		_interaction_height = _target_interact_height(_interaction_target)
 		_interact_prompt.text = I18nManager.t("game.interact.prompt", {"action": I18nManager.t(prompt_key)})
+	# 光标悬停/无地面命中可能清掉高亮；靠近互动目标时每帧确保黄色光边仍在
+	if _outline_target != _interaction_target or _outline_color_kind != "interact":
+		_apply_target_highlight(_interaction_target, "interact")
 	_interact_prompt.position = _interaction_target.global_position + Vector3(0.0, _interaction_height, 0.0)
 	_interact_prompt.visible = true
 
@@ -2756,188 +2755,45 @@ func _open_chest(prop: WorldProp) -> void:
 
 
 func _is_storage_open() -> bool:
-	return _storage_layer != null and _storage_layer.visible
+	return _storage_open_prop != null and inventory_ui != null and inventory_ui.has_storage_open()
 
 
-func _build_storage_ui() -> void:
-	_storage_layer = CanvasLayer.new()
-	_storage_layer.name = "StorageUI"
-	_storage_layer.layer = 5
-	add_child(_storage_layer)
-	_storage_root = Control.new()
-	_storage_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_storage_root.mouse_filter = Control.MOUSE_FILTER_STOP
-	_storage_layer.add_child(_storage_root)
-	var dim: ColorRect = ColorRect.new()
-	dim.color = Color(0.0, 0.0, 0.0, 0.45)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	_storage_root.add_child(dim)
-	var center: CenterContainer = CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_storage_root.add_child(center)
-	_storage_panel = PanelContainer.new()
-	_storage_panel.add_theme_stylebox_override("panel", UITheme3D.panel_style())
-	center.add_child(_storage_panel)
-	var margin: MarginContainer = MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 22)
-	_storage_panel.add_child(margin)
-	var box: VBoxContainer = VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	margin.add_child(box)
-	_storage_title_label = UITheme3D.title_label(I18nManager.t("game.interact.storage_title"), UITheme3D.FONT_H2)
-	box.add_child(_storage_title_label)
-	_storage_info_label = UITheme3D.label(I18nManager.t("game.interact.storage_info"), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
-	_storage_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_storage_info_label.custom_minimum_size = Vector2(560, 0)
-	box.add_child(_storage_info_label)
-	_storage_grid = GridContainer.new()
-	_storage_grid.columns = 5
-	_storage_grid.add_theme_constant_override("h_separation", 6)
-	_storage_grid.add_theme_constant_override("v_separation", 6)
-	box.add_child(_storage_grid)
-	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_child(row)
-	_storage_store_btn = UITheme3D.ghost_button(I18nManager.t("game.interact.store_held"), Vector2(190, 40))
-	_storage_store_btn.pressed.connect(_on_storage_store_held)
-	row.add_child(_storage_store_btn)
-	var close_btn: Button = UITheme3D.primary_button(I18nManager.t("ui.common.close"), Vector2(120, 40))
-	close_btn.pressed.connect(_close_storage)
-	row.add_child(close_btn)
-	_storage_layer.visible = false
+func _on_storage_changed() -> void:
+	_world_live_save_debounce = 3.0
 
 
 func _open_storage_chest(bp: BuildingProp) -> void:
-	if bp == null or not is_instance_valid(bp) or not bp.is_storage():
+	## F 打开储物箱：由 InventoryUI3D 在背包上方显示储物面板并同时打开背包，共享统一拖拽
+	if bp == null or not is_instance_valid(bp) or not bp.is_storage() or inventory_ui == null:
 		return
-	_close_all_panels()
-	_storage_open_prop = bp
+	# 已通过装备面板打开背包时保留装备面板，储物箱与背包/装备/快捷栏可同时拖拽
+	var keep_equipment: bool = equipment_ui != null and equipment_ui.is_open() \
+		and inventory_ui.is_open()
+	if not keep_equipment:
+		_close_all_panels()
 	var slots: int = int(bp.building_data.get("storage_slots", 0))
 	if bp.storage_items.size() != slots:
 		bp.storage_items.resize(slots)
 		bp.storage_items.fill(null)
-	if _storage_title_label != null:
-		_storage_title_label.text = I18nManager.data_display_name(bp.building_data, "game.interact.storage_title")
-	if _storage_info_label != null:
-		_storage_info_label.text = I18nManager.t("game.interact.storage_info")
-	if _storage_store_btn != null:
-		_storage_store_btn.text = I18nManager.t("game.interact.store_held")
-	_storage_layer.visible = true
-	_refresh_storage_ui()
+	_storage_open_prop = bp
+	inventory_ui.open_storage(bp.storage_items,
+		I18nManager.data_display_name(bp.building_data, "game.interact.storage_title"), slots)
 	player.input_enabled = false
 	_refresh_held_place_ghost()
 
 
 func _close_storage() -> void:
-	if _storage_layer != null:
-		_storage_layer.visible = false
-	_storage_open_prop = null
+	## 关闭储物箱（连带收起同一拖拽会话的背包/装备面板）
+	if inventory_ui != null and inventory_ui.is_open():
+		inventory_ui.close()
+	if equipment_ui != null and equipment_ui.is_open():
+		equipment_ui.close()
+	if _storage_open_prop != null:
+		_storage_open_prop = null
+		_world_live_save_debounce = 3.0
 	if player != null:
 		player.input_enabled = not (edit_mode or build_mode or _panels_open())
 		_refresh_held_place_ghost()
-
-
-func _storage_slot_text(entry: Variant) -> String:
-	if not (entry is Dictionary) or (entry as Dictionary).is_empty():
-		return I18nManager.t("game.interact.empty_slot")
-	var item: Dictionary = entry
-	var item_name: String = I18nManager.data_display_name(item, str(item.get("id", "")))
-	return I18nManager.t("game.interact.take", {"item": item_name, "count": int(item.get("quantity", 1))})
-
-
-func _refresh_storage_ui() -> void:
-	if _storage_grid == null or _storage_open_prop == null or not is_instance_valid(_storage_open_prop):
-		return
-	for child in _storage_grid.get_children():
-		_storage_grid.remove_child(child)
-		child.queue_free()
-	var first_btn: Button = null
-	var slots: int = _storage_open_prop.storage_items.size()
-	for i in slots:
-		var btn: Button = UITheme3D.ghost_button(_storage_slot_text(_storage_open_prop.storage_items[i]), Vector2(108, 44))
-		btn.clip_text = true
-		btn.add_theme_font_size_override("font_size", 12)
-		btn.pressed.connect(_on_storage_slot_pressed.bind(i))
-		_storage_grid.add_child(btn)
-		if first_btn == null:
-			first_btn = btn
-	if first_btn != null:
-		call_deferred("_focus_storage_control", first_btn)
-
-
-func _focus_storage_control(btn: Variant) -> void:
-	if btn is Control and is_instance_valid(btn) and (btn as Control).is_inside_tree():
-		(btn as Control).grab_focus()
-
-
-func _on_storage_slot_pressed(index: int) -> void:
-	if _storage_open_prop == null or not is_instance_valid(_storage_open_prop):
-		return
-	if index < 0 or index >= _storage_open_prop.storage_items.size():
-		return
-	var entry = _storage_open_prop.storage_items[index]
-	if not (entry is Dictionary) or (entry as Dictionary).is_empty():
-		return
-	var item: Dictionary = (entry as Dictionary).duplicate(true)
-	var qty: int = maxi(int(item.get("quantity", 1)), 1)
-	var stored: int = player.inv.store_item(item, qty)
-	if stored < 0:
-		_show_toast(I18nManager.t("game.interact.inventory_full"))
-		return
-	_storage_open_prop.storage_items[index] = null
-	_world_live_save_debounce = 3.0
-	_refresh_storage_ui()
-
-
-func _on_storage_store_held() -> void:
-	if _storage_open_prop == null or not is_instance_valid(_storage_open_prop):
-		return
-	var hb: int = player.inv.hotbar_index
-	if hb < 0 or hb >= player.inv.hotbar.size():
-		return
-	var held_v = player.inv.hotbar[hb]
-	if not (held_v is Dictionary) or (held_v as Dictionary).is_empty():
-		_show_toast(I18nManager.t("game.interact.nothing_held"))
-		return
-	var held: Dictionary = held_v
-	var item_id: String = str(held.get("id", ""))
-	var remain: int = maxi(int(held.get("quantity", 1)), 1)
-	var max_stack: int = maxi(int(held.get("max_stack", 99)), 1)
-	var items: Array = _storage_open_prop.storage_items
-	for i in items.size():
-		if remain <= 0:
-			break
-		if items[i] is Dictionary and str((items[i] as Dictionary).get("id", "")) == item_id:
-			var cur: int = int((items[i] as Dictionary).get("quantity", 1))
-			var add: int = mini(maxi(max_stack - cur, 0), remain)
-			if add > 0:
-				(items[i] as Dictionary)["quantity"] = cur + add
-				remain -= add
-	if remain > 0:
-		for i in items.size():
-			if remain <= 0:
-				break
-			if items[i] == null:
-				var put: Dictionary = held.duplicate(true)
-				var move_n: int = mini(max_stack, remain)
-				put["quantity"] = move_n
-				items[i] = put
-				remain -= move_n
-	var moved: int = maxi(int(held.get("quantity", 1)), 1) - remain
-	if moved <= 0:
-		_show_toast(I18nManager.t("game.interact.storage_full"))
-		return
-	if remain <= 0:
-		player.inv.hotbar[hb] = null
-	else:
-		(held as Dictionary)["quantity"] = remain
-	_storage_open_prop.storage_items = items
-	_world_live_save_debounce = 3.0
-	player.hotbar_changed.emit(hb)
-	_refresh_storage_ui()
 
 
 func _on_prop_destroyed(prop: WorldProp) -> void:
@@ -5082,12 +4938,19 @@ func _toggle_crafting_pair() -> void:
 
 
 func _toggle_equipment_pair() -> void:
-	## 装备面板 + 背包同时打开；再次按 P / 关闭时一起收起
+	## 装备面板 + 背包同时打开；储物箱打开时保留储物箱/背包，仅切换装备面板
 	if equipment_ui == null or inventory_ui == null:
 		return
 	if equipment_ui.is_open():
+		if _is_storage_open():
+			equipment_ui.close()
+			return
 		_close_all_panels()
 		player.input_enabled = not (edit_mode or build_mode)
+		return
+	if _is_storage_open():
+		equipment_ui.open()
+		player.input_enabled = false
 		return
 	_close_all_panels()
 	_set_build_mode(false)
@@ -5110,6 +4973,9 @@ func _on_panel_closed() -> void:
 		return
 	if inventory_ui != null and inventory_ui.is_open():
 		return
+	if _storage_open_prop != null:
+		_storage_open_prop = null
+		_world_live_save_debounce = 3.0
 	if crafting_ui != null and crafting_ui.is_open():
 		return
 	if equipment_ui != null and equipment_ui.is_open():

@@ -13,6 +13,7 @@ class_name InventoryUI3D
 
 signal closed
 signal notify(text: String)
+signal storage_changed
 
 const CELL_SIZE: float = UITheme3D.CELL_SIZE
 const CELL_GAP: float = UITheme3D.CELL_GAP
@@ -42,6 +43,18 @@ var _ghost: Panel = null
 var _ghost_icon: ItemIconView = null
 var _ghost_qty: Label = null
 var _info_label: Label = null
+## 储物箱面板（与背包/快捷栏/装备共用同一拖拽系统；位于背包上方）
+var _ghost_layer: CanvasLayer = null
+var _storage_panel: PanelContainer = null
+var _storage_title_label: Label = null
+var _storage_grid: GridContainer = null
+var _storage_scroll: ScrollContainer = null
+var _storage_cells: Array = []
+var _storage_items: Array = []
+var _storage_open: bool = false
+var _storage_title_text: String = ""
+const STORAGE_COLS: int = 5
+const STORAGE_MAX_VISIBLE_ROWS: int = 4
 
 
 func setup(p_player: Player3D) -> void:
@@ -55,16 +68,29 @@ func _ready() -> void:
 
 
 func _on_language_changed(_lang: String) -> void:
-	## 语言切换：重建面板文案（保留快捷栏注册、手持物品与分页）
+	## 语言切换：重建面板文案（保留快捷栏注册、手持物品、分页与储物箱状态）
 	var was_visible: bool = visible
 	var hotbar_copy: Array = _hotbar_cells.duplicate()
+	var storage_items_ref: Array = _storage_items
+	var storage_open_was: bool = _storage_open
+	var storage_title_was: String = _storage_title_text
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
+	_ghost_layer = null
+	_storage_panel = null
+	_storage_grid = null
+	_storage_scroll = null
+	_storage_cells.clear()
 	_cells.clear()
 	_tab_buttons.clear()
 	_build_ui()
 	_hotbar_cells = hotbar_copy
+	_storage_items = storage_items_ref
+	_storage_title_text = storage_title_was
+	if storage_open_was and not _storage_items.is_empty():
+		_storage_open = true
+		_show_storage_panel()
 	visible = was_visible
 	_update_ghost()
 	refresh()
@@ -190,8 +216,132 @@ func _build_ui() -> void:
 	_ghost_qty.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ghost.add_child(_ghost_qty)
 	_ghost.visible = false
-	add_child(_ghost)
+	# 拖拽幽灵放在独立高层 CanvasLayer：始终盖在装备/背包/储物箱之上
+	_ghost_layer = CanvasLayer.new()
+	_ghost_layer.name = "DragGhostLayer"
+	_ghost_layer.layer = 10
+	add_child(_ghost_layer)
+	_ghost_layer.add_child(_ghost)
+	_build_storage_panel()
 	visible = false
+
+
+func _build_storage_panel() -> void:
+	## 储物箱面板：贴在背包面板正上方；格子同背包格尺寸并纳入统一拖拽
+	_storage_panel = PanelContainer.new()
+	_storage_panel.name = "StoragePanel"
+	_storage_panel.add_theme_stylebox_override("panel", UITheme3D.panel_style())
+	_storage_panel.anchor_left = 0.5
+	_storage_panel.anchor_right = 0.5
+	_storage_panel.anchor_top = 1.0
+	_storage_panel.anchor_bottom = 1.0
+	_storage_panel.offset_left = -184.0
+	_storage_panel.offset_right = 184.0
+	_storage_panel.offset_bottom = -528.0
+	_storage_panel.offset_top = -760.0
+	add_child(_storage_panel)
+	var vbox: VBoxContainer = VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 6)
+	_storage_panel.add_child(vbox)
+	var title_row: HBoxContainer = HBoxContainer.new()
+	vbox.add_child(title_row)
+	_storage_title_label = UITheme3D.label(I18nManager.t("game.interact.storage_title"), UITheme3D.FONT_H2, UITheme3D.ACCENT)
+	title_row.add_child(_storage_title_label)
+	var spacer: Control = Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_row.add_child(spacer)
+	var close_btn: Button = UITheme3D.ghost_button("X", Vector2(36, 30))
+	close_btn.focus_mode = Control.FOCUS_NONE
+	close_btn.pressed.connect(close)
+	title_row.add_child(close_btn)
+	_storage_scroll = ScrollContainer.new()
+	_storage_scroll.name = "StorageScroll"
+	_storage_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_storage_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	vbox.add_child(_storage_scroll)
+	_storage_grid = GridContainer.new()
+	_storage_grid.name = "StorageGrid"
+	_storage_grid.columns = STORAGE_COLS
+	_storage_grid.add_theme_constant_override("h_separation", int(CELL_GAP))
+	_storage_grid.add_theme_constant_override("v_separation", int(CELL_GAP))
+	_storage_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_storage_scroll.add_child(_storage_grid)
+	_storage_panel.visible = false
+
+
+func _show_storage_panel() -> void:
+	if _storage_panel == null or _storage_grid == null:
+		return
+	if _storage_title_label != null:
+		_storage_title_label.text = _storage_title_text
+	for child in _storage_grid.get_children():
+		_storage_grid.remove_child(child)
+		child.queue_free()
+	_storage_cells.clear()
+	var n: int = _storage_items.size()
+	for i in n:
+		var cell: Button = _make_cell()
+		_storage_grid.add_child(cell)
+		_storage_cells.append(cell)
+	var rows: int = int(ceil(float(maxi(n, 1)) / float(STORAGE_COLS)))
+	var visible_rows: int = mini(rows, STORAGE_MAX_VISIBLE_ROWS)
+	var scroll_h: float = float(visible_rows) * CELL_SIZE + float(maxi(visible_rows - 1, 0)) * CELL_GAP
+	_storage_scroll.custom_minimum_size = Vector2(float(STORAGE_COLS) * CELL_SIZE + float(STORAGE_COLS - 1) * CELL_GAP, scroll_h)
+	_storage_grid.custom_minimum_size = Vector2(float(STORAGE_COLS) * CELL_SIZE + float(STORAGE_COLS - 1) * CELL_GAP, 0.0)
+	# 面板高度 = 内容高度 + 标题行/间距/面板内边距；底边固定在背包上方 8px
+	var content_h: float = 34.0 + 6.0 + scroll_h + 28.0
+	_storage_panel.offset_top = _storage_panel.offset_bottom - content_h
+	_storage_panel.visible = true
+	call_deferred("_focus_storage_first")
+
+
+func _focus_storage_first() -> void:
+	if _storage_cells.is_empty():
+		return
+	var cell = _storage_cells[0]
+	if cell is Control and is_instance_valid(cell) and (cell as Control).is_inside_tree():
+		(cell as Control).grab_focus()
+
+
+func has_storage_open() -> bool:
+	return _storage_open and _storage_panel != null and _storage_panel.visible
+
+
+func open_storage(items: Array, title: String, slots: int) -> void:
+	## 打开储物箱：同时显示背包面板（两者共用拖拽）；items 为建筑 storage_items 引用
+	_storage_items = items
+	if _storage_items.size() != slots:
+		_storage_items.resize(slots)
+		_storage_items.fill(null)
+	_storage_title_text = title
+	_storage_open = true
+	_show_storage_panel()
+	open()
+
+
+func _storage_place(index: int, held: Dictionary) -> Dictionary:
+	## 统一存放规则：同 ID 可堆叠先合并（目标补满、余量留手持、满格不交换），不同物品才交换
+	if index < 0 or index >= _storage_items.size() or held.is_empty():
+		return held
+	var cur_v = _storage_items[index]
+	if not (cur_v is Dictionary) or (cur_v as Dictionary).is_empty():
+		_storage_items[index] = held
+		return {}
+	var cur: Dictionary = cur_v
+	if str(cur.get("id", "")) == str(held.get("id", "")) and not str(cur.get("id", "")).is_empty():
+		var max_stack: int = player.inv.get_max_stack(cur) if player != null else int(cur.get("max_stack", 99))
+		var cur_q: int = int(cur.get("quantity", 1))
+		if cur_q >= max_stack:
+			return held
+		var move_n: int = mini(max_stack - cur_q, int(held.get("quantity", 1)))
+		cur["quantity"] = cur_q + move_n
+		var rem: int = int(held.get("quantity", 1)) - move_n
+		if rem <= 0:
+			return {}
+		held["quantity"] = rem
+		return held
+	_storage_items[index] = held
+	return cur
 
 
 func _make_cell() -> Button:
@@ -292,6 +442,25 @@ func _input(event: InputEvent) -> void:
 	if mb.button_index == MOUSE_BUTTON_LEFT:
 		if mb.pressed:
 			var target: Dictionary = _slot_at(pos)
+			if str(target.get("kind", "")) == "storage":
+				var s_idx: int = int(target["index"])
+				if _held_item.is_empty():
+					if s_idx >= 0 and s_idx < _storage_items.size() and _storage_items[s_idx] is Dictionary \
+							and not (_storage_items[s_idx] as Dictionary).is_empty():
+						_held_item = _storage_items[s_idx]
+						_storage_items[s_idx] = null
+						_drag_key = "storage:" + str(s_idx)
+						_update_ghost()
+						refresh()
+						storage_changed.emit()
+				else:
+					_held_item = _storage_place(s_idx, _held_item)
+					_drag_key = "storage:" + str(s_idx)
+					_update_ghost()
+					refresh()
+					storage_changed.emit()
+				get_viewport().set_input_as_handled()
+				return
 			if str(target.get("kind", "")) == "equipment":
 				var equip_slot: String = str(target.get("slot", ""))
 				if _held_item.is_empty():
@@ -308,6 +477,8 @@ func _input(event: InputEvent) -> void:
 			if target.is_empty():
 				# 面板内（分页/整理/关闭等）的点击交给 GUI 处理，不吞事件；面板外点击则收回手持物品
 				if _panel != null and _panel.get_global_rect().has_point(pos):
+					return
+				if _storage_panel != null and _storage_panel.visible and _storage_panel.get_global_rect().has_point(pos):
 					return
 				if not _held_item.is_empty():
 					_return_held_to_storage()
@@ -334,6 +505,16 @@ func _input(event: InputEvent) -> void:
 			var target: Dictionary = _slot_at(pos)
 			if target.is_empty():
 				return
+			if str(target.get("kind", "")) == "storage":
+				var s_idx2: int = int(target["index"])
+				if "storage:" + str(s_idx2) != _drag_key:
+					_held_item = _storage_place(s_idx2, _held_item)
+					_update_ghost()
+					refresh()
+					storage_changed.emit()
+					_drag_key = ""
+					get_viewport().set_input_as_handled()
+				return
 			if str(target.get("kind", "")) == "equipment":
 				# 从背包/装备槽拖动到装备槽：松开时生效
 				_try_equip_held(str(target.get("slot", "")))
@@ -351,12 +532,24 @@ func _input(event: InputEvent) -> void:
 		var target: Dictionary = _slot_at(pos)
 		if target.is_empty():
 			return
+		if str(target.get("kind", "")) == "storage":
+			_on_storage_cell_right(int(target["index"]))
+			get_viewport().set_input_as_handled()
+			return
 		_on_cell_right(int(target["index"]), bool(target["hotbar"]))
 		get_viewport().set_input_as_handled()
 
 
 func _slot_at(pos: Vector2) -> Dictionary:
-	## 命中测试：背包格（仅面板可见区域）优先，其次底部快捷栏，最后装备槽
+	## 命中测试：储物箱（显示时最上层）→ 背包格 → 底部快捷栏 → 装备槽
+	if _storage_panel != null and _storage_panel.visible and _storage_panel.get_global_rect().has_point(pos):
+		if _storage_scroll != null and not _storage_scroll.get_global_rect().has_point(pos):
+			return {}
+		for i in _storage_cells.size():
+			var scell: Control = _storage_cells[i] as Control
+			if scell != null and scell.is_visible_in_tree() and scell.get_global_rect().has_point(pos):
+				return {"kind": "storage", "index": i}
+		return {}
 	var within_panel: bool = _panel != null and _panel.get_global_rect().has_point(pos)
 	if within_panel:
 		for i in _cells.size():
@@ -503,6 +696,34 @@ func _on_cell_right(slot: int, from_hotbar: bool) -> void:
 	refresh()
 
 
+func _on_storage_cell_right(slot: int) -> void:
+	## 储物格右键：无手持时拆 1 个/拾起整组；持同物放回 1 个；持异物交换
+	if player == null or slot < 0 or slot >= _storage_items.size():
+		return
+	var cell_item = _storage_items[slot]
+	if _held_item.is_empty():
+		if cell_item is Dictionary and int((cell_item as Dictionary).get("quantity", 1)) > 1:
+			(cell_item as Dictionary)["quantity"] = int((cell_item as Dictionary).get("quantity", 1)) - 1
+			_held_item = (cell_item as Dictionary).duplicate(true)
+			_held_item["quantity"] = 1
+		elif cell_item is Dictionary and not (cell_item as Dictionary).is_empty():
+			_held_item = cell_item
+			_storage_items[slot] = null
+			_drag_key = "storage:" + str(slot)
+	elif cell_item is Dictionary and str((cell_item as Dictionary).get("id", "")) == str(_held_item.get("id", "")):
+		var max_stack: int = player.inv.get_max_stack(cell_item)
+		if int((cell_item as Dictionary).get("quantity", 1)) < max_stack:
+			(cell_item as Dictionary)["quantity"] = int((cell_item as Dictionary).get("quantity", 1)) + 1
+			_held_item["quantity"] = int(_held_item.get("quantity", 1)) - 1
+			if int(_held_item.get("quantity", 0)) <= 0:
+				_held_item = {}
+	else:
+		_held_item = _storage_place(slot, _held_item)
+	_update_ghost()
+	refresh()
+	storage_changed.emit()
+
+
 func _update_ghost() -> void:
 	if _ghost == null:
 		return
@@ -527,6 +748,15 @@ func _return_held_to_storage() -> void:
 		return
 	if not _drag_key.is_empty():
 		var parts: PackedStringArray = _drag_key.split(":")
+		if parts.size() == 2 and parts[0] == "storage":
+			var sidx: int = int(parts[1])
+			if sidx >= 0 and sidx < _storage_items.size() and _storage_items[sidx] == null:
+				_storage_items[sidx] = _held_item
+				_held_item = {}
+				_drag_key = ""
+				_update_ghost()
+				storage_changed.emit()
+				return
 		if parts.size() == 2 and parts[0] in ["grid", "hotbar"]:
 			var idx: int = int(parts[1])
 			var arr: Array = player.inv.hotbar if parts[0] == "hotbar" else player.inv.inventory
@@ -556,10 +786,13 @@ func open() -> void:
 
 
 func close() -> void:
-	## 关闭时持物放回（防物品丢失）
+	## 关闭时持物放回（防物品丢失）；同时收起储物箱面板
 	_equip_drag_slot = ""
 	_equip_drag_active = false
 	_return_held_to_storage()
+	_storage_open = false
+	if _storage_panel != null:
+		_storage_panel.visible = false
 	refresh()
 	visible = false
 	closed.emit()
@@ -578,6 +811,10 @@ func refresh() -> void:
 		_refresh_cell(_cells[i], item, _matches_tab(item_dict))
 	for i in _hotbar_cells.size():
 		_refresh_cell(_hotbar_cells[i], player.inv.hotbar[i], true)
+	if _storage_panel != null and _storage_panel.visible:
+		for i in _storage_cells.size():
+			var s_cell: Button = _storage_cells[i] as Button
+			_refresh_cell(s_cell, _storage_items[i] if i < _storage_items.size() else null, true)
 	if _held_item.is_empty():
 		_info_label.text = I18nManager.t("ui.inventory.hint")
 	else:
