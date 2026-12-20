@@ -2223,30 +2223,77 @@ def build_house(cfg, key):
 	m_door = _bmat(key + "_door", cfg.get("door_color", (0.24, 0.16, 0.10)), "wood", 96, False)
 	m_glow = _emit(key + "_window", cfg.get("window_glow", (1.0, 0.78, 0.35)), 1.6)
 	root = empty("ModelRoot", (0, 0, 0))
-	base_h = 0.18
+	base_h = float(cfg.get("base_h", 0.08))
+	wall_t = float(cfg.get("wall_t", 0.18))
 	found = box("foundation", (w + 0.3, d + 0.3, base_h), (0, 0, base_h * 0.5), m_stone,
 				bevel=0.02, bevel_segments=2)
 	parent_to(found, root)
-	walls = box("walls", (w, d, h), (0, 0, base_h + h * 0.5), m_wall, bevel=0.03, bevel_segments=2)
-	parent_to(walls, root)
-	_roof_gable("roof", w, d, cfg.get("roof_h", max(0.8, w * 0.35)), 0.28,
-				(0, 0, base_h + h), m_roof)
-	parent_to(bpy.context.scene.objects["roof"], root)
+	# 空心墙体：四周墙段围出可进入室内（前墙留门洞，门上方补门楣）
+	wall_h = h
+	wall_zc = base_h + wall_h * 0.5
+	back_wall = box("wall_back", (w, wall_t, wall_h), (0, -(d * 0.5 - wall_t * 0.5), wall_zc),
+					m_wall, bevel=0.03, bevel_segments=2)
+	parent_to(back_wall, root)
+	left_wall = box("wall_left", (wall_t, d, wall_h), (-(w * 0.5 - wall_t * 0.5), 0, wall_zc),
+					m_wall, bevel=0.03, bevel_segments=2)
+	parent_to(left_wall, root)
+	right_wall = box("wall_right", (wall_t, d, wall_h), (w * 0.5 - wall_t * 0.5, 0, wall_zc),
+					 m_wall, bevel=0.03, bevel_segments=2)
+	parent_to(right_wall, root)
 	# 门窗
 	dw, dh = cfg.get("door", (1.0, 1.9))
-	door = box("door", (dw, 0.10, dh), (0, d * 0.5 + 0.03, base_h + dh * 0.5), m_door,
+	dw = float(dw)
+	dh = float(dh)
+	door_y = d * 0.5 - wall_t * 0.5
+	left_seg = w * 0.5 - dw * 0.5
+	if left_seg > 0.02:
+		wl = box("wall_front_left", (left_seg, wall_t, wall_h),
+				 (-(dw * 0.5 + left_seg * 0.5), door_y, wall_zc), m_wall,
+				 bevel=0.03, bevel_segments=2)
+		parent_to(wl, root)
+		wr = box("wall_front_right", (left_seg, wall_t, wall_h),
+				 (dw * 0.5 + left_seg * 0.5, door_y, wall_zc), m_wall,
+				 bevel=0.03, bevel_segments=2)
+		parent_to(wr, root)
+	lintel_h = wall_h - dh
+	if lintel_h > 0.02:
+		lintel = box("wall_front_top", (dw, wall_t, lintel_h),
+					 (0, door_y, base_h + dh + lintel_h * 0.5), m_wall,
+					 bevel=0.02, bevel_segments=2)
+		parent_to(lintel, root)
+	# 屋顶独立节点（第三人称室内时隐藏）
+	_roof_gable("roof", w, d, cfg.get("roof_h", max(0.8, w * 0.35)), 0.28,
+				(0, 0, base_h + wall_h), m_roof)
+	parent_to(bpy.context.scene.objects["roof"], root)
+	# 门铰链节点：绕门洞左侧竖直旋转打开（door 子网格相对铰链偏移半门宽）
+	door_front_y = d * 0.5 + 0.02
+	hinge = empty("door_hinge", (-dw * 0.5, door_front_y, base_h))
+	parent_to(hinge, root)
+	door = box("door", (dw, 0.10, dh), (0, door_front_y, base_h + dh * 0.5), m_door,
 			   bevel=0.012, bevel_segments=2)
-	parent_to(door, root)
-	frame = box("door_frame", (dw + 0.16, 0.06, dh + 0.12), (0, d * 0.5 + 0.005, base_h + dh * 0.5),
-				m_wall2, bevel=0.01)
-	parent_to(frame, root)
+	parent_to(door, hinge)
+	# 门框：两侧门柱 + 门楣（不封堵门洞）
+	for sx in (-1.0, 1.0):
+		jamb = box("door_frame_%d" % int(sx), (0.09, 0.07, dh + 0.08),
+				   (sx * (dw * 0.5 + 0.045), d * 0.5 + 0.015, base_h + (dh + 0.08) * 0.5),
+				   m_wall2, bevel=0.01)
+		parent_to(jamb, root)
+	header = box("door_frame_top", (dw + 0.22, 0.07, 0.10),
+				 (0, d * 0.5 + 0.015, base_h + dh + 0.05), m_wall2, bevel=0.01)
+	parent_to(header, root)
 	win_n = int(cfg.get("windows", 2))
 	for i in range(win_n):
 		wx = (-1.0 + 2.0 * i / max(win_n - 1, 1)) * w * 0.30 if win_n > 1 else 0.0
-		win = box("window_%d" % i, (0.62, 0.06, 0.68), (wx, d * 0.5 + 0.035, base_h + h * 0.62),
+		win_z = base_h + h * 0.62
+		if abs(wx) < dw * 0.5 + 0.28:
+			# 与门洞 X 重叠：上移到门楣之上，空间不足则跳过避免悬空/堵门
+			win_z = base_h + dh + 0.55
+			if win_z + 0.39 > base_h + h - 0.05:
+				continue
+		win = box("window_%d" % i, (0.62, 0.06, 0.68), (wx, d * 0.5 + 0.035, win_z),
 				  m_glow, bevel=0.01)
 		parent_to(win, root)
-		wf = box("window_frame_%d" % i, (0.72, 0.045, 0.78), (wx, d * 0.5 + 0.005, base_h + h * 0.62),
+		wf = box("window_frame_%d" % i, (0.72, 0.045, 0.78), (wx, d * 0.5 + 0.005, win_z),
 				 m_wall2, bevel=0.008)
 		parent_to(wf, root)
 	# 四角立柱

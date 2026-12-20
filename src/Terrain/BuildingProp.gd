@@ -15,7 +15,12 @@ var max_hp: float = 100.0
 var is_open: bool = false			## 门：是否开启（碰撞关闭 + 模型旋转）
 var storage_items: Array = []		## 储物箱/储罐格物品（长度 = storage_slots）
 var _model: Node3D = null			## 外部模型根（门开关旋转用）
-var _col: CollisionShape3D = null	## 碰撞体（门开启时禁用）
+var _col: CollisionShape3D = null	## 碰撞体（独立门开启时禁用）
+var _door_col: CollisionShape3D = null	## 可进入建筑门洞碰撞（开启时禁用）
+var _door_pivot: Node3D = null		## 可进入建筑门铰链节点（开关旋转）
+var _roof_nodes: Array = []			## 可进入建筑顶部节点（玩家在室内第三人称时隐藏）
+var _interior_player: Node3D = null
+var _interior_timer: float = 0.0
 var _blocks_movement: bool = false
 var _reclaimed: bool = false
 
@@ -57,8 +62,9 @@ func setup(data: Dictionary) -> void:
 
 func _ready() -> void:
 	add_to_group("buildings3d")
-	if is_door() or is_storage():
+	if is_door() or is_storage() or is_enterable():
 		add_to_group("interactables")
+	_blocks_movement = bool(building_data.get("blocks_movement", false))
 	var foot: Vector2 = footprint(building_data)
 	var width: float = maxf(foot.x * 0.8, 0.6)
 	var depth: float = maxf(foot.y * 0.8, 0.6)
@@ -79,12 +85,18 @@ func _ready() -> void:
 		body.position = Vector3(0, 0.7, 0)
 		body.material_override = mat
 		add_child(body)
-	var col: CollisionShape3D = CollisionShape3D.new()
-	var shape: BoxShape3D = BoxShape3D.new()
-	shape.size = Vector3(width, 1.4, depth)
-	col.shape = shape
-	col.position = Vector3(0, 0.7, 0)
-	add_child(col)
+	if is_enterable():
+		_build_enterable_setup()
+	else:
+		var col: CollisionShape3D = CollisionShape3D.new()
+		var shape: BoxShape3D = BoxShape3D.new()
+		shape.size = Vector3(width, 1.4, depth)
+		col.shape = shape
+		col.position = Vector3(0, 0.7, 0)
+		add_child(col)
+		_col = col
+		if not _blocks_movement:
+			col.disabled = true
 	_label = Label3D.new()
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.font_size = 22
@@ -92,15 +104,11 @@ func _ready() -> void:
 	_label.text = I18nManager.data_display_name(building_data, "game.building.name")
 	_label.position = Vector3(0, 1.9, 0)
 	add_child(_label)
-	_col = col
-	_blocks_movement = bool(building_data.get("blocks_movement", false))
-	if not _blocks_movement:
-		col.disabled = true
 	var slots: int = int(building_data.get("storage_slots", 0))
 	if slots > 0 and storage_items.size() != slots:
 		storage_items.resize(slots)
 		storage_items.fill(null)
-	if is_door():
+	if has_usable_door():
 		set_door_open(is_open, true)
 
 
@@ -113,6 +121,8 @@ func hit_by_tool(attack_types: Array, damage: float, _source: Node) -> String:
 			return ""
 		if not reclaim_attack_matches(attack_types, building_data.get("reclaim_attack_types", null)):
 			return I18nManager.t("game.building.need_gather_tool")
+		if is_storage() and _storage_has_items():
+			return I18nManager.t("game.interact.storage_not_empty")
 		_reclaimed = true
 		destroyed.emit(self)
 		return ""
@@ -151,6 +161,11 @@ func _process(delta: float) -> void:
 		if _material != null:
 			_material.emission_enabled = _flash_timer > 0.0
 			_material.emission = Color(0.7, 0.1, 0.1)
+	if is_enterable() and not _roof_nodes.is_empty():
+		_interior_timer -= delta
+		if _interior_timer <= 0.0:
+			_interior_timer = 0.15
+			_update_roof_visibility()
 
 
 # ---------- 互动（F）：储物箱 / 门 ----------
@@ -163,12 +178,185 @@ func is_storage() -> bool:
 	return str(building_data.get("function", "")) == "storage" and int(building_data.get("storage_slots", 0)) > 0
 
 
+func _interior_cfg() -> Dictionary:
+	var v = building_data.get("interior", {})
+	return v if v is Dictionary else {}
+
+
+func is_enterable() -> bool:
+	## 可进入建筑（房屋/谷仓等）：数据需声明 enterable:true 与 interior 室内/门/屋顶参数
+	return bool(building_data.get("enterable", false)) and not _interior_cfg().is_empty()
+
+
+func has_usable_door() -> bool:
+	return is_door() or is_enterable()
+
+
+func _storage_has_items() -> bool:
+	for slot in storage_items:
+		if slot is Dictionary and not (slot as Dictionary).is_empty() and int((slot as Dictionary).get("quantity", 1)) > 0:
+			return true
+	return false
+
+
+func _add_collider_box(center: Vector3, size: Vector3) -> CollisionShape3D:
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = size
+	cs.shape = box
+	cs.position = center
+	add_child(cs)
+	if not _blocks_movement:
+		cs.disabled = true
+	return cs
+
+
+func _build_enterable_setup() -> void:
+	## 可进入建筑：四周墙体碰撞（门洞留缺口）+ 独立门碰撞 + 门铰链节点 + 屋顶节点缓存
+	var cfg: Dictionary = _interior_cfg()
+	var foot: Vector2 = footprint(building_data)
+	var w: float = maxf(float(cfg.get("width", foot.x)), 1.5)
+	var d: float = maxf(float(cfg.get("depth", foot.y)), 1.5)
+	var h: float = maxf(float(cfg.get("height", 2.8)), 1.8)
+	var t: float = clampf(float(cfg.get("wall_thickness", 0.18)), 0.06, 0.6)
+	var base_h: float = maxf(float(cfg.get("base_height", 0.0)), 0.0)
+	var wall_h: float = base_h + h
+	var yc: float = wall_h * 0.5
+	var door_v = cfg.get("door", {})
+	var door_cfg: Dictionary = door_v if door_v is Dictionary else {}
+	var dw: float = clampf(float(door_cfg.get("width", 1.0)), 0.6, maxf(w - t * 2.0 - 0.2, 0.7))
+	var dh: float = clampf(float(door_cfg.get("height", 2.0)), 1.0, maxf(h - 0.15, 1.1))
+	var side: String = str(door_cfg.get("side", "front"))
+	var off: float = float(door_cfg.get("offset", 0.0))
+	# 非门三面完整墙体
+	if side != "front":
+		_add_collider_box(Vector3(0.0, yc, -(d * 0.5 - t * 0.5)), Vector3(w, wall_h, t))
+	if side != "back":
+		_add_collider_box(Vector3(0.0, yc, d * 0.5 - t * 0.5), Vector3(w, wall_h, t))
+	if side != "left":
+		_add_collider_box(Vector3(-(w * 0.5 - t * 0.5), yc, 0.0), Vector3(t, wall_h, d))
+	if side != "right":
+		_add_collider_box(Vector3(w * 0.5 - t * 0.5, yc, 0.0), Vector3(t, wall_h, d))
+	# 门所在墙面：门洞两侧墙段 + 门楣
+	var horizontal: bool = side == "front" or side == "back"
+	var span: float = w if horizontal else d
+	var wall_pos: Vector3 = Vector3.ZERO
+	if side == "front":
+		wall_pos = Vector3(0.0, 0.0, -(d * 0.5 - t * 0.5))
+	elif side == "back":
+		wall_pos = Vector3(0.0, 0.0, d * 0.5 - t * 0.5)
+	elif side == "left":
+		wall_pos = Vector3(-(w * 0.5 - t * 0.5), 0.0, 0.0)
+	else:
+		wall_pos = Vector3(w * 0.5 - t * 0.5, 0.0, 0.0)
+	var gap_lo: float = off - dw * 0.5
+	var gap_hi: float = off + dw * 0.5
+	var lo: float = -span * 0.5
+	var hi: float = span * 0.5
+	if gap_lo - lo > 0.02:
+		var len_l: float = gap_lo - lo
+		var ca_l: float = (lo + gap_lo) * 0.5
+		var c_l: Vector3 = wall_pos
+		var s_l: Vector3
+		if horizontal:
+			c_l.x += ca_l
+			s_l = Vector3(len_l, wall_h, t)
+		else:
+			c_l.z += ca_l
+			s_l = Vector3(t, wall_h, len_l)
+		_add_collider_box(Vector3(c_l.x, yc, c_l.z), s_l)
+	if hi - gap_hi > 0.02:
+		var len_r: float = hi - gap_hi
+		var ca_r: float = (gap_hi + hi) * 0.5
+		var c_r: Vector3 = wall_pos
+		var s_r: Vector3
+		if horizontal:
+			c_r.x += ca_r
+			s_r = Vector3(len_r, wall_h, t)
+		else:
+			c_r.z += ca_r
+			s_r = Vector3(t, wall_h, len_r)
+		_add_collider_box(Vector3(c_r.x, yc, c_r.z), s_r)
+	var lintel_h: float = wall_h - (base_h + dh)
+	if lintel_h > 0.02:
+		var ly: float = base_h + dh + lintel_h * 0.5
+		var c_top: Vector3 = wall_pos
+		var s_top: Vector3
+		if horizontal:
+			c_top.x += off
+			s_top = Vector3(dw, lintel_h, t)
+		else:
+			c_top.z += off
+			s_top = Vector3(t, lintel_h, dw)
+		_add_collider_box(Vector3(c_top.x, ly, c_top.z), s_top)
+	# 门碰撞：关闭阻挡，开启禁用
+	var door_center: Vector3 = wall_pos
+	var door_h_total: float = base_h + dh
+	if horizontal:
+		door_center.x += off
+		_door_col = _add_collider_box(Vector3(door_center.x, door_h_total * 0.5, door_center.z),
+			Vector3(dw, door_h_total, maxf(t, 0.12)))
+	else:
+		door_center.z += off
+		_door_col = _add_collider_box(Vector3(door_center.x, door_h_total * 0.5, door_center.z),
+			Vector3(maxf(t, 0.12), door_h_total, dw))
+	# 模型门铰链 / 屋顶节点
+	if _model != null:
+		var door_node_name: String = str(cfg.get("door_node", "door_hinge"))
+		var dn: Node = _model.find_child(door_node_name, true, false)
+		if dn == null:
+			dn = _model.find_child("door", true, false)
+		if dn is Node3D:
+			_door_pivot = dn as Node3D
+		var roof_v = cfg.get("roof_nodes", ["roof"])
+		var roof_names: Array = roof_v if roof_v is Array else []
+		for rn_name in roof_names:
+			var rn: Node = _model.find_child(str(rn_name), true, false)
+			if rn is Node3D:
+				_roof_nodes.append(rn)
+
+
+func _is_point_inside_interior(world_pos: Vector3) -> bool:
+	var cfg: Dictionary = _interior_cfg()
+	var foot: Vector2 = footprint(building_data)
+	var w: float = maxf(float(cfg.get("width", foot.x)), 1.5)
+	var d: float = maxf(float(cfg.get("depth", foot.y)), 1.5)
+	var h: float = maxf(float(cfg.get("height", 2.8)), 1.8)
+	var base_h: float = maxf(float(cfg.get("base_height", 0.0)), 0.0)
+	var local: Vector3 = global_transform.affine_inverse() * world_pos
+	if local.y < -1.0 or local.y > base_h + h + 1.0:
+		return false
+	return absf(local.x) <= w * 0.5 - 0.02 and absf(local.z) <= d * 0.5 - 0.02
+
+
+func _update_roof_visibility() -> void:
+	## 玩家在室内且第三人称时隐藏建筑顶部，露出室内与角色；离开/第一人称恢复
+	if _interior_player == null or not is_instance_valid(_interior_player):
+		_interior_player = get_tree().get_first_node_in_group("player") as Node3D
+	var hide_roof: bool = false
+	if _interior_player != null:
+		var fp: bool = false
+		var fp_v = _interior_player.get("is_first_person")
+		if fp_v != null:
+			fp = bool(fp_v)
+		if not fp and _is_point_inside_interior(_interior_player.global_position):
+			hide_roof = true
+	for rn in _roof_nodes:
+		if rn is Node3D and is_instance_valid(rn):
+			(rn as Node3D).visible = not hide_roof
+
+
 func set_door_open(open: bool, _instant: bool = false) -> void:
-	## 开门：关闭碰撞并旋转门模型；关门恢复
+	## 开门：关闭碰撞并旋转门模型；关门恢复（独立门旋转整模型，可进入建筑旋转门铰链）
 	is_open = open
 	if _col != null:
 		_col.disabled = is_open or not _blocks_movement
-	if _model != null:
+	if _door_col != null:
+		_door_col.disabled = is_open or not _blocks_movement
+	if is_enterable():
+		if _door_pivot != null:
+			_door_pivot.rotation.y = PI * 0.5 if is_open else 0.0
+	elif is_door() and _model != null:
 		_model.rotation.y = PI * 0.5 if is_open else 0.0
 
 
@@ -177,8 +365,12 @@ func toggle_door() -> void:
 
 
 func get_interact_prompt_key() -> String:
-	if is_door():
+	if has_usable_door():
 		var key: String = str(building_data.get("interact_prompt_close" if is_open else "interact_prompt_open", ""))
+		if key.is_empty():
+			var door_v = _interior_cfg().get("door", {}) if is_enterable() else {}
+			if door_v is Dictionary:
+				key = str((door_v as Dictionary).get("prompt_close" if is_open else "prompt_open", ""))
 		if key.is_empty():
 			key = "game.interact.door_close" if is_open else "game.interact.door_open"
 		return key
@@ -188,7 +380,36 @@ func get_interact_prompt_key() -> String:
 	return ""
 
 
+func get_interact_world_position() -> Vector3:
+	## 互动探测/提示锚点：可进入建筑取门位置，其余取建筑中心
+	if is_enterable():
+		var cfg: Dictionary = _interior_cfg()
+		var foot: Vector2 = footprint(building_data)
+		var w: float = maxf(float(cfg.get("width", foot.x)), 1.5)
+		var d: float = maxf(float(cfg.get("depth", foot.y)), 1.5)
+		var door_v = cfg.get("door", {})
+		var door_cfg: Dictionary = door_v if door_v is Dictionary else {}
+		var side: String = str(door_cfg.get("side", "front"))
+		var off: float = float(door_cfg.get("offset", 0.0))
+		var local: Vector3 = Vector3.ZERO
+		if side == "front":
+			local = Vector3(off, 0.0, -(d * 0.5))
+		elif side == "back":
+			local = Vector3(off, 0.0, d * 0.5)
+		elif side == "left":
+			local = Vector3(-(w * 0.5), 0.0, off)
+		else:
+			local = Vector3(w * 0.5, 0.0, off)
+		return global_transform * local
+	return global_position
+
+
 func get_interact_height() -> float:
+	if is_enterable():
+		var cfg: Dictionary = _interior_cfg()
+		var door_v = cfg.get("door", {})
+		var dc: Dictionary = door_v if door_v is Dictionary else {}
+		return maxf(float(cfg.get("base_height", 0.0)) + float(dc.get("height", 2.0)) + 0.35, 2.0)
 	if is_door():
 		return 2.25
 	return 1.55

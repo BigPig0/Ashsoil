@@ -877,5 +877,6 @@
   "game.interact.empty_slot": "(empty)",
   "game.interact.inventory_full": "Inventory full, cannot take",
   "game.interact.storage_full": "Storage chest is full",
+  "game.interact.storage_not_empty": "Storage chest is not empty; empty it before harvesting",
   "game.interact.nothing_held": "No held item to store"
 }

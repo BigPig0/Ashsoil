@@ -2664,6 +2664,12 @@ func _target_interact_height(node: Node3D) -> float:
 	return 1.5
 
 
+func _target_interact_world_pos(node: Node3D) -> Vector3:
+	if node is BuildingProp:
+		return (node as BuildingProp).get_interact_world_position()
+	return node.global_position
+
+
 func _update_interaction(delta: float) -> void:
 	if _interact_prompt == null or player == null or terrain_world == null:
 		return
@@ -2691,7 +2697,8 @@ func _update_interaction(delta: float) -> void:
 	# 光标悬停/无地面命中可能清掉高亮；靠近互动目标时每帧确保黄色光边仍在
 	if _outline_target != _interaction_target or _outline_color_kind != "interact":
 		_apply_target_highlight(_interaction_target, "interact")
-	_interact_prompt.position = _interaction_target.global_position + Vector3(0.0, _interaction_height, 0.0)
+	_interact_prompt.position = _target_interact_world_pos(_interaction_target) \
+		+ Vector3(0.0, _interaction_height, 0.0)
 	_interact_prompt.visible = true
 
 
@@ -2707,7 +2714,7 @@ func _probe_interaction_target() -> void:
 			continue
 		if _target_interact_prompt_key(node as Node3D).is_empty():
 			continue
-		var d2: float = _flat_distance_squared((node as Node3D).global_position, ppos)
+		var d2: float = _flat_distance_squared(_target_interact_world_pos(node as Node3D), ppos)
 		if d2 <= best_d2:
 			best_d2 = d2
 			best = node as Node3D
@@ -2719,7 +2726,7 @@ func _probe_interaction_target() -> void:
 		_interaction_prompt_key = _target_interact_prompt_key(best)
 		_interaction_height = _target_interact_height(best)
 		_interact_prompt.text = I18nManager.t("game.interact.prompt", {"action": I18nManager.t(_interaction_prompt_key)})
-		_interact_prompt.position = best.global_position + Vector3(0.0, _interaction_height, 0.0)
+		_interact_prompt.position = _target_interact_world_pos(best) + Vector3(0.0, _interaction_height, 0.0)
 		_interact_prompt.visible = true
 		_apply_target_highlight(best, "interact")
 
@@ -2748,7 +2755,7 @@ func _perform_interaction() -> bool:
 			return true
 	elif _interaction_target is BuildingProp:
 		var bp: BuildingProp = _interaction_target as BuildingProp
-		if bp.is_door():
+		if bp.has_usable_door():
 			bp.toggle_door()
 			_world_live_save_debounce = 3.0
 			_interaction_prompt_key = bp.get_interact_prompt_key()
@@ -5221,7 +5228,7 @@ func _collect_entities_snapshot() -> Dictionary:
 			var bp: BuildingProp = node as BuildingProp
 			var b_entry: Dictionary = {"type": "building", "id": str(bp.building_data.get("id", "")),
 				"pos": [pos.x, pos.y, pos.z], "hp": bp.hp, "rot": (node as Node3D).rotation.y}
-			if bp.is_door():
+			if bp.has_usable_door():
 				b_entry["open"] = bp.is_open
 			if int(bp.building_data.get("storage_slots", 0)) > 0:
 				b_entry["storage"] = bp.storage_items.duplicate(true)

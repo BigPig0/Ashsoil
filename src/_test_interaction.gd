@@ -350,41 +350,35 @@ func _run_checks() -> void:
 	_check("storage closes inventory and restores input", not _main._is_storage_open()
 		and not inv_ui.is_open() and inv_ui._storage_panel != null and not inv_ui._storage_panel.visible
 		and _player.input_enabled, "")
-	# ⑦ 可放置物回收：采集攻击拆成可拾取物品小块 → 拾取入包 → 从背包重新放置
+	# ⑦ 可放置物回收：空储物箱才能被采集 → 拆成可拾取物品小块 → 拾取入包 → 从背包重新放置
+	storage.storage_items[0] = {"id": "item.stone", "name": "石块", "quantity": 3, "max_stack": 99}
 	storage.storage_items[1] = {"id": "item.wood", "name": "木材", "quantity": 2, "max_stack": 99}
 	var stone_before: int = _player.get_item_count("item.stone")
 	var wood_before_reclaim: int = _player.get_item_count("item.wood")
+	var full_err: String = storage.hit_by_tool([{"attack_type": "harvest"}], 5.0, _player)
+	_check("non-empty storage chest cannot be reclaimed", full_err == I18nManager.t("game.interact.storage_not_empty")
+		and is_instance_valid(storage) and not storage.is_queued_for_deletion() and not storage._reclaimed,
+		full_err)
+	# 清空储物箱后才允许采集回收
+	for i in storage.storage_items.size():
+		storage.storage_items[i] = null
 	var reclaim_err: String = storage.hit_by_tool([{"attack_type": "harvest"}], 5.0, _player)
 	var chest_pickup: ItemPickup = null
-	var stone_pickup: ItemPickup = null
-	var wood_pickup: ItemPickup = null
 	for node in get_tree().get_nodes_in_group("item_pickups"):
 		if not (node is ItemPickup):
 			continue
-		var pid: String = str((node as ItemPickup).item_data.get("id", ""))
-		if pid == "building.chest":
+		if str((node as ItemPickup).item_data.get("id", "")) == "building.chest":
 			chest_pickup = node as ItemPickup
-		elif pid == "item.stone":
-			stone_pickup = node as ItemPickup
-		elif pid == "item.wood":
-			wood_pickup = node as ItemPickup
-	_check("harvest reclaims storage chest into pickup blocks", reclaim_err == ""
+	_check("harvest reclaims empty storage chest into pickup block", reclaim_err == ""
 		and storage.is_queued_for_deletion() and chest_pickup != null
 		and int(chest_pickup.item_data.get("quantity", 0)) == 1,
 		"err=%s chest=%s" % [reclaim_err, str(chest_pickup.item_data) if chest_pickup != null else "none"])
-	_check("storage contents drop as pickup blocks", stone_pickup != null and wood_pickup != null
-		and int(stone_pickup.item_data.get("quantity", 0)) == 3
-		and int(wood_pickup.item_data.get("quantity", 0)) == 2, "")
 	await get_tree().process_frame
 	if chest_pickup != null:
 		_main._pickup_item(chest_pickup)
-	if stone_pickup != null:
-		_main._pickup_item(stone_pickup)
-	if wood_pickup != null:
-		_main._pickup_item(wood_pickup)
-	_check("pickup blocks enter backpack", _player.get_item_count("building.chest") == 1
-		and _player.get_item_count("item.stone") == stone_before + 3
-		and _player.get_item_count("item.wood") == wood_before_reclaim + 2,
+	_check("pickup block enters backpack", _player.get_item_count("building.chest") == 1
+		and _player.get_item_count("item.stone") == stone_before
+		and _player.get_item_count("item.wood") == wood_before_reclaim,
 		"chest=%d stone=%d wood=%d" % [_player.get_item_count("building.chest"),
 			_player.get_item_count("item.stone"), _player.get_item_count("item.wood")])
 	# 放回背包的储物箱可重新放置为储物建筑
@@ -416,14 +410,22 @@ func _run_checks() -> void:
 		await get_tree().process_frame
 	var replaced: BuildingProp = null
 	for node in get_tree().get_nodes_in_group("buildings3d"):
-		if node is BuildingProp and str((node as BuildingProp).building_data.get("id", "")) == "building.chest" \
-				and node != storage:
+		if node is BuildingProp and not node.is_queued_for_deletion() \
+				and str((node as BuildingProp).building_data.get("id", "")) == "building.chest":
 			replaced = node as BuildingProp
 			break
 	_check("reclaimed chest places back into world", replaced != null
 		and _player.get_item_count("building.chest") == 0
 		and replaced.is_storage() and replaced.storage_items.size() == int(storage_data.get("storage_slots", 0)),
-		"pos=%s" % str(re_pos))
+		"pos=%s replaced=%s count=%d active=%s" % [str(re_pos), str(replaced), _player.get_item_count("building.chest"),
+			str(_main._held_place_active)])
+	# 移除测试用重新放置的箱子，避免其可互动范围干扰后续房屋互动测试
+	if replaced != null:
+		if _main.map_grid != null:
+			_main.map_grid.free_cells(_main.building_cells_for(replaced.global_position,
+				replaced.building_data, replaced.rotation.y))
+		replaced.queue_free()
+		await get_tree().process_frame
 	# ⑧ 火把/篝火同样支持采集攻击拆回物品小块
 	var torch_item: Dictionary = DataRegistry.get_item("item.torch").duplicate(true)
 	torch_item["quantity"] = 1
@@ -463,6 +465,157 @@ func _run_checks() -> void:
 	if fire_pickup != null:
 		_main._pickup_item(fire_pickup)
 	_check("campfire item enters backpack", _player.get_item_count("building.campfire") == 1, "")
+	# ⑨ 可进入房屋：墙体碰撞（单位不可穿墙）+ 门 F 开关/开启可进入 + 室内第三人称隐藏屋顶
+	var house_data: Dictionary = DataRegistry.get_data("buildings", "building.house").duplicate(true)
+	var house_spot: Vector3 = _find_house_spot(base_pos, house_data)
+	_check("enterable house data and free spot", house_data.has("interior") and house_spot != Vector3.ZERO,
+		"spot=%s" % str(house_spot))
+	if house_spot == Vector3.ZERO:
+		return
+	var house: BuildingProp = BuildingProp.new()
+	house.setup(house_data)
+	house.collision_layer = 4		# 测试隔离：仅与测试探针碰撞，排除地形三角形干扰
+	house.destroyed.connect(_main._on_building_destroyed)
+	_main.add_child(house)
+	house.global_position = Vector3(house_spot.x, tw.get_height(house_spot.x, house_spot.z), house_spot.z)
+	await get_tree().physics_frame
+	await get_tree().process_frame
+	var cfg: Dictionary = house._interior_cfg()
+	var hw: float = float(cfg.get("width", 5.0))
+	var hd: float = float(cfg.get("depth", 4.6))
+	var collider_count: int = 0
+	for ch in house.get_children():
+		if ch is CollisionShape3D:
+			collider_count += 1
+	_check("house builds wall/door colliders", house.is_enterable() and house.has_usable_door()
+		and house._door_col != null and house._door_pivot != null and house._roof_nodes.size() >= 1
+		and collider_count >= 6,
+		"colliders=%d roofs=%d pivot=%s" % [collider_count, house._roof_nodes.size(), str(house._door_pivot)])
+	# 单位（胶囊 CharacterBody）撞后墙：应被墙挡在室外
+	var probe: CharacterBody3D = CharacterBody3D.new()
+	probe.collision_layer = 2
+	probe.collision_mask = 4
+	var pcol: CollisionShape3D = CollisionShape3D.new()
+	var pshape: CapsuleShape3D = CapsuleShape3D.new()
+	pshape.radius = 0.3
+	pshape.height = 1.7
+	pcol.shape = pshape
+	pcol.position = Vector3(0, 0.85, 0)
+	probe.add_child(pcol)
+	_main.add_child(probe)
+	probe.global_position = house.to_global(Vector3(0.0, 0.0, hd * 0.5 + 0.8))
+	await get_tree().physics_frame
+	probe.move_and_collide(Vector3(0.0, 0.0, -2.0))
+	var back_after: Vector3 = house.to_local(probe.global_position)
+	_check("unit cannot walk through house wall", back_after.z > hd * 0.5 - 0.4,
+		"local_after=%s" % str(back_after))
+	# 关门时门洞由门碰撞阻挡
+	probe.global_position = house.to_global(Vector3(0.0, 0.0, -(hd * 0.5 + 0.8)))
+	await get_tree().physics_frame
+	probe.move_and_collide(Vector3(0.0, 0.0, 2.0))
+	var door_closed_after: Vector3 = house.to_local(probe.global_position)
+	_check("closed house door blocks unit", door_closed_after.z < -(hd * 0.5 - 0.4),
+		"local_after=%s" % str(door_closed_after))
+	# 门前 F 提示：打开/关门
+	_player.global_position = house.to_global(Vector3(0.0, 0.9, -(hd * 0.5 + 0.9)))
+	_player.velocity = Vector3.ZERO
+	await get_tree().physics_frame
+	_main._update_interaction(0.2)
+	_check("house door prompt says open", _main._interaction_target == house
+		and _main._interact_prompt.visible
+		and _main._interact_prompt.text.contains(I18nManager.t("game.interact.door_open")),
+		"text=%s target=%s house=%s pos=%s" % [_main._interact_prompt.text if _main._interact_prompt != null else "no prompt",
+			str(_main._interaction_target), str(house), str(_player.global_position)])
+	var house_open_ok: bool = _main._perform_interaction()
+	_check("F opens house door (collision off, hinge turned)", house_open_ok and house.is_open
+		and house._door_col != null and house._door_col.disabled
+		and house._door_pivot != null and not is_zero_approx(house._door_pivot.rotation.y)
+		and is_zero_approx(house._model.rotation.y),
+		"open=%s rot=%.2f" % [house.is_open, house._door_pivot.rotation.y if house._door_pivot != null else 0.0])
+	_main._update_interaction(0.2)
+	_check("open house door prompt says close", _main._interact_prompt.visible
+		and _main._interact_prompt.text.contains(I18nManager.t("game.interact.door_close")),
+		_main._interact_prompt.text)
+	# 打开后单位可穿过门洞进入室内
+	probe.global_position = house.to_global(Vector3(0.0, 0.0, -(hd * 0.5 + 0.8)))
+	await get_tree().physics_frame
+	probe.move_and_collide(Vector3(0.0, 0.0, 2.0))
+	var door_open_after: Vector3 = house.to_local(probe.global_position)
+	_check("open house door lets unit enter", door_open_after.z > -(hd * 0.5 - 0.4),
+		"local_after=%s" % str(door_open_after))
+	# F 再次关闭
+	var house_close_ok: bool = _main._perform_interaction()
+	_check("F closes house door again", house_close_ok and not house.is_open
+		and house._door_col != null and not house._door_col.disabled
+		and house._door_pivot != null and is_zero_approx(house._door_pivot.rotation.y),
+		"open=%s" % house.is_open)
+	_main._perform_interaction()	# 再打开，便于后续测试/快照
+	# 室内第三人称隐藏屋顶；第一人称/离开室外恢复
+	var roof_node: Node3D = house._roof_nodes[0] as Node3D
+	_player.is_first_person = false
+	_player.global_position = house.to_global(Vector3(0.0, 0.9, 0.0))
+	_player.velocity = Vector3.ZERO
+	await get_tree().physics_frame
+	house._interior_timer = 0.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check("third-person roof hidden while player inside house", roof_node != null and not roof_node.visible,
+		"visible=%s" % str(roof_node.visible if roof_node != null else true))
+	_player.is_first_person = true
+	house._interior_timer = 0.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check("first-person keeps roof visible inside house", roof_node != null and roof_node.visible,
+		"visible=%s" % str(roof_node.visible if roof_node != null else false))
+	_player.is_first_person = false
+	house._interior_timer = 0.0
+	await get_tree().process_frame
+	_check("roof hidden again when third-person inside", roof_node != null and not roof_node.visible, "")
+	_player.global_position = house.to_global(Vector3(0.0, 0.9, hd * 0.5 + 3.0))
+	_player.velocity = Vector3.ZERO
+	await get_tree().physics_frame
+	house._interior_timer = 0.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check("roof restored after leaving house", roof_node != null and roof_node.visible,
+		"visible=%s" % str(roof_node.visible if roof_node != null else false))
+	# 门状态进入建筑快照
+	var house_snap: Dictionary = _main._collect_entities_snapshot()
+	var saved_house_open: bool = false
+	for ent in house_snap.get("buildings", []):
+		if ent is Dictionary and str((ent as Dictionary).get("id", "")) == "building.house" \
+				and bool((ent as Dictionary).get("open", false)):
+			saved_house_open = true
+	_check("house door open state snapshotted", saved_house_open, "")
+	probe.queue_free()
+
+
+func _find_house_spot(origin: Vector3, data: Dictionary) -> Vector3:
+	var inter_cfg: Dictionary = data.get("interior", {}) if data.get("interior", {}) is Dictionary else {}
+	var hd: float = float(inter_cfg.get("depth", 4.6))
+	for radius in range(6, 90, 2):
+		for ai in 24:
+			var ang: float = TAU * float(ai) / 24.0
+			var x: float = floorf(origin.x + cos(ang) * float(radius)) + 0.5
+			var z: float = floorf(origin.z + sin(ang) * float(radius)) + 0.5
+			if not _main.terrain_world.is_inside_bounds(x, z):
+				continue
+			var h: float = _main.terrain_world.get_height(x, z)
+			if h < TerrainWorld.SEA_LEVEL + 0.5:
+				continue
+			var pos: Vector3 = Vector3(x, h, z)
+			if not _main._can_place_at(pos, data, 0.0):
+				continue
+			# 门前 4.5m 内不要有其他可互动对象，避免最近目标串扰
+			var door_pos: Vector3 = pos + Vector3(0.0, 0.0, -(hd * 0.5))
+			var blocked: bool = false
+			for node in get_tree().get_nodes_in_group("interactables"):
+				if node is Node3D and (node as Node3D).global_position.distance_to(door_pos) < 4.5:
+					blocked = true
+					break
+			if not blocked:
+				return pos
+	return Vector3.ZERO
 
 
 func _find_free_ground() -> Vector3:

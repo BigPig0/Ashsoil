@@ -877,5 +877,6 @@
   "game.interact.empty_slot": "（空）",
   "game.interact.inventory_full": "背包已满，无法取出",
   "game.interact.storage_full": "储物箱已满，无法存入",
+  "game.interact.storage_not_empty": "储物箱内还有物品，清空后才能采集回收",
   "game.interact.nothing_held": "没有手持物品可存入"
 }
