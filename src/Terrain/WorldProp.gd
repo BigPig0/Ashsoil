@@ -28,6 +28,7 @@ var germinated: bool = false			## 是否已发芽（播种/埋种初始为 false
 var germ_timer: float = 0.0				## 发芽条件累计时间（满足条件时累积）
 var buried_seed: bool = false			## 成熟作物自然死亡后自动埋下的种子（等待条件发芽）
 var map_grid: MapGrid = null			## 土壤湿度来源（Main3D 注入；缺失回退默认湿度）
+var cell_temperature: CellTemperatureSystem = null	## 单元格温度来源（Main3D 注入；缺失回退外部气温）
 var _stage_index: int = 0
 var _harvested: bool = false		## 可再生采集物（HERB）是否处于采空状态
 
@@ -168,8 +169,27 @@ func _get_plant_cfg() -> Dictionary:
 	return _plant_cfg
 
 
+func _resolve_cell_temperature() -> CellTemperatureSystem:
+	if cell_temperature != null and is_instance_valid(cell_temperature):
+		return cell_temperature
+	# 兼容直接放入 Main3D 的植株：向上查找宿主注入的单元格温度系统（独立测试植株仍走外部气温）
+	if not is_inside_tree():
+		return null
+	var n: Node = get_parent()
+	while n != null:
+		var v = n.get("cell_temperature")
+		if v is CellTemperatureSystem:
+			cell_temperature = v as CellTemperatureSystem
+			return cell_temperature
+		n = n.get_parent()
+	return null
+
+
 func _current_outdoor_temperature() -> float:
-	## 室外温度（时间系统当前气温；无时间系统/测试环境回退 20°C）
+	## 植株所在单元格温度（Main3D 注入/宿主提供）；缺失时回退时间系统外部气温（独立测试环境 20°C）
+	var ct: CellTemperatureSystem = _resolve_cell_temperature()
+	if ct != null:
+		return ct.get_temperature_at_world(global_position)
 	return _time_system.get_current_temperature() if _time_system != null else 20.0
 
 
@@ -187,8 +207,8 @@ func get_germination_bounds() -> Dictionary:
 	var g: Dictionary = g_v if g_v is Dictionary else {}
 	var tb: Dictionary = get_temp_bounds()
 	return {
-		"temp_min": float(g.get("temp_min", tb["growth_min"])),
-		"temp_max": float(g.get("temp_max", tb["growth_max"])),
+		"temp_min": float(g.get("temp_min", tb["min"])),
+		"temp_max": float(g.get("temp_max", tb["max"])),
 		"moisture_min": float(g.get("moisture_min", cfg.get("plant_germination_moisture_min", 15.0))),
 		"time": maxf(float(g.get("time", cfg.get("plant_germination_time_seconds", 8.0))), 0.01),
 	}

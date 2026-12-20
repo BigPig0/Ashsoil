@@ -99,6 +99,11 @@ var _bar_height: float = 0.12
 var _bar_y_offset: float = 0.30
 var _value_y_offset: float = 0.52
 var _terrain_world: TerrainWorld = null
+var cell_temperature: CellTemperatureSystem = null	## 单元格温度系统（按所在格结算环境温度与极端温度伤害）
+var environment_temperature: float = 20.0			## 单位所在单元格温度（°C）
+var temperature_stress: String = ""					## "" / heat / cold
+var _temperature_tick: float = 0.0
+var _cell_temp_resolved: bool = false
 
 ## 异能（abilities 数据驱动）
 var _abilities: Array = []				## ability 数据字典列表
@@ -214,6 +219,7 @@ func _load_abilities(ability_ids: Array) -> void:
 
 func _ready() -> void:
 	_load_overhead_cfg()
+	_resolve_cell_temperature()
 	_build_collision()
 	_build_visuals()
 	add_to_group("npc3d")
@@ -460,6 +466,9 @@ func _physics_process(delta: float) -> void:
 	_update_sunlight(delta)
 	if state == AIState.DEAD:
 		return
+	_update_environment_temperature(delta)
+	if state == AIState.DEAD:
+		return
 	_run_fsm(delta)
 	if is_boss:
 		_update_boss_skills(delta)
@@ -475,6 +484,60 @@ func _physics_process(delta: float) -> void:
 		_charge_timer -= delta
 		if _charge_timer <= 0.0:
 			_is_charging = false
+
+
+func _resolve_cell_temperature() -> CellTemperatureSystem:
+	if _cell_temp_resolved:
+		return cell_temperature
+	_cell_temp_resolved = true
+	if cell_temperature != null and is_instance_valid(cell_temperature):
+		return cell_temperature
+	var n: Node = get_parent()
+	while n != null:
+		var v = n.get("cell_temperature")
+		if v is CellTemperatureSystem:
+			cell_temperature = v as CellTemperatureSystem
+			return cell_temperature
+		n = n.get_parent()
+	if is_inside_tree():
+		var g = get_tree().get_first_node_in_group("cell_temperature")
+		if g is CellTemperatureSystem:
+			cell_temperature = g as CellTemperatureSystem
+	return cell_temperature
+
+
+func _update_environment_temperature(delta: float) -> void:
+	## 全图单位按所在格温度结算：读取本地格温，超过热/冷阈值时持续受损（worldgen.cell_temperature.unit_effects）
+	_temperature_tick -= delta
+	if _temperature_tick > 0.0:
+		return
+	var ct: CellTemperatureSystem = _resolve_cell_temperature()
+	var cfg: Dictionary = ct.get_unit_effects_cfg() if ct != null else {}
+	var interval: float = maxf(float(cfg.get("check_interval_seconds", 0.5)), 0.05)
+	_temperature_tick = interval
+	if ct != null:
+		environment_temperature = ct.get_temperature_at_world(global_position)
+	elif time_system != null:
+		environment_temperature = time_system.get_current_temperature()
+	if not bool(cfg.get("enabled", true)):
+		temperature_stress = ""
+		return
+	var dmg: float = 0.0
+	var stress: String = ""
+	if environment_temperature > float(cfg.get("heat_threshold_c", 55.0)):
+		stress = "heat"
+		dmg = float(cfg.get("heat_damage_per_sec", 0.6)) * interval
+	elif environment_temperature < float(cfg.get("cold_threshold_c", -25.0)):
+		stress = "cold"
+		dmg = float(cfg.get("cold_damage_per_sec", 0.6)) * interval
+	temperature_stress = stress
+	if dmg > 0.0 and hp > 0.0:
+		hp = maxf(0.0, hp - dmg)
+		if _visual != null and _visual.has_method("play_flash"):
+			_visual.play_flash()
+		_refresh_label()
+		if hp <= 0.0:
+			_die()
 
 
 func _move_float(key: String, fallback: float) -> float:

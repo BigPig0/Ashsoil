@@ -40,6 +40,8 @@ var _follow_target: Node3D = null
 var _explored_cells: Dictionary = {}
 ## 地图网格（1m 格子属性：湿度/保水度/污染度/肥力）；Main3D 创建后注入，供状态着色与地形演化
 var map_grid: MapGrid = null
+## 单元格温度系统（Main3D 注入；TerrainWorld 提供便捷转发查询）
+var cell_temperature = null
 ## 地形演化规则（worldgen.terrain.rules，懒加载缓存）
 var _terrain_rules: Dictionary = {}
 var _terrain_rules_loaded: bool = false
@@ -457,6 +459,38 @@ func _load_palette() -> void:
 			if rgb.size() == 3:
 				color = Color(float(rgb[0]) / 255.0, float(rgb[1]) / 255.0, float(rgb[2]) / 255.0)
 		_paint_colors[i] = color
+
+
+func get_temperature_cell(cell: Vector2i) -> float:
+	if cell_temperature != null:
+		return float(cell_temperature.get_temperature_cell(cell))
+	if map_grid != null:
+		return float(map_grid.get_temperature_cell(cell))
+	return 0.0
+
+
+func get_temperature_at(wx: float, wz: float) -> float:
+	return get_temperature_cell(Vector2i(int(floor(wx)), int(floor(wz))))
+
+
+func get_temperature(wx: float, wz: float) -> float:
+	return get_temperature_at(wx, wz)
+
+
+func is_water_frozen_at(wx: float, wz: float) -> bool:
+	if cell_temperature != null:
+		return bool(cell_temperature.is_water_frozen_at(wx, wz))
+	return false
+
+
+func is_water_frozen(wx: float, wz: float) -> bool:
+	return is_water_frozen_at(wx, wz)
+
+
+func get_water_state_at(wx: float, wz: float) -> String:
+	if cell_temperature != null:
+		return str(cell_temperature.get_water_state_at(wx, wz))
+	return "land"
 
 
 # ---------- 基础高度与默认地表类型 ----------

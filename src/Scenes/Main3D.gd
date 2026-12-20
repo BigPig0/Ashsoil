@@ -114,6 +114,7 @@ var _held_place_basis: Basis = Basis.IDENTITY
 var _held_place_wall_mounted: bool = false
 var _held_place_target_plot: WorldProp = null
 var map_crop_sim: MapCropSimulation = null	## 全图作物分块多线程数据模拟（仅玩家附近区块渲染节点）
+var cell_temperature: CellTemperatureSystem = null	## 单元格温度系统（每 1m 格独立温度，角色/单位/作物按所在格结算）
 var _plant_by_seed: Dictionary = {}		# seed_item id → plant data
 ## 批量建造（建筑数据 batch_build=true，如木篱笆）：按住左键拖出一排虚影，松手批量落成
 var _placement_batch: bool = false
@@ -605,11 +606,21 @@ func _build_world_and_player() -> void:
 	map_grid.setup(terrain_world, world_seed)
 	add_child(map_grid)
 	terrain_world.map_grid = map_grid		# 状态着色（湿度/污染顶点色）与演化引擎读取格子属性
+	cell_temperature = CellTemperatureSystem.new()
+	cell_temperature.name = "CellTemperature"
+	cell_temperature.terrain_world = terrain_world
+	cell_temperature.map_grid = map_grid
+	cell_temperature.time_system = time_system
+	add_child(cell_temperature)
+	map_grid.cell_temperature = cell_temperature
+	terrain_world.cell_temperature = cell_temperature
 
 	player = Player3D.new()
 	player.name = "Player3D"
 	add_child(player)
 	player.setup(terrain_world)
+	cell_temperature.player = player
+	player.environment_temperature = cell_temperature.get_temperature_at_world(player.global_position)
 	ground_physics = GroundPhysics.new()
 	ground_physics.name = "GroundPhysics"
 	ground_physics.terrain_world = terrain_world
@@ -842,6 +853,7 @@ func _build_world_and_player() -> void:
 	map_crop_sim.map_grid = map_grid
 	map_crop_sim.player = player
 	map_crop_sim.time_system = time_system
+	map_crop_sim.cell_temperature = cell_temperature
 	add_child(map_crop_sim)
 	# 泰拉瑞亚式持久层：先载世界态（地形改动/游戏时间/探索/实体），无实体快照时首次散布采集物
 	var has_live_entities: bool = _load_world_live()
@@ -1355,6 +1367,7 @@ func _place_held_placeable() -> void:
 			crop.is_planted = true
 			crop.planted_in_plot = false
 			crop.map_grid = map_grid
+			crop.cell_temperature = cell_temperature
 			add_child(crop)
 			crop.global_position = _held_place_pos
 			_show_toast(I18nManager.t("game.farm.planted", {"name": I18nManager.data_display_name(_held_place_plant)}))
@@ -2723,6 +2736,7 @@ func _generate_region_chunk_content(coords: Vector2i, cfg: Dictionary) -> void:
 								crop.is_mature = true
 								crop._stage_index = crop.current_stage()
 								crop.map_grid = map_grid
+								crop.cell_temperature = cell_temperature
 								crop.prop_destroyed.connect(_on_prop_destroyed)
 								add_child(crop)
 								crop.global_position = Vector3(cx, hc, cz)
@@ -3472,6 +3486,7 @@ func create_farm_plot(pos: Vector3) -> WorldProp:
 	var plot: WorldProp = WorldProp.new()
 	plot.setup_object({"id": "farm.plot", "name": "耕地"}, WorldProp.Kind.PLOT)
 	plot.map_grid = map_grid
+	plot.cell_temperature = cell_temperature
 	add_child(plot)
 	plot.global_position = Vector3(pos.x, terrain_world.get_height(pos.x, pos.z), pos.z)
 	_world_live_save_debounce = 3.0
@@ -3486,6 +3501,8 @@ func try_plant_seed(plot: WorldProp, seed_item: String) -> bool:
 				return false
 			if plot.map_grid == null:
 				plot.map_grid = map_grid
+			if plot.cell_temperature == null:
+				plot.cell_temperature = cell_temperature
 			plot.plant_crop(plant)
 			_show_toast(I18nManager.t("game.farm.planted", {"name": I18nManager.data_display_name(plant)}))
 			_world_live_save_debounce = 3.0
@@ -3513,6 +3530,7 @@ func _spawn_crop_from_sim_record(rec: Dictionary, pos: Vector3, in_plot: bool = 
 	crop._temp_status = str(rec.get("ts", ""))
 	crop._stage_index = crop.current_stage()
 	crop.map_grid = map_grid
+	crop.cell_temperature = cell_temperature
 	crop.prop_destroyed.connect(_on_prop_destroyed)
 	add_child(crop)
 	crop.global_position = pos
@@ -5626,6 +5644,7 @@ func _restore_entities(snapshot: Dictionary) -> bool:
 			p.buried_seed = bool(entry.get("buried_seed", false))
 			p.germ_timer = float(entry.get("germ_timer", 0.0))
 			p.map_grid = map_grid
+			p.cell_temperature = cell_temperature
 			p._stage_index = p.current_stage()
 		else:
 			var data: Dictionary = {}
@@ -5645,6 +5664,7 @@ func _restore_entities(snapshot: Dictionary) -> bool:
 		p.max_hp = float(entry.get("max_hp", p.max_hp))
 		if p.map_grid == null:
 			p.map_grid = map_grid
+		p.cell_temperature = cell_temperature
 		p.prop_destroyed.connect(_on_prop_destroyed)
 		add_child(p)
 		var pos: Array = entry.get("pos", [])
@@ -5900,7 +5920,13 @@ func _unhandled_input(event: InputEvent) -> void:	## 正常模式左键路由（
 		if held_id.begins_with("tool."):
 			var held_data = DataRegistry.get_data("tools", held_id)
 			if held_data is Dictionary and (held_data as Dictionary).has("fishing"):
-				if time_system != null and time_system.is_water_frozen():
+				var frozen_water: bool = false
+				if cell_temperature != null:
+					var hit_pos: Vector3 = hit.get("position", Vector3.ZERO)
+					frozen_water = cell_temperature.is_water_frozen_at(hit_pos.x, hit_pos.z)
+				elif time_system != null:
+					frozen_water = time_system.is_water_frozen()
+				if frozen_water:
 					_show_toast(I18nManager.t("game.fishing.frozen"))
 					get_viewport().set_input_as_handled()
 					return
@@ -6172,6 +6198,8 @@ func _process(delta: float) -> void:
 		# §2.5 环境温度效果：严寒蓝调/酷热橙调（屏幕色调 + 玩家缓慢掉血）
 		if player != null:
 			var temp: float = time_system.get_current_temperature()
+			if cell_temperature != null:
+				temp = cell_temperature.get_temperature_at_world(player.global_position)
 			player.environment_temperature = temp
 			player.set_night(not time_system.is_daytime())
 			# §2.4 天气持续效果：移速修正 + 暴风雨镜头震动

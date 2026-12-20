@@ -1467,5 +1467,84 @@
     "generation_budget_usec": 3500,
     "death_notify_distance": 48.0,
     "tasks_per_group": 0
+  },
+  {
+    "id": "worldgen.cell_temperature",
+    "name": "单元格温度系统",
+    "description": "每 1m 格子独立温度：外部气温为全局基准，按地形热响应（石头变化更快、更冷更热）、土壤湿度阻尼与蒸发降温、水体热缓冲（热天降温）演化；浅水低于 -10°C 结冰、深水低于 -50°C 结冰；角色/单位/作物按所在格温度结算。",
+    "enabled": true,
+    "tick_seconds": 0.1,
+    "max_sync_cells": 4096,
+    "active_radius_chunks": 4,
+    "neutral_temperature_c": 20.0,
+    "base_response_per_sec": 0.18,
+    "moisture_slowness_per_100": 1.0,
+    "default_moisture": 50.0,
+    "temperature_min_c": -120.0,
+    "temperature_max_c": 120.0,
+    "evap_cooling_start_c": 22.0,
+    "evap_full_span_c": 23.0,
+    "evap_cooling_c_at_ref_moist": 12.0,
+    "evap_reference_moisture": 100.0,
+    "evap_moisture_cap_mult": 1.5,
+    "evap_min_moisture": 5.0,
+    "evap_cooling_cap_c": 15.0,
+    "min_water_depth_m": 0.05,
+    "terrain_thermal": {
+      "grass": {
+        "response_mult": 1.0,
+        "extreme_mult": 1.0,
+        "base_offset": 0.0,
+        "evap_mult": 1.0
+      },
+      "dirt": {
+        "response_mult": 1.05,
+        "extreme_mult": 1.0,
+        "base_offset": 0.0,
+        "evap_mult": 0.9
+      },
+      "sand": {
+        "response_mult": 1.35,
+        "extreme_mult": 1.12,
+        "base_offset": 0.3,
+        "evap_mult": 0.35
+      },
+      "stone": {
+        "response_mult": 2.1,
+        "extreme_mult": 1.35,
+        "base_offset": 0.0,
+        "evap_mult": 0.15
+      },
+      "mud": {
+        "response_mult": 0.85,
+        "extreme_mult": 1.0,
+        "base_offset": -0.2,
+        "evap_mult": 1.1
+      },
+      "swamp": {
+        "response_mult": 0.75,
+        "extreme_mult": 1.0,
+        "base_offset": -0.3,
+        "evap_mult": 1.2
+      }
+    },
+    "water": {
+      "shallow_depth_m": 2.0,
+      "shallow_freeze_c": -10.0,
+      "deep_freeze_c": -50.0,
+      "shallow_response_mult": 0.45,
+      "deep_response_mult": 0.28,
+      "hot_cooling_start_c": 20.0,
+      "hot_cooling_per_deg": 0.4,
+      "hot_cooling_cap_c": 14.0
+    },
+    "unit_effects": {
+      "enabled": true,
+      "check_interval_seconds": 0.5,
+      "heat_threshold_c": 55.0,
+      "cold_threshold_c": -25.0,
+      "heat_damage_per_sec": 0.6,
+      "cold_damage_per_sec": 0.6
+    }
   }
 ]

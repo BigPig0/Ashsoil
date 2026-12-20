@@ -13,6 +13,7 @@ var terrain_world: TerrainWorld = null
 var map_grid: MapGrid = null
 var player: Node3D = null
 var time_system: TimeSystem = null
+var cell_temperature: CellTemperatureSystem = null	## 单元格温度系统（后台记录按各格热配置与外部气温演化）
 
 var _cfg: Dictionary = {}
 var _enabled: bool = false
@@ -100,8 +101,8 @@ func _build_plant_params() -> void:
 			"t_max": float(tb["max"]),
 			"g_min": float(tb["growth_min"]),
 			"g_max": float(tb["growth_max"]),
-			"germ_t_min": float(g.get("temp_min", tb["growth_min"])),
-			"germ_t_max": float(g.get("temp_max", tb["growth_max"])),
+			"germ_t_min": float(g.get("temp_min", tb["min"])),
+			"germ_t_max": float(g.get("temp_max", tb["max"])),
 			"germ_moist_min": float(g.get("moisture_min", env.get("plant_germination_moisture_min", 15.0))),
 			"germ_time": maxf(float(g.get("time", env.get("plant_germination_time_seconds", 8.0))), 0.01),
 			"edge_mult": float(env.get("plant_growth_edge_mult", 0.2)),
@@ -249,8 +250,14 @@ func _generate_chunk_records(coords: Vector2i) -> void:
 							if hc < TerrainWorld.SEA_LEVEL + 0.45:
 								continue
 							# 后台数据不强制构建整张 MapGrid 区块（避免全图惰性网格造成启动/帧预算卡顿）；默认湿润基线，
-							# 玩家附近区块认领实例化后节点改走真实 MapGrid 土壤湿度
+							# 玩家附近区块认领实例化后节点改走真实 MapGrid 土壤湿度；本地温度按该格热配置随外部气温演化
 							var moist: float = 50.0
+							var profile: Array = []
+							var cell_temp_now: float = time_system.get_current_temperature() if time_system != null else 20.0
+							if cell_temperature != null:
+								profile = cell_temperature.get_profile_at_world(cx, cz, moist)
+								cell_temp_now = CellTemperatureSystem.target_temperature_static(
+									cell_temperature.get_external_temperature(), profile, cell_temperature.get_worker_model_params())
 							records.append({
 								"pid": cid,
 								"x": cx,
@@ -263,6 +270,8 @@ func _generate_chunk_records(coords: Vector2i) -> void:
 								"buried": false,
 								"ts": "",
 								"moist": moist,
+								"cell_temp": cell_temp_now,
+								"profile": profile,
 							})
 	if not records.is_empty():
 		_chunks[coords] = {"records": records, "deaths": []}
@@ -314,8 +323,14 @@ func _submit_sim_tick(dt: float) -> void:
 	if _task_chunks.is_empty():
 		return
 	_task_dt = dt
+	var air_temp: float = time_system.get_current_temperature() if time_system != null else 20.0
+	var cell_model: Dictionary = {}
+	if cell_temperature != null:
+		air_temp = cell_temperature.get_external_temperature()
+		cell_model = cell_temperature.get_worker_model_params()
 	_task_env = {
-		"temperature": time_system.get_current_temperature() if time_system != null else 20.0,
+		"air_temperature": air_temp,
+		"cell_model": cell_model,
 		"scale": GameManager.game_time_scale,
 		"weather_growth": time_system.get_weather_plant_growth_mult() if time_system != null else 1.0,
 	}
@@ -368,7 +383,15 @@ func _simulate_record(rec: Dictionary, dt: float, env: Dictionary, deaths: Array
 	if not (p_v is Dictionary):
 		return false
 	var p: Dictionary = p_v
-	var temp: float = float(env.get("temperature", 20.0))
+	var temp: float = float(env.get("air_temperature", 20.0))
+	var profile_v = rec.get("profile", null)
+	if profile_v is Array and (profile_v as Array).size() >= 5:
+		var cell_model_v = env.get("cell_model", null)
+		var cell_model: Dictionary = cell_model_v if cell_model_v is Dictionary else {}
+		var ct: float = CellTemperatureSystem.step_temperature_static(
+			float(rec.get("cell_temp", temp)), profile_v as Array, temp, dt, cell_model)
+		rec["cell_temp"] = ct
+		temp = ct
 	var scale: float = float(env.get("scale", 1.0))
 	var weather: float = float(env.get("weather_growth", 1.0))
 	var max_hp: float = float(p.get("hp", 10.0))
@@ -553,12 +576,15 @@ func get_save_snapshot() -> Dictionary:
 			if not (rec_v is Dictionary):
 				continue
 			var rec: Dictionary = rec_v
+			var prof_v = rec.get("profile", [])
 			compact.append([
 				str(rec.get("pid", "")), float(rec.get("x", 0.0)), float(rec.get("z", 0.0)),
 				float(rec.get("hp", 0.0)), float(rec.get("growth", 0.0)),
 				bool(rec.get("mature", false)), bool(rec.get("germinated", false)),
 				float(rec.get("germ_timer", 0.0)), bool(rec.get("buried", false)),
 				str(rec.get("ts", "")), float(rec.get("moist", 50.0)),
+				float(rec.get("cell_temp", 50.0)),
+				(prof_v as Array) if prof_v is Array else [],
 			])
 		chunks_out.append([coords2.x, coords2.y, compact])
 	return {"claimed": claimed_out, "chunks": chunks_out}
@@ -588,13 +614,27 @@ func restore_from_snapshot(snapshot: Dictionary) -> void:
 						if not (rv is Array) or (rv as Array).size() < 10:
 							continue
 						var r: Array = rv
+						var rx: float = float(r[1])
+						var rz: float = float(r[2])
+						var rmoist: float = float(r[10]) if r.size() > 10 else 50.0
+						var rtemp: float = float(r[11]) if r.size() > 11 else 50.0
+						var rprofile: Array = []
+						if r.size() > 12 and r[12] is Array:
+							rprofile = (r[12] as Array).duplicate()
+						if rprofile.size() < 5 and cell_temperature != null:
+							rprofile = cell_temperature.get_profile_at_world(rx, rz, rmoist)
+						if r.size() <= 11 and cell_temperature != null and rprofile.size() >= 5:
+							rtemp = CellTemperatureSystem.target_temperature_static(
+								cell_temperature.get_external_temperature(), rprofile, cell_temperature.get_worker_model_params())
 						recs.append({
-							"pid": str(r[0]), "x": float(r[1]), "z": float(r[2]),
+							"pid": str(r[0]), "x": rx, "z": rz,
 							"hp": float(r[3]), "growth": float(r[4]),
 							"mature": bool(r[5]), "germinated": bool(r[6]),
 							"germ_timer": float(r[7]), "buried": bool(r[8]),
 							"ts": str(r[9]),
-							"moist": float(r[10]) if r.size() > 10 else 50.0,
+							"moist": rmoist,
+							"cell_temp": rtemp,
+							"profile": rprofile,
 						})
 				_chunks[coords] = {"records": recs, "deaths": []}
 	_build_gen_queue()

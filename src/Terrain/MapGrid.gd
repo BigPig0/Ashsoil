@@ -45,6 +45,7 @@ const REQUIRE_FIELDS: Dictionary = {
 
 var _terrain: TerrainWorld = null
 var _seed: int = 0
+var cell_temperature = null		## 单元格温度系统引用（Main3D 注入，用于逐格温度查询）
 var _fert_noise: FastNoiseLite = null
 var _moist_noise: FastNoiseLite = null
 var _time_system: TimeSystem = null
@@ -137,10 +138,62 @@ func get_moisture(wx: float, wz: float) -> float:
 	return get_moisture_cell(world_to_cell(Vector3(wx, 0, wz)))
 
 
+func peek_moisture_cell(cell: Vector2i) -> float:
+	## 轻量读湿度（不强制构建整块 MapGrid 数组）：优先显式覆盖，否则按与 _generate_cell_values 相同公式即时计算
+	var ov_v = _overrides.get(cell, null)
+	if ov_v is Dictionary and (ov_v as Dictionary).has("moist"):
+		return float((ov_v as Dictionary)["moist"])
+	var world: Vector2 = cell_center_2d(cell)
+	var paint_index: int = _terrain.get_paint_index_at(world.x, world.y) if _terrain != null else 0
+	var safe_idx: int = clampi(paint_index, 0, PAINT_MOISTURE.size() - 1)
+	var base_moist: float = PAINT_MOISTURE[safe_idx]
+	var height: float = _terrain.get_height(world.x, world.y) if _terrain != null else 0.0
+	var lowland: float = clampf(1.0 - (height - (TerrainWorld.SEA_LEVEL + 0.5)) / 10.0, 0.0, 1.0)
+	var nm: float = _moist_noise.get_noise_2d(world.x, world.y) if _moist_noise != null else 0.0
+	return clampf(base_moist + lowland * 42.0 + nm * 10.0, 0.0, _moisture_max())
+
+
+func peek_moisture(wx: float, wz: float) -> float:
+	return peek_moisture_cell(world_to_cell(Vector3(wx, 0, wz)))
+
+
+func get_temperature_cell(cell: Vector2i) -> float:
+	## 该格温度（°C）：由单元格温度系统按本地地形/湿度/水体计算；无系统时回退外部气温
+	if cell_temperature != null:
+		return float(cell_temperature.get_temperature_cell(cell))
+	if _time_system != null:
+		return _time_system.get_current_temperature()
+	return 0.0
+
+
+func get_temperature(wx: float, wz: float) -> float:
+	return get_temperature_cell(world_to_cell(Vector3(wx, 0, wz)))
+
+
+func get_temperature_at(wx: float, wz: float) -> float:
+	return get_temperature(wx, wz)
+
+
+func is_water_frozen(wx: float, wz: float) -> bool:
+	if cell_temperature != null:
+		return bool(cell_temperature.is_water_frozen_at(wx, wz))
+	return false
+
+
+func is_water_frozen_at(wx: float, wz: float) -> bool:
+	return is_water_frozen(wx, wz)
+
+
+func get_water_state_at(wx: float, wz: float) -> String:
+	if cell_temperature != null:
+		return str(cell_temperature.get_water_state_at(wx, wz))
+	return "land"
+
+
 func get_cell_info(wx: float, wz: float) -> Dictionary:
-	## 单格完整信息（供 UI / 种植系统查询）
+	## 单格完整信息（供 UI / 种植系统 / 温度查询）
 	var cell: Vector2i = world_to_cell(Vector3(wx, 0, wz))
-	return {
+	var info: Dictionary = {
 		"cell": cell,
 		"terrain": _terrain.get_paint_type_at(wx, wz) if _terrain != null else "",
 		"fertility": get_fertility_cell(cell),
@@ -149,6 +202,21 @@ func get_cell_info(wx: float, wz: float) -> Dictionary:
 		"pollution": get_pollution_cell(cell),
 		"occupant": get_occupant(cell),
 	}
+	if cell_temperature != null:
+		var ti: Dictionary = cell_temperature.get_cell_info(wx, wz)
+		info["temperature"] = float(ti.get("temperature", 0.0))
+		info["external_temperature"] = float(ti.get("external_temperature", 0.0))
+		info["target_temperature"] = float(ti.get("target_temperature", 0.0))
+		info["water_depth"] = float(ti.get("water_depth", 0.0))
+		info["water_kind"] = str(ti.get("water_kind", "land"))
+		info["frozen"] = bool(ti.get("frozen", false))
+	else:
+		info["temperature"] = _time_system.get_current_temperature() if _time_system != null else 0.0
+		info["external_temperature"] = info["temperature"]
+		info["water_depth"] = 0.0
+		info["water_kind"] = "land"
+		info["frozen"] = false
+	return info
 
 
 func set_fertility_cell(cell: Vector2i, value: float) -> void:
@@ -229,6 +297,8 @@ func _write_field(cell: Vector2i, field: String, value: float) -> void:
 	ov[field] = value
 	_overrides[cell] = ov
 	cell_attribute_changed.emit(cell, field, value)
+	if field == "moist" and cell_temperature != null:
+		cell_temperature.refresh_cell_profile(cell)		# 湿度变化 → 更新该格热响应/蒸发降温配置（保留当前温度）
 	# 状态影响渲染：标脏所在地形区块（顶点色重算）
 	if _terrain != null:
 		var center := cell_center_2d(cell)
