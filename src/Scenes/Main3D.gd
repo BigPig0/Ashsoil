@@ -110,6 +110,8 @@ var _held_place_plant: Dictionary = {}
 var _held_place_ghost: BuildingPlacementPreview = null
 var _held_place_valid: bool = false
 var _held_place_pos: Vector3 = Vector3.ZERO
+var _held_place_basis: Basis = Basis.IDENTITY
+var _held_place_wall_mounted: bool = false
 var _held_place_target_plot: WorldProp = null
 var _plant_by_seed: Dictionary = {}		# seed_item id → plant data
 ## 批量建造（建筑数据 batch_build=true，如木篱笆）：按住左键拖出一排虚影，松手批量落成
@@ -1114,6 +1116,10 @@ func _refresh_held_place_ghost() -> void:
 		_held_place_ghost.setup(_held_place_plant, false, true)
 	else:
 		_held_place_ghost.setup(item, false, false)
+	_held_place_basis = Basis.IDENTITY
+	_held_place_wall_mounted = false
+	if kind == "item" and not _held_place_is_building_item(item):
+		_held_place_ghost.set_footprint_visible(false)
 	_held_place_active = true
 	_update_held_place_ghost()
 	_refresh_hint_text()
@@ -1129,6 +1135,8 @@ func _hide_held_place_ghost() -> void:
 	_held_place_plant = {}
 	_held_place_target_plot = null
 	_held_place_valid = false
+	_held_place_basis = Basis.IDENTITY
+	_held_place_wall_mounted = false
 	_refresh_hint_text()
 
 
@@ -1164,16 +1172,43 @@ func _mouse_surface_hit() -> Dictionary:
 	return space.intersect_ray(q)
 
 
+func _item_placement_cfg() -> Dictionary:
+	var item_v = _placement_cfg().get("item", {})
+	return item_v if item_v is Dictionary else {}
+
+
 func _can_place_item_surface(pos: Vector3, normal: Vector3) -> bool:
-	## 物品放置条件：任意可站立表面（地面/室内地面/桌面/平台/其他物品顶面），仅要求表面朝上且在边界内
+	## 物品放置条件：任意非朝下表面（地面/室内/桌面/平台/物品顶面 + 可斜插的墙面），仅校验法线与边界
 	if terrain_world == null:
 		return false
 	if terrain_world.has_bounds() and not terrain_world.is_inside_bounds(pos.x, pos.z):
 		return false
-	var item_v = _placement_cfg().get("item", {})
-	var item_cfg: Dictionary = item_v if item_v is Dictionary else {}
-	var min_ny: float = float(item_cfg.get("min_normal_y", 0.45))
-	return normal.y >= min_ny
+	var item_cfg: Dictionary = _item_placement_cfg()
+	var min_surface_y: float = float(item_cfg.get("min_surface_normal_y", -0.25))
+	if normal.length_squared() < 0.25:
+		return false
+	return normal.normalized().y >= min_surface_y
+
+
+func _item_surface_basis(normal: Vector3, item_cfg: Dictionary = {}) -> Basis:
+	## 物品在表面上的朝向：朝上表面保持直立；墙面按 wall_tilt_degrees 斜插（顶端朝外上方）
+	var up_min: float = float(item_cfg.get("min_normal_y", 0.45))
+	var n: Vector3 = normal.normalized()
+	if n.y >= up_min:
+		return Basis.IDENTITY
+	var n_h: Vector3 = Vector3(n.x, 0.0, n.z)
+	if n_h.length_squared() < 0.0001:
+		return Basis.IDENTITY
+	n_h = n_h.normalized()
+	var tilt: float = deg_to_rad(float(item_cfg.get("wall_tilt_degrees", 35.0)))
+	var y_axis: Vector3 = (Vector3.UP * cos(tilt) + n_h * sin(tilt)).normalized()
+	var z_axis: Vector3 = n_h - y_axis * y_axis.dot(n_h)
+	if z_axis.length_squared() < 0.001:
+		z_axis = Vector3.FORWARD
+	z_axis = z_axis.normalized()
+	var x_axis: Vector3 = y_axis.cross(z_axis).normalized()
+	z_axis = x_axis.cross(y_axis).normalized()
+	return Basis(x_axis, y_axis, z_axis)
 
 
 func _update_held_place_ghost() -> void:
@@ -1192,14 +1227,16 @@ func _update_held_place_ghost() -> void:
 		_held_place_ghost.visible = true
 		var hit_pos: Vector3 = surf.get("position", Vector3.ZERO)
 		var normal: Vector3 = surf.get("normal", Vector3.UP)
-		var item_v = _placement_cfg().get("item", {})
-		var item_cfg: Dictionary = item_v if item_v is Dictionary else {}
+		var item_cfg: Dictionary = _item_placement_cfg()
 		var offset: float = float(item_cfg.get("surface_offset", 0.02))
 		var free_pos: Vector3 = hit_pos + normal * offset
+		var orient: Basis = _item_surface_basis(normal, item_cfg)
 		_held_place_target_plot = null
 		_held_place_pos = free_pos
+		_held_place_basis = orient
+		_held_place_wall_mounted = normal.normalized().y < float(item_cfg.get("min_normal_y", 0.45))
 		_held_place_valid = _can_place_item_surface(free_pos, normal)
-		_held_place_ghost.set_preview(free_pos, 0.0)
+		_held_place_ghost.set_preview_basis(free_pos, orient)
 		_held_place_ghost.set_state(_held_place_valid)
 		return
 	_held_place_ghost.visible = true
@@ -1272,9 +1309,10 @@ func _place_held_placeable() -> void:
 				return
 			var prop: PlacedItemProp = PlacedItemProp.new()
 			prop.setup(_held_place_item)
+			prop.wall_mounted = _held_place_wall_mounted
 			prop.destroyed.connect(_on_placed_item_destroyed)
 			add_child(prop)
-			prop.global_position = _held_place_pos
+			prop.global_transform = Transform3D(_held_place_basis, _held_place_pos)
 			_show_toast(I18nManager.t("game.item.placed", {"name": I18nManager.data_display_name(_held_place_item, item_id)}))
 	else:
 		var seed_id: String = str(_held_place_item.get("id", ""))
@@ -1620,10 +1658,16 @@ func _apply_target_highlight(target: Node3D, kind: String) -> void:
 		mat = _outline_red
 	if mat == null:
 		return
-	for node in target.find_children("*", "MeshInstance3D", true, false):
-		var mesh: MeshInstance3D = node as MeshInstance3D
-		_outline_meshes.append({"mesh": mesh, "prev": mesh.material_overlay})
-		mesh.material_overlay = mat
+	var roots: Array = [target]
+	if kind == "interact" and target is BuildingProp:
+		roots = (target as BuildingProp).get_interact_highlight_nodes()
+	for root in roots:
+		if not (root is Node):
+			continue
+		for node in (root as Node).find_children("*", "MeshInstance3D", true, false):
+			var mesh: MeshInstance3D = node as MeshInstance3D
+			_outline_meshes.append({"mesh": mesh, "prev": mesh.material_overlay})
+			mesh.material_overlay = mat
 	_outline_target = target
 	_outline_color_kind = kind
 
@@ -2747,6 +2791,23 @@ func _target_interact_world_pos(node: Node3D) -> Vector3:
 	return node.global_position
 
 
+func _position_interact_prompt(target: Node3D) -> void:
+	## 第三人称：提示在目标锚点上方；第一人称：固定到相机视线内（下方居中），不因门太高跑出画面
+	if _interact_prompt == null or target == null:
+		return
+	if player != null and player.is_first_person:
+		var cam: Camera3D = player.get_camera()
+		if cam != null:
+			var cfg: Dictionary = _interaction_cfg_get()
+			var dist: float = maxf(float(cfg.get("first_person_prompt_distance", 1.2)), 0.4)
+			var down: float = float(cfg.get("first_person_prompt_down", 0.22))
+			_interact_prompt.global_position = cam.global_position \
+				+ cam.global_transform.basis * Vector3(0.0, -down, -dist)
+			return
+	_interact_prompt.global_position = _target_interact_world_pos(target) \
+		+ Vector3(0.0, _interaction_height, 0.0)
+
+
 func _update_interaction(delta: float) -> void:
 	if _interact_prompt == null or player == null or terrain_world == null:
 		return
@@ -2774,8 +2835,7 @@ func _update_interaction(delta: float) -> void:
 	# 光标悬停/无地面命中可能清掉高亮；靠近互动目标时每帧确保黄色光边仍在
 	if _outline_target != _interaction_target or _outline_color_kind != "interact":
 		_apply_target_highlight(_interaction_target, "interact")
-	_interact_prompt.position = _target_interact_world_pos(_interaction_target) \
-		+ Vector3(0.0, _interaction_height, 0.0)
+	_position_interact_prompt(_interaction_target)
 	_interact_prompt.visible = true
 
 
@@ -2803,7 +2863,7 @@ func _probe_interaction_target() -> void:
 		_interaction_prompt_key = _target_interact_prompt_key(best)
 		_interaction_height = _target_interact_height(best)
 		_interact_prompt.text = I18nManager.t("game.interact.prompt", {"action": I18nManager.t(_interaction_prompt_key)})
-		_interact_prompt.position = _target_interact_world_pos(best) + Vector3(0.0, _interaction_height, 0.0)
+		_position_interact_prompt(best)
 		_interact_prompt.visible = true
 		_apply_target_highlight(best, "interact")
 
@@ -3247,8 +3307,9 @@ func _is_combat_item(item: Dictionary) -> bool:
 
 
 func _notify_support_removed(pos: Vector3, radius: float = 2.0) -> void:
-	## 支撑实体消失/被移除：下一物理帧唤醒其上方/附近物品与单位重新判定支撑
+	## 支撑实体消失/被移除：墙面挂载物品脱墙，下一物理帧唤醒附近物品重新判定支撑
 	if ground_physics != null:
+		ground_physics.detach_wall_mounted(pos, radius)
 		ground_physics.notify_region(pos, maxf(radius, 1.0))
 
 
@@ -5398,10 +5459,13 @@ func _collect_entities_snapshot() -> Dictionary:
 	for node in get_tree().get_nodes_in_group("placed_items3d"):
 		if node is PlacedItemProp:
 			var pos: Vector3 = (node as Node3D).global_position
+			var pq: Quaternion = (node as Node3D).global_transform.basis.get_rotation_quaternion()
 			placed.append({
 				"item": (node as PlacedItemProp).item_data.duplicate(true),
 				"pos": [pos.x, pos.y, pos.z],
 				"rot": (node as Node3D).rotation.y,
+				"quat": [pq.x, pq.y, pq.z, pq.w],
+				"wall_mounted": (node as PlacedItemProp).wall_mounted,
 			})
 	return {"props": props, "buildings": buildings, "pickups": pickups, "placed": placed}
 
@@ -5536,10 +5600,17 @@ func _restore_entities(snapshot: Dictionary) -> bool:
 			continue
 		var placed_prop: PlacedItemProp = PlacedItemProp.new()
 		placed_prop.setup(item)
+		placed_prop.wall_mounted = bool(entry.get("wall_mounted", false))
 		placed_prop.destroyed.connect(_on_placed_item_destroyed)
 		add_child(placed_prop)
-		placed_prop.global_position = world_pos
-		placed_prop.rotation.y = float(entry.get("rot", 0.0))
+		var qv = entry.get("quat", null)
+		if qv is Array and (qv as Array).size() == 4:
+			var q: Quaternion = Quaternion(float((qv as Array)[0]), float((qv as Array)[1]),
+				float((qv as Array)[2]), float((qv as Array)[3]))
+			placed_prop.global_transform = Transform3D(Basis(q), world_pos)
+		else:
+			placed_prop.global_position = world_pos
+			placed_prop.rotation.y = float(entry.get("rot", 0.0))
 		restored += 1
 	return restored > 0
 

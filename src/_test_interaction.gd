@@ -526,6 +526,27 @@ func _run_checks() -> void:
 		and _main._interact_prompt.text.contains(I18nManager.t("game.interact.door_open")),
 		"text=%s target=%s house=%s pos=%s" % [_main._interact_prompt.text if _main._interact_prompt != null else "no prompt",
 			str(_main._interaction_target), str(house), str(_player.global_position)])
+	# 黄色光边只覆盖门本体，不描整栋房屋
+	var outline_door_only: bool = _main._outline_color_kind == "interact" and _main._outline_target == house \
+		and house._door_pivot != null and not _main._outline_meshes.is_empty()
+	for oe in _main._outline_meshes:
+		var om = oe.get("mesh", null)
+		if om == null or not (om is Node) or not house._door_pivot.is_ancestor_of(om as Node):
+			outline_door_only = false
+	_check("house interact highlight only covers door", outline_door_only,
+		"meshes=%d pivot=%s" % [_main._outline_meshes.size(), str(house._door_pivot)])
+	# 第一人称 F 提示位于相机视线内（不是固定在门上方太高）
+	_player.is_first_person = true
+	_player._apply_camera_mode()
+	_main._update_interaction(0.2)
+	var fp_cam: Camera3D = _player.get_camera()
+	var fp_prompt_local: Vector3 = fp_cam.global_transform.affine_inverse() * _main._interact_prompt.global_position
+	_check("first-person F prompt shown inside view", fp_cam != null and _main._interact_prompt.visible
+		and fp_prompt_local.z < -0.3 and fp_prompt_local.z > -3.0 and absf(fp_prompt_local.y) < 0.8,
+		"local=%s" % str(fp_prompt_local))
+	_player.is_first_person = false
+	_player._apply_camera_mode()
+	_main._update_interaction(0.2)
 	var house_open_ok: bool = _main._perform_interaction()
 	_check("F opens house door (collision off, hinge turned)", house_open_ok and house.is_open
 		and house._door_col != null and house._door_col.disabled

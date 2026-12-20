@@ -21,6 +21,8 @@ var _foot_fill: StandardMaterial3D = null		## 足迹底面
 var _foot_edge: StandardMaterial3D = null		## 足迹描边 / 朝向标记
 var _valid: bool = false
 var _tint_state: int = Tint.INVALID
+var _footprint_nodes: Array = []
+var _footprint_visible: bool = true
 
 
 func setup(data: Dictionary, is_plot: bool = false, is_plant: bool = false) -> void:
@@ -121,6 +123,7 @@ func _build_footprint(foot: Vector2) -> void:
 	_foot_edge.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_foot_edge.albedo_color = Color(COLOR_INVALID.r, COLOR_INVALID.g, COLOR_INVALID.b, 0.9)
 
+	_footprint_nodes.clear()
 	var fill: MeshInstance3D = MeshInstance3D.new()
 	var plane: PlaneMesh = PlaneMesh.new()
 	plane.size = Vector2(maxf(foot.x - 0.06, 0.2), maxf(foot.y - 0.06, 0.2))
@@ -129,6 +132,7 @@ func _build_footprint(foot: Vector2) -> void:
 	fill.material_override = _foot_fill
 	fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(fill)
+	_footprint_nodes.append(fill)
 
 	var hx: float = foot.x * 0.5
 	var hz: float = foot.y * 0.5
@@ -149,7 +153,10 @@ func _add_edge_strip(size: Vector3, pos: Vector3) -> void:
 	strip.position = pos
 	strip.material_override = _foot_edge
 	strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not _footprint_visible:
+		strip.visible = false
 	add_child(strip)
+	_footprint_nodes.append(strip)
 
 
 func set_state(valid: bool) -> void:
@@ -182,7 +189,24 @@ func is_valid() -> bool:
 	return _valid
 
 
+func set_footprint_visible(visible_now: bool) -> void:
+	## 物品放置虚影只需要模型本身：隐藏地面方框足迹
+	_footprint_visible = visible_now
+	for n in _footprint_nodes:
+		if n is Node3D and is_instance_valid(n):
+			(n as Node3D).visible = visible_now
+
+
+func is_footprint_visible() -> bool:
+	return _footprint_visible
+
+
 func set_preview(pos: Vector3, yaw: float) -> void:
 	## 摆放位置（地面点）与绕 Y 轴朝向（弧度）
 	global_position = pos
 	rotation = Vector3(0, yaw, 0)
+
+
+func set_preview_basis(pos: Vector3, basis: Basis) -> void:
+	## 物品表面/墙面放置：按表面法线计算出的朝向摆放虚影
+	global_transform = Transform3D(basis.orthonormalized(), pos)

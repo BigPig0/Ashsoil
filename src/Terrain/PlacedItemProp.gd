@@ -7,6 +7,7 @@ class_name PlacedItemProp
 signal destroyed(prop: Node3D)
 
 var item_data: Dictionary = {}
+var wall_mounted: bool = false		## 斜插墙面（不参与竖直重力支撑）
 var _label: Label3D = null
 var _reclaimed: bool = false
 

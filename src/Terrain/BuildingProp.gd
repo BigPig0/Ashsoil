@@ -364,6 +364,15 @@ func toggle_door() -> void:
 	set_door_open(not is_open)
 
 
+func get_interact_highlight_nodes() -> Array:
+	## 互动黄色光边只描门本体：可进入建筑仅返回门铰链节点，独立门/储物箱返回整个建筑
+	if is_enterable():
+		if _door_pivot != null and is_instance_valid(_door_pivot):
+			return [_door_pivot]
+		return []
+	return [self]
+
+
 func get_interact_prompt_key() -> String:
 	if has_usable_door():
 		var key: String = str(building_data.get("interact_prompt_close" if is_open else "interact_prompt_open", ""))

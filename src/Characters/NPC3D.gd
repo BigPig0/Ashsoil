@@ -86,6 +86,20 @@ var _dead_timer: float = 0.0
 var _flash_timer: float = 0.0
 var _visual = null						## CharacterModel（敌人）或 AnimalModel（野生动物）
 var _hp_label: Label3D = null
+var _hp_bar_root: Node3D = null
+var _hp_bar_fill: MeshInstance3D = null
+var _hp_bar_fill_mat: StandardMaterial3D = null
+var _hp_value_label: Label3D = null
+var _overhead_height: float = 2.35
+var _overhead_tick: float = 0.0
+var _combat_indicator_timer: float = 0.0
+var _name_visible_range: float = 12.0
+var _health_visible_range: float = 18.0
+var _combat_hold_seconds: float = 5.0
+var _bar_width: float = 1.0
+var _bar_height: float = 0.12
+var _bar_y_offset: float = 0.30
+var _value_y_offset: float = 0.52
 var _terrain_world: TerrainWorld = null
 
 ## 异能（abilities 数据驱动）
@@ -201,6 +215,7 @@ func _load_abilities(ability_ids: Array) -> void:
 
 
 func _ready() -> void:
+	_load_overhead_cfg()
 	_build_collision()
 	_build_visuals()
 	add_to_group("npc3d")
@@ -211,6 +226,7 @@ func _ready() -> void:
 	# 敌人间互不碰撞（避免包围时拥堵），与玩家/地形正常碰撞
 	collision_layer = 2
 	collision_mask = 1
+	_update_overhead_ui()
 
 
 func _build_collision() -> void:
@@ -238,13 +254,7 @@ func _build_visuals() -> void:
 		if npc_id.contains("alpha") or npc_id.contains("giant"):
 			rig.scale = Vector3.ONE * 1.6
 			is_boss_unit = true
-		_hp_label = Label3D.new()
-		_hp_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		_hp_label.font_size = 18 if is_animal else 22
-		_hp_label.outline_size = 5
-		_hp_label.position = Vector3(0, (float(_body_size[1]) + 1.35) if is_animal else 2.35, 0)
-		add_child(_hp_label)
-		_refresh_label()
+		_setup_overhead_ui((float(_body_size[1]) + 1.35) if is_animal else 2.35, 18 if is_animal else 22, 5)
 		return
 	## 野生动物：四足/鸟类低模（AnimalModel，数据驱动体型与配色）
 	if is_animal:
@@ -253,14 +263,7 @@ func _build_visuals() -> void:
 		add_child(animal)
 		animal.build(_body_type, _body_color, _body_size)
 		_visual = animal
-		_hp_label = Label3D.new()
-		_hp_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		_hp_label.font_size = 18
-		_hp_label.outline_size = 5
-		_hp_label.position = Vector3(0, float(_body_size[1]) + 1.35, 0)
-		_hp_label.no_depth_test = false
-		add_child(_hp_label)
-		_refresh_label()
+		_setup_overhead_ui(float(_body_size[1]) + 1.35, 18, 5)
 		return
 	## §2.19 V4.0：模块化 Low-Poly 模型（丧尸配色：绿灰皮肤 + 破烂衣裤），前伸双臂
 	_visual = CharacterModel.new()
@@ -281,15 +284,134 @@ func _build_visuals() -> void:
 		"hair_color": Color(0.1, 0.12, 0.08),
 		"hairstyle": 1 if int(npc_id.hash()) % 3 != 0 else 0,
 	})
-	# 头顶名字 + 血量
+	# 头顶名字 + 战斗血条
+	_setup_overhead_ui(2.35, 22, 6)
+
+
+func _load_overhead_cfg() -> void:
+	var v = DataRegistry.get_data("worldgen", "worldgen.unit_labels")
+	if not (v is Dictionary) or (v as Dictionary).is_empty():
+		return
+	var cfg: Dictionary = v
+	_name_visible_range = maxf(float(cfg.get("name_visible_range", _name_visible_range)), 0.5)
+	_health_visible_range = maxf(float(cfg.get("health_visible_range", _health_visible_range)), 0.5)
+	_combat_hold_seconds = maxf(float(cfg.get("combat_hold_seconds", _combat_hold_seconds)), 0.0)
+	_bar_width = maxf(float(cfg.get("bar_width", _bar_width)), 0.2)
+	_bar_height = maxf(float(cfg.get("bar_height", _bar_height)), 0.03)
+	_bar_y_offset = maxf(float(cfg.get("bar_y_offset", _bar_y_offset)), 0.05)
+	_value_y_offset = maxf(float(cfg.get("value_y_offset", _value_y_offset)), 0.05)
+
+
+func _setup_overhead_ui(label_y: float, font_size: int, outline_size: int) -> void:
+	## 头顶信息：名字（仅靠近显示）+ 战斗状态血条与数字（互相独立）
+	_overhead_height = label_y
 	_hp_label = Label3D.new()
 	_hp_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_hp_label.font_size = 22
-	_hp_label.outline_size = 6
-	_hp_label.position = Vector3(0, 2.35, 0)
+	_hp_label.font_size = font_size
+	_hp_label.outline_size = outline_size
+	_hp_label.position = Vector3(0, label_y, 0)
 	_hp_label.no_depth_test = false
+	_hp_label.visible = false
 	add_child(_hp_label)
+	# 血条根（面向相机）：背景 + 填充
+	_hp_bar_root = Node3D.new()
+	_hp_bar_root.name = "HealthBar"
+	_hp_bar_root.position = Vector3(0, label_y - _bar_y_offset, 0)
+	_hp_bar_root.visible = false
+	add_child(_hp_bar_root)
+	var bg: MeshInstance3D = MeshInstance3D.new()
+	var bg_mesh: BoxMesh = BoxMesh.new()
+	bg_mesh.size = Vector3(_bar_width + 0.04, _bar_height + 0.04, 0.012)
+	bg.mesh = bg_mesh
+	var bg_mat: StandardMaterial3D = StandardMaterial3D.new()
+	bg_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bg_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bg_mat.albedo_color = Color(0.03, 0.03, 0.03, 0.88)
+	bg_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	bg.material_override = bg_mat
+	bg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_hp_bar_root.add_child(bg)
+	_hp_bar_fill = MeshInstance3D.new()
+	var fill_mesh: BoxMesh = BoxMesh.new()
+	fill_mesh.size = Vector3(1.0, _bar_height, 0.018)
+	_hp_bar_fill.mesh = fill_mesh
+	_hp_bar_fill_mat = StandardMaterial3D.new()
+	_hp_bar_fill_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_hp_bar_fill_mat.albedo_color = Color(0.35, 0.85, 0.35, 1.0)
+	_hp_bar_fill_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_hp_bar_fill.material_override = _hp_bar_fill_mat
+	_hp_bar_fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_hp_bar_root.add_child(_hp_bar_fill)
+	# 战斗血量数字（与名字分离，战斗时与血条一起显示）
+	_hp_value_label = Label3D.new()
+	_hp_value_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_hp_value_label.font_size = 16
+	_hp_value_label.outline_size = 4
+	_hp_value_label.position = Vector3(0, label_y - _value_y_offset, 0)
+	_hp_value_label.no_depth_test = false
+	_hp_value_label.visible = false
+	add_child(_hp_value_label)
 	_refresh_label()
+
+
+func _update_health_bar_visual() -> void:
+	if _hp_bar_fill == null or not is_instance_valid(_hp_bar_fill):
+		return
+	var ratio: float = clampf(hp / maxf(max_hp, 0.001), 0.0, 1.0)
+	var w: float = maxf(_bar_width * ratio, 0.001)
+	_hp_bar_fill.scale = Vector3(w, 1.0, 1.0)
+	_hp_bar_fill.position = Vector3(-_bar_width * 0.5 + w * 0.5, 0.0, 0.0)
+	if _hp_bar_fill_mat != null:
+		if ratio > 0.5:
+			_hp_bar_fill_mat.albedo_color = Color(0.35, 0.85, 0.35, 1.0)
+		elif ratio > 0.25:
+			_hp_bar_fill_mat.albedo_color = Color(0.96, 0.80, 0.25, 1.0)
+		else:
+			_hp_bar_fill_mat.albedo_color = Color(0.92, 0.26, 0.20, 1.0)
+
+
+func is_in_combat() -> bool:
+	## 战斗状态：追击/攻击中，或刚受击/拉仇恨
+	return state == AIState.CHASE or state == AIState.ATTACK \
+		or _combat_indicator_timer > 0.0 or _provoked or _hate_timer > 0.0
+
+
+func _hide_overhead_ui() -> void:
+	if _hp_label != null:
+		_hp_label.visible = false
+	if _hp_bar_root != null:
+		_hp_bar_root.visible = false
+	if _hp_value_label != null:
+		_hp_value_label.visible = false
+
+
+func _update_overhead_ui() -> void:
+	if _hp_label == null:
+		return
+	if state == AIState.DEAD:
+		_hide_overhead_ui()
+		return
+	var viewer: Node3D = null
+	if player_ref != null and is_instance_valid(player_ref):
+		viewer = player_ref
+	elif is_inside_tree():
+		viewer = get_tree().get_first_node_in_group("player") as Node3D
+	var dist: float = INF
+	if viewer != null and is_instance_valid(viewer):
+		dist = viewer.global_position.distance_to(global_position)
+	_hp_label.visible = dist <= _name_visible_range
+	var show_hp: bool = is_in_combat() and dist <= _health_visible_range
+	if _hp_bar_root != null:
+		_hp_bar_root.visible = show_hp
+	if _hp_value_label != null:
+		_hp_value_label.visible = show_hp
+	if show_hp:
+		_update_health_bar_visual()
+		if _hp_bar_root != null and is_inside_tree():
+			_hp_bar_root.global_position = global_position + Vector3(0.0, _overhead_height - _bar_y_offset, 0.0)
+			var cam: Camera3D = get_viewport().get_camera_3d()
+			if cam != null and cam.global_position.distance_squared_to(_hp_bar_root.global_position) > 0.0001:
+				_hp_bar_root.look_at(cam.global_position, Vector3.UP)
 
 
 func make_elite(rule: Dictionary) -> void:
@@ -312,13 +434,22 @@ func make_elite(rule: Dictionary) -> void:
 
 
 func _refresh_label() -> void:
-	_hp_label.text = "%s %d/%d" % [npc_name, int(ceili(hp)), int(max_hp)]
+	if _hp_label != null:
+		_hp_label.text = npc_name
+	if _hp_value_label != null:
+		_hp_value_label.text = "%d/%d" % [int(ceili(maxf(hp, 0.0))), int(ceili(maxf(max_hp, 0.0)))]
+	_update_health_bar_visual()
 
 
 func _physics_process(delta: float) -> void:
 	if state == AIState.DEAD:
 		_handle_death(delta)
 		return
+	_combat_indicator_timer = maxf(_combat_indicator_timer - delta, 0.0)
+	_overhead_tick -= delta
+	if _overhead_tick <= 0.0:
+		_overhead_tick = 0.15
+		_update_overhead_ui()
 	# 远距离休眠：整图散布的地表单位仅在玩家靠近时恢复完整 AI/动画/日照/碰撞移动
 	if player_ref != null and is_instance_valid(player_ref):
 		var ddx: float = global_position.x - player_ref.global_position.x
@@ -680,6 +811,8 @@ func take_damage(amount: float, source: Node = null, damage_type: String = "phys
 			"kind": "flesh",
 			"from_player": source is Player3D,
 		})
+	if source != null and final_amount > 0.0:
+		_combat_indicator_timer = _combat_hold_seconds
 	if _visual != null and _visual.has_method("play_flash"):
 		_visual.play_flash()
 	_refresh_label()
@@ -890,6 +1023,7 @@ func _clear_pending_skill() -> void:
 func _die() -> void:
 	state = AIState.DEAD
 	_dead_timer = DEAD_FADE_TIME
+	_hide_overhead_ui()
 	_clear_pending_skill()
 	died.emit(self)
 	_drop_loot()
@@ -971,8 +1105,7 @@ func _handle_death(delta: float) -> void:
 	var t: float = clampf(_dead_timer / DEAD_FADE_TIME, 0.0, 1.0)
 	if _visual != null and _visual.has_method("set_fade"):
 		_visual.set_fade(t)
-	if _hp_label != null:
-		_hp_label.visible = false
+	_hide_overhead_ui()
 	position.y -= delta * 0.4
 	if _dead_timer <= 0.0:
 		queue_free()

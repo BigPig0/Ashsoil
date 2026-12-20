@@ -217,7 +217,8 @@ func _run_checks() -> void:
 	_check("steep ground rejected for building", not _main._can_place_at(Vector3(steep_center.x, arena_h, steep_center.y), wall_data, 0.0), "")
 
 	# ② 物品放置：任意朝上表面（桌面/屋内），与建筑条件区分
-	_check("item surface rule rejects vertical wall", not _main._can_place_item_surface(Vector3(spot.x, arena_h, spot.z), Vector3.RIGHT), "")
+	_check("item can be placed on wall surface (slanted torch)", _main._can_place_item_surface(Vector3(spot.x, arena_h, spot.z), Vector3.RIGHT), "")
+	_check("item surface rule rejects downward ceiling", not _main._can_place_item_surface(Vector3(spot.x, arena_h, spot.z), Vector3.DOWN), "")
 	_check("item surface rule accepts up surface", _main._can_place_item_surface(Vector3(spot.x, arena_h, spot.z), Vector3.UP), "")
 	var table_data: Dictionary = DataRegistry.get_data("buildings", "building.workbench").duplicate(true)
 	var table_pos: Vector3 = Vector3(spot.x + 7.0, arena_h, spot.z + 7.5)
@@ -227,6 +228,8 @@ func _run_checks() -> void:
 	_select_torch_hotbar(3)
 	await get_tree().process_frame
 	_main._refresh_held_place_ghost()
+	_check("item ghost preview hides footprint square", _main._held_place_ghost != null
+		and not _main._held_place_ghost.is_footprint_visible(), "")
 	_main._held_place_pos = Vector3(table.global_position.x, table_top + 0.02, table.global_position.z - 0.45)
 	_main._held_place_valid = true
 	_main._place_held_placeable()
@@ -235,6 +238,30 @@ func _run_checks() -> void:
 	_check("item placed on table surface (not terrain height)", torch_on_table != null
 		and torch_on_table.global_position.y > arena_h + 1.2,
 		"y=%.2f top=%.2f" % [torch_on_table.global_position.y if torch_on_table != null else -1.0, table_top])
+	# 火把斜插墙面：墙面法线可放置、虚影/实体按倾角朝向、挂墙不落
+	var wall_torch_point: Vector3 = Vector3(wall_placed.global_position.x + 0.55, wall_placed.global_position.y + 0.9, wall_placed.global_position.z)
+	_select_torch_hotbar(3)
+	await get_tree().process_frame
+	_main._refresh_held_place_ghost()
+	var item_cfg_dbg: Dictionary = _main._item_placement_cfg()
+	var wall_basis: Basis = _main._item_surface_basis(Vector3.RIGHT, item_cfg_dbg)
+	_main._held_place_pos = wall_torch_point
+	_main._held_place_basis = wall_basis
+	_main._held_place_wall_mounted = true
+	_main._held_place_valid = true
+	_main._place_held_placeable()
+	await get_tree().process_frame
+	var wall_torch: PlacedItemProp = _find_item_near("item.torch", wall_torch_point, 0.8)
+	var wall_torch_y0: float = wall_torch.global_position.y if wall_torch != null else -999.0
+	_main.ground_physics.notify_region(wall_torch_point, 2.0)
+	for i in 20:
+		await get_tree().physics_frame
+	_check("torch can slant-insert into wall and stays mounted", wall_torch != null and wall_torch.wall_mounted
+		and wall_torch.global_transform.basis.y.y < 0.95 and wall_torch.global_transform.basis.y.x > 0.1
+		and absf(wall_torch.global_position.y - wall_torch_y0) < 0.08,
+		"mounted=%s basis_y=%s y=%.2f→%.2f" % [str(wall_torch.wall_mounted if wall_torch != null else false),
+			str(wall_torch.global_transform.basis.y) if wall_torch != null else "?", wall_torch_y0,
+			wall_torch.global_position.y if wall_torch != null else -999.0])
 	# 屋内地面放置
 	var house_data: Dictionary = DataRegistry.get_data("buildings", "building.house").duplicate(true)
 	var house_pos: Vector3 = Vector3(spot.x - 7.0, arena_h, spot.z + 7.5)
@@ -453,3 +480,43 @@ func _run_checks() -> void:
 		_check("projectile collides with %s" % label, gone and hit_target,
 			"gone=%s impacts=%d" % [str(gone), _impacts.size()])
 	EventBus.unsubscribe("projectile_impact", _on_projectile_impact)
+	# ⑥ 单位头顶信息：名字仅靠近显示、无数字后缀；战斗状态显示血条+数字
+	var label_spot: Vector3 = Vector3(spot.x + 2.0, 0.0, spot.z - 5.0)
+	label_spot.y = tw.get_height(label_spot.x, label_spot.z)
+	var label_npc: NPC3D = NPC3D.new()
+	label_npc.setup(DataRegistry.get_data("enemies", "enemy.zombie.normal"), tw, _player)
+	label_npc.aggro_range = 0.1
+	label_npc.day_aggro_range = 0.1
+	_main.add_child(label_npc)
+	label_npc.global_position = label_spot
+	_player.set_physics_process(false)
+	_player.global_position = label_spot + Vector3(1.2, 0.3, 0.0)
+	await get_tree().physics_frame
+	for i in 15:
+		await get_tree().physics_frame
+	_check("unit name label visible when close and no hp digits", label_npc._hp_label.visible
+		and label_npc._hp_label.text == label_npc.npc_name and not label_npc._hp_label.text.contains("/"),
+		"text=%s" % label_npc._hp_label.text)
+	_check("unit health bar hidden before combat", label_npc._hp_bar_root != null
+		and not label_npc._hp_bar_root.visible and not label_npc._hp_value_label.visible, "")
+	_player.global_position = label_spot + Vector3(40.0, 0.0, 0.0)
+	for i in 15:
+		await get_tree().physics_frame
+	_check("unit far-away name label hidden", not label_npc._hp_label.visible, "")
+	_player.global_position = label_spot + Vector3(1.2, 0.3, 0.0)
+	for i in 5:
+		await get_tree().physics_frame
+	label_npc.take_damage(10.0, _player)
+	for i in 15:
+		await get_tree().physics_frame
+	var label_cfg: Dictionary = DataRegistry.get_data("worldgen", "worldgen.unit_labels")
+	var bar_w: float = float(label_cfg.get("bar_width", 1.0))
+	var expect_ratio: float = clampf(label_npc.hp / maxf(label_npc.max_hp, 0.001), 0.0, 1.0)
+	_check("combat shows health bar with number and fill ratio", label_npc.is_in_combat()
+		and label_npc._hp_label.visible and label_npc._hp_bar_root.visible and label_npc._hp_value_label.visible
+		and label_npc._hp_label.text == label_npc.npc_name
+		and label_npc._hp_value_label.text == "%d/%d" % [int(ceili(label_npc.hp)), int(ceili(label_npc.max_hp))]
+		and absf(label_npc._hp_bar_fill.scale.x - maxf(bar_w * expect_ratio, 0.001)) < 0.03,
+		"label=%s value=%s fill=%.3f ratio=%.3f" % [label_npc._hp_label.text,
+			label_npc._hp_value_label.text, label_npc._hp_bar_fill.scale.x, expect_ratio])
+	label_npc.queue_free()

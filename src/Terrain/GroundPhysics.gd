@@ -147,7 +147,20 @@ func _apply_support(node: Node3D, support_y: float) -> void:
 		_active.erase(id)
 
 
+func detach_wall_mounted(center: Vector3, radius: float) -> void:
+	## 支撑建筑/墙被拆或消失：附近斜插墙面的物品脱离墙面参与下落
+	var r2: float = maxf(radius, 1.0) * maxf(radius, 1.0)
+	for node in get_tree().get_nodes_in_group("placed_items3d"):
+		if not (node is PlacedItemProp):
+			continue
+		var pip: PlacedItemProp = node as PlacedItemProp
+		if pip.wall_mounted and _flat_d2(pip.global_position, center) <= r2:
+			pip.wall_mounted = false
+
+
 func _support_y_for(node: Node3D, pos: Vector3) -> float:
+	if node is PlacedItemProp and (node as PlacedItemProp).wall_mounted:
+		return pos.y
 	if terrain_world == null:
 		return pos.y
 	if node is WorldProp or node is BuildingProp or node is CampfireProp:
