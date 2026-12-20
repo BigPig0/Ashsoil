@@ -125,6 +125,7 @@ func _ready() -> void:
 	register_event("day_night_transition", false, "time")
 	register_event("temperature_tick", false, "time")
 	register_event("layer_changed", false, "system")
+	register_event("projectile_impact", false, "combat")
 	# 项目实际使用的扩展事件（不在策划案原列表，但代码已发射）
 	register_event("day_changed", false, "time")
 	register_event("world_created", false, "world")

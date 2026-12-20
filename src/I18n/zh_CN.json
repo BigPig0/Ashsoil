@@ -345,6 +345,7 @@
   "game.building.sell_click": "出售模式：请点击一座已建成的建筑",
   "game.item.missing": "缺少 {name}",
   "game.item.placed": "已放置 {name}",
+  "game.item.cannot_place": "此处无法放置物品",
   "game.farm.harvested_stage": "已收获 {name}（{stage}）",
   "game.farm.growth_stage": "{name} · {stage}（{percent}%）",
   "game.farm.harvestable_stage": "{name} · {stage}（可收获）",

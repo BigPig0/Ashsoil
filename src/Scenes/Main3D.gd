@@ -19,6 +19,7 @@ const BUFF_TOOLTIP_REFRESH: float = 0.5			## Buff 图标 tooltip 剩余时间刷
 
 var terrain_world: TerrainWorld = null
 var map_grid: MapGrid = null			## 地图网格系统（逐格肥力/湿度/建筑占用）
+var ground_physics: GroundPhysics = null	## 地面/支撑物理（地形升降联动/堆叠下落）
 var player: Player3D = null
 var sun_light: DirectionalLight3D = null
 var world_environment: WorldEnvironment = null
@@ -592,6 +593,10 @@ func _build_world_and_player() -> void:
 	player.name = "Player3D"
 	add_child(player)
 	player.setup(terrain_world)
+	ground_physics = GroundPhysics.new()
+	ground_physics.name = "GroundPhysics"
+	ground_physics.terrain_world = terrain_world
+	add_child(ground_physics)
 	player.fishing_state_changed.connect(_on_fishing_state_changed)
 	player.fishing_progress_changed.connect(_on_fishing_progress_changed)
 	# 种子 → 植物数据索引（手持种子虚影 + 直接种植）
@@ -837,6 +842,9 @@ func _build_world_and_player() -> void:
 		_world_live_save_debounce = 3.0
 		if large_map != null:
 			large_map.mark_terrain_dirty())
+	terrain_world.terrain_region_edited.connect(func(center: Vector3, radius_m: float, _mode: String) -> void:
+		if ground_physics != null:
+			ground_physics.notify_region(center, radius_m))
 	# 世界预览截图：进入世界后延迟 2 秒拍一张（之后随自动存档更新）
 	get_tree().create_timer(2.0).timeout.connect(_capture_world_preview)
 	# 区域内容（新流程世界）：玩家周围已加载区块按帧预算生成城市/乡村/森林内容
@@ -1124,13 +1132,77 @@ func _hide_held_place_ghost() -> void:
 	_refresh_hint_text()
 
 
+func _placement_cfg() -> Dictionary:
+	var v = DataRegistry.get_data("worldgen", "worldgen.placement")
+	return v if v is Dictionary else {}
+
+
+func _held_place_is_building_item(item: Dictionary) -> bool:
+	## 回收得到的建筑类物品（building.*）仍按建筑放置规则：必须落在地面且自动整平
+	var item_id: String = str(item.get("id", ""))
+	if not item_id.begins_with("building."):
+		return false
+	var bv = DataRegistry.get_data("buildings", item_id)
+	return bv is Dictionary and not (bv as Dictionary).is_empty()
+
+
+func _mouse_surface_hit() -> Dictionary:
+	## 鼠标射线命中任意实体表面（地形/建筑/桌子/平台/放置物），返回 position/normal/collider
+	if player == null:
+		return {}
+	var camera: Camera3D = player.get_camera()
+	if camera == null:
+		return {}
+	var mouse_pos: Vector2 = get_viewport().get_mouse_position()
+	var from: Vector3 = camera.project_ray_origin(mouse_pos)
+	var dir: Vector3 = camera.project_ray_normal(mouse_pos)
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	if space == null:
+		return {}
+	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+		from, from + dir * 300.0, 1, [player.get_rid()])
+	return space.intersect_ray(q)
+
+
+func _can_place_item_surface(pos: Vector3, normal: Vector3) -> bool:
+	## 物品放置条件：任意可站立表面（地面/室内地面/桌面/平台/其他物品顶面），仅要求表面朝上且在边界内
+	if terrain_world == null:
+		return false
+	if terrain_world.has_bounds() and not terrain_world.is_inside_bounds(pos.x, pos.z):
+		return false
+	var item_v = _placement_cfg().get("item", {})
+	var item_cfg: Dictionary = item_v if item_v is Dictionary else {}
+	var min_ny: float = float(item_cfg.get("min_normal_y", 0.45))
+	return normal.y >= min_ny
+
+
 func _update_held_place_ghost() -> void:
-	## 虚影跟随鼠标并实时绿/红判定
+	## 虚影跟随鼠标并实时绿/红判定：建筑类走网格/整平规则，普通物品吸附任意朝上表面（可进屋/上桌）
 	if not _held_place_active or _held_place_ghost == null:
 		return
 	if build_mode or edit_mode or _placement_active or _panels_open():
 		_hide_held_place_ghost()
 		return
+	if _held_place_kind == "item" and not _held_place_is_building_item(_held_place_item):
+		var surf: Dictionary = _mouse_surface_hit()
+		if surf.is_empty():
+			_held_place_valid = false
+			_held_place_ghost.visible = false
+			return
+		_held_place_ghost.visible = true
+		var hit_pos: Vector3 = surf.get("position", Vector3.ZERO)
+		var normal: Vector3 = surf.get("normal", Vector3.UP)
+		var item_v = _placement_cfg().get("item", {})
+		var item_cfg: Dictionary = item_v if item_v is Dictionary else {}
+		var offset: float = float(item_cfg.get("surface_offset", 0.02))
+		var free_pos: Vector3 = hit_pos + normal * offset
+		_held_place_target_plot = null
+		_held_place_pos = free_pos
+		_held_place_valid = _can_place_item_surface(free_pos, normal)
+		_held_place_ghost.set_preview(free_pos, 0.0)
+		_held_place_ghost.set_state(_held_place_valid)
+		return
+	_held_place_ghost.visible = true
 	var hit: Dictionary = _mouse_ground_point()
 	if hit.is_empty():
 		return
@@ -1171,7 +1243,12 @@ func _place_held_placeable() -> void:
 	if not _held_place_active or player == null:
 		return
 	if not _held_place_valid:
-		_show_toast(I18nManager.t("game.farm.cannot_plant" if _held_place_kind == "seed" else "game.building.invalid_position"))
+		if _held_place_kind == "seed":
+			_show_toast(I18nManager.t("game.farm.cannot_plant"))
+		elif _held_place_kind == "item" and not _held_place_is_building_item(_held_place_item):
+			_show_toast(I18nManager.t("game.item.cannot_place"))
+		else:
+			_show_toast(I18nManager.t("game.building.invalid_position"))
 		return
 	var creative: bool = GameManager.is_creative()
 	if _held_place_kind == "item":
@@ -2840,6 +2917,7 @@ func _on_prop_destroyed(prop: WorldProp) -> void:
 			prop.set_harvested()
 			_herb_respawn_queue.append({"prop": prop, "day": time_system.get_day() + respawn_days})
 			return
+		_notify_support_removed(prop.global_position, 1.4)
 		prop.queue_free()
 		return
 	var transform_to: String = str(prop.object_data.get("transform_to", ""))
@@ -2852,6 +2930,7 @@ func _on_prop_destroyed(prop: WorldProp) -> void:
 			stump.prop_destroyed.connect(_on_prop_destroyed)
 			add_child(stump)
 			stump.global_position = Vector3(pos.x, terrain_world.get_height(pos.x, pos.z), pos.z)
+	_notify_support_removed(pos, 1.4)
 	prop.queue_free()
 
 
@@ -3046,8 +3125,57 @@ func building_cells_for(pos: Vector3, data: Dictionary, yaw: float) -> Array:
 	return cells
 
 
+func _footprint_height_samples(pos: Vector3, data: Dictionary, yaw: float) -> Array:
+	## 建筑 footprint 高度采样：中心 + 四角 + 四边中点（检测真实坡度，避免仅采样格心漏掉角点陡坡）
+	var ext: Vector2 = _footprint_extents(data, yaw)
+	var pts: Array = [
+		Vector2.ZERO,
+		Vector2(-ext.x, -ext.y), Vector2(ext.x, -ext.y),
+		Vector2(-ext.x, ext.y), Vector2(ext.x, ext.y),
+		Vector2(0.0, -ext.y), Vector2(0.0, ext.y),
+		Vector2(-ext.x, 0.0), Vector2(ext.x, 0.0),
+	]
+	var out: Array = []
+	for pt in pts:
+		out.append(terrain_world.get_height(pos.x + (pt as Vector2).x, pos.z + (pt as Vector2).y))
+	return out
+
+
+func _flatten_ground_for_building(pos: Vector3, building: Dictionary, yaw: float) -> float:
+	## 建筑放置地面整平：采样占格与 footprint 角点高度取均值；高差不超过阈值时自动填平（含边缘过渡），返回落成高度
+	var placement_v = _placement_cfg()
+	var bcfg_v = placement_v.get("building", {})
+	var bcfg: Dictionary = bcfg_v if bcfg_v is Dictionary else {}
+	var cells: Array = building_cells_for(pos, building, yaw)
+	var total: float = 0.0
+	var count: int = 0
+	var h_min: float = INF
+	var h_max: float = -INF
+	for cell in cells:
+		var wp: Vector2 = map_grid.cell_center_2d(cell) if map_grid != null else Vector2(pos.x, pos.z)
+		var h: float = terrain_world.get_height(wp.x, wp.y)
+		total += h
+		count += 1
+		h_min = minf(h_min, h)
+		h_max = maxf(h_max, h)
+	for sh in _footprint_height_samples(pos, building, yaw):
+		var hs: float = float(sh)
+		total += hs
+		count += 1
+		h_min = minf(h_min, hs)
+		h_max = maxf(h_max, hs)
+	var target_y: float = total / float(maxi(count, 1)) if count > 0 else terrain_world.get_height(pos.x, pos.z)
+	var min_diff: float = float(bcfg.get("flatten_min_diff", 0.05))
+	var margin: float = float(bcfg.get("flatten_margin", 0.8))
+	if count > 0 and h_max - h_min > min_diff:
+		terrain_world.flatten_rect(Vector3(pos.x, 0.0, pos.z), BuildingProp.footprint(building), yaw, target_y, margin)
+	return target_y
+
+
 func _spawn_building_entity(building: Dictionary, pos: Vector3, yaw: float) -> Node3D:
-	## 实体化建筑（不校验材料/上限）：调用方负责消耗与限制；生成后登记网格占用
+	## 实体化建筑（不校验材料/上限）：调用方负责消耗与限制；生成前自动整平地面并登记网格占用
+	var target_y: float = _flatten_ground_for_building(pos, building, yaw)
+	pos.y = target_y
 	var node: Node3D = null
 	if str(building.get("id", "")) == "building.campfire":
 		var fire: CampfireProp = CampfireProp.new()
@@ -3118,6 +3246,12 @@ func _is_combat_item(item: Dictionary) -> bool:
 	return item_id.begins_with("tool.") or str(item.get("category", "")) == "weapon"
 
 
+func _notify_support_removed(pos: Vector3, radius: float = 2.0) -> void:
+	## 支撑实体消失/被移除：下一物理帧唤醒其上方/附近物品与单位重新判定支撑
+	if ground_physics != null:
+		ground_physics.notify_region(pos, maxf(radius, 1.0))
+
+
 func _on_building_destroyed(prop: Node3D) -> void:
 	## 建筑拆除（§2.10）：普通建筑按 salvage 回收材料；可放置建筑（placeable）拆回可拾取物品小块
 	var data: Dictionary = {}
@@ -3149,6 +3283,7 @@ func _on_building_destroyed(prop: Node3D) -> void:
 		var salvage_v = data.get("salvage", [])
 		_apply_drops_to_player(salvage_v if salvage_v is Array else [])
 		_show_toast(I18nManager.t("game.building.removed", {"name": display_name}))
+	_notify_support_removed(pos, building_cells_for(pos, data, yaw).size() * 0.5 + 1.5)
 	_world_live_save_debounce = 3.0
 	prop.queue_free()
 
@@ -3190,6 +3325,7 @@ func _on_placed_item_destroyed(prop: Node3D) -> void:
 	var pos: Vector3 = prop.global_position
 	_spawn_item_pickup(data, pos)
 	_show_toast(I18nManager.t("game.building.reclaimed", {"name": I18nManager.data_display_name(data, "?")}))
+	_notify_support_removed(pos, 1.2)
 	_world_live_save_debounce = 3.0
 	prop.queue_free()
 
@@ -3226,6 +3362,7 @@ func _harvest_crop(prop: WorldProp) -> void:
 	_world_live_save_debounce = 3.0
 	var is_tree: bool = str(prop.plant_data.get("category", "")) == "tree"
 	if not prop.planted_in_plot or is_tree:
+		_notify_support_removed(prop.global_position, 1.2)
 		prop.queue_free()
 		return
 	prop.kind = WorldProp.Kind.PLOT
@@ -4215,6 +4352,7 @@ func _sell_building(node: Node3D) -> void:
 	if _storage_open_prop == node:
 		_close_storage()
 	_drop_storage_contents(node, node.global_position)
+	_notify_support_removed(node.global_position, building_cells_for(node.global_position, data, node.rotation.y).size() * 0.5 + 1.5)
 	node.queue_free()
 	_world_live_save_debounce = 3.0
 	_show_toast(I18nManager.t("game.building.sold", {"name": display_name}))
@@ -4379,7 +4517,10 @@ func _can_place_at(pos: Vector3, data: Dictionary, yaw: float = 0.0) -> bool:
 		if not terrain_world.is_inside_bounds(pos.x - ex, pos.z - ez) \
 				or not terrain_world.is_inside_bounds(pos.x + ex, pos.z + ez):
 			return false
-	# 逐格检查：网格占用 / 水面 / 坡度
+	# 逐格检查：网格占用 / 水面 / 允许小幅高差（放置时自动填平）
+	var bcfg_v = _placement_cfg().get("building", {})
+	var bcfg: Dictionary = bcfg_v if bcfg_v is Dictionary else {}
+	var max_flatten_diff: float = float(bcfg.get("max_flatten_diff", 1.5))
 	var cells: Array = building_cells_for(pos, data, yaw)
 	var h_min: float = INF
 	var h_max: float = -INF
@@ -4394,7 +4535,11 @@ func _can_place_at(pos: Vector3, data: Dictionary, yaw: float = 0.0) -> bool:
 			return false
 		h_min = minf(h_min, h)
 		h_max = maxf(h_max, h)
-	if h_max - h_min > 0.9:
+	for sh in _footprint_height_samples(pos, data, yaw):
+		var hs: float = float(sh)
+		h_min = minf(h_min, hs)
+		h_max = maxf(h_max, hs)
+	if h_max - h_min > max_flatten_diff:
 		return false
 	# 不要压住玩家
 	if absf(pos.x - player.global_position.x) < ex + 0.55 and absf(pos.z - player.global_position.z) < ez + 0.55:
@@ -4411,6 +4556,12 @@ func _can_place_at(pos: Vector3, data: Dictionary, yaw: float = 0.0) -> bool:
 		if node is Node3D:
 			var np: Vector3 = (node as Node3D).global_position
 			if absf(pos.x - np.x) < ex + 0.55 and absf(pos.z - np.z) < ez + 0.55:
+				return false
+	# 已放置物品（火把等）视作占据者，不与建筑重叠
+	for node in get_tree().get_nodes_in_group("placed_items3d"):
+		if node is Node3D:
+			var pip: Vector3 = (node as Node3D).global_position
+			if absf(pos.x - pip.x) < ex + 0.35 and absf(pos.z - pip.z) < ez + 0.35:
 				return false
 	return true
 
@@ -5776,6 +5927,7 @@ func _pickup_item(pickup: ItemPickup) -> void:
 		"item": I18nManager.data_display_name(pickup.item_data, "?"),
 		"count": int(pickup.item_data.get("quantity", 1)),
 	}))
+	_notify_support_removed(pickup.global_position, 1.2)
 	if _pending_pickup == pickup:
 		_pending_pickup = null
 	pickup.queue_free()

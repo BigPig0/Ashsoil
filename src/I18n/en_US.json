@@ -345,6 +345,7 @@
   "game.building.sell_click": "Sell mode: click a built structure",
   "game.item.missing": "Missing {name}",
   "game.item.placed": "Placed {name}",
+  "game.item.cannot_place": "Cannot place item here",
   "game.farm.harvested_stage": "Harvested {name} ({stage})",
   "game.farm.growth_stage": "{name} · {stage} ({percent}%)",
   "game.farm.harvestable_stage": "{name} · {stage} (ready)",

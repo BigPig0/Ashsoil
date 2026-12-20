@@ -1287,5 +1287,23 @@
     "probe_interval": 0.08,
     "prompt_height_chest": 1.45,
     "prompt_height_building": 2.2
+  },
+  {
+    "id": "worldgen.placement",
+    "name": "放置与支撑物理",
+    "description": "建筑/物品放置条件与地面支撑物理（数据驱动，MOD 可覆盖）",
+    "building": {
+      "max_flatten_diff": 1.5,
+      "flatten_min_diff": 0.05,
+      "flatten_margin": 0.8
+    },
+    "item": {
+      "min_normal_y": 0.45,
+      "surface_offset": 0.02
+    },
+    "support": {
+      "gravity": 22.0,
+      "snap_epsilon": 0.06
+    }
   }
 ]

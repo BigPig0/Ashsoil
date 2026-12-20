@@ -19,6 +19,7 @@ const EXPLORE_CELL: float = 8.0		# 战争迷雾探索格边长（米）
 const EXPLORE_RADIUS: float = 44.0	# 玩家探索揭示半径（米）
 
 signal terrain_edited(world_pos: Vector3, mode: String)
+signal terrain_region_edited(center: Vector3, radius_m: float, mode: String)
 
 var world_seed: int = 12345
 var render_radius: int = LOAD_RADIUS
@@ -865,6 +866,61 @@ func apply_brush(center: Vector3, mode: String, radius: float, strength: float, 
 				"paint": chunk.paint.duplicate(),
 			}
 	terrain_edited.emit(center, mode)
+	terrain_region_edited.emit(center, radius, mode)
+
+
+func flatten_rect(center: Vector3, size: Vector2, yaw: float, target_y: float, margin: float = 0.8) -> int:
+	## 建筑放置自动填平：旋转矩形 footprint 内地形顶点压平到 target_y，边缘 margin 内 smoothstep 过渡
+	## 返回修改的顶点数量；同步重建受影响区块并记录编辑（存档可恢复）
+	if _edited_chunks == null:
+		return 0
+	var half_w: float = maxf(size.x * 0.5, 0.5)
+	var half_d: float = maxf(size.y * 0.5, 0.5)
+	var reach: float = maxf(half_w, half_d) + maxf(margin, 0.0)
+	var min_chunk: Vector2i = _chunk_coords_at(center.x - reach, center.z - reach)
+	var max_chunk: Vector2i = _chunk_coords_at(center.x + reach, center.z + reach)
+	var affected: Dictionary = {}
+	var c: float = cos(yaw)
+	var s: float = sin(yaw)
+	var modified: int = 0
+	for ccy in range(min_chunk.y, max_chunk.y + 1):
+		for ccx in range(min_chunk.x, max_chunk.x + 1):
+			var chunk: TerrainChunk = get_chunk(Vector2i(ccx, ccy))
+			if chunk == null:
+				continue
+			for vz in TerrainChunk.VERTS:
+				for vx in TerrainChunk.VERTS:
+					var wx: float = float(chunk.coords.x * CHUNK_SIZE + vx)
+					var wz: float = float(chunk.coords.y * CHUNK_SIZE + vz)
+					var dx: float = wx - center.x
+					var dz: float = wz - center.z
+					var lx: float = dx * c + dz * s
+					var lz: float = -dx * s + dz * c
+					var out_x: float = maxf(absf(lx) - half_w, 0.0)
+					var out_z: float = maxf(absf(lz) - half_d, 0.0)
+					var dist: float = sqrt(out_x * out_x + out_z * out_z)
+					if dist > margin:
+						continue
+					var weight: float = 1.0 if dist <= 0.001 else 1.0 - smoothstep(0.0, margin, dist)
+					var old_h: float = chunk.get_height_local(vx, vz)
+					var new_h: float = lerpf(old_h, target_y, weight)
+					if absf(new_h - old_h) < 0.0005:
+						continue
+					chunk.set_height_local(vx, vz, new_h)
+					affected[Vector2i(ccx, ccy)] = true
+					modified += 1
+	for coords in affected:
+		var chunk2: TerrainChunk = get_chunk(coords)
+		if chunk2 != null:
+			chunk2.rebuild_mesh()
+			_edited_chunks[coords] = {
+				"heights": chunk2.heights.duplicate(),
+				"paint": chunk2.paint.duplicate(),
+			}
+	if modified > 0:
+		terrain_edited.emit(center, "flatten")
+		terrain_region_edited.emit(center, reach, "flatten")
+	return modified
 
 
 # ---------- 编辑持久化（策划 ⚡.6 Phase 4） ----------

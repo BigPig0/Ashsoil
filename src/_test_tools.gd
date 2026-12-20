@@ -149,6 +149,22 @@ func _run_checks() -> void:
 	# 等物理把 NPC 落到真实碰撞面上（get_height 双线性与三角网格面存在差异），再瞄准
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+	# 投射物现在会被墙壁/树木/矿石/物品阻挡：清空射线走廊上的随机世界物件，避免测试路径被随机内容挡住
+	var seg_a: Vector2 = Vector2(player.global_position.x, player.global_position.z)
+	var seg_b: Vector2 = Vector2(target_npc.global_position.x, target_npc.global_position.z)
+	var seg_v: Vector2 = seg_b - seg_a
+	var seg_len2: float = maxf(seg_v.length_squared(), 0.0001)
+	for group in ["world_props", "buildings3d", "placed_items3d", "item_pickups"]:
+		for node in get_tree().get_nodes_in_group(group):
+			if not (node is Node3D):
+				continue
+			var n3: Node3D = node as Node3D
+			var p2: Vector2 = Vector2(n3.global_position.x, n3.global_position.z)
+			var t: float = clampf((p2 - seg_a).dot(seg_v) / seg_len2, 0.0, 1.0)
+			var closest: Vector2 = seg_a + seg_v * t
+			if p2.distance_to(closest) < 1.4:
+				n3.queue_free()
+	await get_tree().process_frame
 	var ctx: Dictionary = player._attack_context(target_npc)
 	_check("bow consumes quiver arrow", bool(ctx.get("ranged", false))
 		and int(player.equipment.get("quiver", {}).get("quantity", 0)) == arrows - 1,

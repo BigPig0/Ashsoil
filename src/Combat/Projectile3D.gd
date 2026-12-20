@@ -95,11 +95,62 @@ func _ready() -> void:
 			_direction = aim.normalized()
 
 
+func _trace_world(from_pos: Vector3, to_pos: Vector3) -> Dictionary:
+	## 弹道线段扫掠：命中墙壁/树木/矿物/石头/放置物等 StaticBody（layer 1）；排除发射者自身
+	if get_world_3d() == null:
+		return {}
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	if space == null:
+		return {}
+	var exclude: Array[RID] = []
+	if _source is CollisionObject3D:
+		var src_rid: RID = (_source as CollisionObject3D).get_rid()
+		if src_rid.is_valid():
+			exclude.append(src_rid)
+	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from_pos, to_pos, 1, exclude)
+	var hit: Dictionary = space.intersect_ray(q)
+	if hit.is_empty():
+		return {}
+	var col = hit.get("collider")
+	if col is TerrainChunk:
+		return {}	# 地面不作为弹道阻挡（保留贴地射击表现）
+	return hit
+
+
+func _on_world_collision(hit: Dictionary) -> void:
+	## 遇到墙壁/建筑/树木/矿物/物品：停在此处；aoe 弹爆炸，普通弹消失并广播 projectile_impact
+	var col = hit.get("collider")
+	var hit_pos: Vector3 = hit.get("position", global_position)
+	var normal: Vector3 = hit.get("normal", Vector3.UP)
+	global_position = hit_pos
+	if _target != null and is_instance_valid(_target) and col == _target and _target is Player3D:
+		_hit()
+		return
+	var info: Dictionary = {
+		"position": hit_pos, "normal": normal, "collider": col,
+		"projectile": self, "source": _source, "damage": damage, "damage_type": damage_type,
+	}
+	EventBus.emit("projectile_impact", info)
+	if col != null and col.has_method("on_projectile_impact"):
+		col.call("on_projectile_impact", info)
+	if aoe > 0.0:
+		point_target = hit_pos
+		_explode_at_point()
+	else:
+		queue_free()
+
+
 func _physics_process(delta: float) -> void:
 	if forward_mode:
 		_process_forward(delta)
 		return
-	global_position += _direction * speed * delta
+	var prev: Vector3 = global_position
+	var next_pos: Vector3 = prev + _direction * speed * delta
+	var world_hit: Dictionary = _trace_world(prev, next_pos)
+	if not world_hit.is_empty():
+		_on_world_collision(world_hit)
+		return
+	global_position = next_pos
 	_life_left -= delta
 	if _life_left <= 0.0:
 		if point_mode and aoe > 0.0:
@@ -121,10 +172,16 @@ func _physics_process(delta: float) -> void:
 
 
 func _process_forward(delta: float) -> void:
-	## 朝前弹道：按线段扫掠检测单位碰撞，命中即结算；射程耗尽后按 aoe 爆炸或消失
+	## 朝前弹道：先扫掠静态障碍（墙壁/树木/矿物/物品），再检测单位碰撞；射程耗尽后按 aoe 爆炸或消失
 	var prev: Vector3 = global_position
 	var step: Vector3 = _direction * speed * delta
-	global_position = prev + step
+	var next_pos: Vector3 = prev + step
+	if _traveled + step.length() > 0.05:
+		var world_hit: Dictionary = _trace_world(prev, next_pos)
+		if not world_hit.is_empty():
+			_on_world_collision(world_hit)
+			return
+	global_position = next_pos
 	_traveled += step.length()
 	var seg_len_sq: float = maxf(step.length_squared(), 0.0001)
 	# 离开发射者 0.45m 后才开始判定，避免起手自伤
