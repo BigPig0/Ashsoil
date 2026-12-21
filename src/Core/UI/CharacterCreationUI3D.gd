@@ -48,13 +48,14 @@ const STYLE_LABEL_KEYS: Dictionary = {
 const STYLE_COLOR_KEYS: Dictionary = {
 	"hair": "hair_color",
 	"eyes": "eye_color",
+	"mouth": "mouth_color",
 	"outfit_top": "upper_color",
 	"outfit_bottom": "lower_color",
 	"outfit_shoes": "shoe_color",
 }
 const COLOR_NAME_KEYS: Dictionary = {
 	"skin_color": "ui.char_create.color.skin", "hair_color": "ui.char_create.color.hair",
-	"eye_color": "ui.char_create.color.eye",
+	"eye_color": "ui.char_create.color.eye", "mouth_color": "ui.char_create.color.mouth",
 	"upper_color": "ui.char_create.color.upper", "lower_color": "ui.char_create.color.lower",
 	"shoe_color": "ui.char_create.color.shoes",
 }
@@ -66,11 +67,20 @@ const ATTR_NAME_KEYS: Dictionary = {
 }
 const DEFAULT_COLORS: Dictionary = {
 	"skin_color": Color(0.95, 0.75, 0.65), "hair_color": Color(0.15, 0.1, 0.05),
-	"eye_color": Color(0.55, 0.68, 0.85),
+	"eye_color": Color(0.55, 0.68, 0.85), "mouth_color": Color(0.62, 0.30, 0.28),
 	"upper_color": Color(0.3, 0.4, 0.6), "lower_color": Color(0.2, 0.2, 0.3),
 	"shoe_color": Color(0.1, 0.1, 0.1),
 }
-const TILE_SIZE: Vector2 = Vector2(62, 62)
+const TILE_SIZE: Vector2 = Vector2(64, 64)
+## 捏脸部件顺序（用户定案）：躯干 → 脸型 → 发型 → 眉毛 → 眼睛 → 鼻子 → 嘴
+const PART_ORDER: Array = ["torso", "face", "hair", "brows", "eyes", "nose", "mouth"]
+## 每种部件的格子尺寸：眼睛加宽、发型/脸型/鼻子放大保证图标清晰
+const KIND_TILE_SIZES: Dictionary = {
+	"torso": Vector2(90, 82), "face": Vector2(90, 82), "hair": Vector2(82, 82),
+	"brows": Vector2(76, 66), "eyes": Vector2(104, 68), "nose": Vector2(92, 80),
+	"mouth": Vector2(82, 68),
+	"outfit_top": Vector2(70, 66), "outfit_bottom": Vector2(70, 66), "outfit_shoes": Vector2(70, 66),
+}
 
 var _preview_model: CharacterModel = null
 var _preview_pivot: Node3D = null		## 拖动旋转用枢轴（默认正面）
@@ -79,7 +89,7 @@ var _preview_subviewport: SubViewport = null
 var _name_input: LineEdit = null
 var _style_sections: Dictionary = {}		## kind → 分类容器
 var _style_header_labels: Dictionary = {}	## kind → 分类标题 Label
-var _style_selected_labels: Dictionary = {}	## kind → 当前选中样式名 Label
+var _style_header_color_pickers: Dictionary = {}	## kind → 标题行内颜色选择器（靠左紧跟部件名）
 var _style_tiles: Dictionary = {}			## kind → { style:int → Button }
 var _style_tile_icons: Dictionary = {}		## kind → Array[Control]（换色重绘）
 var _style_tile_labels: Dictionary = {}		## kind → Array[Label]（语言切换刷新）
@@ -117,6 +127,10 @@ var _attr_name_labels: Dictionary = {}
 var _innate_title_label: Label = null
 var _cancel_btn: Button = null
 var _confirm_btn: Button = null
+var _columns: HBoxContainer = null
+var _preview_frame: PanelContainer = null
+var _info_frame: PanelContainer = null
+var _custom_frame: PanelContainer = null
 
 
 func _ready() -> void:
@@ -137,8 +151,7 @@ func _ready() -> void:
 	header.add_child(_title_label)
 	_subtitle_label = UITheme3D.label(I18nManager.t("ui.char_create.subtitle"), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
 	header.add_child(_subtitle_label)
-	_build_preview(root)
-	_build_controls(root)
+	_build_columns(root)
 	_build_bottom(root)
 	_apply_all_to_preview()
 	visible = false
@@ -168,7 +181,6 @@ func _on_language_changed(_lang: String) -> void:
 			var tile: Button = _style_tiles.get(kind, {}).get(int(values[i]), null)
 			if tile != null:
 				tile.tooltip_text = text
-		_refresh_selected_label(kind)
 	if _skin_label != null:
 		_skin_label.text = I18nManager.t("ui.char_create.color.skin")
 	if _height_row != null:
@@ -204,26 +216,49 @@ func _on_language_changed(_lang: String) -> void:
 		_confirm_btn.text = I18nManager.t("ui.char_create.confirm")
 
 
+# ---------- 三列布局（左预览 / 中姓名·属性·天赋 / 右捏脸铺满） ----------
+
+func _build_columns(root: Control) -> void:
+	var columns: HBoxContainer = HBoxContainer.new()
+	columns.name = "Columns"
+	columns.set_anchors_preset(Control.PRESET_FULL_RECT)
+	columns.offset_left = 32.0
+	columns.offset_top = 102.0
+	columns.offset_right = -32.0
+	columns.offset_bottom = -84.0
+	columns.add_theme_constant_override("separation", 14)
+	root.add_child(columns)
+	_columns = columns
+	_preview_frame = _build_preview_frame()
+	columns.add_child(_preview_frame)		# 先入树：预览模型 _ready 建好材质后再接受外观设置
+	if _preview_model != null:
+		_preview_model.set_customization_enabled(true)
+	_info_frame = _build_info_column()
+	columns.add_child(_info_frame)
+	_custom_frame = _build_customization_column()
+	columns.add_child(_custom_frame)
+
+
 # ---------- 3D 预览 ----------
 
-func _build_preview(root: Control) -> void:
-	# 预览画框（左列，顶部对齐标题下方）
+func _build_preview_frame() -> PanelContainer:
+	# 预览画框（最左列，纵向撑满）
 	var frame: PanelContainer = PanelContainer.new()
 	frame.name = "PreviewFrame"
 	frame.add_theme_stylebox_override("panel", UITheme3D.panel_style())
-	frame.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	frame.position = Vector2(445, 100)
-	root.add_child(frame)
+	frame.custom_minimum_size = Vector2(420, 0)
+	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var container: SubViewportContainer = SubViewportContainer.new()
-	container.custom_minimum_size = Vector2(430, 640)
-	container.size = Vector2(430, 640)
+	container.custom_minimum_size = Vector2(396, 720)
+	container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	container.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# 鼠标拖动旋转预览（默认正面，不再自动旋转）
 	container.mouse_filter = Control.MOUSE_FILTER_STOP
 	container.mouse_default_cursor_shape = Control.CURSOR_DRAG
 	container.gui_input.connect(_on_preview_gui_input)
 	frame.add_child(container)
 	_preview_subviewport = SubViewport.new()
-	_preview_subviewport.size = Vector2(420, 620)
+	_preview_subviewport.size = Vector2i(396, 720)
 	_preview_subviewport.own_world_3d = true
 	container.add_child(_preview_subviewport)
 	# 预览场景：角色模型 + 相机 + 光
@@ -234,7 +269,6 @@ func _build_preview(root: Control) -> void:
 	world.add_child(_preview_pivot)
 	_preview_model = CharacterModel.new()
 	_preview_pivot.add_child(_preview_model)
-	_preview_model.set_customization_enabled(true)
 	# Stylized Realism 三点棚拍光：暖主光 + 冷辅光 + 轮廓光（突出头肩剪影与材质层次）
 	var key_light: DirectionalLight3D = DirectionalLight3D.new()
 	key_light.name = "PreviewKey"
@@ -271,6 +305,10 @@ func _build_preview(root: Control) -> void:
 	e.ambient_light_energy = 0.55
 	env.environment = e
 	world.add_child(env)
+	container.resized.connect(func() -> void:
+		if _preview_subviewport != null:
+			_preview_subviewport.size = Vector2i(maxi(int(container.size.x), 64), maxi(int(container.size.y), 64)))
+	return frame
 
 
 func _process(delta: float) -> void:
@@ -291,41 +329,111 @@ func _on_preview_gui_input(event: InputEvent) -> void:
 
 # ---------- 控件 ----------
 
-func _build_controls(root: Control) -> void:
-	# 右侧表单画框（滚动容器，容纳捏脸/服装/属性/先天全部行）
+func _build_info_column() -> PanelContainer:
+	# 中列：姓名 + 随机属性 + 基础天赋/先天天赋（窄列，滚动兜底）
 	var frame: PanelContainer = PanelContainer.new()
-	frame.name = "FormFrame"
+	frame.name = "InfoFrame"
 	frame.add_theme_stylebox_override("panel", UITheme3D.panel_style())
-	frame.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	frame.position = Vector2(915, 100)
-	root.add_child(frame)
+	frame.custom_minimum_size = Vector2(340, 0)
+	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(600, 820)
-	scroll.size = Vector2(600, 820)
+	scroll.name = "InfoScroll"
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	frame.add_child(scroll)
 	var form: VBoxContainer = VBoxContainer.new()
-	form.custom_minimum_size = Vector2(560, 0)
+	form.name = "InfoForm"
 	form.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	form.add_theme_constant_override("separation", 10)
 	scroll.add_child(form)
-
 	# 姓名
 	_name_input = LineEdit.new()
 	_name_input.placeholder_text = I18nManager.t("ui.char_create.name_placeholder")
 	_name_input.max_length = 12
-	UITheme3D.apply_line_edit(_name_input, Vector2(240, 34))
-	var name_row: HBoxContainer = UITheme3D.form_row(I18nManager.t("ui.char_create.name"), _name_input)
+	UITheme3D.apply_line_edit(_name_input, Vector2(160, 34))
+	_name_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var name_row: HBoxContainer = UITheme3D.form_row(I18nManager.t("ui.char_create.name"), _name_input, 62.0)
+	name_row.add_theme_constant_override("separation", 8)
 	_name_row = name_row
-	var name_rand: Button = UITheme3D.ghost_button("🎲", Vector2(44, 34))
+	var name_rand: Button = UITheme3D.ghost_button("🎲", Vector2(40, 34))
 	name_rand.focus_mode = Control.FOCUS_NONE
 	name_rand.pressed.connect(_randomize_name)
 	name_row.add_child(name_rand)
 	form.add_child(name_row)
-	# 身高 / 体型（有限调整）
+	form.add_child(_make_form_divider())
+	# 随机属性
+	var attr_header: HBoxContainer = HBoxContainer.new()
+	attr_header.add_theme_constant_override("separation", 8)
+	var attr_title: Label = UITheme3D.label(I18nManager.t("ui.char_create.attr_title"), UITheme3D.FONT_BODY, UITheme3D.ACCENT)
+	_attr_title_label = attr_title
+	attr_header.add_child(attr_title)
+	var attr_spacer: Control = Control.new()
+	attr_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	attr_header.add_child(attr_spacer)
+	var attr_rand: Button = UITheme3D.ghost_button(I18nManager.t("ui.char_create.random_attributes"), Vector2(96, 30))
+	_attr_rand_btn = attr_rand
+	attr_rand.focus_mode = Control.FOCUS_NONE
+	attr_rand.pressed.connect(_on_randomize_attr_pressed)
+	attr_header.add_child(attr_rand)
+	form.add_child(attr_header)
+	for attr_cfg_v in _configured_attrs():
+		var attr_cfg: Dictionary = attr_cfg_v
+		var attr_short: String = str(attr_cfg.get("id", "")).trim_prefix("attr.")
+		var attr_row: HBoxContainer = UITheme3D.form_row(I18nManager.data_display_name(attr_cfg, "ui.char_create.attr." + attr_short), UITheme3D.label("8", UITheme3D.FONT_BODY, UITheme3D.TEXT), 62.0)
+		attr_row.add_theme_constant_override("separation", 8)
+		_attr_labels[attr_short] = attr_row.get_child(1) as Label
+		_attr_name_labels[attr_short] = attr_row.get_child(0) as Label
+		form.add_child(attr_row)
+	# 基础天赋
+	var basic_title: Label = UITheme3D.label(I18nManager.t("ui.char_create.basic_talents_title"), UITheme3D.FONT_BODY, UITheme3D.ACCENT)
+	_basic_talent_title_label = basic_title
+	form.add_child(basic_title)
+	var basic_line: Label = UITheme3D.label("", UITheme3D.FONT_SMALL, UITheme3D.TEXT)
+	basic_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	basic_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_basic_talent_label = basic_line
+	form.add_child(basic_line)
+	form.add_child(_make_form_divider())
+	# 先天候选（单选 1，2 列适配中列）
+	var innate_title: Label = UITheme3D.label(I18nManager.t("ui.char_create.innate_title"), UITheme3D.FONT_BODY, UITheme3D.ACCENT)
+	_innate_title_label = innate_title
+	form.add_child(innate_title)
+	var innate_grid: GridContainer = GridContainer.new()
+	innate_grid.name = "InnateGrid"
+	innate_grid.columns = 2
+	innate_grid.add_theme_constant_override("h_separation", 8)
+	innate_grid.add_theme_constant_override("v_separation", 8)
+	innate_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	form.add_child(innate_grid)
+	_innate_grid = innate_grid
+	_roll_innate_offers()
+	return frame
+
+
+func _build_customization_column() -> PanelContainer:
+	# 右列：捏脸/服装画框，铺满剩余宽度到最右
+	var frame: PanelContainer = PanelContainer.new()
+	frame.name = "FormFrame"
+	frame.add_theme_stylebox_override("panel", UITheme3D.panel_style())
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.name = "CustomizeScroll"
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	frame.add_child(scroll)
+	var form: VBoxContainer = VBoxContainer.new()
+	form.name = "CustomizeForm"
+	form.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	form.add_theme_constant_override("separation", 10)
+	scroll.add_child(form)
+	# 身高 / 体型 / 肤色（捏脸基础）
 	_height_row = _build_slider_row(form, "ui.char_create.height", "height", 0.94, 1.06, 0.01, 1.0)
 	_weight_row = _build_slider_row(form, "ui.char_create.weight", "weight", 0.85, 1.15, 0.01, 1.0)
-	# 肤色单独一行（其余颜色分散进各自分类）
 	var skin_row: HBoxContainer = HBoxContainer.new()
 	skin_row.add_theme_constant_override("separation", 12)
 	_skin_label = _make_form_label(I18nManager.t("ui.char_create.color.skin"), 96.0)
@@ -333,8 +441,8 @@ func _build_controls(root: Control) -> void:
 	skin_row.add_child(_make_color_picker("skin_color"))
 	form.add_child(skin_row)
 	form.add_child(_make_form_divider())
-	# 捏脸：躯干 + 发型 + 五官（图标平铺）
-	for kind in ["torso", "hair", "face", "eyes", "brows", "nose", "mouth"]:
+	# 捏脸部件（严格按：躯干→脸型→发型→眉毛→眼睛→鼻子→嘴）
+	for kind in PART_ORDER:
 		_build_kind_section(form, kind)
 	form.add_child(_make_form_divider())
 	# 默认服装：上衣 / 裤子 / 鞋子（含各自颜色）
@@ -347,59 +455,19 @@ func _build_controls(root: Control) -> void:
 	var rand_spacer: Control = Control.new()
 	rand_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rand_row.add_child(rand_spacer)
-	_appearance_rand_btn = UITheme3D.ghost_button(I18nManager.t("ui.char_create.random_appearance"), Vector2(150, 32))
+	_appearance_rand_btn = UITheme3D.ghost_button(I18nManager.t("ui.char_create.random_appearance"), Vector2(170, 34))
 	_appearance_rand_btn.focus_mode = Control.FOCUS_NONE
 	_appearance_rand_btn.pressed.connect(_randomize_appearance_all)
 	rand_row.add_child(_appearance_rand_btn)
 	form.add_child(rand_row)
-	form.add_child(_make_form_divider())
-	# 属性（点数池，B2 语义移植）
-	var attr_header: HBoxContainer = HBoxContainer.new()
-	attr_header.add_theme_constant_override("separation", 12)
-	var attr_title: Label = UITheme3D.label(I18nManager.t("ui.char_create.attr_title"), UITheme3D.FONT_H2, UITheme3D.ACCENT)
-	_attr_title_label = attr_title
-	attr_header.add_child(attr_title)
-	var attr_spacer: Control = Control.new()
-	attr_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	attr_header.add_child(attr_spacer)
-	var attr_rand: Button = UITheme3D.ghost_button(I18nManager.t("ui.char_create.random_attributes"), Vector2(130, 32))
-	_attr_rand_btn = attr_rand
-	attr_rand.focus_mode = Control.FOCUS_NONE
-	attr_rand.pressed.connect(_on_randomize_attr_pressed)
-	attr_header.add_child(attr_rand)
-	form.add_child(attr_header)
-	for attr_cfg_v in _configured_attrs():
-		var attr_cfg: Dictionary = attr_cfg_v
-		var attr_short: String = str(attr_cfg.get("id", "")).trim_prefix("attr.")
-		var attr_row: HBoxContainer = UITheme3D.form_row(I18nManager.data_display_name(attr_cfg, "ui.char_create.attr." + attr_short), UITheme3D.label("8", UITheme3D.FONT_BODY, UITheme3D.TEXT), 96.0)
-		_attr_labels[attr_short] = attr_row.get_child(1) as Label
-		_attr_name_labels[attr_short] = attr_row.get_child(0) as Label
-		form.add_child(attr_row)
-	# 基础天赋（奔跑/游泳/攀爬：随机拥有 + 随机倍率，不参与先天选择）
-	var basic_title: Label = UITheme3D.label(I18nManager.t("ui.char_create.basic_talents_title"), UITheme3D.FONT_H2, UITheme3D.ACCENT)
-	_basic_talent_title_label = basic_title
-	form.add_child(basic_title)
-	var basic_line: Label = UITheme3D.label("", UITheme3D.FONT_SMALL, UITheme3D.TEXT)
-	_basic_talent_label = basic_line
-	form.add_child(basic_line)
-	form.add_child(_make_form_divider())
-	# 先天候选（单选 1，数据驱动 cores/innate）
-	var innate_title: Label = UITheme3D.label(I18nManager.t("ui.char_create.innate_title"), UITheme3D.FONT_H2, UITheme3D.ACCENT)
-	_innate_title_label = innate_title
-	form.add_child(innate_title)
-	var innate_grid: GridContainer = GridContainer.new()
-	innate_grid.columns = 3
-	innate_grid.add_theme_constant_override("h_separation", 10)
-	innate_grid.add_theme_constant_override("v_separation", 10)
-	form.add_child(innate_grid)
-	_innate_grid = innate_grid
-	_roll_innate_offers()
+	return frame
 
 
 func _make_color_picker(key: String) -> ColorPickerButton:
 	var picker: ColorPickerButton = ColorPickerButton.new()
-	picker.custom_minimum_size = Vector2(52, 30)
-	picker.size = Vector2(52, 30)
+	picker.custom_minimum_size = Vector2(46, 28)
+	picker.size = Vector2(46, 28)
+	picker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	picker.color = DEFAULT_COLORS.get(key, Color.WHITE)
 	picker.tooltip_text = I18nManager.t(String(COLOR_NAME_KEYS.get(key, "")))
 	picker.color_changed.connect(func(c: Color) -> void:
@@ -414,22 +482,20 @@ func _build_kind_section(form: VBoxContainer, kind: String) -> void:
 	_load_style_data(kind)
 	var section: VBoxContainer = VBoxContainer.new()
 	section.add_theme_constant_override("separation", 4)
-	# 分类标题行：名称 + 当前选中名 + 颜色选择
+	# 分类标题行：部件名 + 紧邻靠左颜色选择器（上下居中；不显示选中项名称）
 	var header: HBoxContainer = HBoxContainer.new()
 	header.add_theme_constant_override("separation", 10)
+	header.alignment = BoxContainer.ALIGNMENT_BEGIN
 	var title: Label = UITheme3D.label(I18nManager.t(String(STYLE_LABEL_KEYS.get(kind, ""))), UITheme3D.FONT_BODY, UITheme3D.ACCENT)
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(title)
 	_style_header_labels[kind] = title
-	var selected_label: Label = UITheme3D.label("", UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
-	header.add_child(selected_label)
-	_style_selected_labels[kind] = selected_label
-	var spacer: Control = Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(spacer)
 	var color_key: String = String(STYLE_COLOR_KEYS.get(kind, ""))
 	if not color_key.is_empty():
-		header.add_child(UITheme3D.label(I18nManager.t(String(COLOR_NAME_KEYS.get(color_key, ""))), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM))
-		header.add_child(_make_color_picker(color_key))
+		var picker: ColorPickerButton = _make_color_picker(color_key)
+		picker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		header.add_child(picker)
+		_style_header_color_pickers[kind] = picker
 	section.add_child(header)
 	# 图标平铺（HFlowContainer：按可用宽度自动换行，不限制列数）
 	var grid: HFlowContainer = HFlowContainer.new()
@@ -463,8 +529,12 @@ func _build_kind_section(form: VBoxContainer, kind: String) -> void:
 func _make_style_tile(group: ButtonGroup, kind: String, style_value: int, name_key: String) -> Button:
 	var btn: Button = Button.new()
 	btn.name = "Style_%s_%d" % [kind, style_value]
-	btn.custom_minimum_size = TILE_SIZE
-	btn.size = TILE_SIZE
+	var tile_size: Vector2 = TILE_SIZE
+	var tile_size_v = KIND_TILE_SIZES.get(kind, null)
+	if tile_size_v is Vector2:
+		tile_size = tile_size_v
+	btn.custom_minimum_size = tile_size
+	btn.size = tile_size
 	btn.toggle_mode = true
 	btn.button_group = group
 	btn.focus_mode = Control.FOCUS_NONE
@@ -494,11 +564,11 @@ func _make_style_tile(group: ButtonGroup, kind: String, style_value: int, name_k
 	label.text = I18nManager.t(name_key)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", 9)
+	label.add_theme_font_size_override("font_size", 10)
 	label.add_theme_color_override("font_color", UITheme3D.TEXT_DIM)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	label.offset_top = -13.0
+	label.offset_top = -14.0
 	label.offset_bottom = 0.0
 	btn.add_child(label)
 	btn.pressed.connect(_on_style_tile_pressed.bind(kind, style_value))
@@ -520,23 +590,14 @@ func _select_style(kind: String, style_value: int, update_preview: bool = true) 
 	(tiles[style_value] as Button).button_pressed = true
 	_syncing_styles = false
 	_selected_style[kind] = style_value
-	_refresh_selected_label(kind)
 	if update_preview and _preview_model != null:
 		_preview_model.set_appearance_all({String(STYLE_APPEARANCE_KEYS.get(kind, kind)): style_value})
 
 
 func _apply_style(kind: String, style_value: int) -> void:
 	_selected_style[kind] = style_value
-	_refresh_selected_label(kind)
 	if _preview_model != null:
 		_preview_model.set_appearance_all({String(STYLE_APPEARANCE_KEYS.get(kind, kind)): style_value})
-
-
-func _refresh_selected_label(kind: String) -> void:
-	var label: Label = _style_selected_labels.get(kind, null)
-	if label == null:
-		return
-	label.text = _style_display_name(kind, int(_selected_style.get(kind, 0)))
 
 
 func _style_display_name(kind: String, style_value: int) -> String:
@@ -697,10 +758,11 @@ func _draw_style_icon(ci: Control, kind: String, style_value: int) -> void:
 	var icon_size: Vector2 = ci.size
 	if icon_size.x <= 2.0 or icon_size.y <= 2.0:
 		return
-	var center: Vector2 = Vector2(icon_size.x * 0.5, icon_size.y * 0.52)
+	var center: Vector2 = Vector2(icon_size.x * 0.5, icon_size.y * 0.5)
 	var skin: Color = _swatch("skin_color", DEFAULT_COLORS["skin_color"])
 	var hair: Color = _swatch("hair_color", DEFAULT_COLORS["hair_color"])
 	var eye: Color = _swatch("eye_color", DEFAULT_COLORS["eye_color"])
+	var mouth: Color = _swatch("mouth_color", DEFAULT_COLORS["mouth_color"])
 	var upper: Color = _swatch("upper_color", DEFAULT_COLORS["upper_color"])
 	var lower: Color = _swatch("lower_color", DEFAULT_COLORS["lower_color"])
 	var shoe: Color = _swatch("shoe_color", DEFAULT_COLORS["shoe_color"])
@@ -708,17 +770,17 @@ func _draw_style_icon(ci: Control, kind: String, style_value: int) -> void:
 		"torso":
 			_draw_torso_icon(ci, center, style_value, skin)
 		"hair":
-			_draw_hair_icon(ci, center, style_value, skin, hair)
+			_draw_hair_icon(ci, center, style_value)
 		"face":
-			_draw_face_icon(ci, center, style_value, skin, hair)
+			_draw_face_icon(ci, center, style_value, skin)
 		"eyes":
 			_draw_eyes_icon(ci, center, style_value, eye)
 		"brows":
-			_draw_brows_icon(ci, center, style_value, hair)
+			_draw_brows_icon(ci, center, style_value)
 		"nose":
 			_draw_nose_icon(ci, center, style_value, skin)
 		"mouth":
-			_draw_mouth_icon(ci, center, style_value, Color(0.70, 0.34, 0.30), hair)
+			_draw_mouth_icon(ci, center, style_value, mouth, hair)
 		"outfit_top":
 			_draw_top_icon(ci, center, style_value, upper)
 		"outfit_bottom":
@@ -727,172 +789,246 @@ func _draw_style_icon(ci: Control, kind: String, style_value: int) -> void:
 			_draw_shoes_icon(ci, center, style_value, shoe)
 
 
+func _icon_white() -> Color:
+	return Color(0.96, 0.95, 0.91, 0.96)
+
+
+func _icon_bg() -> Color:
+	return UITheme3D.SLOT_BG
+
+
+func _icon_eye_accent(color: Color) -> Color:
+	## 眼睛着色：过暗时可反色，保证深色格底上清晰
+	var lum: float = 0.299 * color.r + 0.587 * color.g + 0.114 * color.b
+	if lum < 0.42:
+		return Color(1.0 - color.r, 1.0 - color.g, 1.0 - color.b, 1.0)
+	return color.lightened(0.16)
+
+
+func _draw_closed_polygon(ci: Control, pts: PackedVector2Array, fill: Color, outline: Color, width: float = 1.8) -> void:
+	if pts.size() < 3:
+		return
+	ci.draw_colored_polygon(pts, fill)
+	var closed: PackedVector2Array = PackedVector2Array()
+	closed.append_array(pts)
+	closed.append(pts[0])
+	ci.draw_polyline(closed, outline, width, true)
+
+
 func _draw_torso_icon(ci: Control, c: Vector2, style_value: int, skin: Color) -> void:
 	## 四体型卡通剪影：魁梧 / 精瘦 / 丰盈 / 纤细
 	var ink: Color = skin.darkened(0.24)
-	ci.draw_circle(c + Vector2(0, -14), 4.0, skin)
+	ci.draw_circle(c + Vector2(0, -18), 5.0, skin)
 	match style_value:
 		0:
 			# 魁梧：宽肩厚胸粗腰
 			ci.draw_colored_polygon(PackedVector2Array([
-				c + Vector2(-15, -8), c + Vector2(-13, -3), c + Vector2(-12, 6),
-				c + Vector2(-11, 14), c + Vector2(11, 14), c + Vector2(12, 6),
-				c + Vector2(13, -3), c + Vector2(15, -8), c + Vector2(8, -9),
-				c + Vector2(-8, -9),
+				c + Vector2(-20, -10), c + Vector2(-17, -4), c + Vector2(-16, 8),
+				c + Vector2(-14, 19), c + Vector2(14, 19), c + Vector2(16, 8),
+				c + Vector2(17, -4), c + Vector2(20, -10), c + Vector2(10, -12),
+				c + Vector2(-10, -12),
 			]), skin)
-			ci.draw_line(c + Vector2(-9, -3), c + Vector2(-1, -2), ink, 1.3, true)
-			ci.draw_line(c + Vector2(9, -3), c + Vector2(1, -2), ink, 1.3, true)
-			ci.draw_line(c + Vector2(0, -1), c + Vector2(0, 12), ink, 1.1, true)
-			ci.draw_line(c + Vector2(-5, 9), c + Vector2(5, 9), ink, 1.0, true)
+			ci.draw_line(c + Vector2(-12, -4), c + Vector2(-1, -2), ink, 1.5, true)
+			ci.draw_line(c + Vector2(12, -4), c + Vector2(1, -2), ink, 1.5, true)
+			ci.draw_line(c + Vector2(0, -1), c + Vector2(0, 16), ink, 1.3, true)
+			ci.draw_line(c + Vector2(-7, 12), c + Vector2(7, 12), ink, 1.2, true)
 		1:
 			# 精瘦：窄肩收腰细骨架
 			ci.draw_colored_polygon(PackedVector2Array([
-				c + Vector2(-9, -10), c + Vector2(-8, -3), c + Vector2(-7, 5),
-				c + Vector2(-8, 14), c + Vector2(8, 14), c + Vector2(7, 5),
-				c + Vector2(8, -3), c + Vector2(9, -10), c + Vector2(4, -11),
-				c + Vector2(-4, -11),
+				c + Vector2(-12, -13), c + Vector2(-10, -4), c + Vector2(-9, 6),
+				c + Vector2(-10, 19), c + Vector2(10, 19), c + Vector2(9, 6),
+				c + Vector2(10, -4), c + Vector2(12, -13), c + Vector2(5, -14),
+				c + Vector2(-5, -14),
 			]), skin)
-			ci.draw_line(c + Vector2(-5, 1), c + Vector2(5, 1), ink, 1.0, true)
-			ci.draw_line(c + Vector2(-5, 5), c + Vector2(5, 5), ink, 1.0, true)
-			ci.draw_line(c + Vector2(-5, 9), c + Vector2(5, 9), ink, 1.0, true)
-			ci.draw_line(c + Vector2(0, -8), c + Vector2(0, 12), ink, 0.9, true)
+			ci.draw_line(c + Vector2(-6, 1), c + Vector2(6, 1), ink, 1.2, true)
+			ci.draw_line(c + Vector2(-6, 7), c + Vector2(6, 7), ink, 1.2, true)
+			ci.draw_line(c + Vector2(-6, 12), c + Vector2(6, 12), ink, 1.2, true)
+			ci.draw_line(c + Vector2(0, -11), c + Vector2(0, 16), ink, 1.1, true)
 		2:
 			# 丰盈：窄肩大胸收腰宽胯
 			ci.draw_colored_polygon(PackedVector2Array([
-				c + Vector2(-9, -9), c + Vector2(-6, -10), c + Vector2(6, -10),
-				c + Vector2(9, -9), c + Vector2(11, -2), c + Vector2(7, 4),
-				c + Vector2(13, 11), c + Vector2(11, 15), c + Vector2(-11, 15),
-				c + Vector2(-13, 11), c + Vector2(-7, 4), c + Vector2(-11, -2),
+				c + Vector2(-12, -12), c + Vector2(-8, -13), c + Vector2(8, -13),
+				c + Vector2(12, -12), c + Vector2(15, -2), c + Vector2(10, 6),
+				c + Vector2(17, 15), c + Vector2(14, 20), c + Vector2(-14, 20),
+				c + Vector2(-17, 15), c + Vector2(-10, 6), c + Vector2(-15, -2),
 			]), skin)
-			ci.draw_arc(c + Vector2(-5, -2), 4.5, 0.15, 2.6, 8, ink, 1.1, true)
-			ci.draw_arc(c + Vector2(5, -2), 4.5, 0.55, 3.0, 8, ink, 1.1, true)
-			ci.draw_line(c + Vector2(-4, 8), c + Vector2(-2, 13), ink, 0.9, true)
-			ci.draw_line(c + Vector2(4, 8), c + Vector2(2, 13), ink, 0.9, true)
+			ci.draw_arc(c + Vector2(-7, -2), 6.0, 0.15, 2.6, 10, ink, 1.3, true)
+			ci.draw_arc(c + Vector2(7, -2), 6.0, 0.55, 3.0, 10, ink, 1.3, true)
+			ci.draw_line(c + Vector2(-5, 11), c + Vector2(-3, 18), ink, 1.1, true)
+			ci.draw_line(c + Vector2(5, 11), c + Vector2(3, 18), ink, 1.1, true)
 		3:
 			# 纤细：小肩小胸细腰微胯
 			ci.draw_colored_polygon(PackedVector2Array([
-				c + Vector2(-8, -10), c + Vector2(-7, -3), c + Vector2(-6, 4),
-				c + Vector2(-9, 11), c + Vector2(-8, 14), c + Vector2(8, 14),
-				c + Vector2(9, 11), c + Vector2(6, 4), c + Vector2(7, -3),
-				c + Vector2(8, -10), c + Vector2(4, -11), c + Vector2(-4, -11),
+				c + Vector2(-10, -13), c + Vector2(-9, -3), c + Vector2(-8, 5),
+				c + Vector2(-12, 15), c + Vector2(-10, 19), c + Vector2(10, 19),
+				c + Vector2(12, 15), c + Vector2(8, 5), c + Vector2(9, -3),
+				c + Vector2(10, -13), c + Vector2(5, -14), c + Vector2(-5, -14),
 			]), skin)
-			ci.draw_line(c + Vector2(-4, -2), c + Vector2(-1, 0), ink, 0.9, true)
-			ci.draw_line(c + Vector2(4, -2), c + Vector2(1, 0), ink, 0.9, true)
-			ci.draw_line(c + Vector2(0, 2), c + Vector2(0, 13), ink, 0.8, true)
+			ci.draw_line(c + Vector2(-5, -3), c + Vector2(-1, 0), ink, 1.1, true)
+			ci.draw_line(c + Vector2(5, -3), c + Vector2(1, 0), ink, 1.1, true)
+			ci.draw_line(c + Vector2(0, 3), c + Vector2(0, 17), ink, 1.0, true)
 
 
-func _draw_hair_icon(ci: Control, c: Vector2, style_value: int, skin: Color, hair: Color) -> void:
-	# 头 + 发型轮廓（0 光头；1-9 短/中发；10-19 长/束发）
-	_draw_ellipse(ci, c + Vector2(0, 2), Vector2(11.0, 13.0), skin)
-	if style_value == 0:
-		return
-	_draw_ellipse(ci, c + Vector2(0, -6), Vector2(11.5, 8.0), hair)
-	match style_value:
-		4, 19:
-			for i in 4:
-				var ang: float = -0.9 + i * 0.6
-				_draw_ellipse(ci, c + Vector2(cos(ang) * 10.0, -7.0 + sin(ang) * 4.0), Vector2(3.6, 3.6), hair)
-		5:
-			_draw_ellipse(ci, c + Vector2(0, 9), Vector2(3.4, 7.0), hair)
-		8:
-			_draw_ellipse(ci, c + Vector2(0, 6), Vector2(4.2, 7.5), hair)
-		11:
-			_draw_ellipse(ci, c + Vector2(-8, 6), Vector2(3.0, 8.0), hair)
-			_draw_ellipse(ci, c + Vector2(8, 6), Vector2(3.0, 8.0), hair)
-		12:
-			_draw_ellipse(ci, c + Vector2(0, -15), Vector2(4.6, 4.2), hair)
-		14:
-			_draw_ellipse(ci, c + Vector2(8, 6), Vector2(3.0, 8.0), hair)
-		16:
-			_draw_ellipse(ci, c + Vector2(0, -14), Vector2(3.2, 2.6), hair)
-			_draw_ellipse(ci, c + Vector2(0, 9), Vector2(2.6, 6.5), hair)
-		17:
-			for i in 5:
-				_draw_ellipse(ci, c + Vector2(-8.0 + i * 4.0, -8.0), Vector2(2.0, 2.6), hair.darkened(0.12))
-		_:
-			pass
-	# 长/中发侧发
-	if style_value in [2, 3, 10, 13, 15, 18]:
-		_draw_ellipse(ci, c + Vector2(-11, 4), Vector2(3.2, 8.0), hair)
-		_draw_ellipse(ci, c + Vector2(11, 4), Vector2(3.2, 8.0), hair)
-	if style_value in [10, 15, 18]:
-		_draw_ellipse(ci, c + Vector2(-10, 11), Vector2(2.4, 5.0), hair)
-		_draw_ellipse(ci, c + Vector2(10, 11), Vector2(2.4, 5.0), hair)
-	if style_value == 18:
-		for i in 3:
-			_draw_ellipse(ci, c + Vector2(0, 9 + i * 4), Vector2(2.8 - i * 0.4, 2.4), hair)
-	# 6/7 向后梳的顶发纹理
-	if style_value == 6 or style_value == 7:
-		for i in 3:
-			ci.draw_line(c + Vector2(-7.0 + i * 7.0, -9.0), c + Vector2(-5.0 + i * 7.0, 2.0), hair.darkened(0.16), 1.1, true)
-	# 9 碎盖短刘海
-	if style_value == 9:
-		for i in 4:
-			ci.draw_line(c + Vector2(-7.5 + i * 5.0, -4.0), c + Vector2(-8.5 + i * 5.0, 1.0), hair.darkened(0.16), 1.2, true)
-	# 刘海压边
-	ci.draw_line(c + Vector2(-8, -2), c + Vector2(8, -2), hair.darkened(0.18), 1.2, true)
-
-
-func _draw_face_icon(ci: Control, c: Vector2, style_value: int, skin: Color, hair: Color) -> void:
-	## 四脸型：0 英气方脸 / 1 冷峻瘦脸 / 2 甜美圆脸 / 3 清秀鹅蛋
-	var ink: Color = skin.darkened(0.28)
+func _draw_face_icon(ci: Control, c: Vector2, style_value: int, skin: Color) -> void:
+	## 四脸型：只画脸部轮廓（无头发/无五官），清晰区分形状
+	var ink: Color = skin.darkened(0.45)
 	match style_value:
 		0:
-			_draw_ellipse(ci, c + Vector2(0, 2), Vector2(12, 13), skin)
-			ci.draw_colored_polygon(PackedVector2Array([
-				c + Vector2(-10, 2), c + Vector2(10, 2), c + Vector2(10, 11),
-				c + Vector2(7, 15), c + Vector2(-7, 15), c + Vector2(-10, 11),
-			]), skin)
-			ci.draw_line(c + Vector2(-5, 7), c + Vector2(5, 7), ink, 2.0, true)
+			# 英气方脸：宽额方颌
+			_draw_closed_polygon(ci, PackedVector2Array([
+				c + Vector2(-22, -20), c + Vector2(22, -20), c + Vector2(25, 8),
+				c + Vector2(20, 19), c + Vector2(12, 25), c + Vector2(-12, 25),
+				c + Vector2(-20, 19), c + Vector2(-25, 8),
+			]), skin, ink, 2.0)
 		1:
-			_draw_ellipse(ci, c + Vector2(0, 1), Vector2(9, 14), skin)
-			ci.draw_colored_polygon(PackedVector2Array([
-				c + Vector2(-7, 3), c + Vector2(7, 3), c + Vector2(4, 14),
-				c + Vector2(-4, 14),
-			]), skin)
-			ci.draw_line(c + Vector2(-7, 3), c + Vector2(-5, 9), ink, 1.2, true)
-			ci.draw_line(c + Vector2(7, 3), c + Vector2(5, 9), ink, 1.2, true)
+			# 冷峻瘦脸：窄长瘦削
+			_draw_closed_polygon(ci, PackedVector2Array([
+				c + Vector2(-14, -25), c + Vector2(14, -25), c + Vector2(16, 3),
+				c + Vector2(11, 19), c + Vector2(0, 28), c + Vector2(-11, 19),
+				c + Vector2(-16, 3),
+			]), skin, ink, 2.0)
 		2:
-			_draw_ellipse(ci, c + Vector2(0, 3), Vector2(12, 12), skin)
-			ci.draw_circle(c + Vector2(-7, 5), 1.6, Color(0.95, 0.55, 0.55, 0.45))
-			ci.draw_circle(c + Vector2(7, 5), 1.6, Color(0.95, 0.55, 0.55, 0.45))
-			ci.draw_line(c + Vector2(-3, 11), c + Vector2(3, 11), ink, 1.1, true)
+			# 甜美圆脸：宽圆
+			_draw_ellipse(ci, c + Vector2(0, 1), Vector2(24.0, 24.0), ink)
+			_draw_ellipse(ci, c + Vector2(0, 1), Vector2(22.0, 22.0), skin)
 		3:
-			_draw_ellipse(ci, c + Vector2(0, 1), Vector2(10, 14.5), skin)
-			ci.draw_colored_polygon(PackedVector2Array([
-				c + Vector2(-7, 5), c + Vector2(7, 5), c + Vector2(0, 16),
-			]), skin)
-			ci.draw_line(c + Vector2(-3, 12), c + Vector2(3, 12), ink, 1.1, true)
-	# 发际/眼睛/嘴示意
-	ci.draw_colored_polygon(PackedVector2Array([
-		c + Vector2(-11, -4), c + Vector2(-8, -12), c + Vector2(0, -14),
-		c + Vector2(8, -12), c + Vector2(11, -4), c + Vector2(4, -8),
-		c + Vector2(-4, -8),
-	]), hair)
-	for sx in [-1.0, 1.0]:
-		if style_value == 0:
-			ci.draw_line(c + Vector2(sx * 5.5, -1), c + Vector2(sx * 2.4, 0.5), hair.darkened(0.15), 1.8, true)
-			ci.draw_circle(c + Vector2(sx * 4.4, 2), 1.1, Color(0.13, 0.12, 0.11))
-		elif style_value == 1:
-			ci.draw_line(c + Vector2(sx * 5.2, 1.5), c + Vector2(sx * 2.2, -0.5), hair.darkened(0.15), 1.5, true)
-			ci.draw_circle(c + Vector2(sx * 4.0, 3), 1.0, Color(0.13, 0.12, 0.11))
-		elif style_value == 2:
-			ci.draw_circle(c + Vector2(sx * 4.4, 2.5), 1.8, Color(0.95, 0.95, 0.93))
-			ci.draw_circle(c + Vector2(sx * 4.4, 2.5), 1.2, Color(0.25, 0.36, 0.46))
-			ci.draw_arc(c + Vector2(sx * 4.4, 2.5), 2.1, 3.4, 6.0, 6, hair, 0.9, true)
-		else:
-			ci.draw_line(c + Vector2(sx * 2.2, 2.5), c + Vector2(sx * 5.8, 1.2), hair, 1.5, true)
-			ci.draw_circle(c + Vector2(sx * 4.0, 3.4), 1.0, Color(0.13, 0.12, 0.11))
-	var mouth_col: Color = Color(0.62, 0.30, 0.28)
-	if style_value <= 1:
-		ci.draw_line(c + Vector2(-3.2, 10), c + Vector2(3.2, 10), mouth_col, 1.2, true)
+			# 清秀鹅蛋：长椭圆收下巴
+			_draw_ellipse(ci, c + Vector2(0, 1), Vector2(19.5, 27.0), ink)
+			_draw_ellipse(ci, c + Vector2(0, 1), Vector2(17.6, 25.1), skin)
+
+
+func _draw_hair_icon(ci: Control, c: Vector2, style_value: int) -> void:
+	## 20 发型：白色镂空造型——只画头发、脸部镂空，不用脸部/皮肤垫底，放大到格子内清晰
+	if style_value <= 0:
+		return
+	var w: Color = _icon_white()
+	var hole: Color = _icon_bg()
+	if style_value == 6:
+		_draw_ellipse(ci, c + Vector2(0, -12), Vector2(24.5, 14.0), w)
+	elif style_value == 7:
+		_draw_ellipse(ci, c + Vector2(0, -11), Vector2(24.5, 15.5), w)
 	else:
-		ci.draw_line(c + Vector2(-2.2, 10), c + Vector2(2.2, 9.4), mouth_col, 1.4, true)
-		ci.draw_circle(c + Vector2(0, 11), 1.2, mouth_col)
+		_draw_ellipse(ci, c + Vector2(0, -9), Vector2(24.0, 17.0), w)
+	match style_value:
+		2:
+			_draw_ellipse(ci, c + Vector2(-24.5, 5), Vector2(6.0, 16.0), w)
+			_draw_ellipse(ci, c + Vector2(24.5, 5), Vector2(6.0, 16.0), w)
+		3:
+			_draw_ellipse(ci, c + Vector2(-25, 8), Vector2(6.5, 20.0), w)
+			_draw_ellipse(ci, c + Vector2(25, 8), Vector2(6.5, 20.0), w)
+		4:
+			for p in [Vector2(-19, -17), Vector2(0, -22), Vector2(19, -17), Vector2(-25, -5), Vector2(25, -5)]:
+				_draw_ellipse(ci, c + p, Vector2(8, 8), w)
+			_draw_ellipse(ci, c + Vector2(-24, 4), Vector2(5, 11), w)
+			_draw_ellipse(ci, c + Vector2(24, 4), Vector2(5, 11), w)
+		5:
+			_draw_ellipse(ci, c + Vector2(-22, 2), Vector2(4, 9), w)
+			_draw_ellipse(ci, c + Vector2(22, 2), Vector2(4, 9), w)
+			_draw_ellipse(ci, c + Vector2(25, 5), Vector2(6.5, 17), w)
+		8:
+			_draw_ellipse(ci, c + Vector2(0, 16), Vector2(18, 12), w)
+			_draw_ellipse(ci, c + Vector2(-17, 22), Vector2(6, 7), w)
+			_draw_ellipse(ci, c + Vector2(17, 22), Vector2(6, 7), w)
+		10:
+			_draw_ellipse(ci, c + Vector2(-25, 7), Vector2(6.5, 21), w)
+			_draw_ellipse(ci, c + Vector2(25, 7), Vector2(6.5, 21), w)
+		11:
+			_draw_ellipse(ci, c + Vector2(-26, 12), Vector2(6.5, 16), w)
+			_draw_ellipse(ci, c + Vector2(26, 12), Vector2(6.5, 16), w)
+		12:
+			_draw_ellipse(ci, c + Vector2(0, -24), Vector2(8, 7), w)
+		13:
+			_draw_ellipse(ci, c + Vector2(-23, 8), Vector2(8.5, 15), w)
+			_draw_ellipse(ci, c + Vector2(23, 8), Vector2(8.5, 15), w)
+		14:
+			_draw_ellipse(ci, c + Vector2(-26, 11), Vector2(6.0, 16), w)
+			_draw_ellipse(ci, c + Vector2(21, 2), Vector2(4.0, 9), w)
+		15:
+			for sx in [-1.0, 1.0]:
+				_draw_ellipse(ci, c + Vector2(sx * 23.5, -3), Vector2(6, 9), w)
+				_draw_ellipse(ci, c + Vector2(sx * 26, 8), Vector2(7, 10), w)
+				_draw_ellipse(ci, c + Vector2(sx * 23, 18), Vector2(6, 8), w)
+		16:
+			_draw_ellipse(ci, c + Vector2(23, -14), Vector2(7, 15), w, -0.45)
+			_draw_ellipse(ci, c + Vector2(-21, 2), Vector2(4, 9), w)
+			_draw_ellipse(ci, c + Vector2(21, 2), Vector2(4, 9), w)
+		17:
+			_draw_ellipse(ci, c + Vector2(-23, 8), Vector2(8.5, 15), w)
+			_draw_ellipse(ci, c + Vector2(23, 8), Vector2(8.5, 15), w)
+		18:
+			_draw_ellipse(ci, c + Vector2(21, 5), Vector2(6, 14), w)
+		19:
+			for p in [Vector2(-18, -18), Vector2(0, -23), Vector2(18, -18), Vector2(-25, -7),
+					Vector2(25, -7), Vector2(-26, 5), Vector2(26, 5), Vector2(-23, 15), Vector2(23, 15)]:
+				_draw_ellipse(ci, c + p, Vector2(7.5, 7.5), w)
+		_:
+			pass
+	# 腰部/脸部镂空（只有发，不画脸）
+	if style_value == 6:
+		_draw_ellipse(ci, c + Vector2(0, 4), Vector2(18.0, 16.0), hole)
+	elif style_value in [2, 3, 10, 11, 13, 14, 15, 16, 17, 18, 19]:
+		_draw_ellipse(ci, c + Vector2(0, 5), Vector2(16.5, 17.0), hole)
+	else:
+		_draw_ellipse(ci, c + Vector2(0, 5), Vector2(16.0, 17.0), hole)
+	# 前层：刘海/马尾/辫子与白色内部镂空纹理
+	match style_value:
+		1, 2:
+			_draw_ellipse(ci, c + Vector2(-9, -10), Vector2(8, 4.5), w)
+			_draw_ellipse(ci, c + Vector2(9, -10), Vector2(8, 4.5), w)
+		3, 10:
+			_draw_ellipse(ci, c + Vector2(-10, -11), Vector2(7, 4), w)
+			_draw_ellipse(ci, c + Vector2(10, -11), Vector2(7, 4), w)
+			ci.draw_line(c + Vector2(-27, -10), c + Vector2(-25, 20), hole, 1.5, true)
+			ci.draw_line(c + Vector2(27, -10), c + Vector2(25, 20), hole, 1.5, true)
+		4:
+			_draw_ellipse(ci, c + Vector2(0, -11), Vector2(15, 4.5), w)
+		5:
+			ci.draw_line(c + Vector2(20, 0), c + Vector2(24, 4), hole, 1.6, true)
+		6:
+			ci.draw_polyline(PackedVector2Array([c + Vector2(-17, -20), c + Vector2(0, -25), c + Vector2(17, -20)]), hole, 1.5, true)
+		7:
+			for i in 3:
+				ci.draw_line(c + Vector2(-14 + i * 3, -21 + i * 5), c + Vector2(13 + i * 2, -12 + i * 5), hole, 1.4, true)
+			_draw_ellipse(ci, c + Vector2(9, -10), Vector2(10, 4), w)
+		8:
+			_draw_ellipse(ci, c + Vector2(-13, 22), Vector2(6, 7), w)
+			_draw_ellipse(ci, c + Vector2(13, 22), Vector2(6, 7), w)
+		9:
+			for i in 5:
+				var x: float = -12.0 + i * 6.0
+				ci.draw_colored_polygon(PackedVector2Array([c + Vector2(x - 3, -11), c + Vector2(x + 3, -11), c + Vector2(x, -4)]), w)
+		11:
+			ci.draw_line(c + Vector2(-20, 8), c + Vector2(-16, 14), hole, 1.6, true)
+			ci.draw_line(c + Vector2(20, 8), c + Vector2(16, 14), hole, 1.6, true)
+		12:
+			ci.draw_arc(c + Vector2(0, -24), 5.0, 0.2, PI - 0.2, 10, hole, 1.5, true)
+		14:
+			ci.draw_line(c + Vector2(-22, 6), c + Vector2(-18, 12), hole, 1.6, true)
+		15:
+			ci.draw_arc(c + Vector2(-25, 8), 4.5, 0.4, 2.7, 8, hole, 1.2, true)
+			ci.draw_arc(c + Vector2(25, 8), 4.5, 0.4, 2.7, 8, hole, 1.2, true)
+		16:
+			ci.draw_line(c + Vector2(18, -11), c + Vector2(22, -15), hole, 1.6, true)
+		17:
+			_draw_ellipse(ci, c + Vector2(0, -9), Vector2(17.5, 5.5), w)
+			for x in [-8.0, 0.0, 8.0]:
+				ci.draw_line(c + Vector2(x, -13), c + Vector2(x, -5), hole, 1.3, true)
+		18:
+			for i in 4:
+				var bx: float = -18.0 + (2.0 if i % 2 == 0 else -2.0)
+				var by: float = 8.0 + i * 5.0
+				_draw_ellipse(ci, c + Vector2(bx, by), Vector2(4.6, 4.0), w)
+				ci.draw_arc(c + Vector2(bx, by), 2.4, 0.2, PI - 0.2, 6, hole, 1.1, true)
+		19:
+			ci.draw_arc(c + Vector2(-12, -13), 3.5, 3.2, 5.8, 6, hole, 1.3, true)
+			ci.draw_arc(c + Vector2(12, -13), 3.5, 3.2, 5.8, 6, hole, 1.3, true)
+			ci.draw_arc(c + Vector2(0, 13), 3.5, 0.4, 2.8, 6, hole, 1.3, true)
+		_:
+			pass
 
 
 func _draw_eyes_icon(ci: Control, c: Vector2, style_value: int, eye: Color) -> void:
-	## 16 眼型：锐利/沉静/明亮圆眼/上挑猫眼/标准/鹰眼/细长/小眼/下垂/慵懒/圆润/杏眼/月牙/明亮/温柔/甜美
+	## 16 眼型：两眼睛放大；白色镂空眼眶，无白底圈；虹膜用眼色（过暗自动反色）
 	var defs: Array = [
 		[4.9, 1.8, 10.0, 0.70, 0, 1], [4.4, 2.5, 0.0, 0.70, 0, 0],
 		[4.4, 4.0, -2.0, 0.82, 1, 0], [5.0, 2.9, 12.0, 0.72, 1, 1],
@@ -904,31 +1040,37 @@ func _draw_eyes_icon(ci: Control, c: Vector2, style_value: int, eye: Color) -> v
 		[4.3, 2.9, -4.0, 0.76, 1, 0], [5.0, 3.4, 3.0, 0.80, 1, 1],
 	]
 	var d: Array = defs[clampi(style_value, 0, 15)]
-	var ew: float = float(d[0])
-	var eh: float = float(d[1])
+	var ew: float = float(d[0]) * 1.75
+	var eh: float = float(d[1]) * 1.65
 	var tilt: float = deg_to_rad(float(d[2]))
 	var ir_ratio: float = float(d[3])
 	var sparkle: bool = int(d[4]) != 0
 	var flick: bool = int(d[5]) != 0
+	var white: Color = _icon_white()
+	var hole: Color = _icon_bg()
+	var accent: Color = _icon_eye_accent(eye)
 	for sx in [-1.0, 1.0]:
-		var ec: Vector2 = c + Vector2(sx * 5.9, 0.0)
-		_draw_ellipse(ci, ec, Vector2(ew, eh), Color(0.96, 0.96, 0.94), tilt * sx)
-		var ir: float = maxf(minf(eh * ir_ratio * 1.15, ew * 0.55), 1.25)
-		ci.draw_circle(ec, ir, eye)
-		ci.draw_circle(ec, maxf(ir * 0.46, 0.7), Color(0.05, 0.05, 0.06))
-		if sparkle:
-			ci.draw_circle(ec + Vector2(-ir * 0.36, -ir * 0.36), maxf(ir * 0.22, 0.6), Color(0.98, 0.98, 0.98))
-		var top_a: Vector2 = ec + Vector2(-ew * 0.98, -eh * 0.30 - tilt * 4.5)
-		var top_b: Vector2 = ec + Vector2(ew * 1.02, -eh * 0.42 + tilt * 4.5)
-		ci.draw_line(top_a, top_b, Color(0.16, 0.14, 0.13), 1.5 if style_value != 10 else 1.1, true)
+		var ec: Vector2 = c + Vector2(sx * 21.5, 0.0)
+		# 白色镂空眼眶：白色外圈 + 格底内圈（不填白底）
+		_draw_ellipse(ci, ec, Vector2(ew + 1.8, eh + 1.8), white, tilt * sx)
+		_draw_ellipse(ci, ec, Vector2(maxf(ew - 0.4, 1.5), maxf(eh - 0.3, 1.0)), hole, tilt * sx)
+		if style_value != 12:
+			var ir: float = maxf(minf(eh * 0.95, minf(eh * ir_ratio * 1.55, ew * 0.64)), 1.6)
+			ci.draw_circle(ec, ir, accent)
+			ci.draw_circle(ec, maxf(ir * 0.46, 0.9), Color(0.05, 0.05, 0.06))
+			if sparkle:
+				ci.draw_circle(ec + Vector2(-ir * 0.36, -ir * 0.36), maxf(ir * 0.24, 0.8), Color(0.98, 0.98, 0.98))
+		var top_a: Vector2 = ec + Vector2(-ew * 1.0, -eh * 0.42 - tilt * 4.8)
+		var top_b: Vector2 = ec + Vector2(ew * 1.0, -eh * 0.52 + tilt * 4.8)
+		ci.draw_line(top_a, top_b, white, 2.2 if style_value != 10 else 1.6, true)
 		if flick:
-			ci.draw_line(top_b, top_b + Vector2(sx * 2.0, -1.3), Color(0.16, 0.14, 0.13), 1.2, true)
+			ci.draw_line(top_b, top_b + Vector2(sx * 3.4, -2.2), white, 2.0, true)
 		if style_value == 12:
-			ci.draw_arc(ec, maxf(eh, 1.5), 3.45, 5.98, 8, Color(0.20, 0.16, 0.14), 1.3, true)
+			ci.draw_arc(ec, maxf(eh * 0.82, 2.0), 3.5, 5.98, 12, white, 2.0, true)
 
 
-func _draw_brows_icon(ci: Control, c: Vector2, style_value: int, hair: Color) -> void:
-	## 16 眉型：剑/直/柔/弯/平/粗/浓/斜/冷峻/英气/柳/细/高挑/圆/月/自然
+func _draw_brows_icon(ci: Control, c: Vector2, style_value: int) -> void:
+	## 16 眉型：放大为白色镂空双眉（白色外轮廓 + 格底内芯），无肤色底
 	var defs: Array = [
 		[2.6, -3.4, -0.4, 2.8], [0.6, 0.0, -0.2, 2.4], [1.4, 0.8, -1.8, 1.8], [2.2, -0.4, -2.8, 1.4],
 		[0.2, 0.2, 0.0, 1.9], [0.6, 0.2, -0.5, 3.2], [0.8, -0.2, -0.8, 3.6], [2.4, -3.0, -0.2, 2.6],
@@ -940,61 +1082,68 @@ func _draw_brows_icon(ci: Control, c: Vector2, style_value: int, hair: Color) ->
 	var outer_y: float = float(d[1])
 	var arch: float = float(d[2])
 	var thick: float = float(d[3])
+	var white: Color = _icon_white()
+	var hole: Color = _icon_bg()
 	for sx in [-1.0, 1.0]:
-		var p0: Vector2 = c + Vector2(sx * 2.0, inner_y)
-		var p2: Vector2 = c + Vector2(sx * 9.3, outer_y)
-		var ctrl: Vector2 = c + Vector2(sx * 5.6, (inner_y + outer_y) * 0.5 + arch)
+		var p0: Vector2 = c + Vector2(sx * 5.2, inner_y * 2.8)
+		var p2: Vector2 = c + Vector2(sx * 27.0, outer_y * 2.8)
+		var ctrl: Vector2 = c + Vector2(sx * 16.0, (inner_y + outer_y) * 1.4 + arch * 3.0)
 		var pts: PackedVector2Array = PackedVector2Array()
-		for i in 7:
-			var t: float = float(i) / 6.0
-			var q: Vector2 = p0.lerp(ctrl, t).lerp(ctrl.lerp(p2, t), t)
-			pts.append(q)
-		ci.draw_polyline(pts, hair, thick, true)
+		for i in 9:
+			var t: float = float(i) / 8.0
+			pts.append(p0.lerp(ctrl, t).lerp(ctrl.lerp(p2, t), t))
+		var outer_w: float = clampf(thick * 2.0 + 4.8, 5.0, 10.5)
+		ci.draw_polyline(pts, white, outer_w, true)
+		ci.draw_polyline(pts, hole, maxf(outer_w - 3.4, 1.8), true)
 
 
 func _draw_nose_icon(ci: Control, c: Vector2, style_value: int, skin: Color) -> void:
-	## 四鼻型：直鼻 / 鹰钩鼻 / 圆润鼻 / 小巧翘鼻（贴合面部的长鼻梁，不是球）
-	var ink: Color = skin.darkened(0.28)
-	var shade: Color = skin.darkened(0.10)
+	## 四鼻型：整体放大 + 轮廓清晰（直鼻 / 鹰钩鼻 / 圆润鼻 / 小巧翘鼻）
+	var sx: float = 3.8
+	var sy: float = 2.8
+	var fill: Color = skin.darkened(0.10)
+	var ink: Color = skin.darkened(0.55)
+	var hi: Color = skin.lightened(0.22)
 	match style_value:
 		0:
-			ci.draw_colored_polygon(PackedVector2Array([
-				c + Vector2(-1.6, -7), c + Vector2(1.2, -7), c + Vector2(2.0, 3),
-				c + Vector2(3.4, 6), c + Vector2(0.0, 8), c + Vector2(-3.4, 6),
-				c + Vector2(-1.8, 3),
-			]), shade)
-			ci.draw_line(c + Vector2(-1.0, -6), c + Vector2(-1.6, 3), ink, 1.2, true)
-			ci.draw_arc(c + Vector2(0, 6), 3.4, 0.2, 2.9, 8, ink, 1.2, true)
+			_draw_closed_polygon(ci, PackedVector2Array([
+				c + Vector2(-1.6 * sx, -7 * sy), c + Vector2(1.2 * sx, -7 * sy), c + Vector2(2.0 * sx, 3 * sy),
+				c + Vector2(3.4 * sx, 6 * sy), c + Vector2(0.0, 8 * sy), c + Vector2(-3.4 * sx, 6 * sy),
+				c + Vector2(-1.8 * sx, 3 * sy),
+			]), fill, ink, 2.2)
+			ci.draw_line(c + Vector2(-1.0 * sx, -6 * sy), c + Vector2(-1.6 * sx, 3 * sy), hi, 1.4, true)
+			ci.draw_arc(c + Vector2(0, 6 * sy), 3.4 * sx, 0.2, 2.9, 12, ink, 2.2, true)
 		1:
-			ci.draw_colored_polygon(PackedVector2Array([
-				c + Vector2(-1.8, -8), c + Vector2(1.4, -8), c + Vector2(3.6, -1),
-				c + Vector2(2.6, 4), c + Vector2(4.2, 8), c + Vector2(0.0, 9),
-				c + Vector2(-3.2, 6), c + Vector2(-1.4, 1),
-			]), shade)
-			ci.draw_line(c + Vector2(-1.0, -7), c + Vector2(2.2, -1), ink, 1.2, true)
-			ci.draw_line(c + Vector2(2.2, -1), c + Vector2(1.0, 5), ink, 1.2, true)
-			ci.draw_arc(c + Vector2(0.4, 6.6), 3.0, 0.1, 2.8, 8, ink, 1.2, true)
+			_draw_closed_polygon(ci, PackedVector2Array([
+				c + Vector2(-1.8 * sx, -8 * sy), c + Vector2(1.4 * sx, -8 * sy), c + Vector2(3.6 * sx, -1 * sy),
+				c + Vector2(2.6 * sx, 4 * sy), c + Vector2(4.2 * sx, 8 * sy), c + Vector2(0.0, 9 * sy),
+				c + Vector2(-3.2 * sx, 6 * sy), c + Vector2(-1.4 * sx, 1 * sy),
+			]), fill, ink, 2.2)
+			ci.draw_line(c + Vector2(-1.0 * sx, -7 * sy), c + Vector2(2.2 * sx, -1 * sy), hi, 1.4, true)
+			ci.draw_line(c + Vector2(2.2 * sx, -1 * sy), c + Vector2(1.0 * sx, 5 * sy), ink, 2.0, true)
+			ci.draw_arc(c + Vector2(0.4 * sx, 6.6 * sy), 3.0 * sx, 0.1, 2.8, 12, ink, 2.2, true)
 		2:
-			ci.draw_colored_polygon(PackedVector2Array([
-				c + Vector2(-1.8, -4), c + Vector2(1.8, -4), c + Vector2(2.6, 3),
-				c + Vector2(3.8, 6), c + Vector2(0.0, 9), c + Vector2(-3.8, 6),
-				c + Vector2(-2.6, 3),
-			]), shade)
-			ci.draw_arc(c + Vector2(0, 6), 3.6, 0.2, 2.9, 8, ink, 1.2, true)
-			ci.draw_circle(c + Vector2(-2.9, 6.6), 0.8, ink)
-			ci.draw_circle(c + Vector2(2.9, 6.6), 0.8, ink)
+			_draw_closed_polygon(ci, PackedVector2Array([
+				c + Vector2(-1.8 * sx, -4 * sy), c + Vector2(1.8 * sx, -4 * sy), c + Vector2(2.6 * sx, 3 * sy),
+				c + Vector2(3.8 * sx, 6 * sy), c + Vector2(0.0, 9 * sy), c + Vector2(-3.8 * sx, 6 * sy),
+				c + Vector2(-2.6 * sx, 3 * sy),
+			]), fill, ink, 2.2)
+			ci.draw_arc(c + Vector2(0, 6 * sy), 3.6 * sx, 0.2, 2.9, 12, ink, 2.2, true)
+			ci.draw_circle(c + Vector2(-2.9 * sx, 6.6 * sy), 1.7, ink)
+			ci.draw_circle(c + Vector2(2.9 * sx, 6.6 * sy), 1.7, ink)
+			_draw_ellipse(ci, c + Vector2(-0.6 * sx, -1 * sy), Vector2(1.2, 4.6), hi)
 		3:
-			ci.draw_colored_polygon(PackedVector2Array([
-				c + Vector2(-1.4, -3), c + Vector2(1.2, -3), c + Vector2(1.8, 2),
-				c + Vector2(3.0, 4.8), c + Vector2(0.0, 7.2), c + Vector2(-2.6, 5.0),
-				c + Vector2(-1.6, 2),
-			]), shade)
-			ci.draw_arc(c + Vector2(0, 5.4), 2.6, 0.3, 2.8, 8, ink, 1.1, true)
-			ci.draw_line(c + Vector2(-1.0, 4.8), c + Vector2(1.2, 3.8), ink, 0.9, true)
+			_draw_closed_polygon(ci, PackedVector2Array([
+				c + Vector2(-1.4 * sx, -3 * sy), c + Vector2(1.2 * sx, -3 * sy), c + Vector2(1.8 * sx, 2 * sy),
+				c + Vector2(3.0 * sx, 4.8 * sy), c + Vector2(0.0, 7.2 * sy), c + Vector2(-2.6 * sx, 5.0 * sy),
+				c + Vector2(-1.6 * sx, 2 * sy),
+			]), fill, ink, 2.2)
+			ci.draw_arc(c + Vector2(0, 5.4 * sy), 2.6 * sx, 0.3, 2.8, 12, ink, 2.0, true)
+			ci.draw_line(c + Vector2(-1.0 * sx, 4.8 * sy), c + Vector2(1.2 * sx, 3.8 * sy), hi, 1.4, true)
 
 
 func _draw_mouth_icon(ci: Control, c: Vector2, style_value: int, lip: Color, hair: Color) -> void:
-	## 16 嘴型（含坚毅短须/络腮胡笑/八字胡），按宽度/厚薄/嘴角弧度/胡须区分
+	## 16 嘴型：放大平滑唇形（椭圆抗锯齿无毛边），唇色可自定义；含胡须款
 	var defs: Array = [
 		[6.2, 1.4, 2.0, 0.3, 0.4, 1], [7.6, 1.6, 2.4, 1.9, 0.2, 2],
 		[6.2, 2.6, 3.4, 1.2, 1.2, 0], [4.2, 2.0, 2.7, 0.5, 0.8, 0],
@@ -1006,54 +1155,45 @@ func _draw_mouth_icon(ci: Control, c: Vector2, style_value: int, lip: Color, hai
 		[4.8, 2.3, 2.7, 0.7, 1.6, 0], [5.8, 2.8, 3.3, 0.7, 0.8, 0],
 	]
 	var d: Array = defs[clampi(style_value, 0, 15)]
-	var w: float = float(d[0])
-	var uh: float = float(d[1])
-	var lh: float = float(d[2])
-	var smile: float = float(d[3])
-	var bow: float = float(d[4])
+	var w: float = float(d[0]) * 3.0
+	var uh: float = float(d[1]) * 2.5
+	var lh: float = float(d[2]) * 2.3
+	var smile: float = float(d[3]) * 2.0
+	var bow: float = float(d[4]) * 1.9
 	var beard: int = int(d[5])
-	var dark: Color = lip.darkened(0.35)
-	var corner_y: float = -smile * 2.2
+	var dark: Color = lip.darkened(0.48)
+	var edge: Color = lip.darkened(0.32)
 	if beard == 1:
-		ci.draw_line(c + Vector2(-w * 0.72, -uh - 2.0), c + Vector2(-1.2, -uh - 0.2), dark, 1.6, true)
-		ci.draw_line(c + Vector2(1.2, -uh - 0.2), c + Vector2(w * 0.72, -uh - 2.0), dark, 1.6, true)
-		ci.draw_colored_polygon(PackedVector2Array([
-			c + Vector2(-w * 0.45, lh + 1.6), c + Vector2(w * 0.45, lh + 1.6),
-			c + Vector2(w * 0.20, lh + 6.4), c + Vector2(0, lh + 7.6),
-			c + Vector2(-w * 0.20, lh + 6.4),
-		]), hair)
+		_draw_ellipse(ci, c + Vector2(0, lh * 1.9 + 4.0), Vector2(w * 0.55, 3.2), hair.darkened(0.05))
 	elif beard == 2:
-		ci.draw_colored_polygon(PackedVector2Array([
-			c + Vector2(-w * 1.25, -1.0), c + Vector2(-w * 0.95, lh + 3.4),
-			c + Vector2(-w * 0.40, lh + 7.0), c + Vector2(w * 0.40, lh + 7.0),
-			c + Vector2(w * 0.95, lh + 3.4), c + Vector2(w * 1.25, -1.0),
-			c + Vector2(w * 0.75, lh - 0.4), c + Vector2(0, lh + 1.6),
-			c + Vector2(-w * 0.75, lh - 0.4),
-		]), hair)
-		ci.draw_line(c + Vector2(-w * 0.64, -uh - 1.4), c + Vector2(-1.4, -uh + 0.6), hair.darkened(0.12), 2.0, true)
-		ci.draw_line(c + Vector2(1.4, -uh + 0.6), c + Vector2(w * 0.64, -uh - 1.4), hair.darkened(0.12), 2.0, true)
+		_draw_ellipse(ci, c + Vector2(0, lh + 7.0), Vector2(w * 1.16, lh + 10.0), hair)
+		_draw_ellipse(ci, c + Vector2(-w * 0.85, 0), Vector2(w * 0.42, lh + 3.0), hair)
+		_draw_ellipse(ci, c + Vector2(w * 0.85, 0), Vector2(w * 0.42, lh + 3.0), hair)
 	elif beard == 3:
-		ci.draw_line(c + Vector2(-w * 0.78, -uh - 1.2), c + Vector2(-2.2, -uh + 1.2), hair, 2.2, true)
-		ci.draw_line(c + Vector2(2.2, -uh + 1.2), c + Vector2(w * 0.78, -uh - 1.2), hair, 2.2, true)
-		ci.draw_circle(c + Vector2(-w * 0.80, -uh - 1.6), 1.0, hair)
-		ci.draw_circle(c + Vector2(w * 0.80, -uh - 1.6), 1.0, hair)
-	var line_y: float = 0.0
+		_draw_ellipse(ci, c + Vector2(-w * 0.46, -uh - 4.2), Vector2(w * 0.46, maxf(uh * 0.50, 2.4)), hair, -0.35)
+		_draw_ellipse(ci, c + Vector2(w * 0.46, -uh - 4.2), Vector2(w * 0.46, maxf(uh * 0.50, 2.4)), hair, 0.35)
+	var corner_y: float = -smile * 1.5
+	# 平滑描边底：略大的深色椭圆
+	_draw_ellipse(ci, c + Vector2(-w * 0.28, -uh * 0.4), Vector2(w * 0.43, uh + 1.1), edge)
+	_draw_ellipse(ci, c + Vector2(w * 0.28, -uh * 0.4), Vector2(w * 0.43, uh + 1.1), edge)
+	_draw_ellipse(ci, c + Vector2(0, lh * 0.62), Vector2(w * 0.80, lh + 1.1), edge)
 	# 上唇（含唇峰）
-	_draw_ellipse(ci, c + Vector2(-w * 0.28, line_y - uh * 0.4), Vector2(w * 0.40, uh), lip.darkened(0.06))
-	_draw_ellipse(ci, c + Vector2(w * 0.28, line_y - uh * 0.4), Vector2(w * 0.40, uh), lip.darkened(0.06))
+	_draw_ellipse(ci, c + Vector2(-w * 0.28, -uh * 0.4), Vector2(w * 0.40, uh), lip.darkened(0.06))
+	_draw_ellipse(ci, c + Vector2(w * 0.28, -uh * 0.4), Vector2(w * 0.40, uh), lip.darkened(0.06))
 	if bow > 0.9:
-		_draw_ellipse(ci, c + Vector2(0, line_y - uh * 0.85), Vector2(w * 0.20, uh * 0.70), lip.darkened(0.02))
+		_draw_ellipse(ci, c + Vector2(0, -uh * 0.85), Vector2(w * 0.20, uh * 0.70), lip.darkened(0.02))
 	# 下唇
-	_draw_ellipse(ci, c + Vector2(0, line_y + lh * 0.62), Vector2(w * 0.78, lh), lip.lightened(0.08))
-	# 唇缝/嘴角
+	_draw_ellipse(ci, c + Vector2(0, lh * 0.62), Vector2(w * 0.78, lh), lip.lightened(0.08))
+	_draw_ellipse(ci, c + Vector2(-w * 0.18, lh * 0.45), Vector2(w * 0.28, lh * 0.32), lip.lightened(0.22))
+	# 唇缝/嘴角（抗锯齿平滑曲线）
 	var pts: PackedVector2Array = PackedVector2Array([
-		c + Vector2(-w * 0.86, line_y + corner_y),
-		c + Vector2(-w * 0.40, line_y + corner_y * 0.25),
-		c + Vector2(0, line_y + (0.4 if smile >= 0.0 else -0.4)),
-		c + Vector2(w * 0.40, line_y + corner_y * 0.25),
-		c + Vector2(w * 0.86, line_y + corner_y),
+		c + Vector2(-w * 0.86, corner_y),
+		c + Vector2(-w * 0.42, corner_y * 0.30),
+		c + Vector2(0, 0.5 if smile >= 0.0 else -0.5),
+		c + Vector2(w * 0.42, corner_y * 0.30),
+		c + Vector2(w * 0.86, corner_y),
 	])
-	ci.draw_polyline(pts, dark, 1.1, true)
+	ci.draw_polyline(pts, dark, 1.7, true)
 
 
 func _draw_top_icon(ci: Control, c: Vector2, style_value: int, upper: Color) -> void:
@@ -1207,8 +1347,9 @@ func _roll_innate_offers() -> void:
 	_offer_buttons.clear()
 	for i in _offers.size():
 		var offer: Dictionary = _offers[i]
-		var btn: Button = UITheme3D.ghost_button("[%s] %s" % [str(offer.get("category", "")), str(offer.get("name", "?"))], Vector2(178, 40))
+		var btn: Button = UITheme3D.ghost_button("[%s] %s" % [str(offer.get("category", "")), str(offer.get("name", "?"))], Vector2(140, 38))
 		btn.toggle_mode = true
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.clip_text = true
 		btn.tooltip_text = str(offer.get("description", ""))
 		btn.pressed.connect(_on_innate_pressed.bind(i))

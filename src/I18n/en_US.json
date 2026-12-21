@@ -576,6 +576,7 @@
   "ui.char_create.color.lower": "Bottom",
   "ui.char_create.color.shoes": "Shoes",
   "ui.char_create.color.eye": "Eyes",
+  "ui.char_create.color.mouth": "Lips",
   "ui.char_create.height": "Height",
   "ui.char_create.weight": "Build",
   "ui.char_create.face": "Face",

@@ -27,8 +27,54 @@ func _run_checks() -> void:
 	add_child(creation)
 	creation.open()
 	await get_tree().process_frame
+	await get_tree().process_frame
 	_check("creation 3d preview exists", creation._preview_model != null and creation._preview_subviewport != null, "")
-	_check("creation controls", creation._name_input != null and creation._style_tiles.has("hair") and creation._color_buttons.size() == 6, "colors=%d" % creation._color_buttons.size())
+	_check("creation controls", creation._name_input != null and creation._style_tiles.has("hair") and creation._color_buttons.size() == 7
+		and creation._color_buttons.has("mouth_color"), "colors=%d" % creation._color_buttons.size())
+	# 三列布局：左预览 / 中姓名·属性·天赋 / 右捏脸铺满到最右
+	var preview_rect: Rect2 = creation._preview_frame.get_global_rect()
+	var info_rect: Rect2 = creation._info_frame.get_global_rect()
+	var custom_rect: Rect2 = creation._custom_frame.get_global_rect()
+	var vp_w: float = creation.get_viewport().get_visible_rect().size.x
+	_check("creation columns left-to-right fill right edge", preview_rect.end.x <= info_rect.position.x + 2.0
+		and info_rect.end.x <= custom_rect.position.x + 2.0 and preview_rect.position.x <= 60.0
+		and custom_rect.end.x >= vp_w - 60.0 and custom_rect.size.x > info_rect.size.x * 2.0,
+		"preview=%s info=%s custom=%s vp_w=%.0f" % [str(preview_rect), str(info_rect), str(custom_rect), vp_w])
+	_check("info column holds name/attrs/basic talents/innate", creation._info_frame.is_ancestor_of(creation._name_input)
+		and creation._info_frame.is_ancestor_of(creation._attr_rand_btn)
+		and creation._info_frame.is_ancestor_of(creation._basic_talent_label)
+		and creation._info_frame.is_ancestor_of(creation._innate_grid), "")
+	var face_tile: Button = creation._style_tiles["face"][0] as Button
+	_check("customization column holds face parts", creation._custom_frame.is_ancestor_of(creation._height_slider)
+		and creation._custom_frame.is_ancestor_of(face_tile), "")
+	# 部件顺序：躯干→脸型→发型→眉毛→眼睛→鼻子→嘴
+	var part_order_actual: Array = creation._style_sections.keys().slice(0, 7)
+	_check("part order torso/face/hair/brows/eyes/nose/mouth", part_order_actual == ["torso", "face", "hair", "brows", "eyes", "nose", "mouth"],
+		str(part_order_actual))
+	# 标题行：不显示选中项名；颜色选择器靠左紧跟部件名且垂直居中
+	var header_ok: bool = true
+	for kind in ["hair", "eyes", "mouth", "outfit_top", "outfit_bottom", "outfit_shoes"]:
+		var title_lbl: Label = creation._style_header_labels.get(kind, null) as Label
+		var picker: ColorPickerButton = creation._style_header_color_pickers.get(kind, null) as ColorPickerButton
+		if title_lbl == null or picker == null or title_lbl.get_parent().get_child_count() != 2:
+			header_ok = false
+			continue
+		var gap: float = picker.position.x - (title_lbl.position.x + title_lbl.size.x)
+		var cy_title: float = title_lbl.position.y + title_lbl.size.y * 0.5
+		var cy_picker: float = picker.position.y + picker.size.y * 0.5
+		if gap < 2.0 or gap > 22.0 or absf(cy_title - cy_picker) > 4.0:
+			header_ok = false
+	_check("part header has no selected name, color picker left next to title aligned", header_ok,
+		"pickers=%d" % creation._style_header_color_pickers.size())
+	# 图标格子尺寸：眼睛加宽、发型/脸型/鼻子放大
+	var eyes_tile: Button = creation._style_tiles["eyes"][0] as Button
+	var hair_tile: Button = creation._style_tiles["hair"][0] as Button
+	var nose_tile: Button = creation._style_tiles["nose"][0] as Button
+	_check("eyes tile widened; hair/face/nose tiles enlarged", eyes_tile.custom_minimum_size.x > eyes_tile.custom_minimum_size.y
+		and eyes_tile.custom_minimum_size.x >= 100.0 and hair_tile.custom_minimum_size.x >= 80.0
+		and face_tile.custom_minimum_size.x >= 84.0 and nose_tile.custom_minimum_size.x >= 88.0,
+		"eyes=%s hair=%s face=%s nose=%s" % [str(eyes_tile.custom_minimum_size), str(hair_tile.custom_minimum_size),
+			str(face_tile.custom_minimum_size), str(nose_tile.custom_minimum_size)])
 	_check("creation customization controls", creation._height_slider != null and creation._weight_slider != null
 		and creation._style_tiles.has("face") and creation._style_tiles.has("eyes")
 		and creation._style_tiles.has("outfit_top") and creation._style_tiles.has("outfit_shoes"),
@@ -81,7 +127,8 @@ func _run_checks() -> void:
 	creation._select_style("hair", 3, false)
 	# 外观经颜色选择器读取（预览模型同步由回调驱动）
 	creation._color_buttons["skin_color"].color = Color(0.3, 0.6, 0.9)
-	creation._preview_model.set_appearance_all({"hairstyle": 3, "skin_color": Color(0.3, 0.6, 0.9)})
+	creation._color_buttons["mouth_color"].color = Color(0.2, 0.4, 0.6)
+	creation._preview_model.set_appearance_all({"hairstyle": 3, "skin_color": Color(0.3, 0.6, 0.9), "mouth_color": Color(0.2, 0.4, 0.6)})
 	creation._attributes = {"strength": 12, "agility": 10, "speed": 8}
 	creation._selected_innate = creation._offers[0]
 	var confirmed_data: Array = []
@@ -104,7 +151,7 @@ func _run_checks() -> void:
 		_check("appearance html colors", str(appearance.get("skin_color", "")).begins_with("#"), str(appearance.get("skin_color")))
 		_check("hairstyle stored", int(appearance.get("hairstyle", -1)) == 3, "")
 		_check("customization stored", appearance.has("face_style") and appearance.has("outfit_top")
-			and appearance.has("height") and appearance.has("weight"), str(appearance))
+			and appearance.has("height") and appearance.has("weight") and appearance.has("mouth_color"), str(appearance))
 		_check("name correct", char_name == "3D旅人", char_name)
 		_check("attributes correct", int(attributes.get("strength", 0)) == 12 and int(attributes.get("speed", 0)) == 8, str(attributes))
 		_check("innate in skills", skills.size() == 1 and str(skills[0].get("category", "")) != "", str(skills))
@@ -121,6 +168,9 @@ func _run_checks() -> void:
 	var skin: Color = model._skin_mat.albedo_color
 	_check("creation appearance applied to 3d model", absf(skin.r - 0.3) < 0.02 and absf(skin.b - 0.9) < 0.02, str(skin))
 	_check("creation hairstyle applied", int(model.appearance.get("hairstyle", -1)) == 3, "")
+	var mouth_col: Color = model._mouth_mat.albedo_color
+	_check("creation mouth color applied to model", absf(mouth_col.r - 0.2) < 0.02 and absf(mouth_col.g - 0.4) < 0.02 and absf(mouth_col.b - 0.6) < 0.02,
+		str(mouth_col))
 	_check("creation attributes applied", int(main3d.player.attributes.get("strength", 0)) == 12, str(main3d.player.attributes))
 	_check("creation basic talents applied", main3d.player.basic_talents == confirmed_data[4], str(main3d.player.basic_talents))
 	_check("world temperature mode applied", main3d.time_system != null and main3d.time_system._temperature_mode == TimeSystem.TemperatureMode.INFERNO,

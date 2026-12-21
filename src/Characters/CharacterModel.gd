@@ -35,6 +35,7 @@ var appearance: Dictionary = {
 	"hair_color": Color(0.15, 0.1, 0.05),
 	"skin_color": Color(0.95, 0.75, 0.65),
 	"eye_color": Color(0.55, 0.68, 0.85),
+	"mouth_color": Color(0.62, 0.30, 0.28),
 	"upper_color": Color(0.3, 0.4, 0.6),
 	"lower_color": Color(0.2, 0.2, 0.3),
 	"shoe_color": Color(0.1, 0.1, 0.1),
@@ -627,13 +628,14 @@ func _apply_colors() -> void:
 	var skin: Color = _color_value("skin_color", Color(0.95, 0.75, 0.65))
 	var hair: Color = _color_value("hair_color", Color(0.15, 0.1, 0.05))
 	var eye: Color = _color_value("eye_color", Color(0.55, 0.68, 0.85))
+	var mouth: Color = _color_value("mouth_color", Color(0.62, 0.30, 0.28))
 	var upper: Color = _color_value("upper_color", Color(0.3, 0.4, 0.6))
 	var lower: Color = _color_value("lower_color", Color(0.2, 0.2, 0.3))
 	var shoe: Color = _color_value("shoe_color", Color(0.1, 0.1, 0.1))
 	_skin_mat.albedo_color = skin
 	_hair_mat.albedo_color = hair
 	_eye_mat.albedo_color = eye
-	_mouth_mat.albedo_color = Color(0.46, 0.21, 0.19)
+	_mouth_mat.albedo_color = mouth
 	_sclera_mat.albedo_color = Color(0.95, 0.95, 0.93)
 	_pupil_mat.albedo_color = Color(0.05, 0.045, 0.045)
 	_upper_mat.albedo_color = upper
