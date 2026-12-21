@@ -313,9 +313,11 @@ func _materials_text(materials: Array) -> String:
 func _on_craft_pressed(recipe: Dictionary) -> void:
 	var materials: Array = recipe.get("materials", [])
 	var result: Dictionary = recipe.get("result", {})
+	if not GameManager.is_creative() and not player.has_materials(materials):
+		return
+	if not player.try_spend_stamina_action("craft_cost"):
+		return
 	if not GameManager.is_creative():
-		if not player.has_materials(materials):
-			return
 		player.consume_materials(materials)
 	player.add_item(str(result.get("id", "")), int(result.get("count", 1)))
 	_show_crafted_toast(recipe)
@@ -323,8 +325,12 @@ func _on_craft_pressed(recipe: Dictionary) -> void:
 
 
 func _on_repair_pressed(option: Dictionary) -> void:
+	if not player.can_afford_stamina_action("repair_cost"):
+		player.try_spend_stamina_action("repair_cost")
+		return
 	if not player.repair_item(option):
 		return
+	player.try_spend_stamina_action("repair_cost")
 	_show_toast_line(I18nManager.t("ui.craft.repaired", {"name": I18nManager.data_display_name(option, "?")}))
 	refresh()
 

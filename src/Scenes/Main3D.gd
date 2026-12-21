@@ -714,6 +714,7 @@ func _build_world_and_player() -> void:
 	inventory_ui.closed.connect(_on_inventory_closed)
 	inventory_ui.storage_changed.connect(_on_storage_changed)
 	inventory_ui.notify.connect(_show_toast)
+	inventory_ui.item_drop_requested.connect(_on_inventory_item_drop_requested)
 	crafting_ui.closed.connect(_on_panel_closed)
 	talent_ui = TalentUI3D.new()
 	talent_ui.name = "TalentUI"
@@ -730,6 +731,13 @@ func _build_world_and_player() -> void:
 			for attr_key in ["strength", "agility", "speed"]:
 				if (char_attrs as Dictionary).has(attr_key):
 					player.attributes[attr_key] = int((char_attrs as Dictionary)[attr_key])
+		var char_basic_v = GameManager.current_character.get("basic_talents", null)
+		if char_basic_v is Dictionary:
+			player.set_basic_talents((char_basic_v as Dictionary).duplicate(true))
+		else:
+			player.set_basic_talents(BasicTalents.roll_all())
+	else:
+		player.set_basic_talents(BasicTalents.roll_all())
 	character_ui.setup(player, char_name)
 	add_child(character_ui)
 	# 装备面板（与背包同时打开；槽位注册给背包拖放）
@@ -800,9 +808,6 @@ func _build_world_and_player() -> void:
 		var heal: Dictionary = _get_skill_data("ability.healing.healing_light")
 		if not heal.is_empty():
 			player.inv.hotbar[1] = heal.duplicate(true)
-		var sprint: Dictionary = _get_skill_data("skill.core.sprint")
-		if not sprint.is_empty():
-			player.inv.hotbar[2] = sprint.duplicate(true)
 	# 初始快捷栏写入后刷新手持显示
 	player.hotbar_changed.emit(player.inv.hotbar_index)
 	player.terrain_ref_world(terrain_world)
@@ -1327,6 +1332,8 @@ func _place_held_placeable() -> void:
 		return
 	var creative: bool = GameManager.is_creative()
 	if _held_place_kind == "item":
+		if not player.try_spend_stamina_action("place_item_cost"):
+			return
 		var item_id: String = str(_held_place_item.get("id", ""))
 		var building_v = DataRegistry.get_data("buildings", item_id) if item_id.begins_with("building.") else {}
 		var building_data: Dictionary = building_v if building_v is Dictionary else {}
@@ -1353,6 +1360,8 @@ func _place_held_placeable() -> void:
 			prop.global_transform = Transform3D(_held_place_basis, _held_place_pos)
 			_show_toast(I18nManager.t("game.item.placed", {"name": I18nManager.data_display_name(_held_place_item, item_id)}))
 	else:
+		if not player.try_spend_stamina_action("plant_seed_cost"):
+			return
 		var seed_id: String = str(_held_place_item.get("id", ""))
 		var plot: WorldProp = _held_place_target_plot
 		if plot != null and is_instance_valid(plot) and not plot.is_planted:
@@ -3190,6 +3199,8 @@ func _try_start_campfire_cook(fire: CampfireProp) -> bool:
 		if str(material.get("id", "")) != item_id:
 			continue
 		var need: int = int(material.get("count", 1))
+		if not player.try_spend_stamina_action("cook_cost"):
+			return false
 		if not GameManager.is_creative():
 			if player.inv.count_item(item_id) < need:
 				return false
@@ -3363,6 +3374,8 @@ func try_place_building(building: Dictionary, pos: Vector3, yaw: float = 0.0) ->
 	if max_placed > 0 and placed_count >= max_placed:
 		_show_toast(I18nManager.t("game.building.limit", {"max": max_placed}))
 		return false
+	if player != null and not player.try_spend_stamina_action("build_cost"):
+		return false
 	if not GameManager.is_creative():
 		player.consume_materials(costs)
 	_spawn_building_entity(building, pos, yaw)
@@ -3443,16 +3456,36 @@ func _on_building_destroyed(prop: Node3D) -> void:
 	prop.queue_free()
 
 
+func _on_inventory_item_drop_requested(item: Dictionary) -> void:
+	## 背包丢弃区拖入：与 Q 同一掉落逻辑（技能物品在 InventoryUI 已拒绝）
+	_drop_dropped_item(item)
+
+
 func _drop_selected_hotbar_item() -> void:
 	## Q 丢弃当前快捷栏选中物品；技能物品由 Player3D.drop_hotbar_selected 拒绝并提示
-	if player == null or terrain_world == null:
+	if player == null:
 		return
-	var item: Dictionary = player.drop_hotbar_selected()
-	if item.is_empty():
+	_drop_dropped_item(player.drop_hotbar_selected())
+
+
+func _drop_dropped_item(item: Dictionary) -> void:
+	## 丢弃物品落在角色朝向一侧、拾取半径之外（worldgen.item_drop）
+	if item.is_empty() or player == null or terrain_world == null:
 		return
-	var forward: Vector3 = player.get_aim_direction()
-	var pos: Vector3 = player.global_position + forward * 0.9
-	pos.y = terrain_world.get_height(pos.x, pos.z) + 0.15
+	var cfg_v = DataRegistry.get_data("worldgen", "worldgen.item_drop")
+	var cfg: Dictionary = cfg_v if cfg_v is Dictionary else {}
+	var margin: float = maxf(float(cfg.get("distance_margin_m", 0.75)), 0.05)
+	var height_offset: float = float(cfg.get("height_offset_m", 0.2))
+	var facing: Vector3 = -player.global_transform.basis.z
+	facing.y = 0.0
+	if facing.length_squared() < 0.001:
+		facing = Vector3.FORWARD
+	facing = facing.normalized()
+	var dist: float = player.get_pickup_radius() + margin
+	var pos: Vector3 = player.global_position + facing * dist
+	if terrain_world.has_bounds():
+		pos = terrain_world.clamp_to_bounds(pos, 0.6)
+	pos.y = terrain_world.get_height(pos.x, pos.z) + height_offset
 	_spawn_item_pickup(item, pos)
 	_world_live_save_debounce = 3.0
 
@@ -3514,6 +3547,8 @@ func try_plant_seed(plot: WorldProp, seed_item: String) -> bool:
 	## 播种：背包扣种子 → 作物数据（plants 按 seed_item 匹配）
 	for plant in DataRegistry.get_all("plants"):
 		if str(plant.get("seed_item", "")) == seed_item:
+			if not player.try_spend_stamina_action("plant_seed_cost"):
+				return false
 			if not GameManager.is_creative() and not player.consume_item(seed_item, 1):
 				return false
 			if plot.map_grid == null:
@@ -4953,6 +4988,15 @@ func _confirm_batch_placement() -> void:
 		_update_placement_ghost()
 		_refresh_hint_text()
 		return
+	# 建造体力：按落成数量扣除（不足则中止，保留虚影可重新确认）
+	if player != null and not player.try_spend_stamina_action("build_cost", build_indices.size()):
+		_placement_dragging = false
+		_hide_batch_previews()
+		if _placement_ghost != null:
+			_placement_ghost.visible = true
+		_update_placement_ghost()
+		_refresh_hint_text()
+		return
 	# 一次性扣除总材料
 	if not GameManager.is_creative():
 		var costs: Array = _building_costs(data)
@@ -6107,6 +6151,8 @@ func _place_from_selection_now(pos: Vector3, yaw: float = 0.0, entry: String = "
 	if entry.is_empty():
 		entry = _build_selection
 	if entry == "farm_plot":
+		if player != null and not player.try_spend_stamina_action("plow_cost"):
+			return
 		create_farm_plot(pos)
 		_show_toast(I18nManager.t("game.farm.plowed"))
 		return

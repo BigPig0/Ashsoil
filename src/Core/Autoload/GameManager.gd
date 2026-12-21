@@ -73,11 +73,13 @@ func select_character(char_data: Dictionary) -> void:
 	current_character = char_data.duplicate(true)
 	EventBus.emit("character_selected", current_character)
 
-func create_new_character(appearance: Dictionary, name: String, attributes: Dictionary = {}, skills: Array = []) -> Dictionary:
+func create_new_character(appearance: Dictionary, name: String, attributes: Dictionary = {}, skills: Array = [], basic_talents: Variant = null) -> Dictionary:
 	## 玩家在角色创建界面确认创建新角色
 	## 返回新角色数据
 	## attributes: { "strength": int, "agility": int, "speed": int }（B2 创建时随机生成）
 	## skills: [{ "category": String, "id": String, "quantity": int, "seed": int, ... }]（先天：创建时选择的具体天赋/技能/物品/工具）
+	## basic_talents: { "run"/"swim"/"climb": { "speed_mult": float, "stamina_mult": float } }（基础天赋，随机生成；null 时自动生成）
+	var basic_data: Dictionary = (basic_talents as Dictionary).duplicate(true) if basic_talents is Dictionary else BasicTalents.roll_all()
 	var char_data: Dictionary = {
 		"char_id": SaveSystem.generate_char_id(),
 		"name": name,
@@ -85,6 +87,7 @@ func create_new_character(appearance: Dictionary, name: String, attributes: Dict
 		"appearance": appearance,
 		"attributes": attributes.duplicate(true),
 		"skills": skills.duplicate(true),
+		"basic_talents": basic_data,
 		"last_played_world": "",
 		"play_time": 0
 	}

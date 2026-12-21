@@ -29,6 +29,8 @@ var _rest_elbow_r: Vector3 = REST_ELBOW
 var _rest_elbow_l: Vector3 = REST_ELBOW
 var _orb: Node3D = null
 var _anim_tween: Tween = null
+var _climbing: bool = false
+var _climb_time: float = 0.0
 
 
 func _ready() -> void:
@@ -381,9 +383,41 @@ func _reset_pose() -> void:
 	_body.hand_left.rotation_degrees = _hand_rot_l
 
 
+func update_climbing(delta: float, active: bool) -> void:
+	## 第一人称攀爬姿态：隐藏手中物，双臂交替向上抓握拉动
+	if _body == null:
+		return
+	if not active:
+		if _climbing:
+			_climbing = false
+			_climb_time = 0.0
+			_reset_pose()
+			_apply_arm_visibility()
+			if _weapon_pivot != null and is_instance_valid(_weapon_pivot):
+				_weapon_pivot.visible = true
+		return
+	_climbing = true
+	_climb_time += delta
+	if _anim_tween != null and _anim_tween.is_valid():
+		_anim_tween.kill()
+	_body.arm_right.visible = true
+	_body.arm_left.visible = true
+	if _weapon_pivot != null and is_instance_valid(_weapon_pivot):
+		_weapon_pivot.visible = false
+	var step: float = sin(_climb_time * 4.2)
+	_body.arm_right.rotation_degrees = Vector3(115.0 + step * 22.0, 0.0, 10.0)
+	_body.arm_left.rotation_degrees = Vector3(115.0 - step * 22.0, 0.0, -10.0)
+	_body.elbow_right.rotation_degrees = Vector3(25.0 + step * 12.0, 0.0, 0.0)
+	_body.elbow_left.rotation_degrees = Vector3(25.0 - step * 12.0, 0.0, 0.0)
+
+
 func _apply_arm_visibility() -> void:
 	## 单手持物只显示持物手（另一条手臂藏起来，避免两只拳头同时挡在画面中央）；双手/持弓时全显示
 	if _body == null:
+		return
+	if _climbing:
+		_body.arm_right.visible = true
+		_body.arm_left.visible = true
 		return
 	_body.arm_right.visible = true
 	_body.arm_left.visible = _two_handed or _weapon_hand == "left"

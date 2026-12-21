@@ -68,6 +68,13 @@ func _run_checks() -> void:
 		if creation._attr_labels.has(k) and (creation._attr_labels[k] as Label).text != str(int(creation._attributes[k])):
 			label_ok = false
 	_check("attribute labels refreshed", label_ok, "")
+	var basic_ok: bool = creation._basic_talents is Dictionary and creation._basic_talent_label != null \
+		and not creation._basic_talent_label.text.is_empty()
+	for bk in creation._basic_talents.keys():
+		var bv = creation._basic_talents[bk]
+		if not (bv is Dictionary) or not (bv as Dictionary).has("speed_mult") or not (bv as Dictionary).has("stamina_mult"):
+			basic_ok = false
+	_check("creation rolls basic talents + shows summary", basic_ok, str(creation._basic_talents))
 
 	# ② 操作：设置姓名/外观/属性/先天 → 确认 → 数据签名正确
 	creation._name_input.text = "3D旅人"
@@ -78,19 +85,22 @@ func _run_checks() -> void:
 	creation._attributes = {"strength": 12, "agility": 10, "speed": 8}
 	creation._selected_innate = creation._offers[0]
 	var confirmed_data: Array = []
-	creation.confirmed.connect(func(appearance: Dictionary, char_name: String, attributes: Dictionary, skills: Array) -> void:
+	creation.confirmed.connect(func(appearance: Dictionary, char_name: String, attributes: Dictionary, skills: Array, basic_talents: Dictionary) -> void:
 		confirmed_data.clear()
 		confirmed_data.append(appearance)
 		confirmed_data.append(char_name)
 		confirmed_data.append(attributes)
-		confirmed_data.append(skills))
+		confirmed_data.append(skills)
+		confirmed_data.append(basic_talents))
 	creation._on_confirm()
-	_check("confirm emits data", confirmed_data.size() == 4, "size=%d" % confirmed_data.size())
-	if confirmed_data.size() == 4:
+	_check("confirm emits data", confirmed_data.size() == 5, "size=%d" % confirmed_data.size())
+	if confirmed_data.size() == 5:
 		var appearance: Dictionary = confirmed_data[0]
 		var char_name: String = confirmed_data[1]
 		var attributes: Dictionary = confirmed_data[2]
 		var skills: Array = confirmed_data[3]
+		var basic_talents: Dictionary = confirmed_data[4]
+		_check("basic talents emitted", basic_talents == creation._basic_talents, str(basic_talents))
 		_check("appearance html colors", str(appearance.get("skin_color", "")).begins_with("#"), str(appearance.get("skin_color")))
 		_check("hairstyle stored", int(appearance.get("hairstyle", -1)) == 3, "")
 		_check("customization stored", appearance.has("face_style") and appearance.has("outfit_top")
@@ -100,7 +110,7 @@ func _run_checks() -> void:
 		_check("innate in skills", skills.size() == 1 and str(skills[0].get("category", "")) != "", str(skills))
 
 	# ③ 创建的数据 = 游戏使用：创建角色 + 进 3D 验证外观/属性/先天发放
-	GameManager.create_new_character(confirmed_data[0], confirmed_data[1], confirmed_data[2], confirmed_data[3])
+	GameManager.create_new_character(confirmed_data[0], confirmed_data[1], confirmed_data[2], confirmed_data[3], confirmed_data[4])
 	var world_meta: Dictionary = GameManager.create_new_world({"world_name": "流程验证", "seed_str": "creation3d", "difficulty": 1, "temperature_mode": "inferno", "death_rule": "all"})
 	GameManager.enter_game(GameManager.current_character, world_meta)
 	var main3d: Main3D = (load("res://Scenes/Main3D.tscn") as PackedScene).instantiate()
@@ -112,6 +122,7 @@ func _run_checks() -> void:
 	_check("creation appearance applied to 3d model", absf(skin.r - 0.3) < 0.02 and absf(skin.b - 0.9) < 0.02, str(skin))
 	_check("creation hairstyle applied", int(model.appearance.get("hairstyle", -1)) == 3, "")
 	_check("creation attributes applied", int(main3d.player.attributes.get("strength", 0)) == 12, str(main3d.player.attributes))
+	_check("creation basic talents applied", main3d.player.basic_talents == confirmed_data[4], str(main3d.player.basic_talents))
 	_check("world temperature mode applied", main3d.time_system != null and main3d.time_system._temperature_mode == TimeSystem.TemperatureMode.INFERNO,
 		"mode=%d" % (main3d.time_system._temperature_mode if main3d.time_system != null else -1))
 	# 先天发放：候选条目按 category 入包/学习

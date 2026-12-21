@@ -6,7 +6,7 @@ class_name CharacterCreationUI3D
 ## attributes → 属性；skills（先天）→ 开局发放。样式选项由 DataRegistry 的 customization 类别驱动。
 ## 布局：每个分类 = 标题 + 图标平铺网格（点击选中），颜色选择分散进对应分类，肤色单独一行。
 
-signal confirmed(appearance: Dictionary, char_name: String, attributes: Dictionary, skills: Array)
+signal confirmed(appearance: Dictionary, char_name: String, attributes: Dictionary, skills: Array, basic_talents: Dictionary)
 signal cancelled
 
 const HAIRSTYLE_NAME_KEYS: Array[String] = [
@@ -95,6 +95,9 @@ var _height_value_label: Label = null
 var _weight_value_label: Label = null
 var _attr_labels: Dictionary = {}
 var _attributes: Dictionary = {"strength": 8, "agility": 8, "speed": 8}
+var _basic_talents: Dictionary = {}			## 基础天赋（奔跑/游泳/攀爬，创建时独立随机）
+var _basic_talent_title_label: Label = null
+var _basic_talent_label: Label = null
 var _offers: Array = []
 var _offer_buttons: Dictionary = {}
 var _selected_innate: Dictionary = {}
@@ -180,6 +183,9 @@ func _on_language_changed(_lang: String) -> void:
 		_attr_title_label.text = I18nManager.t("ui.char_create.attr_title")
 	if _attr_rand_btn != null:
 		_attr_rand_btn.text = I18nManager.t("ui.char_create.random_attributes")
+	if _basic_talent_title_label != null:
+		_basic_talent_title_label.text = I18nManager.t("ui.char_create.basic_talents_title")
+	_refresh_basic_talent_label()
 	for key in _attr_name_labels:
 		var attr_data: Dictionary = _get_attr_cfg(String(key))
 		(_attr_name_labels[key] as Label).text = I18nManager.data_display_name(attr_data, "ui.char_create.attr." + String(key)) if not attr_data.is_empty() else I18nManager.t(String(ATTR_NAME_KEYS.get(key, key)))
@@ -369,6 +375,13 @@ func _build_controls(root: Control) -> void:
 		_attr_labels[attr_short] = attr_row.get_child(1) as Label
 		_attr_name_labels[attr_short] = attr_row.get_child(0) as Label
 		form.add_child(attr_row)
+	# 基础天赋（奔跑/游泳/攀爬：随机拥有 + 随机倍率，不参与先天选择）
+	var basic_title: Label = UITheme3D.label(I18nManager.t("ui.char_create.basic_talents_title"), UITheme3D.FONT_H2, UITheme3D.ACCENT)
+	_basic_talent_title_label = basic_title
+	form.add_child(basic_title)
+	var basic_line: Label = UITheme3D.label("", UITheme3D.FONT_SMALL, UITheme3D.TEXT)
+	_basic_talent_label = basic_line
+	form.add_child(basic_line)
 	form.add_child(_make_form_divider())
 	# 先天候选（单选 1，数据驱动 cores/innate）
 	var innate_title: Label = UITheme3D.label(I18nManager.t("ui.char_create.innate_title"), UITheme3D.FONT_H2, UITheme3D.ACCENT)
@@ -1157,12 +1170,24 @@ func _randomize_attributes() -> void:
 			_attributes[key] = int(_attributes[key]) + 1
 			remaining -= 1
 	_refresh_attr_labels()
+	_roll_basic_talents()
 
 
 func _refresh_attr_labels() -> void:
 	for key in _attributes:
 		if _attr_labels.has(key):
 			(_attr_labels[key] as Label).text = str(int(_attributes.get(key, 0)))
+
+
+func _roll_basic_talents() -> void:
+	## 基础天赋：随机拥有（75%）+ 随机速度/体力倍率，各自独立
+	_basic_talents = BasicTalents.roll_all()
+	_refresh_basic_talent_label()
+
+
+func _refresh_basic_talent_label() -> void:
+	if _basic_talent_label != null:
+		_basic_talent_label.text = BasicTalents.summary_text(_basic_talents)
 
 
 func _on_randomize_attr_pressed() -> void:
@@ -1245,7 +1270,7 @@ func _on_confirm() -> void:
 	var skills: Array = []
 	if not _selected_innate.is_empty():
 		skills.append(_selected_innate)
-	confirmed.emit(appearance, char_name, _attributes.duplicate(true), skills)
+	confirmed.emit(appearance, char_name, _attributes.duplicate(true), skills, _basic_talents.duplicate(true))
 
 
 func open() -> void:

@@ -55,16 +55,77 @@
     "plant_temp_full_damage_delta_c": 8.0,
     "plant_temp_regen_per_sec": 0.4,
     "swim_depth_m": 0.9,
-    "swim_speed_mult": 0.6,
     "swim_vertical_speed": 3.0,
     "swim_body_offset_m": 0.75,
-    "swim_stamina_per_sec": 5.0,
-    "walk_stamina_per_sec": 0.5,
     "crouch_speed_mult": 0.5,
     "plant_germination_time_seconds": 8.0,
     "plant_germination_moisture_min": 15.0,
     "plant_drought_moisture_threshold": 5.0,
     "plant_drought_damage_per_sec": 0.8
+  },
+  {
+    "id": "worldgen.basic_talents",
+    "name": "基础天赋配置",
+    "description": "角色创建时独立随机生成：每项先按 talent_chance 判定是否拥有，拥有则随机 speed_mult/stamina_mult（以原始行走速度/体力消耗为基准的倍数）；MOD 可覆盖",
+    "talent_chance": 0.75,
+    "double_tap_window_sec": 0.35,
+    "stand_stop_delay_sec": 0.5,
+    "entries": [
+      {
+        "id": "run",
+        "name": "奔跑",
+        "name_key": "ui.talent.basic.run.name",
+        "description": "双击任意移动方向进入奔跑，之后任意方向移动都保持奔跑；站立 0.5 秒后结束。",
+        "speed_mult_min": 1.5,
+        "speed_mult_max": 2.0,
+        "stamina_mult_min": 8.0,
+        "stamina_mult_max": 16.0
+      },
+      {
+        "id": "swim",
+        "name": "游泳",
+        "name_key": "ui.talent.basic.swim.name",
+        "description": "可进入深水区并游泳；无此天赋无法进入深水区。",
+        "speed_mult_min": 0.5,
+        "speed_mult_max": 0.8,
+        "stamina_mult_min": 6.0,
+        "stamina_mult_max": 12.0
+      },
+      {
+        "id": "climb",
+        "name": "攀爬",
+        "name_key": "ui.talent.basic.climb.name",
+        "description": "靠近高大树干或有碰撞体积的墙壁、围栏持续朝其行走可攀爬；游泳与攀爬时无法攻击。",
+        "speed_mult_min": 0.35,
+        "speed_mult_max": 0.65,
+        "stamina_mult_min": 8.0,
+        "stamina_mult_max": 16.0,
+        "trigger_delay_sec": 0.2,
+        "min_height_m": 1.2
+      }
+    ]
+  },
+  {
+    "id": "worldgen.stamina",
+    "name": "体力消耗基准",
+    "description": "原始行走/挥砍/建造/制作等操作基础体力消耗；奔跑/游泳/攀爬按基础天赋倍数乘算（MOD 可覆盖）",
+    "walk_per_sec": 0.5,
+    "swing_cost": 1.0,
+    "jump_cost": 10.0,
+    "build_cost": 2.0,
+    "craft_cost": 1.0,
+    "repair_cost": 1.0,
+    "cook_cost": 1.0,
+    "place_item_cost": 1.0,
+    "plant_seed_cost": 1.0,
+    "plow_cost": 1.0
+  },
+  {
+    "id": "worldgen.item_drop",
+    "name": "物品丢弃配置",
+    "description": "Q/背包丢弃区掉落位置：角色朝向侧、拾取距离外；distance_margin_m 为拾取半径外额外偏移",
+    "distance_margin_m": 0.75,
+    "height_offset_m": 0.2
   },
   {
     "id": "worldgen.rules.default",

@@ -174,9 +174,21 @@ const SHIELD_DURATION: float = 8.0			## 异能护盾持续时间（秒）
 const SPEED_BUFF_DURATION: float = 6.0		## 异能加速持续时间（秒）
 var _shield_timer: float = 0.0
 var _speed_buff_timer: float = 0.0
-var _run_timer: float = 0.0
-var _run_duration: float = 0.0
-var _run_bonus: float = 0.0
+
+## 基础天赋（奔跑/游泳/攀爬，创建时随机拥有 + 随机速度/体力消耗倍率）
+var basic_talents: Dictionary = {}
+var is_running: bool = false					## 奔跑状态（双击 WASD 触发，站立 0.5s 结束）
+var is_climbing: bool = false					## 攀爬状态
+var _run_idle_timer: float = 0.0
+var _run_clock: float = 0.0
+var _run_direction_taps: Dictionary = {}
+var _climb_collider: Node3D = null
+var _climb_surface_normal: Vector3 = Vector3.ZERO
+var _climb_top_y: float = 0.0
+var _climb_push_timer: float = 0.0
+var _climb_candidate: Node3D = null
+var _climb_candidate_normal: Vector3 = Vector3.ZERO
+var _want_move_dir: Vector3 = Vector3.ZERO
 
 ## 属性（§2.11 创建界面 B2 随机生成，V4.0 移植接入）
 var attributes: Dictionary = {"strength": 10, "agility": 10, "speed": 10, "defense": 10, "intelligence": 10, "ability": 10, "charisma": 10, "luck": 10}
@@ -593,14 +605,14 @@ func get_active_buffs() -> Array:
 			"duration": SPEED_BUFF_DURATION,
 			"color": Color(0.40, 0.85, 0.90),
 		})
-	if _run_timer > 0.0:
+	if is_running and has_basic_talent("run"):
 		result.append({
 			"id": "buff.run",
 			"name": I18nManager.t("game.buff.run.name"),
 			"short": I18nManager.t("game.buff.run.short"),
-			"desc": I18nManager.t("game.buff.run.desc", {"value": int(roundf(_run_bonus * 100.0))}),
-			"remaining": _run_timer,
-			"duration": _run_duration,
+			"desc": I18nManager.t("game.buff.run.desc", {"value": "%.2f" % get_basic_talent_speed_mult("run")}),
+			"remaining": -1.0,
+			"duration": -1.0,
 			"color": Color(0.45, 0.92, 0.45),
 		})
 	for key in _debuffs.keys():
@@ -729,13 +741,74 @@ func _apply_debuff_tick(inst: Dictionary) -> void:
 		energy_changed.emit(energy, ENERGY_MAX)
 
 
+# ---------- 基础天赋 / 体力（2026-12-21） ----------
+
+func set_basic_talents(data: Dictionary) -> void:
+	## 应用基础天赋（run/swim/climb → {speed_mult, stamina_mult}）；缺失天赋清除对应状态
+	basic_talents = data.duplicate(true)
+	if not has_basic_talent("run"):
+		is_running = false
+		_run_idle_timer = 0.0
+	if not has_basic_talent("swim"):
+		is_swimming = false
+	if not has_basic_talent("climb"):
+		_stop_climbing()
+
+
+func has_basic_talent(kind: String) -> bool:
+	return BasicTalents.has_talent(basic_talents, kind)
+
+
+func get_basic_talent_speed_mult(kind: String) -> float:
+	return BasicTalents.speed_mult(basic_talents, kind, 1.0)
+
+
+func get_basic_talent_stamina_mult(kind: String) -> float:
+	return BasicTalents.stamina_mult(basic_talents, kind, 1.0)
+
+
+func _stamina_cfg() -> Dictionary:
+	var v = DataRegistry.get_data("worldgen", "worldgen.stamina")
+	return v if v is Dictionary else {}
+
+
+func get_walk_stamina_per_sec() -> float:
+	return maxf(float(_stamina_cfg().get("walk_per_sec", 0.5)), 0.0)
+
+
+func get_stamina_action_cost(key: String, count: int = 1) -> float:
+	return maxf(float(_stamina_cfg().get(key, 0.0)) * float(count), 0.0)
+
+
+func can_afford_stamina(amount: float) -> bool:
+	return creative_mode or stamina + 0.0001 >= amount
+
+
+func can_afford_stamina_action(key: String, count: int = 1) -> bool:
+	return can_afford_stamina(get_stamina_action_cost(key, count))
+
+
+func spend_stamina(amount: float, notify_if_short: bool = true) -> bool:
+	if creative_mode or amount <= 0.0:
+		return true
+	if stamina + 0.0001 < amount:
+		if notify_if_short:
+			notify_toast.emit(I18nManager.t("game.stamina.insufficient"))
+		return false
+	stamina = maxf(0.0, stamina - amount)
+	status_changed.emit()
+	return true
+
+
+func try_spend_stamina_action(key: String, count: int = 1, notify_if_short: bool = true) -> bool:
+	return spend_stamina(get_stamina_action_cost(key, count), notify_if_short)
+
+
 func get_move_speed_multiplier() -> float:
-	## 移动倍率：现有异能加速 ×1.5 + 皮甲套装疾跑 + 负面状态减速 + 配饰移速（迅捷之靴）+ 天气修正（§2.4）
+	## 移动倍率：异能加速 ×1.5 + 皮甲套装疾跑 + 负面状态 + 属性/状态 + 配饰 + 天气 + 基础天赋模式倍率
 	var multiplier: float = 1.5 if _speed_buff_timer > 0.0 else 1.0
 	if _sprint_timer > 0.0:
 		multiplier *= 1.0 + float(_active_set_buff.get("move_bonus", 0.15))
-	if _run_timer > 0.0:
-		multiplier *= 1.0 + maxf(_run_bonus, 0.0)
 	var debuff_speed: float = 0.0
 	for inst in _debuffs.values():
 		var effects_v = (inst as Dictionary).get("effects", null)
@@ -747,9 +820,210 @@ func get_move_speed_multiplier() -> float:
 	var move_cfg: Dictionary = _get_environment_cfg()
 	if is_crouching:
 		multiplier *= float(move_cfg.get("crouch_speed_mult", 0.5))
-	if is_swimming:
-		multiplier *= float(move_cfg.get("swim_speed_mult", 0.6))
+	# 基础天赋速度倍率以原始行走为基准：攀爬/游泳/奔跑
+	if is_climbing:
+		multiplier *= get_basic_talent_speed_mult("climb")
+	elif is_swimming:
+		multiplier *= get_basic_talent_speed_mult("swim")
+	elif is_running and has_basic_talent("run"):
+		multiplier *= get_basic_talent_speed_mult("run")
 	return multiplier * (1.0 + get_accessory_bonus("move_speed")) * weather_speed_mult
+
+
+func _read_move_input_world() -> Vector3:
+	if not input_enabled:
+		return Vector3.ZERO
+	var input_dir: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if input_dir == Vector2.ZERO:
+		return Vector3.ZERO
+	var move_basis: Basis = Basis(Vector3.UP, _cam_yaw)
+	return (move_basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
+
+
+func _update_basic_talent_states(delta: float) -> void:
+	## 奔跑：双击任意 WASD 进入；之后任意方向移动均为奔跑；站立 0.5s 结束；同时捕获当前输入世界方向
+	_run_clock += delta
+	_want_move_dir = _read_move_input_world()
+	if is_running and (not has_basic_talent("run") or is_swimming or is_climbing or is_crouching):
+		is_running = false
+		_run_idle_timer = 0.0
+	if input_enabled and has_basic_talent("run") and not is_swimming and not is_climbing and not is_crouching:
+		var window: float = BasicTalents.get_double_tap_window()
+		for action in SPRINT_ACTIONS:
+			if Input.is_action_just_pressed(str(action)):
+				var last: float = float(_run_direction_taps.get(action, -100.0))
+				if _run_clock - last <= window and (creative_mode or stamina > 0.0):
+					is_running = true
+					_run_idle_timer = 0.0
+				_run_direction_taps[action] = _run_clock
+	if is_running:
+		if _want_move_dir.length_squared() < 0.0001:
+			_run_idle_timer += delta
+			if _run_idle_timer >= BasicTalents.get_stand_stop_delay():
+				is_running = false
+				_run_idle_timer = 0.0
+		else:
+			_run_idle_timer = 0.0
+			if not creative_mode and stamina <= 0.0:
+				is_running = false
+
+
+func _swim_depth_m() -> float:
+	return maxf(float(_get_environment_cfg().get("swim_depth_m", 0.9)), 0.05)
+
+
+func _climb_entry() -> Dictionary:
+	return BasicTalents.get_entry("climb")
+
+
+func _climb_trigger_delay() -> float:
+	return maxf(float(_climb_entry().get("trigger_delay_sec", 0.2)), 0.0)
+
+
+func _climb_min_height() -> float:
+	return maxf(float(_climb_entry().get("min_height_m", 1.2)), 0.5)
+
+
+func _is_climbable(node: Node3D) -> bool:
+	if node is WorldProp:
+		var wp: WorldProp = node as WorldProp
+		return wp.kind == WorldProp.Kind.TREE and bool(wp.object_data.get("climbable", false))
+	if node is BuildingProp:
+		var bp: BuildingProp = node as BuildingProp
+		return bool(bp.building_data.get("climbable", false))
+	return false
+
+
+func _climb_top_y_of(node: Node3D) -> float:
+	var top: float = node.global_position.y + 0.5
+	for child in node.get_children():
+		if not (child is CollisionShape3D):
+			continue
+		var cs: CollisionShape3D = child as CollisionShape3D
+		if cs.disabled or cs.shape == null:
+			continue
+		var half: float = 0.0
+		if cs.shape is BoxShape3D:
+			half = (cs.shape as BoxShape3D).size.y * 0.5
+		elif cs.shape is CylinderShape3D:
+			half = (cs.shape as CylinderShape3D).height * 0.5
+		elif cs.shape is CapsuleShape3D:
+			half = (cs.shape as CapsuleShape3D).height * 0.5
+		elif cs.shape is SphereShape3D:
+			half = (cs.shape as SphereShape3D).radius
+		if half > 0.0:
+			top = maxf(top, cs.global_position.y + half)
+	return top
+
+
+func _update_climb_trigger(delta: float) -> void:
+	## 攀爬触发：靠近高大树干/墙壁/围栏并持续朝其按方向键行走达到延迟（需攀爬天赋）
+	if creative_mode or not has_basic_talent("climb") or is_swimming or is_climbing:
+		_climb_push_timer = 0.0
+		_climb_candidate = null
+		return
+	if _want_move_dir.length_squared() < 0.01:
+		_climb_push_timer = 0.0
+		_climb_candidate = null
+		return
+	var found: Node3D = null
+	var found_normal: Vector3 = Vector3.ZERO
+	for i in get_slide_collision_count():
+		var col: KinematicCollision3D = get_slide_collision(i)
+		var collider = col.get_collider()
+		if not (collider is Node3D):
+			continue
+		var node: Node3D = collider as Node3D
+		if not _is_climbable(node):
+			continue
+		var n: Vector3 = col.get_normal()
+		n.y = 0.0
+		if n.length_squared() < 0.01:
+			continue
+		n = n.normalized()
+		if _want_move_dir.dot(n) > -0.35:
+			continue
+		if _climb_top_y_of(node) - global_position.y < _climb_min_height():
+			continue
+		found = node
+		found_normal = n
+		break
+	if found == null:
+		_climb_push_timer = maxf(0.0, _climb_push_timer - delta * 2.0)
+		if _climb_push_timer <= 0.0:
+			_climb_candidate = null
+		return
+	if found != _climb_candidate:
+		_climb_candidate = found
+		_climb_push_timer = 0.0
+	_climb_candidate_normal = found_normal
+	_climb_push_timer += delta
+	if _climb_push_timer >= _climb_trigger_delay():
+		_start_climbing(found, found_normal)
+
+
+func _start_climbing(collider: Node3D, surface_normal: Vector3) -> void:
+	if creative_mode or not has_basic_talent("climb") or collider == null or not is_instance_valid(collider):
+		return
+	is_climbing = true
+	is_running = false
+	_run_idle_timer = 0.0
+	_climb_collider = collider
+	_climb_surface_normal = surface_normal.normalized()
+	_climb_top_y = _climb_top_y_of(collider)
+	_attack_target = null
+	cancel_fishing("game.fishing.cancel_move")
+	rotation.y = atan2(_climb_surface_normal.x, _climb_surface_normal.z)
+	velocity = Vector3.ZERO
+	_climb_push_timer = 0.0
+	_climb_candidate = null
+
+
+func _stop_climbing() -> void:
+	is_climbing = false
+	_climb_collider = null
+	_climb_surface_normal = Vector3.ZERO
+	_climb_top_y = 0.0
+	_climb_push_timer = 0.0
+	_climb_candidate = null
+
+
+func _update_climb_velocity() -> void:
+	## 攀爬移动：继续朝墙面方向按住=向上；按住 descend=向下；朝墙反向=松手脱离；空格=蹬墙跳开
+	if not is_climbing:
+		return
+	if not has_basic_talent("climb") or _climb_collider == null or not is_instance_valid(_climb_collider):
+		_stop_climbing()
+		return
+	if input_enabled and Input.is_action_just_pressed("jump"):
+		var away_jump: Vector3 = _climb_surface_normal
+		_stop_climbing()
+		velocity = away_jump * 3.2 + Vector3.UP * JUMP_VELOCITY * 0.8
+		return
+	var into_wall: float = -_want_move_dir.dot(_climb_surface_normal)
+	var descending: bool = Input.is_action_pressed("descend") or Input.is_key_pressed(KEY_ALT)
+	if input_enabled and _want_move_dir.length_squared() > 0.01 and into_wall < -0.35 and not descending:
+		var away: Vector3 = _climb_surface_normal
+		_stop_climbing()
+		velocity = away * 2.2
+		return
+	if input_enabled and into_wall > 0.15:
+		var climb_speed: float = WALK_SPEED * get_move_speed_multiplier()
+		velocity = Vector3(-_climb_surface_normal.x, 0.0, -_climb_surface_normal.z) * 0.15
+		if descending:
+			velocity.y = -climb_speed
+		else:
+			velocity.y = climb_speed
+			if _climb_top_y > 0.0 and global_position.y >= _climb_top_y - 0.25:
+				var top_y: float = _climb_top_y
+				var toward: Vector3 = -_climb_surface_normal
+				_stop_climbing()
+				global_position.x += toward.x * 0.55
+				global_position.z += toward.z * 0.55
+				global_position.y = top_y + 0.05
+				velocity = Vector3.ZERO
+	else:
+		velocity = Vector3.ZERO
 
 
 func get_pickup_radius() -> float:
@@ -884,6 +1158,7 @@ func _physics_process(delta: float) -> void:
 			and _fishing_state == FISHING_IDLE:
 		_face_mouse()
 	_update_water_and_crouch(delta)
+	_update_basic_talent_states(delta)
 	if _fishing_state != FISHING_IDLE and input_enabled:
 		# 钓鱼中任何移动/跳跃输入都视为中断（甩竿动作锁定期间也要检测）
 		if Input.get_vector("move_left", "move_right", "move_up", "move_down") != Vector2.ZERO \
@@ -891,7 +1166,9 @@ func _physics_process(delta: float) -> void:
 			cancel_fishing("game.fishing.cancel_move")
 	var ascend_held: bool = Input.is_action_pressed("jump") or Input.is_key_pressed(KEY_SPACE)
 	var descend_held: bool = Input.is_action_pressed("descend") or Input.is_key_pressed(KEY_ALT)
-	if is_swimming:
+	if is_climbing:
+		_update_climb_velocity()
+	elif is_swimming:
 		_handle_swim_vertical(delta, ascend_held, descend_held)
 	elif creative_mode:
 		# 创造模式飞行：空格上升 / Alt 下降 / 地面按 Alt 下蹲 / 松开悬停（§12.4）
@@ -923,9 +1200,23 @@ func _physics_process(delta: float) -> void:
 		_has_move_target = false
 		velocity.x = 0.0
 		velocity.z = 0.0
-	if not _handle_attack_move(delta):
+	if is_climbing:
+		pass
+	elif not _handle_attack_move(delta):
 		_handle_click_move(delta)
+	var pre_move_x: float = global_position.x
+	var pre_move_z: float = global_position.z
 	move_and_slide()
+	# 无游泳天赋：不可进入深水区（超过 swim_depth_m 的水深），撤销本帧水平位移
+	if not creative_mode and not has_basic_talent("swim") and terrain_ref != null:
+		if terrain_ref.get_walk_water_depth(global_position.x, global_position.z) >= _swim_depth_m():
+			global_position.x = pre_move_x
+			global_position.z = pre_move_z
+			velocity.x = 0.0
+			velocity.z = 0.0
+	# 攀爬触发：贴住可攀爬碰撞体并持续朝其行走
+	if not is_climbing and not is_swimming:
+		_update_climb_trigger(delta)
 	# 结冰水面可行走：冰面高度 = SEA_LEVEL；站立/落地夹取到冰面，不穿入水下
 	if not creative_mode and terrain_ref != null and terrain_ref.is_water_frozen_at(global_position.x, global_position.z):
 		if global_position.y < TerrainWorld.SEA_LEVEL:
@@ -947,14 +1238,26 @@ func _physics_process(delta: float) -> void:
 	elif is_swimming:
 		_fall_peak_speed = 0.0
 	_was_on_floor = grounded
-	# 游泳/行走体力消耗（游泳远大于走路；站立/游泳外静止时由 _update_status 回复）
+	# 体力实时消耗：攀爬/游泳/奔跑按天赋体力倍率 × 原始行走每秒消耗；普通行走按基准；朝向恢复见 _update_statuses
 	if not creative_mode:
-		var move_cfg: Dictionary = _get_environment_cfg()
 		var horizontal_speed: float = Vector2(velocity.x, velocity.z).length()
-		if is_swimming:
-			stamina = maxf(0.0, stamina - float(move_cfg.get("swim_stamina_per_sec", 5.0)) * delta)
+		var base_walk_cost: float = get_walk_stamina_per_sec()
+		var stamina_before: float = stamina
+		if is_climbing:
+			stamina = maxf(0.0, stamina - base_walk_cost * get_basic_talent_stamina_mult("climb") * delta)
+		elif is_swimming:
+			stamina = maxf(0.0, stamina - base_walk_cost * get_basic_talent_stamina_mult("swim") * delta)
+		elif is_running and horizontal_speed > 0.3:
+			stamina = maxf(0.0, stamina - base_walk_cost * get_basic_talent_stamina_mult("run") * delta)
 		elif grounded and horizontal_speed > 0.3:
-			stamina = maxf(0.0, stamina - float(move_cfg.get("walk_stamina_per_sec", 0.5)) * delta)
+			stamina = maxf(0.0, stamina - base_walk_cost * delta)
+		if not is_equal_approx(stamina, stamina_before):
+			status_changed.emit()
+		if is_running and stamina <= 0.0:
+			is_running = false
+			_run_idle_timer = 0.0
+		if is_climbing and stamina <= 0.0:
+			_stop_climbing()
 	# 世界边界：角色不可走出创建世界时圈定的范围（防界外无地形坠入虚空）
 	if terrain_ref != null and terrain_ref.has_bounds():
 		var clamped: Vector3 = terrain_ref.clamp_to_bounds(global_position, 0.6)
@@ -977,7 +1280,6 @@ func _physics_process(delta: float) -> void:
 			_item_cooldowns.erase(item_id)
 	_shield_timer = maxf(_shield_timer - delta, 0.0)
 	_speed_buff_timer = maxf(_speed_buff_timer - delta, 0.0)
-	_run_timer = maxf(_run_timer - delta, 0.0)
 	_update_armor_set_timers(delta)
 	_update_debuffs(delta)
 	_update_status(delta)
@@ -986,12 +1288,14 @@ func _physics_process(delta: float) -> void:
 	_update_body_temp_buff(delta)
 	_update_body_temperature(delta)
 	_apply_temperature_damage(delta)
-	# 程序化动画（§2.19 V4.0）：腿部走路 + 动作层 IK（握持/挥砍/射击/施法/进食）
+	# 程序化动画（§2.19 V4.0）：腿部走路 / 游泳 / 攀爬 + 动作层 IK（握持/挥砍/射击/施法/进食）
 	if _model != null:
-		_model.animate(delta, Vector2(velocity.x, velocity.z).length(), false, is_swimming, is_crouching)
-		# 游泳姿态由 CharacterModel 驱动，跳过持握 IK 避免双臂被拉回陆地待机位覆盖游泳姿态
-		if _action_rig != null and not is_swimming:
+		_model.animate(delta, Vector2(velocity.x, velocity.z).length(), false, is_swimming, is_crouching, is_climbing)
+		# 游泳/攀爬姿态由 CharacterModel 驱动，跳过持握 IK 避免双臂被拉回陆地待机位覆盖
+		if _action_rig != null and not is_swimming and not is_climbing:
 			_action_rig.update(delta, Vector2(velocity.x, velocity.z).length())
+	if _fp_view != null:
+		_fp_view.update_climbing(delta, is_climbing)
 	_update_hand_fire(delta)
 
 
@@ -1011,11 +1315,12 @@ func _update_water_and_crouch(delta: float) -> void:
 			_water_depth = 0.0
 		var swim_depth: float = float(cfg.get("swim_depth_m", 0.9))
 		var near_surface: bool = global_position.y <= TerrainWorld.SEA_LEVEL + 0.25
-		is_swimming = (not creative_mode) and _water_depth >= swim_depth and near_surface
+		is_swimming = (not creative_mode) and has_basic_talent("swim") and _water_depth >= swim_depth \
+			and near_surface and not is_climbing
 	is_on_ice = (not creative_mode) and frozen_water \
 		and global_position.y <= TerrainWorld.SEA_LEVEL + 0.05 and velocity.y <= 0.05
 	var descend_held: bool = Input.is_action_pressed("descend") or Input.is_key_pressed(KEY_ALT)
-	is_crouching = descend_held and (is_on_floor() or is_on_ice) and not is_swimming
+	is_crouching = descend_held and (is_on_floor() or is_on_ice) and not is_swimming and not is_climbing
 	_crouch_blend = move_toward(_crouch_blend, 1.0 if is_crouching else 0.0, delta * 6.0)
 
 
@@ -1167,6 +1472,9 @@ func revive_at(pos: Vector3) -> void:
 	global_position = pos
 	velocity = Vector3.ZERO
 	_attack_target = null
+	is_running = false
+	_run_idle_timer = 0.0
+	_stop_climbing()
 	clear_debuffs()
 	cancel_move()
 	for sid_v in _status_cfgs.keys():
@@ -1206,6 +1514,9 @@ func _handle_attack_move(delta: float) -> bool:
 		return false
 	if not input_enabled:
 		return true
+	if is_swimming or is_climbing:
+		_attack_target = null
+		return false
 	if _action_rig != null and _action_rig.locks_movement():
 		velocity.x = 0.0
 		velocity.z = 0.0
@@ -1226,11 +1537,16 @@ func _handle_attack_move(delta: float) -> bool:
 		if _attack_timer <= 0.0:
 			if _action_rig != null and _action_rig.is_busy():
 				return true
+			if not can_afford_stamina_action("swing_cost"):
+				notify_toast.emit(I18nManager.t("game.stamina.insufficient"))
+				_attack_target = null
+				return true
 			var ctx: Dictionary = _attack_context(_attack_target)
 			if not bool(ctx.get("ok", true)):
 				notify_toast.emit(str(ctx.get("reason", "")))
 				_attack_target = null
 				return true
+			spend_stamina(get_stamina_action_cost("swing_cost"), false)
 			_attack_timer = float(ctx.get("cooldown", ATTACK_COOLDOWN)) * get_attack_cooldown_multiplier()
 			var atk_tool_id: String = str(get_selected_tool().get("id", ""))
 			if not atk_tool_id.is_empty():
@@ -1328,14 +1644,21 @@ func attack_forward() -> bool:
 	## 左键攻击：不理会点击位置，按当前朝向挥击/射击（碰撞由武器属性决定）
 	if not input_enabled:
 		return false
+	if is_swimming or is_climbing:
+		notify_toast.emit(I18nManager.t("game.attack.blocked_talent_state"))
+		return false
 	if _action_rig != null and _action_rig.is_busy():
 		return false
 	if _attack_timer > 0.0:
+		return false
+	if not can_afford_stamina_action("swing_cost"):
+		notify_toast.emit(I18nManager.t("game.stamina.insufficient"))
 		return false
 	var ctx: Dictionary = _attack_context_forward()
 	if not bool(ctx.get("ok", true)):
 		notify_toast.emit(str(ctx.get("reason", "")))
 		return false
+	spend_stamina(get_stamina_action_cost("swing_cost"), false)
 	_attack_timer = float(ctx.get("cooldown", ATTACK_COOLDOWN)) * get_attack_cooldown_multiplier()
 	var cd_tool_id: String = str(get_selected_tool().get("id", ""))
 	if not cd_tool_id.is_empty():
@@ -1701,9 +2024,9 @@ func cast_skill_with_action(skill_item: Dictionary, target_pos: Vector3, target_
 	## 施法动作入口：门禁提前校验，效果在动作 release 帧由 cast_skill_at 结算
 	if not is_active_skill_item(skill_item):
 		return false
-	var effects_v = skill_item.get("effects", [])
-	if effects_v is Array and "sprint" in (effects_v as Array):
-		return cast_skill_at(skill_item, target_pos, target_node)		# 奔跑为即时增益，不播放施法动作、不锁移动
+	if is_swimming or is_climbing:
+		notify_toast.emit(I18nManager.t("game.attack.blocked_talent_state"))
+		return false
 	if _action_rig == null or _action_rig.is_busy():
 		return false
 	var skill_id: String = str(skill_item.get("id", ""))
@@ -3059,7 +3382,7 @@ func _update_statuses(delta: float) -> void:
 		_ambient_scan_timer = 0.5
 		_ambient_scan_cache.clear()
 	var moving: bool = Vector2(velocity.x, velocity.z).length() > 0.3
-	var sprinting: bool = _sprint_timer > 0.0 or _run_timer > 0.0
+	var sprinting: bool = is_running or _sprint_timer > 0.0
 	var combatting: bool = _attack_timer > 0.0 or is_action_busy()
 	var time_scale: float = GameManager.game_time_scale
 	for sid_v in _status_cfgs.keys():
@@ -3083,7 +3406,7 @@ func _update_statuses(delta: float) -> void:
 		var regen := float(cfg.get("regen_rate", 0.0))
 		if regen > 0.0:
 			var cond: String = str(cfg.get("regen_condition", "always"))
-			var can_regen: bool = cond == "always" or (cond == "idle" and not moving and not is_swimming)
+			var can_regen: bool = cond == "always" or (cond == "idle" and not moving and not is_swimming and not is_climbing and not is_running)
 			if can_regen:
 				var rper: String = str(cfg.get("regen_per", "second"))
 				var rps: float = regen if rper == "second" else regen / 60.0
@@ -3381,14 +3704,13 @@ func consume_food(item: Dictionary) -> void:
 
 
 func can_jump() -> bool:
-	return creative_mode or stamina >= 10.0
+	return creative_mode or can_afford_stamina(get_stamina_action_cost("jump_cost"))
 
 
 func _consume_stamina_jump() -> void:
 	if creative_mode:
 		return		# 创意模式：跳跃不耗体力
-	stamina = maxf(0.0, stamina - 10.0)
-	status_changed.emit()
+	spend_stamina(get_stamina_action_cost("jump_cost"), false)
 
 
 func _apply_fall_damage(fall_speed: float) -> void:
@@ -3630,24 +3952,19 @@ func cast_skill_at(skill_item: Dictionary, target_pos: Vector3, target_node: Nod
 	## 施放选中异能：能量/冷却门禁 → 按 effects 分发 → 视觉反馈
 	if not is_active_skill_item(skill_item):
 		return false
+	if is_swimming or is_climbing:
+		notify_toast.emit(I18nManager.t("game.attack.blocked_talent_state"))
+		return false
 	var skill_id: String = str(skill_item.get("id", ""))
 	var cd: float = float(skill_item.get("base_cooldown", 3.0))
 	var cost: float = float(skill_item.get("energy_cost", 0))
-	var stamina_cost: float = float(skill_item.get("stamina_cost", 0.0))
 	var effects_v = skill_item.get("effects", [])
-	if effects_v is Array and "sprint" in (effects_v as Array) and _run_timer > 0.0:
-		return false
 	if float(_skill_cooldowns.get(skill_id, 0.0)) > 0.0:
 		return false
 	if not creative_mode:
 		if energy < cost:
 			return false
-		if stamina_cost > 0.0 and stamina < stamina_cost:
-			return false
 		energy -= cost
-		if stamina_cost > 0.0:
-			stamina = maxf(0.0, stamina - stamina_cost)
-			status_changed.emit()
 		energy_changed.emit(energy, ENERGY_MAX)
 	_skill_cooldowns[skill_id] = cd
 	_skill_cooldown_totals[skill_id] = cd
@@ -3692,12 +4009,6 @@ func _dispatch_skill_effects(skill_item: Dictionary, effects: Array, damage: flo
 			"speed_boost", "haste", "swift":
 				_speed_buff_timer = SPEED_BUFF_DURATION
 				_spawn_skill_ring(global_position, 1.2, Color(0.4, 0.9, 0.9))
-				dispatched = true
-			"sprint":
-				_run_duration = float(skill_item.get("duration", 5.0))
-				_run_timer = _run_duration
-				_run_bonus = float(skill_item.get("move_bonus", 0.5))
-				_spawn_skill_ring(global_position, 1.2, Color(0.45, 0.92, 0.45))
 				dispatched = true
 			"teleport":
 				_teleport_to(target_pos)

@@ -106,6 +106,8 @@ func refresh() -> void:
 			lines.append(I18nManager.t("ui.character.attr_value_bonus", {"label": label, "value": base + extra, "bonus": extra}))
 		else:
 			lines.append(I18nManager.t("ui.character.attr_value", {"label": label, "value": base}))
+	lines.append(I18nManager.t("ui.character.basic_talents"))
+	lines.append(BasicTalents.summary_text(player.basic_talents))
 	lines.append(I18nManager.t("ui.character.armor_speed", {
 		"armor": int(player.player_armor), "speed": int(bonus.get("agility", 0)),
 	}))

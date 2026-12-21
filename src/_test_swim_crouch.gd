@@ -66,8 +66,12 @@ func _find_land(center: Vector3) -> Vector3:
 
 func _run_checks() -> void:
 	var cfg = DataRegistry.get_data("worldgen", "worldgen.environment.default")
+	var bt_cfg = DataRegistry.get_data("worldgen", "worldgen.basic_talents")
+	var st_cfg = DataRegistry.get_data("worldgen", "worldgen.stamina")
 	_check("swim config loaded", cfg is Dictionary and (cfg as Dictionary).has("swim_depth_m")
-		and (cfg as Dictionary).has("swim_stamina_per_sec"), "")
+		and not (cfg as Dictionary).has("swim_stamina_per_sec")
+		and bt_cfg is Dictionary and ((bt_cfg as Dictionary).get("entries", []) as Array).size() >= 3
+		and st_cfg is Dictionary and (st_cfg as Dictionary).has("walk_per_sec"), "")
 	_check("descend input action exists", InputMap.has_action("descend"), "")
 
 	_main = Main3D.new()
@@ -78,6 +82,8 @@ func _run_checks() -> void:
 	if _player == null:
 		_check("player exists", false)
 		return
+	# 游泳为基础天赋：本回归赋予固定倍率
+	_player.set_basic_talents({"swim": {"speed_mult": 0.6, "stamina_mult": 8.0}})
 
 	# ① 进入深水 → 游泳（半人高阈值 0.9m）
 	var water: Vector3 = _find_deep_water(_player.global_position, 1.2)

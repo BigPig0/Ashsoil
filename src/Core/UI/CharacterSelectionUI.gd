@@ -501,6 +501,17 @@ func _show_character_details(index: int) -> void:
 			"label": str(attr_def[1]),
 			"value": int(attrs.get(str(attr_def[0]), 0)),
 		}), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM))
+	info.add_child(UITheme3D.label(I18nManager.t("ui.char_select.basic_talents"), UITheme3D.FONT_BODY, UITheme3D.ACCENT))
+	var basic_v = data.get("basic_talents", {})
+	var basic_talents: Dictionary = basic_v if basic_v is Dictionary else {}
+	for entry_v in BasicTalents.entries():
+		if not (entry_v is Dictionary):
+			continue
+		var kind: String = str((entry_v as Dictionary).get("id", ""))
+		if kind.is_empty():
+			continue
+		info.add_child(UITheme3D.label(BasicTalents.format_line(kind, basic_talents.get(kind, null)),
+			UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM))
 	info.add_child(UITheme3D.label(I18nManager.t("ui.char_select.status"), UITheme3D.FONT_BODY, UITheme3D.ACCENT))
 	var status_lines: Array = []
 	for bind in _visible_status_binds():

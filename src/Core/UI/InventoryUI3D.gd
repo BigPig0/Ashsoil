@@ -14,6 +14,7 @@ class_name InventoryUI3D
 signal closed
 signal notify(text: String)
 signal storage_changed
+signal item_drop_requested(item: Dictionary)
 
 const CELL_SIZE: float = UITheme3D.CELL_SIZE
 const CELL_GAP: float = UITheme3D.CELL_GAP
@@ -45,6 +46,7 @@ var _ghost_qty: Label = null
 var _info_label: Label = null
 ## 储物箱面板（与背包/快捷栏/装备共用同一拖拽系统；位于背包上方）
 var _ghost_layer: CanvasLayer = null
+var _drop_zone: PanelContainer = null	## 丢弃区（拖入即丢弃，与 Q 相同）
 var _storage_panel: PanelContainer = null
 var _storage_title_label: Label = null
 var _storage_grid: GridContainer = null
@@ -78,6 +80,7 @@ func _on_language_changed(_lang: String) -> void:
 		remove_child(child)
 		child.queue_free()
 	_ghost_layer = null
+	_drop_zone = null
 	_storage_panel = null
 	_storage_grid = null
 	_storage_scroll = null
@@ -158,6 +161,29 @@ func _build_ui() -> void:
 	tabs_spacer.custom_minimum_size = Vector2(120, 0)
 	tabs_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tabs_row.add_child(tabs_spacer)
+	# 丢弃区：拖动物品到此松手即丢弃（与 Q 相同），技能物品拒绝
+	_drop_zone = PanelContainer.new()
+	_drop_zone.name = "DropZone"
+	_drop_zone.custom_minimum_size = Vector2(154, 28)
+	_drop_zone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_drop_zone.tooltip_text = I18nManager.t("game.inventory.drop_zone_tooltip")
+	var dz_style: StyleBoxFlat = StyleBoxFlat.new()
+	dz_style.bg_color = Color(0.24, 0.08, 0.07, 0.88)
+	dz_style.border_color = UITheme3D.DANGER
+	dz_style.set_border_width_all(1)
+	dz_style.set_corner_radius_all(4)
+	dz_style.content_margin_left = 6.0
+	dz_style.content_margin_right = 6.0
+	_drop_zone.add_theme_stylebox_override("panel", dz_style)
+	var dz_label: Label = Label.new()
+	dz_label.text = I18nManager.t("game.inventory.drop_zone")
+	dz_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dz_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	dz_label.add_theme_font_size_override("font_size", 13)
+	dz_label.add_theme_color_override("font_color", Color(1.0, 0.80, 0.74))
+	dz_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_drop_zone.add_child(dz_label)
+	tabs_row.add_child(_drop_zone)
 	var sort_btn: Button = Button.new()
 	sort_btn.text = I18nManager.t("ui.inventory.sort")
 	sort_btn.focus_mode = Control.FOCUS_NONE
@@ -445,6 +471,11 @@ func _input(event: InputEvent) -> void:
 	if mb.button_index == MOUSE_BUTTON_LEFT:
 		if mb.pressed:
 			var target: Dictionary = _slot_at(pos)
+			if str(target.get("kind", "")) == "drop":
+				if not _held_item.is_empty():
+					_discard_held_item()
+				get_viewport().set_input_as_handled()
+				return
 			if str(target.get("kind", "")) == "storage":
 				var s_idx: int = int(target["index"])
 				if _held_item.is_empty():
@@ -502,10 +533,17 @@ func _input(event: InputEvent) -> void:
 					refresh()
 					get_viewport().set_input_as_handled()
 					return
+			var target: Dictionary = _slot_at(pos)
+			if str(target.get("kind", "")) == "drop":
+				if not _held_item.is_empty():
+					_discard_held_item()
+				if _held_item.is_empty():
+					_drag_key = ""
+				get_viewport().set_input_as_handled()
+				return
 			if _held_item.is_empty():
 				_drag_key = ""
 				return
-			var target: Dictionary = _slot_at(pos)
 			if target.is_empty():
 				return
 			if str(target.get("kind", "")) == "storage":
@@ -535,6 +573,11 @@ func _input(event: InputEvent) -> void:
 		var target: Dictionary = _slot_at(pos)
 		if target.is_empty():
 			return
+		if str(target.get("kind", "")) == "drop":
+			if not _held_item.is_empty():
+				_discard_held_item()
+			get_viewport().set_input_as_handled()
+			return
 		if str(target.get("kind", "")) == "storage":
 			_on_storage_cell_right(int(target["index"]))
 			get_viewport().set_input_as_handled()
@@ -544,7 +587,9 @@ func _input(event: InputEvent) -> void:
 
 
 func _slot_at(pos: Vector2) -> Dictionary:
-	## 命中测试：储物箱（显示时最上层）→ 背包格 → 底部快捷栏 → 装备槽
+	## 命中测试：丢弃区 → 储物箱（显示时最上层）→ 背包格 → 底部快捷栏 → 装备槽
+	if _drop_zone != null and is_instance_valid(_drop_zone) and _drop_zone.is_visible_in_tree() and _drop_zone.get_global_rect().has_point(pos):
+		return {"kind": "drop"}
 	if _storage_panel != null and _storage_panel.visible and _storage_panel.get_global_rect().has_point(pos):
 		if _storage_scroll != null and not _storage_scroll.get_global_rect().has_point(pos):
 			return {}
@@ -594,6 +639,21 @@ func _place_slot(index: int, from_hotbar: bool) -> void:
 	var previous: Dictionary = player.inv.place_slot(_held_item, index, from_hotbar)
 	_held_item = previous
 	_update_ghost()
+
+
+func _discard_held_item() -> void:
+	## 拖入丢弃区/点击丢弃区：清空手持并请求世界生成拾取物（技能物品受保护，保持手持并提示）
+	if _held_item.is_empty():
+		return
+	if InventoryData.is_protected_item(_held_item):
+		notify.emit(I18nManager.t("game.inventory.skill_protected"))
+		return
+	var item: Dictionary = _held_item
+	_held_item = {}
+	_drag_key = ""
+	_update_ghost()
+	refresh()
+	item_drop_requested.emit(item)
 
 
 func _try_equip_held(slot: String) -> void:

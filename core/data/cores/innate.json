@@ -35,10 +35,6 @@
         "id": "skill.core.harvest"
       },
       {
-        "category": "skill",
-        "id": "skill.core.sprint"
-      },
-      {
         "category": "item",
         "id": "item.torch",
         "quantity": 3

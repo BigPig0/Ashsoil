@@ -5,6 +5,7 @@
   "hp": 30,
   "hitbox": [32, 32],
   "blocks_movement": true,
+  "climbable": true,
   "interactions": [
     {
       "attack_type": "chop",

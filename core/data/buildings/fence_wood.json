@@ -18,6 +18,7 @@
   "storage_slots": 0,
   "requires_ground": "any",
   "blocks_movement": true,
+  "climbable": true,
   "blocks_vision": false,
   "destructible": true,
   "salvage": [

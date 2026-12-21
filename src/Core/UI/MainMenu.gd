@@ -288,9 +288,9 @@ func _on_create_new_character() -> void:
 	# 新建角色 → 进入角色创建
 	_show_character_creation()
 
-func _on_character_created(appearance: Dictionary, name: String, attributes: Dictionary = {}, skills: Array = []) -> void:
+func _on_character_created(appearance: Dictionary, name: String, attributes: Dictionary = {}, skills: Array = [], basic_talents: Dictionary = {}) -> void:
 	# 角色创建确认 → GameManager 保存 → 回到角色选择
-	GameManager.create_new_character(appearance, name, attributes, skills)
+	GameManager.create_new_character(appearance, name, attributes, skills, basic_talents)
 	_show_character_selection()
 
 func _on_world_selected(_world_meta: Dictionary) -> void:

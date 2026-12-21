@@ -92,6 +92,21 @@ func _ready() -> void:
 				_build_herb()
 			Kind.CHEST:
 				_build_chest()
+	# 可攀爬高大树干：外部模型无碰撞体时补圆柱树干碰撞（与程序化树干一致，可碰撞/可攀爬）
+	if model != null and kind == Kind.TREE and bool(object_data.get("climbable", false)):
+		var has_col: bool = false
+		for child in get_children():
+			if child is CollisionShape3D:
+				has_col = true
+				break
+		if not has_col:
+			var col: CollisionShape3D = CollisionShape3D.new()
+			var shape: CylinderShape3D = CylinderShape3D.new()
+			shape.radius = float(object_data.get("climb_radius", 0.45))
+			shape.height = float(object_data.get("climb_height", 4.5))
+			col.shape = shape
+			col.position = Vector3(0, shape.height * 0.5, 0)
+			add_child(col)
 	_time_system = get_tree().get_first_node_in_group("time_system") as TimeSystem
 
 

@@ -101,6 +101,8 @@ var _body_shift: float = 0.0
 var _anim_time: float = 0.0
 var _swim_time: float = 0.0
 var _swim_blend: float = 0.0
+var _climb_time: float = 0.0
+var _climb_blend: float = 0.0
 var _crouch_blend: float = 0.0
 var _attack_timer: float = 0.0
 var _attack_duration: float = 0.42
@@ -854,9 +856,9 @@ func get_hand_clearance_x() -> float:
 
 
 func animate(delta: float, moving_speed: float, attacking: bool = false,
-		swimming: bool = false, crouching: bool = false) -> void:
+		swimming: bool = false, crouching: bool = false, climbing: bool = false) -> void:
 	## 由宿主每帧调用：moving_speed 为当前水平速度模长
-	## swimming：游泳姿态（身体前倾/划水/打水/浮动）；crouching：下蹲（整体压低）
+	## swimming：游泳姿态（身体前倾/划水/打水/浮动）；crouching：下蹲（整体压低）；climbing：攀爬姿态（交替抓握/蹬踏）
 	## Stylized Realism 动作：呼吸/重心双峰起伏/躯干反向扭转/预备-发力-收势/发束次级滞后
 	_attack_timer = maxf(_attack_timer - delta, 0.0)
 	_flash_timer = maxf(_flash_timer - delta, 0.0)
@@ -906,6 +908,51 @@ func animate(delta: float, moving_speed: float, attacking: bool = false,
 		position.y = lerpf(position.y, 0.22 + sin(_swim_time * 2.2) * 0.055, blend_slow)
 		scale.y = lerpf(scale.y, 1.0, blend_fast)
 		_move_blend = lerpf(_move_blend, 0.0, blend_slow)
+		_apply_flash()
+		return
+	_climb_blend = move_toward(_climb_blend, 1.0 if climbing else 0.0, clampf(delta * 7.0, 0.0, 1.0))
+	if climbing:
+		## 攀爬：面向墙面竖直贴附，手脚左右交替上攀；抬头看上方，身体微贴墙起伏
+		_climb_time += delta
+		_idle_time += delta
+		var climb_b: float = _climb_blend
+		var cphase: float = _climb_time * 4.2
+		var cstep: float = sin(cphase)
+		var cpull: float = cos(cphase)
+		var climb_spread: float = _arm_idle_spread() * 0.35
+		if _model_root != null:
+			_model_root.rotation.x = lerp_angle(_model_root.rotation.x, -0.16 * climb_b, blend_slow)
+		position.y = lerpf(position.y, 0.02 + absf(cstep) * 0.025 * climb_b, blend_slow)
+		scale.y = lerpf(scale.y, 1.0, blend_fast)
+		_move_blend = lerpf(_move_blend, 0.0, blend_slow)
+		if _torso_mesh != null:
+			_torso_mesh.rotation.x = lerp_angle(_torso_mesh.rotation.x, -0.22 * climb_b + cpull * 0.025 * climb_b, blend_slow)
+			_torso_mesh.rotation.y = lerpf(_torso_mesh.rotation.y, cstep * 0.12 * climb_b, blend_slow)
+			_torso_mesh.rotation.z = lerpf(_torso_mesh.rotation.z, -cpull * 0.06 * climb_b, blend_slow)
+		if _hip_root != null:
+			_hip_root.rotation.y = lerpf(_hip_root.rotation.y, -cstep * 0.08 * climb_b, blend_slow)
+			_hip_root.rotation.z = lerpf(_hip_root.rotation.z, cpull * 0.04 * climb_b, blend_slow)
+		if head_node != null:
+			head_node.rotation.x = lerp_angle(head_node.rotation.x, 0.24 * climb_b, blend_slow)
+			head_node.rotation.y = lerpf(head_node.rotation.y, -cstep * 0.08 * climb_b, blend_slow)
+			head_node.rotation.z = lerpf(head_node.rotation.z, 0.0, blend_slow)
+		if leg_left != null:
+			leg_left.rotation.x = lerpf(leg_left.rotation.x, (0.42 * cstep - 0.28) * climb_b, blend_slow)
+			leg_left.rotation.z = lerpf(leg_left.rotation.z, 0.08 * climb_b, blend_slow)
+		if leg_right != null:
+			leg_right.rotation.x = lerpf(leg_right.rotation.x, (-0.42 * cstep - 0.28) * climb_b, blend_slow)
+			leg_right.rotation.z = lerpf(leg_right.rotation.z, -0.08 * climb_b, blend_slow)
+		for joint in [elbow_left, elbow_right, hand_left, hand_right]:
+			if joint != null and (joint as Node3D).quaternion != Quaternion.IDENTITY:
+				(joint as Node3D).quaternion = (joint as Node3D).quaternion.slerp(Quaternion.IDENTITY, blend_fast)
+		if arm_left != null:
+			arm_left.rotation.x = lerpf(arm_left.rotation.x, (2.25 - 0.38 * cstep) * climb_b, blend_slow)
+			arm_left.rotation.y = lerpf(arm_left.rotation.y, 0.0, blend_slow)
+			arm_left.rotation.z = lerpf(arm_left.rotation.z, -(climb_spread + 0.06 * cstep * climb_b), blend_slow)
+		if arm_right != null:
+			arm_right.rotation.x = lerpf(arm_right.rotation.x, (2.25 + 0.38 * cstep) * climb_b, blend_slow)
+			arm_right.rotation.y = lerpf(arm_right.rotation.y, 0.0, blend_slow)
+			arm_right.rotation.z = lerpf(arm_right.rotation.z, climb_spread + 0.06 * cstep * climb_b, blend_slow)
 		_apply_flash()
 		return
 
