@@ -81,6 +81,8 @@ const KIND_TILE_SIZES: Dictionary = {
 	"mouth": Vector2(82, 68),
 	"outfit_top": Vector2(70, 66), "outfit_bottom": Vector2(70, 66), "outfit_shoes": Vector2(70, 66),
 }
+## 已烘焙 3D 渲染缩略图的捏脸部件（缺失时回退程序化矢量图标）
+const RENDERED_ICON_KINDS: Array = ["face", "hair", "brows", "eyes", "nose", "mouth"]
 
 var _preview_model: CharacterModel = null
 var _preview_pivot: Node3D = null		## 拖动旋转用枢轴（默认正面）
@@ -91,8 +93,9 @@ var _style_sections: Dictionary = {}		## kind → 分类容器
 var _style_header_labels: Dictionary = {}	## kind → 分类标题 Label
 var _style_header_color_pickers: Dictionary = {}	## kind → 标题行内颜色选择器（靠左紧跟部件名）
 var _style_tiles: Dictionary = {}			## kind → { style:int → Button }
-var _style_tile_icons: Dictionary = {}		## kind → Array[Control]（换色重绘）
+var _style_tile_icons: Dictionary = {}		## kind → Array[Control]（换色重绘/贴图图标）
 var _style_tile_labels: Dictionary = {}		## kind → Array[Label]（语言切换刷新）
+var _style_texture_cache: Dictionary = {}	## "kind_style" → Texture2D（3D 渲染缩略图）
 var _style_name_keys: Dictionary = {}		## kind → [i18n key...]
 var _style_values: Dictionary = {}			## kind → [style int...]
 var _style_entries: Dictionary = {}			## kind → { style:int → 数据条目 }
@@ -546,18 +549,36 @@ func _make_style_tile(group: ButtonGroup, kind: String, style_value: int, name_k
 	btn.add_theme_stylebox_override("hover_pressed", UITheme3D.slot_style(true, true))
 	btn.add_theme_stylebox_override("disabled", UITheme3D.slot_style(false))
 	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	# 图标（程序化绘制）
-	var icon: Control = Control.new()
-	icon.name = "Icon"
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	icon.offset_left = 2.0
-	icon.offset_top = 2.0
-	icon.offset_right = -2.0
-	icon.offset_bottom = -14.0
-	icon.draw.connect(_draw_style_icon.bind(icon, kind, style_value))
-	icon.resized.connect(icon.queue_redraw)
-	btn.add_child(icon)
+	# 图标：优先加载真实 3D 模型烘焙渲染缩略图（高清清晰）；缺失时回退程序化矢量图标
+	var icon: Control = null
+	var icon_tex: Texture2D = _style_icon_texture(kind, style_value)
+	if icon_tex != null:
+		var tex_rect: TextureRect = TextureRect.new()
+		tex_rect.name = "Icon"
+		tex_rect.texture = icon_tex
+		tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tex_rect.stretch_mode = TextureRect.STRETCH_SCALE
+		tex_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tex_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		tex_rect.offset_left = 2.0
+		tex_rect.offset_top = 2.0
+		tex_rect.offset_right = -2.0
+		tex_rect.offset_bottom = -14.0
+		btn.add_child(tex_rect)
+		icon = tex_rect
+	else:
+		icon = Control.new()
+		icon.name = "Icon"
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		icon.offset_left = 2.0
+		icon.offset_top = 2.0
+		icon.offset_right = -2.0
+		icon.offset_bottom = -14.0
+		icon.draw.connect(_draw_style_icon.bind(icon, kind, style_value))
+		icon.resized.connect(icon.queue_redraw)
+		btn.add_child(icon)
 	# 名称（小字，底部）
 	var label: Label = Label.new()
 	label.name = "Name"
@@ -573,6 +594,18 @@ func _make_style_tile(group: ButtonGroup, kind: String, style_value: int, name_k
 	btn.add_child(label)
 	btn.pressed.connect(_on_style_tile_pressed.bind(kind, style_value))
 	return btn
+
+
+func _style_icon_texture(kind: String, style_value: int) -> Texture2D:
+	## 3D 模型烘焙缩略图（core/assets/textures/customization/<kind>_<style>.png）；非捏脸部件或缺失返回 null
+	if not RENDERED_ICON_KINDS.has(kind):
+		return null
+	var key: String = "%s_%d" % [kind, style_value]
+	if _style_texture_cache.has(key):
+		return _style_texture_cache[key] as Texture2D
+	var tex: Texture2D = PathResolver.load_asset_texture("core", "textures/customization/%s.png" % key, true)
+	_style_texture_cache[key] = tex
+	return tex
 
 
 func _on_style_tile_pressed(kind: String, style_value: int) -> void:

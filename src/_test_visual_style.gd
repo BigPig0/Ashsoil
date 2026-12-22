@@ -77,11 +77,20 @@ func _run_checks() -> void:
 	var cm: CharacterModel = CharacterModel.new()
 	add_child(cm)
 	cm.set_customization_enabled(true)
-	_check("character smart materials (skin/hair/upper rim+roughness)",
-		cm._skin_mat.rim_enabled and is_equal_approx(cm._skin_mat.roughness, 0.58)
+	_check("character smart materials (skin matte/hair/upper rim+roughness)",
+		cm._skin_mat.rim_enabled and is_equal_approx(cm._skin_mat.roughness, 0.84)
+		and is_equal_approx(cm._skin_mat.metallic_specular, 0.18)
+		and is_equal_approx(cm._skin_mat.clearcoat, 0.0)
 		and cm._hair_mat.rim_enabled and is_equal_approx(cm._hair_mat.roughness, 0.64)
 		and cm._upper_mat.rim_enabled and cm._pupil_mat.albedo_color.r < 0.2,
-		"skin_r=%.2f hair_r=%.2f" % [cm._skin_mat.roughness, cm._hair_mat.roughness])
+		"skin_r=%.2f skin_spec=%.2f hair_r=%.2f" % [cm._skin_mat.roughness, cm._skin_mat.metallic_specular, cm._hair_mat.roughness])
+	# 眼睑/睫毛弧使用肤色材质，避免深色下垂弧线导致双眼呈“囧”字
+	var lash_ok: bool = true
+	for m in cm._variant_meshes.get("Eyes", {}).get(0, []):
+		var lmi: MeshInstance3D = m
+		if lmi.name.contains("lash"):
+			lash_ok = lash_ok and lmi.get_surface_override_material(0) == cm._skin_mat
+	_check("eye lash arcs use skin material (no droopy 囧 eyes)", lash_ok, "")
 
 	# ③ 主角模型重制内容：瞳孔/睫毛/耳廓/发丝细缕 + 规模
 	var player_path: String = PathResolver.resolve_asset("core", CharacterModel.MODEL_RELATIVE_PATH)

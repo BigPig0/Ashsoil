@@ -75,6 +75,54 @@ func _run_checks() -> void:
 		and face_tile.custom_minimum_size.x >= 84.0 and nose_tile.custom_minimum_size.x >= 88.0,
 		"eyes=%s hair=%s face=%s nose=%s" % [str(eyes_tile.custom_minimum_size), str(hair_tile.custom_minimum_size),
 			str(face_tile.custom_minimum_size), str(nose_tile.custom_minimum_size)])
+	# 捏脸图标：使用高分 3D 模型烘焙缩略图（不再是低清矢量/发光边）
+	var thumb_ok: bool = true
+	var thumb_detail: String = ""
+	for kind in ["face", "hair", "brows", "eyes", "nose", "mouth"]:
+		var tile_b: Button = creation._style_tiles[kind][0] as Button
+		var icon_node: Node = tile_b.get_node_or_null("Icon")
+		if not (icon_node is TextureRect) or (icon_node as TextureRect).texture == null:
+			thumb_ok = false
+			thumb_detail += kind + ":none "
+			continue
+		var tex: Texture2D = (icon_node as TextureRect).texture
+		thumb_detail += "%s:%dx%d " % [kind, tex.get_width(), tex.get_height()]
+		if tex.get_width() < 300 or tex.get_height() < 200:
+			thumb_ok = false
+	_check("face parts use baked high-res 3D rendered thumbnails", thumb_ok, thumb_detail)
+	# 图标配色：发型/眉毛为自然发色（非全白），眉毛带肤色额头底
+	var hair_tex: Texture2D = creation._style_icon_texture("hair", 1)
+	var hair_brown: bool = false
+	var hair_white: int = 0
+	if hair_tex != null:
+		var himg: Image = hair_tex.get_image()
+		for y in range(0, himg.get_height(), 6):
+			for x in range(0, himg.get_width(), 6):
+				var c: Color = himg.get_pixel(x, y)
+				if c.a <= 0.7:
+					continue
+				if c.r > c.g and c.g > c.b and c.r < 0.6:
+					hair_brown = true
+				if c.r > 0.85 and c.g > 0.85 and c.b > 0.85:
+					hair_white += 1
+	_check("hair icon natural brown (no white silhouette)", hair_brown and hair_white == 0,
+		"brown=%s white=%d" % [str(hair_brown), hair_white])
+	var brow_tex: Texture2D = creation._style_icon_texture("brows", 0)
+	var brow_skin: bool = false
+	var brow_dark: bool = false
+	if brow_tex != null:
+		var bimg: Image = brow_tex.get_image()
+		for y in range(0, bimg.get_height(), 4):
+			for x in range(0, bimg.get_width(), 4):
+				var c2: Color = bimg.get_pixel(x, y)
+				if c2.a <= 0.9:
+					continue
+				if c2.r > 0.8 and c2.g > 0.65 and c2.b > 0.55:
+					brow_skin = true
+				if c2.r < 0.45 and c2.g < 0.35 and c2.b < 0.3:
+					brow_dark = true
+	_check("brow icon natural dark brows on skin background", brow_skin and brow_dark,
+		"skin=%s dark=%s" % [str(brow_skin), str(brow_dark)])
 	_check("creation customization controls", creation._height_slider != null and creation._weight_slider != null
 		and creation._style_tiles.has("face") and creation._style_tiles.has("eyes")
 		and creation._style_tiles.has("outfit_top") and creation._style_tiles.has("outfit_shoes"),

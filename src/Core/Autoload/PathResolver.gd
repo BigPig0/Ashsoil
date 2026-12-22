@@ -199,12 +199,12 @@ func _normalize_asset_rel(relative_path: String) -> String:
 		rel = rel.substr("assets/".length())
 	return rel
 
-func load_asset_texture(ns: String, relative_path: String) -> Texture2D:
+func load_asset_texture(ns: String, relative_path: String, mipmaps: bool = false) -> Texture2D:
 	## 按命名空间加载资源贴图；缺失返回 null（调用方回退程序化图标）
 	var path: String = resolve_asset(ns, relative_path)
 	if path == "":
 		return null
-	return load_external_texture(path)
+	return load_external_texture(path, mipmaps)
 
 func icon_path_for_data(data: Dictionary) -> String:
 	## 按数据解析 icon 字段的绝对路径（物品/技能图标等 2D 贴图）
@@ -346,7 +346,7 @@ func list_mod_dirs() -> Array[String]:
 # ============================================================
 # 外部资源加载
 # ============================================================
-func load_external_texture(absolute_path: String) -> Texture2D:
+func load_external_texture(absolute_path: String, mipmaps: bool = false) -> Texture2D:
 	## 从外部绝对路径加载纹理（PNG/JPG），不需要 .import 文件
 	# 用 Image.load + ImageTexture 创建，绕过 Godot 资源导入系统
 	if not FileAccess.file_exists(absolute_path):
@@ -356,6 +356,8 @@ func load_external_texture(absolute_path: String) -> Texture2D:
 	if err != OK:
 		push_warning("[PathResolver] 无法加载图片: %s (err=%d)" % [absolute_path, err])
 		return null
+	if mipmaps:
+		image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
 
 func load_external_audio(absolute_path: String) -> AudioStream:

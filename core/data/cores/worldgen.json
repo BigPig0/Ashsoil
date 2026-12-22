@@ -1246,13 +1246,13 @@
         "specular": 0.4
       },
       "skin": {
-        "roughness": 0.58,
+        "roughness": 0.84,
         "metallic": 0.0,
-        "rim": 0.18,
-        "rim_tint": 0.5,
-        "clearcoat": 0.08,
-        "specular": 0.45,
-        "subsurf": 0.35
+        "rim": 0.05,
+        "rim_tint": 0.45,
+        "clearcoat": 0.0,
+        "specular": 0.18,
+        "subsurf": 0.12
       },
       "hair": {
         "roughness": 0.64,

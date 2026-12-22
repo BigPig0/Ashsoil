@@ -365,6 +365,9 @@ func _parse_variant(node_name: String) -> Array:
 
 
 func _material_key(mi: MeshInstance3D, group: String) -> String:
+	# 眼睑/睫毛弧（lash）用肤色，避免深色弧线让双眼下垂呈“囧”字
+	if group == "Eyes" and mi.name.contains("lash"):
+		return "skin"
 	var mat: Material = mi.get_active_material(0)
 	var mat_name: String = ""
 	if mat != null:
