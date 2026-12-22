@@ -94,8 +94,11 @@ func _run_checks() -> void:
 	var hair_tex: Texture2D = creation._style_icon_texture("hair", 1)
 	var hair_brown: bool = false
 	var hair_white: int = 0
+	var hair_skin_bg: bool = false
 	if hair_tex != null:
 		var himg: Image = hair_tex.get_image()
+		var corner: Color = himg.get_pixel(1, 1)
+		hair_skin_bg = corner.a > 0.95 and corner.r > 0.8 and corner.g > 0.65 and corner.b > 0.55
 		for y in range(0, himg.get_height(), 6):
 			for x in range(0, himg.get_width(), 6):
 				var c: Color = himg.get_pixel(x, y)
@@ -105,8 +108,8 @@ func _run_checks() -> void:
 					hair_brown = true
 				if c.r > 0.85 and c.g > 0.85 and c.b > 0.85:
 					hair_white += 1
-	_check("hair icon natural brown (no white silhouette)", hair_brown and hair_white == 0,
-		"brown=%s white=%d" % [str(hair_brown), hair_white])
+	_check("hair icon natural brown on skin background (no white silhouette)", hair_brown and hair_white == 0 and hair_skin_bg,
+		"brown=%s white=%d skin_bg=%s" % [str(hair_brown), hair_white, str(hair_skin_bg)])
 	var brow_tex: Texture2D = creation._style_icon_texture("brows", 0)
 	var brow_skin: bool = false
 	var brow_dark: bool = false
