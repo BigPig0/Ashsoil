@@ -15,5 +15,6 @@
   },
   "use_effect": {
     "thirst": 25
-  }
+  },
+  "category": "food"
 }

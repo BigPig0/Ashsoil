@@ -8,5 +8,6 @@
   "model": "models/items/mutant_fertilizer.glb",
   "consumable": true,
   "sell_value": 6,
-  "weight": 0.3
+  "weight": 0.3,
+  "category": "consumable"
 }

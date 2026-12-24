@@ -12,5 +12,6 @@
   "use_effect": {
     "satiety": 25,
     "hp_restore": 3
-  }
+  },
+  "category": "consumable"
 }

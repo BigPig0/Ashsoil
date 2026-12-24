@@ -11,6 +11,7 @@
     "sell_value": 8,
     "weight": 0.1,
     "radiation_resist": 0.5,
-    "radiation_resist_duration": 60
+    "radiation_resist_duration": 60,
+    "category": "consumable"
   }
 ]

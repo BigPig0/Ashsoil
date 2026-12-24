@@ -1,0 +1,20 @@
+{
+  "id": "recipe.crop_blood_rice",
+  "name": "血稻（合成）",
+  "result": {
+    "id": "item.blood_rice",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.blood_rice_seed",
+      "count": 1
+    },
+    {
+      "id": "item.mutant_fertilizer",
+      "count": 1
+    }
+  ],
+  "craft_time": 5.0,
+  "recipe_type": "recipe_type.basic"
+}

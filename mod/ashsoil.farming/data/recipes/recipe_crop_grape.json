@@ -1,0 +1,20 @@
+{
+  "id": "recipe.crop_grape",
+  "name": "葡萄（合成）",
+  "result": {
+    "id": "item.grape",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.grape_seed",
+      "count": 1
+    },
+    {
+      "id": "item.bone_meal",
+      "count": 1
+    }
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.basic"
+}

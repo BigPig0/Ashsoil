@@ -3,8 +3,59 @@ extends Node
 ## 新防具套装 4 件套 + 套装 Buff、植物成熟阶段种子 0~4 掉落。
 
 const MIN_COUNTS: Dictionary = {
-	"items": 440, "tools": 80, "buildings": 75, "recipes": 450, "plants": 30,
+	"items": 440, "tools": 80, "buildings": 75, "recipes": 500, "plants": 30,
 }
+const EXPANSION_ITEM_IDS: Array = [
+	"acc.angler_ring", "acc.ash_band", "acc.deep_pearl", "acc.dune_charm",
+	"acc.ember_pendant", "acc.frost_charm", "acc.frost_heart", "acc.garden_bell",
+	"acc.gardener_gloves", "acc.gas_mask", "acc.geiger_charm", "acc.glow_lantern",
+	"acc.hunter_charm", "acc.life_bloom", "acc.milk_charm", "acc.miner_lantern",
+	"acc.mutant_heart", "acc.scope", "acc.spiked_pad", "acc.stone_belt",
+	"acc.storm_ring", "acc.straw_hat", "acc.tactical_vest", "acc.treant_charm",
+	"acc.venom_ring", "acc.void_eye_charm", "item.ability_crystal_dust", "item.ancient_bark",
+	"item.anti_awaken_serum", "item.ap_round", "item.arrow_burst", "item.arrow_frost",
+	"item.arrow_venom", "item.ash_husk", "item.ash_potato", "item.ash_potato_cake",
+	"item.ash_potato_seed", "item.awakening_stabilizer", "item.battery", "item.berry_pie",
+	"item.bio_sample", "item.blood_rice", "item.blood_rice_bowl", "item.blood_rice_seed",
+	"item.boots_awakened", "item.boots_bone", "item.boots_hazmat", "item.boots_riot",
+	"item.boots_treant", "item.boots_venom", "item.butter", "item.canned_food",
+	"item.cheese", "item.chemicals", "item.chest_awakened", "item.chest_bone",
+	"item.chest_hazmat", "item.chest_riot", "item.chest_treant", "item.chest_venom",
+	"item.chitin_boots", "item.chitin_helmet", "item.chitin_legs", "item.clean_cloth",
+	"item.combat_ration", "item.comfort_tea", "item.crystal_berry", "item.crystal_berry_seed",
+	"item.crystal_berry_tart", "item.dough", "item.duck_egg", "item.dune_core",
+	"item.dune_dew", "item.dune_gland", "item.electronic_parts", "item.energy_crystal",
+	"item.energy_drink", "item.energy_elixir", "item.essence.body", "item.essence.earth",
+	"item.essence.fire", "item.essence.healing", "item.essence.ice", "item.essence.lightning",
+	"item.essence.plant", "item.essence.psychic", "item.essence.shadow", "item.essence.spatial",
+	"item.essence.universal", "item.essence.wind", "item.explosive_round", "item.fish_bait",
+	"item.fish_stew", "item.flesh_pepper", "item.flesh_pepper_sauce", "item.flesh_pepper_seed",
+	"item.focus_tonic", "item.frost_broth", "item.frost_crystal", "item.frost_salve",
+	"item.fuel", "item.garlic", "item.garlic_bread", "item.garlic_seed",
+	"item.glow_dust", "item.glow_melon", "item.glow_melon_seed", "item.glow_melon_slice",
+	"item.goat_milk", "item.grape", "item.grape_juice", "item.grape_seed",
+	"item.grilled_goat", "item.hazmat_fabric", "item.helmet_awakened", "item.helmet_bone",
+	"item.helmet_hazmat", "item.helmet_riot", "item.helmet_treant", "item.helmet_venom",
+	"item.incendiary_shell", "item.infection_blocker", "item.jerky", "item.kevlar_fiber",
+	"item.legs_awakened", "item.legs_bone", "item.legs_hazmat", "item.legs_riot",
+	"item.legs_treant", "item.legs_venom", "item.lettuce", "item.lettuce_seed",
+	"item.living_wood", "item.mapo_tofu", "item.meat_skewer", "item.medical_supplies",
+	"item.medkit", "item.minor_energy_potion", "item.mushroom_meat_stew", "item.mutant_antidote",
+	"item.mutant_corn", "item.mutant_corn_pottage", "item.mutant_corn_seed", "item.mutant_feather",
+	"item.mutant_wheat", "item.mutant_wheat_flour", "item.mutant_wheat_seed", "item.mutant_wool",
+	"item.onion", "item.onion_seed", "item.onion_soup", "item.poison_antidote",
+	"item.raw_duck", "item.raw_goat", "item.raw_goose", "item.raw_turkey",
+	"item.reptile_scale", "item.riot_plate", "item.roast_feast", "item.roast_turkey",
+	"item.rotten_meat", "item.scrap_metal", "item.smoked_fish", "item.smoked_meat",
+	"item.sniper_round", "item.soy_milk", "item.soybean", "item.soybean_seed",
+	"item.stamina_shot", "item.steel_bar", "item.strawberry", "item.strawberry_cake",
+	"item.strawberry_jam", "item.strawberry_seed", "item.string", "item.strong_antibiotic",
+	"item.strong_rad_pill", "item.tea", "item.tea_leaf", "item.tea_seed",
+	"item.tofu", "item.totem_dune", "item.totem_treant", "item.treant_heart",
+	"item.treant_tonic", "item.veggie_wrap", "item.venom_sac", "item.void_lotus",
+	"item.void_lotus_seed", "item.void_lotus_soup", "item.water", "item.watermelon",
+	"item.watermelon_salad", "item.watermelon_seed", "item.weapon_parts", "item.wolf_fang",
+]
 const NEW_ARMOR_SETS: Array = ["set.bone", "set.treant", "set.venom", "set.riot", "set.hazmat", "set.chitin", "set.awakened"]
 const REF_CATS: Array = ["items", "tools", "buildings", "objects", "skills", "recipes", "buffs", "status_attrs", "projectiles"]
 
@@ -60,6 +111,19 @@ func _run_checks() -> void:
 		int(counts.get("creatures", 0)) + int(counts.get("enemies", 0)) >= 75,
 		"creatures=%d enemies=%d" % [int(counts.get("creatures", 0)), int(counts.get("enemies", 0))])
 
+
+	# 新增的 196 件物品都必须有合成公式（配方产出覆盖）
+	var expansion_no_recipe: Array = []
+	var recipe_results: Dictionary = {}
+	for recipe_v in DataRegistry.get_all("recipes"):
+		if recipe_v is Dictionary:
+			var rv = (recipe_v as Dictionary).get("result", {})
+			if rv is Dictionary and str((rv as Dictionary).get("id", "")) != "":
+				recipe_results[str((rv as Dictionary).get("id", ""))] = true
+	for exp_id in EXPANSION_ITEM_IDS:
+		if not recipe_results.has(str(exp_id)):
+			expansion_no_recipe.append(str(exp_id))
+	_check("all expanded items have crafting recipes", expansion_no_recipe.is_empty(), str(expansion_no_recipe))
 	# 代表条目存在
 	var reps: Dictionary = {
 		"item.wolf_fang": "items", "item.essence.fire": "items", "item.mutant_wheat_seed": "items",

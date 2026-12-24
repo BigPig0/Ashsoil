@@ -1,0 +1,16 @@
+{
+  "id": "recipe.scrap_metal",
+  "name": "废铁×2",
+  "result": {
+    "id": "item.scrap_metal",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.iron_ore",
+      "count": 1
+    }
+  ],
+  "craft_time": 1.5,
+  "recipe_type": "recipe_type.zombie_basic"
+}

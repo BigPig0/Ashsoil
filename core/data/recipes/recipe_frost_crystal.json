@@ -1,0 +1,20 @@
+{
+  "id": "recipe.frost_crystal",
+  "name": "霜晶",
+  "result": {
+    "id": "item.frost_crystal",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.frost_herb",
+      "count": 2
+    },
+    {
+      "id": "item.ice",
+      "count": 1
+    }
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.alchemy"
+}

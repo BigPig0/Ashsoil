@@ -9,5 +9,6 @@
   "consumable": true,
   "use_effect": "buff.infection_immunity",
   "sell_value": 30,
-  "weight": 0.1
+  "weight": 0.1,
+  "category": "consumable"
 }

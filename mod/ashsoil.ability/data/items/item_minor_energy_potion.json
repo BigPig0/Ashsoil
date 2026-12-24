@@ -15,5 +15,6 @@
   "consumable": true,
   "status_delta": {
     "status.energy": 25.0
-  }
+  },
+  "category": "food"
 }

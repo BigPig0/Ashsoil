@@ -8,5 +8,6 @@
   "model": "models/items/skill_reroll.glb",
   "consumable": true,
   "sell_value": 200,
-  "weight": 0.5
+  "weight": 0.5,
+  "category": "consumable"
 }

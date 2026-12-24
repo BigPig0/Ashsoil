@@ -8,5 +8,6 @@
   "model": "models/items/awakening_booster.glb",
   "consumable": true,
   "sell_value": 60,
-  "weight": 0.3
+  "weight": 0.3,
+  "category": "consumable"
 }

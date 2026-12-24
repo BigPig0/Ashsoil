@@ -120,7 +120,7 @@
   "ability.affinity.earth": "大地系",
   "ability.affinity.spatial": "空间系",
   "ability.affinity.plant": "植物系",
-  "ability.affinity.body": "肉体系",
+  "ability.affinity.body": "强化系",
   "ability.affinity.psychic": "精神系",
   "ability.affinity.healing": "治愈系",
   "ability.affinity.shadow": "暗影系",
@@ -910,5 +910,14 @@
   "game.farm.buried_seed": "{name}（已埋种，等待发芽）",
   "game.farm.drought_stress": "{name} 干旱（生命 {hp}%）",
   "game.farm.drought_death": "{name} 被旱死了",
-  "game.farm.seed_buried": "{name} 自然死亡后种子已埋入土中"
+  "game.farm.seed_buried": "{name} 自然死亡后种子已埋入土中",
+  "ui.character.ability_line": "异能：{affinity} Lv.{level}/{max_level}  经验 {exp}/{need}",
+  "ui.character.ability_skills": "已掌握异能：{skills}",
+  "ui.character.ability_unawakened": "异能：未觉醒（持有晶核左键使用可尝试觉醒）",
+  "ability.core.none": "背包中没有可用的晶核",
+  "ability.upgrade.wrong_affinity": "需要{affinity}的同系晶核才能升级",
+  "ability.upgrade.exp_not_enough": "异能经验不足（{current}/{need}），使用异能提升经验",
+  "ability.upgrade.core_tier_low": "需要{affinity}品质 {tier} 以上的同系晶核",
+  "ability.upgrade.max_level": "异能已达最高等级 {level}",
+  "ability.affinity.none": "未觉醒"
 }

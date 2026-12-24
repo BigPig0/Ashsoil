@@ -8,5 +8,6 @@
   "model": "models/items/glow_berry.glb",
   "consumable": true,
   "sell_value": 3,
-  "weight": 0.1
+  "weight": 0.1,
+  "category": "consumable"
 }

@@ -1,0 +1,20 @@
+{
+  "id": "recipe.bio_sample",
+  "name": "变异样本",
+  "result": {
+    "id": "item.bio_sample",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.rotten_flesh",
+      "count": 2
+    },
+    {
+      "id": "item.chemicals",
+      "count": 1
+    }
+  ],
+  "craft_time": 3.0,
+  "recipe_type": "recipe_type.zombie_lab"
+}

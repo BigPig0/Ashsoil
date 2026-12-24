@@ -120,7 +120,7 @@
   "ability.affinity.earth": "Earth",
   "ability.affinity.spatial": "Spatial",
   "ability.affinity.plant": "Plant",
-  "ability.affinity.body": "Body",
+  "ability.affinity.body": "Enhancement",
   "ability.affinity.psychic": "Psychic",
   "ability.affinity.healing": "Healing",
   "ability.affinity.shadow": "Shadow",
@@ -910,5 +910,14 @@
   "game.farm.buried_seed": "{name} (buried seed, waiting to sprout)",
   "game.farm.drought_stress": "{name} drought-stressed (HP {hp}%)",
   "game.farm.drought_death": "{name} died from drought",
-  "game.farm.seed_buried": "{name} died naturally; its seed was buried in the soil"
+  "game.farm.seed_buried": "{name} died naturally; its seed was buried in the soil",
+  "ui.character.ability_line": "Ability: {affinity} Lv.{level}/{max_level}  EXP {exp}/{need}",
+  "ui.character.ability_skills": "Abilities: {skills}",
+  "ui.character.ability_unawakened": "Ability: Unawakened (hold a core and left-click to awaken)",
+  "ability.core.none": "No usable core in inventory",
+  "ability.upgrade.wrong_affinity": "Requires a same-affinity {affinity} core to upgrade",
+  "ability.upgrade.exp_not_enough": "Insufficient ability EXP ({current}/{need}); use abilities to gain EXP",
+  "ability.upgrade.core_tier_low": "Requires a {affinity} core of tier {tier} or higher",
+  "ability.upgrade.max_level": "Ability has reached max level {level}",
+  "ability.affinity.none": "Unawakened"
 }

@@ -14,5 +14,6 @@
   },
   "consumable": true,
   "temperature_mod": 8,
-  "temperature_duration": 120
+  "temperature_duration": 120,
+  "category": "food"
 }

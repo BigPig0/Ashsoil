@@ -22,8 +22,8 @@
     "name": "异能等级",
     "type": "integer",
     "default_value": 0,
-    "max_value": 100,
-    "description": "0=未觉醒，每10级解锁新技能，等级影响技能威力",
+    "max_value": 20,
+    "description": "当前异能等级（觉醒后从 1 开始，最高 20；经验满后消耗同系晶核升级）",
     "bind": "",
     "min_value": 1,
     "hud": {

@@ -8,5 +8,6 @@
   "model": "models/items/blood_vine_fruit.glb",
   "consumable": true,
   "sell_value": 8,
-  "weight": 0.3
+  "weight": 0.3,
+  "category": "consumable"
 }

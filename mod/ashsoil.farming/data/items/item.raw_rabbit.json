@@ -12,5 +12,6 @@
   "use_effect": {
     "satiety": 10,
     "infection_add": 2
-  }
+  },
+  "category": "consumable"
 }

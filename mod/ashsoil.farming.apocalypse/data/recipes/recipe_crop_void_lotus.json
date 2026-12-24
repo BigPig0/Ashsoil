@@ -1,0 +1,20 @@
+{
+  "id": "recipe.crop_void_lotus",
+  "name": "虚空莲（合成）",
+  "result": {
+    "id": "item.void_lotus",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.void_lotus_seed",
+      "count": 1
+    },
+    {
+      "id": "item.mutant_fertilizer",
+      "count": 1
+    }
+  ],
+  "craft_time": 5.0,
+  "recipe_type": "recipe_type.basic"
+}

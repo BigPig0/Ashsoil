@@ -1,0 +1,16 @@
+{
+  "id": "recipe.goat_milk",
+  "name": "山羊奶",
+  "result": {
+    "id": "item.goat_milk",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.milk",
+      "count": 1
+    }
+  ],
+  "craft_time": 1.0,
+  "recipe_type": "recipe_type.kitchen"
+}

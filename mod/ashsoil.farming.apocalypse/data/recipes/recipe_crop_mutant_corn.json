@@ -1,0 +1,20 @@
+{
+  "id": "recipe.crop_mutant_corn",
+  "name": "变异玉米（合成）",
+  "result": {
+    "id": "item.mutant_corn",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.mutant_corn_seed",
+      "count": 1
+    },
+    {
+      "id": "item.mutant_fertilizer",
+      "count": 1
+    }
+  ],
+  "craft_time": 5.0,
+  "recipe_type": "recipe_type.basic"
+}

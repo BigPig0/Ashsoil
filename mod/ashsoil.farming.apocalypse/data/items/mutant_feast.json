@@ -8,5 +8,6 @@
   "model": "models/items/mutant_feast.glb",
   "consumable": true,
   "sell_value": 15,
-  "weight": 0.5
+  "weight": 0.5,
+  "category": "consumable"
 }

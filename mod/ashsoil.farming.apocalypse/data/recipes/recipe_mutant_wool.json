@@ -1,0 +1,20 @@
+{
+  "id": "recipe.mutant_wool",
+  "name": "变异羊毛",
+  "result": {
+    "id": "item.mutant_wool",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.wool",
+      "count": 2
+    },
+    {
+      "id": "item.glow_dust",
+      "count": 1
+    }
+  ],
+  "craft_time": 3.0,
+  "recipe_type": "recipe_type.purification"
+}

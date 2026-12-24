@@ -8,5 +8,6 @@
   "model": "models/items/purified_water.glb",
   "consumable": true,
   "sell_value": 2,
-  "weight": 0.2
+  "weight": 0.2,
+  "category": "consumable"
 }

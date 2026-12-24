@@ -11,5 +11,6 @@
   "weight": 0.3,
   "use_effect": {
     "satiety": 10
-  }
+  },
+  "category": "consumable"
 }

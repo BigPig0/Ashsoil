@@ -15,5 +15,6 @@
   "consumable": true,
   "status_delta": {
     "status.infection": -50.0
-  }
+  },
+  "category": "food"
 }

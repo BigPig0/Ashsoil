@@ -81,6 +81,27 @@ func refresh() -> void:
 		"hp": int(player.hp), "max_hp": int(player.max_hp),
 		"energy": int(player.energy), "max_energy": int(Player3D.ENERGY_MAX),
 	}))
+	if player.ability_awakened:
+		var aff_key: String = "ability.affinity." + player.ability_affinity
+		var aff_text: String = I18nManager.t(aff_key)
+		lines.append(I18nManager.t("ui.character.ability_line", {
+			"affinity": aff_text, "level": player.ability_level, "max_level": player.ability_max_level,
+			"exp": int(player.ability_exp), "need": int(player.ability_exp_required),
+		}))
+		var ability_names: PackedStringArray = PackedStringArray()
+		for sid_v in player.ability_skills:
+			var sid: String = str(sid_v)
+			var skill_data = DataRegistry.get_data("skills", sid)
+			if not (skill_data is Dictionary) or (skill_data as Dictionary).is_empty():
+				skill_data = DataRegistry.get_data("abilities", sid)
+			if skill_data is Dictionary and not (skill_data as Dictionary).is_empty():
+				ability_names.append(I18nManager.data_display_name(skill_data as Dictionary, sid))
+			else:
+				ability_names.append(sid)
+		var ability_list: String = I18nManager.t("game.list_separator").join(ability_names) if not ability_names.is_empty() else I18nManager.t("ui.character.none")
+		lines.append(I18nManager.t("ui.character.ability_skills", {"skills": ability_list}))
+	elif player.ability_max_level > 0:
+		lines.append(I18nManager.t("ui.character.ability_unawakened"))
 	lines.append(I18nManager.t("ui.character.status", {
 		"hunger": int(player.hunger), "thirst": int(player.thirst), "stamina": int(player.stamina),
 	}))

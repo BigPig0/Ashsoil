@@ -1,0 +1,20 @@
+{
+  "id": "recipe.crop_garlic",
+  "name": "大蒜（合成）",
+  "result": {
+    "id": "item.garlic",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.garlic_seed",
+      "count": 1
+    },
+    {
+      "id": "item.bone_meal",
+      "count": 1
+    }
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.basic"
+}

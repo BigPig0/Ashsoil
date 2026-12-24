@@ -8,5 +8,6 @@
   "model": "models/items/blood_soup.glb",
   "consumable": true,
   "sell_value": 12,
-  "weight": 0.3
+  "weight": 0.3,
+  "category": "consumable"
 }

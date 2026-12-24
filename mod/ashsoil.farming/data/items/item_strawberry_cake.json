@@ -16,5 +16,6 @@
   "use_effect": {
     "satiety": 32,
     "hp_restore": 8
-  }
+  },
+  "category": "food"
 }

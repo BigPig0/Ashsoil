@@ -115,6 +115,7 @@ var _held_place_wall_mounted: bool = false
 var _held_place_target_plot: WorldProp = null
 var map_crop_sim: MapCropSimulation = null	## 全图作物分块多线程数据模拟（仅玩家附近区块渲染节点）
 var cell_temperature: CellTemperatureSystem = null	## 单元格温度系统（每 1m 格独立温度，角色/单位/作物按所在格结算）
+var ability_system: AbilitySystem = null	## 异能觉醒与升级系统（ashsoil.ability 的 worldgen.ability_system 配置启用）
 var _plant_by_seed: Dictionary = {}		# seed_item id → plant data
 ## 批量建造（建筑数据 batch_build=true，如木篱笆）：按住左键拖出一排虚影，松手批量落成
 var _placement_batch: bool = false
@@ -700,6 +701,8 @@ func _build_world_and_player() -> void:
 	player.inventory_changed.connect(func() -> void: _refresh_skill_hud())
 	player.inventory_changed.connect(_refresh_held_place_ghost)
 	_on_player_hp_changed(player.hp, player.max_hp)
+	# 异能觉醒与升级系统（数据驱动；未装 ashsoil.ability 或配置禁用时不启用）
+	_setup_ability_system()
 	# 背包 / 制作 UI
 	inventory_ui = InventoryUI3D.new()
 	inventory_ui.name = "InventoryUI"
@@ -902,6 +905,36 @@ func _rebake_navmesh() -> void:
 	if nav_region == null:
 		return
 	nav_region.bake_navigation_mesh(true)
+
+
+func _setup_ability_system() -> void:
+	## 读取 worldgen.ability_system 配置并挂载异能系统（数据在 ashsoil.ability MOD；缺失则禁用）
+	var cfg_v = DataRegistry.get_data("worldgen", "worldgen.ability_system")
+	if not (cfg_v is Dictionary) or (cfg_v as Dictionary).is_empty() or not bool((cfg_v as Dictionary).get("enabled", true)):
+		ability_system = null
+		return
+	ability_system = AbilitySystem.new()
+	ability_system.name = "AbilitySystem"
+	add_child(ability_system)
+	ability_system.setup(player, cfg_v as Dictionary)
+	if not ability_system.is_enabled():
+		ability_system.queue_free()
+		ability_system = null
+		return
+	ability_system.state_changed.connect(_on_ability_state_changed)
+
+
+func _on_ability_state_changed() -> void:
+	if character_ui != null and character_ui.is_open():
+		character_ui.refresh()
+
+
+func _try_use_ability_core(item: Dictionary) -> bool:
+	## 使用晶核：未觉醒 → 尝试觉醒；已觉醒 → 经验满且同系晶核达标时升级
+	if ability_system == null or not ability_system.is_core_item(item):
+		return false
+	ability_system.use_core(item)
+	return true
 
 
 func _char_has_chosen_innate() -> bool:
@@ -5855,6 +5888,7 @@ func _save_current_character_world_state() -> void:
 		"talents": player.talents.duplicate(true),
 		"hp": player.hp,
 		"status": player.get_statuses_snapshot(),
+		"ability": player.get_ability_snapshot(),
 		"last_played_world": world_name,
 		"play_time": prev_play_time + _char_session_seconds,
 		"updated_at": int(Time.get_unix_time_from_system()),
@@ -5881,6 +5915,11 @@ func _load_current_character_world_state() -> void:
 	elif not _char_has_chosen_innate():
 		# 仅无先天选择的旧/测试角色补随机开局天赋；有先天者天赋已按创建选择发放
 		player.grant_starter_talents()
+	var ability_v = char_data.get("ability", null)
+	if ability_v is Dictionary:
+		player.apply_ability_snapshot(ability_v as Dictionary)
+	if ability_system != null:
+		ability_system.refresh_player_derived()
 	if char_id == "":
 		return
 	var state: Dictionary = SaveSystem.load_world_character(_world_id(), char_id)
@@ -6004,9 +6043,16 @@ func _unhandled_input(event: InputEvent) -> void:	## 正常模式左键路由（
 			AudioManager.play_sfx("eat")
 			get_viewport().set_input_as_handled()
 			return
+		# 选中晶核 → 左键使用（未觉醒：尝试觉醒；已觉醒：经验满时消耗同系晶核升级）
+		var held_core: Dictionary = player.get_hotbar_selected_item()
+		if _try_use_ability_core(held_core):
+			get_viewport().set_input_as_handled()
+			return
 		# 选中食物/消耗品 → 左键使用（§2.11 状态系统：饱食/饥渴/回血）
 		var selected_item: Dictionary = player.get_hotbar_selected_item()
-		if str(selected_item.get("category", "")) in ["food", "consumable"]:
+		var selected_cat: String = str(selected_item.get("category", ""))
+		var selected_type: String = str(selected_item.get("type", ""))
+		if selected_cat in ["food", "consumable"] or selected_type in ["food", "consumable"]:
 			if player.is_action_busy():
 				return
 			if not player.consume_food_with_action(selected_item):

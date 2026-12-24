@@ -1,0 +1,20 @@
+{
+  "id": "recipe.crop_crystal_berry",
+  "name": "晶莓（合成）",
+  "result": {
+    "id": "item.crystal_berry",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.crystal_berry_seed",
+      "count": 1
+    },
+    {
+      "id": "item.mutant_fertilizer",
+      "count": 1
+    }
+  ],
+  "craft_time": 5.0,
+  "recipe_type": "recipe_type.basic"
+}

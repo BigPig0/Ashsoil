@@ -8,5 +8,6 @@
   "model": "models/items/mutant_rabbit_meat.glb",
   "consumable": true,
   "sell_value": 4,
-  "weight": 0.3
+  "weight": 0.3,
+  "category": "consumable"
 }

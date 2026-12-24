@@ -18,5 +18,6 @@
     "satiety": 30,
     "hp_restore": 8,
     "mood": 5
-  }
+  },
+  "category": "food"
 }

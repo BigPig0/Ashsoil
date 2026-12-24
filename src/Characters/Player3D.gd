@@ -175,6 +175,17 @@ const SPEED_BUFF_DURATION: float = 6.0		## 异能加速持续时间（秒）
 var _shield_timer: float = 0.0
 var _speed_buff_timer: float = 0.0
 
+## 异能觉醒与升级状态（AbilitySystem 驱动；随人物存档持久化）
+var ability_awakened: bool = false			## 是否已觉醒（成功后终身只能觉醒一次）
+var ability_affinity: String = ""			## 已觉醒系别
+var ability_level: int = 0					## 异能等级（觉醒后从 1 开始）
+var ability_exp: float = 0.0				## 当前等级异能经验
+var ability_exp_required: float = 0.0		## 升级所需经验（UI/提示用）
+var ability_max_level: int = 0				## 异能等级上限（配置同步）
+var ability_skills: Array = []				## 已掌握异能 id 列表
+var ability_skill_rolls: Dictionary = {}		## 技能 id → 觉醒随机属性乘数 {damage/range/aoe/cooldown/heal/shield}
+var ability_scaling: Dictionary = {}			## 等级增强配置（worldgen.ability_system.level_scaling）
+
 ## 基础天赋（奔跑/游泳/攀爬，创建时随机拥有 + 随机速度/体力消耗倍率）
 var basic_talents: Dictionary = {}
 var is_running: bool = false					## 奔跑状态（双击 WASD 触发，站立 0.5s 结束）
@@ -3948,6 +3959,74 @@ func is_active_skill_item(item: Dictionary) -> bool:
 
 # ---------- 异能施法（Phase 5 后期迁移，effects 数据驱动分发） ----------
 
+func get_ability_snapshot() -> Dictionary:
+	return {
+		"awakened": ability_awakened,
+		"affinity": ability_affinity,
+		"level": ability_level,
+		"exp": ability_exp,
+		"skills": ability_skills.duplicate(),
+		"rolls": ability_skill_rolls.duplicate(true),
+	}
+
+
+func apply_ability_snapshot(data: Dictionary) -> void:
+	ability_awakened = bool(data.get("awakened", false))
+	ability_affinity = str(data.get("affinity", ""))
+	ability_level = maxi(0, int(data.get("level", 0)))
+	ability_exp = maxf(0.0, float(data.get("exp", 0.0)))
+	ability_skills.clear()
+	var skills_v = data.get("skills", [])
+	if skills_v is Array:
+		for s in skills_v:
+			ability_skills.append(str(s))
+	ability_skill_rolls.clear()
+	var rolls_v = data.get("rolls", {})
+	if rolls_v is Dictionary:
+		for sid in (rolls_v as Dictionary).keys():
+			var r = (rolls_v as Dictionary)[sid]
+			if r is Dictionary:
+				ability_skill_rolls[str(sid)] = (r as Dictionary).duplicate(true)
+
+
+func get_effective_skill_data(skill_item: Dictionary) -> Dictionary:
+	## 异能实际生效数据：已觉醒且已记录该技能随机属性时，叠加觉醒波动 + 等级增强
+	var eff: Dictionary = skill_item.duplicate(true)
+	if not ability_awakened:
+		return eff
+	var sid: String = str(eff.get("id", ""))
+	if sid == "" or not ability_skill_rolls.has(sid):
+		return eff
+	var roll_v = ability_skill_rolls[sid]
+	if not (roll_v is Dictionary):
+		return eff
+	var roll: Dictionary = roll_v
+	var levels: float = float(maxi(ability_level, 1) - 1)
+	var sc: Dictionary = ability_scaling
+	var dmg_per: float = float(sc.get("damage_per_level", 0.0))
+	var rng_per: float = float(sc.get("range_per_level", 0.0))
+	var aoe_per: float = float(sc.get("aoe_per_level", 0.0))
+	var cd_per: float = float(sc.get("cooldown_reduction_per_level", 0.0))
+	var cd_cap: float = float(sc.get("cooldown_reduction_cap", 1.0))
+	var heal_per: float = float(sc.get("heal_per_level", 0.0))
+	var shield_per: float = float(sc.get("shield_per_level", 0.0))
+	var dmg_mult: float = float(roll.get("damage", 1.0)) * (1.0 + dmg_per * levels)
+	var rng_mult: float = float(roll.get("range", 1.0)) * (1.0 + rng_per * levels)
+	var aoe_mult: float = float(roll.get("aoe", 1.0)) * (1.0 + aoe_per * levels)
+	var cd_mult: float = float(roll.get("cooldown", 1.0)) * (1.0 - clampf(cd_per * levels, 0.0, cd_cap))
+	var heal_mult: float = float(roll.get("heal", 1.0)) * (1.0 + heal_per * levels)
+	var shield_mult: float = float(roll.get("shield", 1.0)) * (1.0 + shield_per * levels)
+	eff["base_damage"] = float(eff.get("base_damage", 0.0)) * dmg_mult
+	eff["base_range"] = float(eff.get("base_range", 0.0)) * rng_mult
+	eff["aoe"] = float(eff.get("aoe", 0.0)) * aoe_mult
+	var base_cd: float = float(eff.get("base_cooldown", 3.0))
+	eff["base_cooldown"] = maxf(0.1, base_cd * cd_mult)
+	eff["heal_mult"] = heal_mult
+	eff["shield_mult"] = shield_mult
+	eff["ability_roll_applied"] = true
+	return eff
+
+
 func cast_skill_at(skill_item: Dictionary, target_pos: Vector3, target_node: Node3D = null) -> bool:
 	## 施放选中异能：能量/冷却门禁 → 按 effects 分发 → 视觉反馈
 	if not is_active_skill_item(skill_item):
@@ -3955,10 +4034,11 @@ func cast_skill_at(skill_item: Dictionary, target_pos: Vector3, target_node: Nod
 	if is_swimming or is_climbing:
 		notify_toast.emit(I18nManager.t("game.attack.blocked_talent_state"))
 		return false
-	var skill_id: String = str(skill_item.get("id", ""))
-	var cd: float = float(skill_item.get("base_cooldown", 3.0))
-	var cost: float = float(skill_item.get("energy_cost", 0))
-	var effects_v = skill_item.get("effects", [])
+	var eff: Dictionary = get_effective_skill_data(skill_item)
+	var skill_id: String = str(eff.get("id", ""))
+	var cd: float = float(eff.get("base_cooldown", 3.0))
+	var cost: float = float(eff.get("energy_cost", 0))
+	var effects_v = eff.get("effects", [])
 	if float(_skill_cooldowns.get(skill_id, 0.0)) > 0.0:
 		return false
 	if not creative_mode:
@@ -3968,22 +4048,26 @@ func cast_skill_at(skill_item: Dictionary, target_pos: Vector3, target_node: Nod
 		energy_changed.emit(energy, ENERGY_MAX)
 	_skill_cooldowns[skill_id] = cd
 	_skill_cooldown_totals[skill_id] = cd
-	var damage: float = float(skill_item.get("base_damage", 0)) * (1.0 + randf_range(-0.15, 0.15))		# seed ±15%
+	var damage: float = float(eff.get("base_damage", 0))
+	if not bool(eff.get("ability_roll_applied", false)):
+		damage *= 1.0 + randf_range(-0.15, 0.15)		# 未觉醒/旧技能：每次施放 ±15% 随机波动
 	# stat_scaling 通用属性缩放：{属性短名: 每点加成}，按 (基础+天赋) 属性值折算
-	var scaling_v = skill_item.get("stat_scaling", null)
+	var scaling_v = eff.get("stat_scaling", null)
 	if scaling_v is Dictionary:
 		var bonus_stats: Dictionary = get_talent_stat_bonus()
 		for attr_key in (scaling_v as Dictionary).keys():
 			var attr_val: float = float(attributes.get(String(attr_key), 0)) + float(bonus_stats.get(String(attr_key), 0))
 			damage *= 1.0 + float((scaling_v as Dictionary)[attr_key]) * attr_val * 0.01
 	# 技能音效（数据 sound 字段；资产缺失时静默跳过）
-	var sound_path := str(skill_item.get("sound", ""))
+	var sound_path := str(eff.get("sound", ""))
 	if not sound_path.is_empty():
 		AudioManager.play_audio_asset(sound_path)
 	var effects: Array = effects_v if effects_v is Array else []
 	if _model != null:
 		_model.play_attack()
-	var dispatched: bool = _dispatch_skill_effects(skill_item, effects, damage, target_pos, target_node)
+	var dispatched: bool = _dispatch_skill_effects(eff, effects, damage, target_pos, target_node)
+	if dispatched:
+		EventBus.emit("ability_skill_used", {"skill_id": skill_id, "skill": skill_item})
 	return dispatched
 
 
@@ -3991,6 +4075,8 @@ func _dispatch_skill_effects(skill_item: Dictionary, effects: Array, damage: flo
 	## effects 原型分发：projectile（有 range 且 aoe≤2 → 弹射物）/ aoe 点爆 / heal / shield / speed / dash
 	var base_range: float = float(skill_item.get("base_range", 0))
 	var aoe: float = float(skill_item.get("aoe", 0))
+	var heal_mult: float = float(skill_item.get("heal_mult", 1.0))
+	var shield_mult: float = float(skill_item.get("shield_mult", 1.0))
 	var dmg_type: String = str(skill_item.get("damage_type", "physical"))
 	var skill_color: Color = _skill_color(dmg_type)
 	var animation: String = str(skill_item.get("animation", ""))
@@ -3998,16 +4084,16 @@ func _dispatch_skill_effects(skill_item: Dictionary, effects: Array, damage: flo
 	for effect in effects:
 		match String(effect):
 			"heal":
-				hp = minf(max_hp, hp + max_hp * 0.3)
+				hp = minf(max_hp, hp + max_hp * 0.3 * heal_mult)
 				hp_changed.emit(hp, max_hp)
 				_spawn_skill_ring(global_position, 1.2, Color(0.3, 0.9, 0.4))
 				dispatched = true
 			"armor", "shield":
-				_shield_timer = SHIELD_DURATION
+				_shield_timer = SHIELD_DURATION * shield_mult
 				_spawn_skill_ring(global_position, 1.4, Color(0.7, 0.5, 0.9))
 				dispatched = true
 			"speed_boost", "haste", "swift":
-				_speed_buff_timer = SPEED_BUFF_DURATION
+				_speed_buff_timer = SPEED_BUFF_DURATION * shield_mult
 				_spawn_skill_ring(global_position, 1.2, Color(0.4, 0.9, 0.9))
 				dispatched = true
 			"teleport":

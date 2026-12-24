@@ -12,5 +12,6 @@
     "thirst": 0,
     "hp": 3
   },
-  "consumable": true
+  "consumable": true,
+  "category": "food"
 }

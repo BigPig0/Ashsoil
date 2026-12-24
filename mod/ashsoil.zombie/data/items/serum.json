@@ -12,6 +12,7 @@
     "weight": 0.1,
     "status_delta": {
       "status.infection": -60.0
-    }
+    },
+    "category": "consumable"
   }
 ]

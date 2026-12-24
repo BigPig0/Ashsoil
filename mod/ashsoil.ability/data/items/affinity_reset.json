@@ -8,5 +8,6 @@
   "model": "models/items/affinity_reset.glb",
   "consumable": true,
   "sell_value": 500,
-  "weight": 0.5
+  "weight": 0.5,
+  "category": "consumable"
 }
