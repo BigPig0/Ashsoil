@@ -1,0 +1,18 @@
+{
+  "id": "acc.mutant_heart",
+  "name": "变异之心",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 3,
+  "description": "变异生物的心脏结晶，佩戴后生命力旺盛。",
+  "effect_text": "生命上限 +25",
+  "sell_value": 34,
+  "weight": 0.4,
+  "accessory_effects": [
+    {
+      "key": "max_hp",
+      "value": 25
+    }
+  ]
+}

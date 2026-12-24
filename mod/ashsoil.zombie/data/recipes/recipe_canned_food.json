@@ -1,0 +1,20 @@
+{
+  "id": "recipe.canned_food",
+  "name": "罐头",
+  "result": {
+    "id": "item.canned_food",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.raw_meat",
+      "count": 2
+    },
+    {
+      "id": "item.scrap_metal",
+      "count": 1
+    }
+  ],
+  "craft_time": 3.0,
+  "recipe_type": "recipe_type.zombie_basic"
+}

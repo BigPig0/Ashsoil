@@ -1,0 +1,10 @@
+{
+  "id": "item.awakening_stabilizer",
+  "name": "觉醒稳定剂",
+  "type": "material",
+  "max_stack": 20,
+  "rarity": 3,
+  "description": "稳定觉醒能量波动的药剂，是合成史诗晶核的必需材料。",
+  "sell_value": 24,
+  "weight": 0.1
+}

@@ -1,0 +1,20 @@
+{
+  "id": "item.lettuce",
+  "name": "生菜",
+  "type": "food",
+  "max_stack": 30,
+  "rarity": 0,
+  "description": "收获的生菜，可直接食用或用于烹饪。",
+  "sell_value": 2,
+  "weight": 0.2,
+  "food": {
+    "hunger": 7,
+    "thirst": 2,
+    "hp": 0
+  },
+  "category": "food",
+  "use_effect": {
+    "satiety": 7,
+    "hp_restore": 0
+  }
+}

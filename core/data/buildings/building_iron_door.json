@@ -1,0 +1,41 @@
+{
+  "id": "building.iron_door",
+  "model": "models/buildings/door.glb",
+  "name": "铁门",
+  "category": "door",
+  "layer": 2,
+  "hp": 320,
+  "size": [
+    1,
+    1
+  ],
+  "material_cost": [
+    {
+      "id": "item.wood",
+      "count": 4
+    },
+    {
+      "id": "item.iron_bar",
+      "count": 4
+    }
+  ],
+  "function": "door",
+  "interactable": true,
+  "max_placed": -1,
+  "light_radius": 0,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": true,
+  "destructible": true,
+  "salvage": [
+    {
+      "id": "item.iron_bar",
+      "count": 2,
+      "chance": 1.0
+    }
+  ],
+  "interact_prompt_open": "game.interact.door_open",
+  "interact_prompt_close": "game.interact.door_close",
+  "description": "铁皮包覆的坚固门扇。"
+}

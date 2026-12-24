@@ -1,0 +1,22 @@
+{
+  "id": "item.flesh_pepper",
+  "name": "血肉辣椒",
+  "type": "food",
+  "max_stack": 30,
+  "rarity": 2,
+  "description": "收获的血肉辣椒，可直接食用或烹饪。",
+  "sell_value": 5,
+  "weight": 0.2,
+  "food": {
+    "hunger": 10,
+    "thirst": 2,
+    "hp": 0,
+    "mood": 5
+  },
+  "category": "food",
+  "use_effect": {
+    "satiety": 10,
+    "hp_restore": 0,
+    "mood": 5
+  }
+}

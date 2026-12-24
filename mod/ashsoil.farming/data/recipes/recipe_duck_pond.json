@@ -1,0 +1,20 @@
+{
+  "id": "recipe.duck_pond",
+  "name": "鸭塘",
+  "result": {
+    "id": "building.duck_pond",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.wood",
+      "count": 10
+    },
+    {
+      "id": "item.stone",
+      "count": 5
+    }
+  ],
+  "craft_time": 3.0,
+  "recipe_type": "recipe_type.basic"
+}

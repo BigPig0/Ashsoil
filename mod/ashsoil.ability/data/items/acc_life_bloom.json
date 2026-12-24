@@ -1,0 +1,18 @@
+{
+  "id": "acc.life_bloom",
+  "name": "生命花环",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 3,
+  "description": "植物与治愈晶核编织的花环，持续滋养生命。",
+  "effect_text": "生命上限 +30",
+  "sell_value": 42,
+  "weight": 0.3,
+  "accessory_effects": [
+    {
+      "key": "max_hp",
+      "value": 30
+    }
+  ]
+}

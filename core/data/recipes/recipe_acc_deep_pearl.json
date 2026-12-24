@@ -1,0 +1,20 @@
+{
+  "id": "recipe.acc_deep_pearl",
+  "name": "深渊珍珠",
+  "result": {
+    "id": "acc.deep_pearl",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.abyss_crystal",
+      "count": 2
+    },
+    {
+      "id": "item.seashell",
+      "count": 2
+    }
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.workbench"
+}

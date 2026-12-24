@@ -1,0 +1,10 @@
+{
+  "id": "item.mutant_wheat",
+  "name": "变异小麦",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 1,
+  "description": "收获的变异小麦，可加工成食物。",
+  "sell_value": 3,
+  "weight": 0.15
+}

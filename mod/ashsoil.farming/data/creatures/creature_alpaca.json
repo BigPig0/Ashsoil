@@ -1,0 +1,47 @@
+{
+  "id": "creature.alpaca",
+  "model": "models/units/sheep.glb",
+  "name": "羊驼",
+  "race": "herbivore",
+  "hp": 40,
+  "max_hp": 40,
+  "speed": 2.0,
+  "movement": "walking",
+  "damage": 2,
+  "defense": 1,
+  "spawn_conditions": {
+    "biomes": [
+      "plains",
+      "tundra"
+    ],
+    "time": "day"
+  },
+  "drops": [
+    {
+      "id": "item.raw_mutton",
+      "count": 1,
+      "chance": 1.0
+    },
+    {
+      "id": "item.wool",
+      "count": 2,
+      "chance": 0.8
+    },
+    {
+      "id": "item.leather",
+      "count": 1,
+      "chance": 0.5
+    }
+  ],
+  "tameable": true,
+  "tame_item": "item.wheat",
+  "tame_item_count": 2,
+  "breedable": true,
+  "feed_item": "item.wheat",
+  "feed_item_count": 2,
+  "produce_item": {
+    "id": "item.wool",
+    "count": 1,
+    "interval": 95
+  }
+}

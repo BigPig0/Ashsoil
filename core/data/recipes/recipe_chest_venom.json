@@ -1,0 +1,20 @@
+{
+  "id": "recipe.chest_venom",
+  "name": "毒牙甲",
+  "result": {
+    "id": "item.chest_venom",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.venom_sac",
+      "count": 4
+    },
+    {
+      "id": "item.reptile_scale",
+      "count": 5
+    }
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.tannery"
+}

@@ -1,0 +1,24 @@
+{
+  "id": "recipe.mapo_tofu",
+  "name": "麻婆豆腐",
+  "result": {
+    "id": "item.mapo_tofu",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.tofu",
+      "count": 2
+    },
+    {
+      "id": "item.chili",
+      "count": 1
+    },
+    {
+      "id": "item.raw_pork",
+      "count": 1
+    }
+  ],
+  "craft_time": 5.0,
+  "recipe_type": "recipe_type.kitchen"
+}

@@ -1,0 +1,24 @@
+{
+  "id": "item.boots_awakened",
+  "set_id": "set.awakened",
+  "name": "觉醒战靴",
+  "type": "armor",
+  "category": "armor",
+  "armor_slot": "boots",
+  "armor": 4,
+  "armor_value": 4,
+  "max_stack": 1,
+  "rarity": 3,
+  "description": "觉醒晶核点缀的战靴，护甲 +4。",
+  "sell_value": 42,
+  "weight": 1.0,
+  "temperature_mod": 1,
+  "durability": 360,
+  "max_durability": 360,
+  "repair_material": "item.energy_crystal",
+  "color": [
+    0.48,
+    0.32,
+    0.62
+  ]
+}

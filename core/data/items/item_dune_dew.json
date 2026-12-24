@@ -1,0 +1,16 @@
+{
+  "id": "item.dune_dew",
+  "name": "沙腺露水",
+  "type": "food",
+  "max_stack": 30,
+  "rarity": 1,
+  "description": "从沙腺中滤出的清甜露水，恢复 35 点饥渴。",
+  "sell_value": 7,
+  "weight": 0.2,
+  "food": {
+    "hunger": 3,
+    "thirst": 35,
+    "hp": 3
+  },
+  "category": "food"
+}

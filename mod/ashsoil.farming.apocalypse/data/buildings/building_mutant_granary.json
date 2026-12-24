@@ -1,0 +1,53 @@
+{
+  "id": "building.mutant_granary",
+  "model": "models/buildings/shelter.glb",
+  "name": "变异粮仓",
+  "category": "storage",
+  "layer": 2,
+  "hp": 240,
+  "size": [
+    2,
+    2
+  ],
+  "material_cost": [
+    {
+      "id": "item.wood",
+      "count": 20
+    },
+    {
+      "id": "item.stone",
+      "count": 12
+    },
+    {
+      "id": "item.chitin",
+      "count": 2
+    }
+  ],
+  "function": "storage",
+  "interactable": true,
+  "max_placed": -1,
+  "light_radius": 0,
+  "storage_slots": 24,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": false,
+  "destructible": true,
+  "placeable": true,
+  "max_stack": 1,
+  "reclaim_attack_types": [
+    "harvest",
+    "chop",
+    "mine"
+  ],
+  "pickup_scale": 0.45,
+  "held_scale": 0.3,
+  "salvage": [
+    {
+      "id": "item.wood",
+      "count": 10,
+      "chance": 1.0
+    }
+  ],
+  "interact_prompt": "game.interact.open",
+  "description": "加固密封的粮仓，24 格储物空间，防止变异作物受潮。"
+}

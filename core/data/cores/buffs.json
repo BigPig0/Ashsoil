@@ -80,5 +80,40 @@
     "stackable": false,
     "max_stacks": 1,
     "tick_interval": 1.0
+  },
+  {
+    "id": "buff.armor_set.bone",
+    "name": "骨甲壁垒",
+    "set_name": "骨甲套装",
+    "type": "armor_set",
+    "set_id": "set.bone",
+    "effect": "guard",
+    "damage_reduction": 0.15,
+    "duration": 1.0,
+    "icon_color": "#d9d2c0",
+    "description": "4 件套：受击后 1 秒内受到的伤害 -15%"
+  },
+  {
+    "id": "buff.armor_set.treant",
+    "name": "古木共鸣",
+    "set_name": "古木套装",
+    "type": "armor_set",
+    "set_id": "set.treant",
+    "effect": "cooldown_reduction",
+    "cooldown_reduction": 0.08,
+    "icon_color": "#6fae5a",
+    "description": "4 件套：采集与攻击冷却 -8%"
+  },
+  {
+    "id": "buff.armor_set.venom",
+    "name": "毒牙反制",
+    "set_name": "毒牙套装",
+    "type": "armor_set",
+    "set_id": "set.venom",
+    "effect": "guard",
+    "damage_reduction": 0.25,
+    "duration": 1.0,
+    "icon_color": "#86c04a",
+    "description": "4 件套：受击后 1 秒内受到的伤害 -25%"
   }
 ]

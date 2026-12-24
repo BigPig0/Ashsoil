@@ -1,0 +1,10 @@
+{
+  "id": "item.mutant_wool",
+  "name": "变异羊毛",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 2,
+  "description": "变异绵羊的粗羊毛，保暖且耐腐蚀。",
+  "sell_value": 6,
+  "weight": 0.2
+}

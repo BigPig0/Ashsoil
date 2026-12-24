@@ -1,0 +1,14 @@
+{
+  "id": "ability.plague_aura",
+  "name": "瘟疫光环",
+  "type": "passive",
+  "cooldown": 0.0,
+  "damage": 0,
+  "damage_type": "poison",
+  "range": 5.0,
+  "aoe": 5.0,
+  "aura_range": 5.0,
+  "infection_per_sec": 2.0,
+  "animation": "aura",
+  "sound": ""
+}

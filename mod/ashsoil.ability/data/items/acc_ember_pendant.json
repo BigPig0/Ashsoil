@@ -1,0 +1,22 @@
+{
+  "id": "acc.ember_pendant",
+  "name": "余烬吊坠",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "余烬晶核打磨的吊坠，佩戴者气血充沛不惧严寒。",
+  "effect_text": "生命上限 +15，保暖 +4",
+  "sell_value": 28,
+  "weight": 0.3,
+  "accessory_effects": [
+    {
+      "key": "max_hp",
+      "value": 15
+    },
+    {
+      "key": "temperature_mod",
+      "value": 4
+    }
+  ]
+}

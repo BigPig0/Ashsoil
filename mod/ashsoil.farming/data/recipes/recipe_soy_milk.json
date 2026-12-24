@@ -1,0 +1,16 @@
+{
+  "id": "recipe.soy_milk",
+  "name": "豆浆×2",
+  "result": {
+    "id": "item.soy_milk",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.soybean",
+      "count": 2
+    }
+  ],
+  "craft_time": 2.0,
+  "recipe_type": "recipe_type.kitchen"
+}

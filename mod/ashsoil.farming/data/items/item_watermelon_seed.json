@@ -1,0 +1,11 @@
+{
+  "id": "item.watermelon_seed",
+  "name": "西瓜种子",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 1,
+  "description": "西瓜的种子，可种植在开垦的泥土上。",
+  "sell_value": 1,
+  "weight": 0.05,
+  "plant": "plant.crop.watermelon"
+}

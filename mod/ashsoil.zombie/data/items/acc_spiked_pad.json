@@ -1,0 +1,22 @@
+{
+  "id": "acc.spiked_pad",
+  "name": "尖刺护肩",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "镶有钢刺的护肩，近战受击时反伤敌人。",
+  "effect_text": "反伤 20%，生命上限 +5",
+  "sell_value": 24,
+  "weight": 0.5,
+  "accessory_effects": [
+    {
+      "key": "thorns",
+      "value": 0.2
+    },
+    {
+      "key": "max_hp",
+      "value": 5
+    }
+  ]
+}

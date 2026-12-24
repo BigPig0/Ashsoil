@@ -1,0 +1,10 @@
+{
+  "id": "item.bio_sample",
+  "name": "变异样本",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 2,
+  "description": "变异丧尸体内的活性组织，可用于研制抗感染药物。",
+  "sell_value": 6,
+  "weight": 0.15
+}

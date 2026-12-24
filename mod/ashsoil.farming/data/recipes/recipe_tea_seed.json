@@ -1,0 +1,16 @@
+{
+  "id": "recipe.tea_seed",
+  "name": "茶籽留种×2",
+  "result": {
+    "id": "item.tea_seed",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.tea_leaf",
+      "count": 1
+    }
+  ],
+  "craft_time": 1.5,
+  "recipe_type": "recipe_type.mill"
+}

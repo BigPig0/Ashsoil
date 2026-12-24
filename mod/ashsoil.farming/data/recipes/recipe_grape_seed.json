@@ -1,0 +1,16 @@
+{
+  "id": "recipe.grape_seed",
+  "name": "葡萄籽留种×2",
+  "result": {
+    "id": "item.grape_seed",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.grape",
+      "count": 1
+    }
+  ],
+  "craft_time": 1.5,
+  "recipe_type": "recipe_type.mill"
+}

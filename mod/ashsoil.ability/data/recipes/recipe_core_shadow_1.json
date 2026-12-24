@@ -1,0 +1,20 @@
+{
+  "id": "recipe.core_shadow_1",
+  "name": "暗影普通晶核",
+  "result": {
+    "id": "item.core.shadow.1",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.core.shadow.0",
+      "count": 2
+    },
+    {
+      "id": "item.ability_crystal_dust",
+      "count": 1
+    }
+  ],
+  "craft_time": 3.0,
+  "recipe_type": "recipe_type.core_lab"
+}

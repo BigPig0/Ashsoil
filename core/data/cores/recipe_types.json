@@ -34,5 +34,35 @@
     "name": "工作台制作",
     "required_building": "building.workbench",
     "order": 1
+  },
+  {
+    "id": "recipe_type.loom",
+    "name": "织造",
+    "required_building": "building.loom",
+    "order": 5
+  },
+  {
+    "id": "recipe_type.tannery",
+    "name": "制革",
+    "required_building": "building.tannery",
+    "order": 5
+  },
+  {
+    "id": "recipe_type.alchemy",
+    "name": "炼药",
+    "required_building": "building.alchemy_station",
+    "order": 5
+  },
+  {
+    "id": "recipe_type.fletching",
+    "name": "制箭",
+    "required_building": "building.fletching_table",
+    "order": 5
+  },
+  {
+    "id": "recipe_type.smokehouse",
+    "name": "熏制",
+    "required_building": "building.smokehouse",
+    "order": 5
   }
 ]

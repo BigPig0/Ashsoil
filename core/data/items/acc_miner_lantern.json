@@ -1,0 +1,22 @@
+{
+  "id": "acc.miner_lantern",
+  "name": "矿工提灯",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "矿工常用的提灯，照亮黑暗矿道。",
+  "effect_text": "黑暗视野 +3 格，挖掘力 +1",
+  "sell_value": 26,
+  "weight": 0.4,
+  "accessory_effects": [
+    {
+      "key": "night_vision",
+      "value": 3.0
+    },
+    {
+      "key": "mining_power",
+      "value": 1.0
+    }
+  ]
+}

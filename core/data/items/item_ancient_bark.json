@@ -1,0 +1,10 @@
+{
+  "id": "item.ancient_bark",
+  "name": "古树皮",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 2,
+  "description": "远古树人的树皮，纹理间仍流动着淡绿微光。",
+  "sell_value": 6,
+  "weight": 0.3
+}

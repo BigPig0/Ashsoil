@@ -1,0 +1,53 @@
+{
+  "id": "tool.resonance_bow",
+  "model": "models/items/bow_adamantite.glb",
+  "name": "共鸣弓",
+  "type": "bow",
+  "ammo_kind": "arrow",
+  "category": "weapon",
+  "weapon_length": 18,
+  "level": 4,
+  "damage": 26,
+  "attack_speed": 0.7,
+  "knockback": 0.8,
+  "crit_chance": 0.15,
+  "reach_min": 0,
+  "reach_max": 10,
+  "attack_range": 16.0,
+  "attack_width": 0.3,
+  "projectile": "projectile.arrow.adamantine",
+  "attack_types": [
+    {
+      "method": "arrow",
+      "attack_type": "attack",
+      "damage_type": "pierce",
+      "power": 25,
+      "range": 320,
+      "cooldown": 0.75,
+      "knockback": 0.8,
+      "crit_chance": 0.15,
+      "projectile": "projectile.arrow"
+    }
+  ],
+  "durability": 380,
+  "max_durability": 380,
+  "repair_material": "item.energy_crystal",
+  "craft_cost": [
+    {
+      "id": "item.energy_crystal",
+      "count": 3
+    },
+    {
+      "id": "item.essence.wind",
+      "count": 2
+    },
+    {
+      "id": "item.adamant_bar",
+      "count": 2
+    },
+    {
+      "id": "item.fiber",
+      "count": 4
+    }
+  ]
+}

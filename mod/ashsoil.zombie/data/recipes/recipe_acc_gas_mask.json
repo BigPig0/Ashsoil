@@ -1,0 +1,24 @@
+{
+  "id": "recipe.acc_gas_mask",
+  "name": "防毒面具",
+  "result": {
+    "id": "acc.gas_mask",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.hazmat_fabric",
+      "count": 1
+    },
+    {
+      "id": "item.electronic_parts",
+      "count": 1
+    },
+    {
+      "id": "item.clean_cloth",
+      "count": 2
+    }
+  ],
+  "craft_time": 5.0,
+  "recipe_type": "recipe_type.zombie_lab"
+}

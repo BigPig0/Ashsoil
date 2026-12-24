@@ -1,0 +1,26 @@
+{
+  "id": "tool.watering_can.iron",
+  "model": "models/items/watering_can.glb",
+  "name": "铁水壶",
+  "type": "misc",
+  "level": 2,
+  "damage": 1,
+  "attack_speed": 0.5,
+  "knockback": 0.2,
+  "crit_chance": 0.0,
+  "durability": 160,
+  "max_durability": 160,
+  "water_capacity": 10,
+  "reach_min": 0,
+  "reach_max": 2,
+  "craft_cost": [
+    {
+      "id": "item.iron_bar",
+      "count": 4
+    },
+    {
+      "id": "item.wood",
+      "count": 3
+    }
+  ]
+}

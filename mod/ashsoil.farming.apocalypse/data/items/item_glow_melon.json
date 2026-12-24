@@ -1,0 +1,22 @@
+{
+  "id": "item.glow_melon",
+  "name": "荧光瓜",
+  "type": "food",
+  "max_stack": 30,
+  "rarity": 2,
+  "description": "收获的荧光瓜，可直接食用或烹饪。",
+  "sell_value": 5,
+  "weight": 0.2,
+  "food": {
+    "hunger": 16,
+    "thirst": 12,
+    "hp": 3,
+    "mood": 5
+  },
+  "category": "food",
+  "use_effect": {
+    "satiety": 16,
+    "hp_restore": 3,
+    "mood": 5
+  }
+}

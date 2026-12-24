@@ -1,0 +1,13 @@
+{
+  "id": "ability.armor_plate",
+  "name": "甲壳硬化",
+  "type": "passive",
+  "cooldown": 0.0,
+  "damage": 0,
+  "damage_type": "",
+  "range": 0.0,
+  "aoe": 0.0,
+  "armor_bonus": 8,
+  "animation": "armor",
+  "sound": ""
+}

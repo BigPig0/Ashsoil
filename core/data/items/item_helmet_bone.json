@@ -1,0 +1,24 @@
+{
+  "id": "item.helmet_bone",
+  "set_id": "set.bone",
+  "name": "骨盔",
+  "type": "armor",
+  "category": "armor",
+  "armor_slot": "head",
+  "armor": 2,
+  "armor_value": 2,
+  "max_stack": 1,
+  "rarity": 1,
+  "description": "兽骨磨制的头盔，轻便耐用。",
+  "sell_value": 8,
+  "weight": 0.8,
+  "temperature_mod": 2,
+  "durability": 140,
+  "max_durability": 140,
+  "repair_material": "item.bone",
+  "color": [
+    0.86,
+    0.82,
+    0.72
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "id": "item.watermelon_salad",
+  "name": "西瓜沙拉",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 1,
+  "description": "冰镇西瓜配生菜，夏日消暑佳品。",
+  "sell_value": 12,
+  "weight": 0.25,
+  "food": {
+    "hunger": 18,
+    "thirst": 20,
+    "hp": 4
+  },
+  "consumable": true,
+  "use_effect": {
+    "satiety": 18,
+    "hp_restore": 4
+  }
+}

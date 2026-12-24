@@ -1,0 +1,24 @@
+{
+  "id": "recipe.acc_ash_band",
+  "name": "灰烬护腕",
+  "result": {
+    "id": "acc.ash_band",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.ash_husk",
+      "count": 3
+    },
+    {
+      "id": "item.chitin",
+      "count": 2
+    },
+    {
+      "id": "item.leather",
+      "count": 2
+    }
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.purification"
+}

@@ -1,0 +1,58 @@
+{
+  "id": "enemy.zombie.toxic",
+  "model": "models/units/zombie_spitter.glb",
+  "name": "剧毒丧尸",
+  "race": "race.zombie",
+  "sunlight_damage": 150,
+  "hp": 95,
+  "damage": 14,
+  "armor": 2,
+  "knockback_resist": 0.2,
+  "speed": 1.6,
+  "movement": "walking",
+  "layer": 2,
+  "drops": [
+    {
+      "id": "item.venom_gland",
+      "count": 1,
+      "chance": 1.0
+    },
+    {
+      "id": "item.bio_sample",
+      "count": 1,
+      "chance": 0.7
+    },
+    {
+      "id": "item.chemicals",
+      "count": 1,
+      "chance": 0.4
+    }
+  ],
+  "spawn": {
+    "time": "night",
+    "seasons": [
+      "spring",
+      "summer",
+      "autumn",
+      "winter"
+    ],
+    "temperature": {
+      "min": -30,
+      "max": 50
+    }
+  },
+  "aggro_range": 14,
+  "experience": 45,
+  "abilities": [
+    "ability.acid_spray",
+    "ability.poison_spit",
+    "ability.bite"
+  ],
+  "hitbox": [
+    1,
+    1
+  ],
+  "status_damage": {
+    "status.infection": 20.0
+  }
+}

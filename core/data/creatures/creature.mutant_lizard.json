@@ -8,8 +8,16 @@
   "event_only": true,
   "behavior": "hostile",
   "body_type": "quadruped",
-  "body_color": [0.3, 0.5, 0.28],
-  "body_size": [0.5, 0.42, 1.1],
+  "body_color": [
+    0.3,
+    0.5,
+    0.28
+  ],
+  "body_size": [
+    0.5,
+    0.42,
+    1.1
+  ],
   "hp": 40,
   "speed": 3.8,
   "movement": "amphibious",
@@ -17,11 +25,29 @@
   "armor": 4,
   "aggro_range": 22.0,
   "day_aggro_range": 2.5,
-  "spawn_conditions": {"band": "cave", "time": "any", "min_dist": 20.0, "max_dist": 38.0},
+  "spawn_conditions": {
+    "band": "cave",
+    "time": "any",
+    "min_dist": 20.0,
+    "max_dist": 38.0
+  },
   "flee_range": 0.0,
   "flee_speed_mult": 1.0,
   "drops": [
-    {"id": "item.raw_meat", "count": 1, "chance": 0.6},
-    {"id": "item.leather", "count": 1, "chance": 0.5}
+    {
+      "id": "item.raw_meat",
+      "count": 1,
+      "chance": 0.6
+    },
+    {
+      "id": "item.leather",
+      "count": 1,
+      "chance": 0.5
+    },
+    {
+      "id": "item.reptile_scale",
+      "count": 1,
+      "chance": 0.35
+    }
   ]
 }

@@ -1,0 +1,61 @@
+{
+  "id": "building.mutant_kitchen",
+  "model": "models/buildings/greenhouse.glb",
+  "name": "变异厨房",
+  "category": "crafting",
+  "layer": 2,
+  "hp": 190,
+  "max_hp": 190,
+  "size": [
+    2,
+    2
+  ],
+  "material_cost": [
+    {
+      "id": "item.wood",
+      "count": 20
+    },
+    {
+      "id": "item.stone",
+      "count": 10
+    },
+    {
+      "id": "item.chitin",
+      "count": 5
+    }
+  ],
+  "craft_cost": [
+    {
+      "id": "item.wood",
+      "count": 20
+    },
+    {
+      "id": "item.stone",
+      "count": 10
+    },
+    {
+      "id": "item.chitin",
+      "count": 5
+    }
+  ],
+  "function": "crafting",
+  "interactable": true,
+  "max_placed": 3,
+  "light_radius": 0,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": false,
+  "destructible": true,
+  "salvage": [
+    {
+      "id": "item.wood",
+      "count": 10,
+      "chance": 1.0
+    }
+  ],
+  "recipe_unlock": [
+    "recipe_type.mutant_kitchen"
+  ],
+  "description": "烹制变异作物与恢复心情的菜肴。"
+}

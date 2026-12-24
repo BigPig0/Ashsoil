@@ -1,0 +1,47 @@
+{
+  "id": "creature.sand_lizard",
+  "name": "沙蜥",
+  "race": "race.carnivore",
+  "faction": "faction.wildlife",
+  "wild": true,
+  "behavior": "neutral",
+  "body_type": "quadruped",
+  "body_color": [
+    0.76,
+    0.64,
+    0.4
+  ],
+  "body_size": [
+    0.35,
+    0.3,
+    0.8
+  ],
+  "hp": 14,
+  "speed": 4.0,
+  "movement": "walking",
+  "damage": 4,
+  "armor": 0,
+  "aggro_range": 5.0,
+  "flee_range": 0.0,
+  "flee_speed_mult": 1.0,
+  "experience": 5,
+  "drops": [
+    {
+      "id": "item.raw_meat",
+      "count": 1,
+      "chance": 1.0
+    },
+    {
+      "id": "item.reptile_scale",
+      "count": 1,
+      "chance": 0.35
+    }
+  ],
+  "spawn_conditions": {
+    "band": "surface",
+    "time": "day",
+    "min_dist": 16.0,
+    "max_dist": 34.0
+  },
+  "model": "models/units/mutant_lizard.glb"
+}

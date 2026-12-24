@@ -120,5 +120,16 @@
     "stackable": false,
     "max_stacks": 1,
     "tick_interval": 1.0
+  },
+  {
+    "id": "buff.armor_set.awakened",
+    "name": "觉醒共鸣",
+    "set_name": "觉醒套装",
+    "type": "armor_set",
+    "set_id": "set.awakened",
+    "effect": "cooldown_reduction",
+    "cooldown_reduction": 0.12,
+    "icon_color": "#b06cd9",
+    "description": "4 件套：采集与攻击冷却 -12%"
   }
 ]

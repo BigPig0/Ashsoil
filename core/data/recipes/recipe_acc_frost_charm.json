@@ -1,0 +1,24 @@
+{
+  "id": "recipe.acc_frost_charm",
+  "name": "霜纹护符",
+  "result": {
+    "id": "acc.frost_charm",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.frost_crystal",
+      "count": 2
+    },
+    {
+      "id": "item.leather",
+      "count": 2
+    },
+    {
+      "id": "item.living_wood",
+      "count": 1
+    }
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.tannery"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "acc.angler_ring",
+  "name": "渔夫指环",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "渔夫世代相传的指环，带来意外收获。",
+  "effect_text": "掉落率 +12%，采集额外产出 +10%",
+  "sell_value": 20,
+  "weight": 0.2,
+  "accessory_effects": [
+    {
+      "key": "drop_rate",
+      "value": 0.12
+    },
+    {
+      "key": "harvest_bonus",
+      "value": 0.1
+    }
+  ]
+}

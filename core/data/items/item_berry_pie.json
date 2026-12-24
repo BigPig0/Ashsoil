@@ -1,0 +1,16 @@
+{
+  "id": "item.berry_pie",
+  "name": "浆果派",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 1,
+  "description": "浆果与果实烘烤的甜派，酸甜可口。",
+  "sell_value": 7,
+  "weight": 0.2,
+  "food": {
+    "hunger": 26,
+    "thirst": 4,
+    "hp": 5
+  },
+  "consumable": true
+}

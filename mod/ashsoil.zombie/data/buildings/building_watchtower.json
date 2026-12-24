@@ -1,0 +1,42 @@
+{
+  "id": "building.watchtower",
+  "model": "models/buildings/turret.glb",
+  "name": "瞭望塔",
+  "category": "utility",
+  "layer": 2,
+  "hp": 320,
+  "size": [
+    2,
+    2
+  ],
+  "material_cost": [
+    {
+      "id": "item.wood",
+      "count": 15
+    },
+    {
+      "id": "item.scrap_metal",
+      "count": 8
+    },
+    {
+      "id": "item.steel_bar",
+      "count": 2
+    }
+  ],
+  "function": "none",
+  "interactable": false,
+  "max_placed": 3,
+  "light_radius": 0,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": false,
+  "destructible": true,
+  "salvage": [
+    {
+      "id": "item.wood",
+      "count": 7,
+      "chance": 1.0
+    }
+  ]
+}

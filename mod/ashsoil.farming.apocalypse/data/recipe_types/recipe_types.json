@@ -4,5 +4,17 @@
     "name": "净化加工",
     "required_building": "building.purification_station",
     "order": 0
+  },
+  {
+    "id": "recipe_type.mutant_kitchen",
+    "name": "变异厨房烹饪",
+    "required_building": "building.mutant_kitchen",
+    "order": 1
+  },
+  {
+    "id": "recipe_type.mutant_still",
+    "name": "变异蒸馏台提炼",
+    "required_building": "building.mutant_still",
+    "order": 2
   }
 ]

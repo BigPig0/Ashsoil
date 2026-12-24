@@ -1,0 +1,16 @@
+{
+  "id": "item.fish_stew",
+  "name": "鱼汤",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 1,
+  "description": "鲜鱼与蘑菇慢炖的浓汤，暖胃解渴。",
+  "sell_value": 8,
+  "weight": 0.3,
+  "food": {
+    "hunger": 30,
+    "thirst": 12,
+    "hp": 8
+  },
+  "consumable": true
+}

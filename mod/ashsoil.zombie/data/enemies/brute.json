@@ -1,0 +1,63 @@
+{
+  "id": "enemy.zombie.brute",
+  "model": "models/units/zombie_giant.glb",
+  "name": "重装巨尸",
+  "race": "race.zombie",
+  "sunlight_damage": 150,
+  "hp": 450,
+  "damage": 28,
+  "armor": 16,
+  "knockback_resist": 1.0,
+  "speed": 1.0,
+  "movement": "walking",
+  "layer": 2,
+  "drops": [
+    {
+      "id": "item.steel_bar",
+      "count": 2,
+      "chance": 1.0
+    },
+    {
+      "id": "item.scrap_metal",
+      "count": 3,
+      "chance": 1.0
+    },
+    {
+      "id": "item.zombie_essence",
+      "count": 1,
+      "chance": 1.0
+    },
+    {
+      "id": "item.zombie_core",
+      "count": 1,
+      "chance": 0.5
+    }
+  ],
+  "spawn": {
+    "time": "night",
+    "seasons": [
+      "spring",
+      "summer",
+      "autumn",
+      "winter"
+    ],
+    "temperature": {
+      "min": -30,
+      "max": 50
+    }
+  },
+  "aggro_range": 14,
+  "experience": 180,
+  "abilities": [
+    "ability.ground_slam",
+    "ability.armor_plate",
+    "ability.regenerate"
+  ],
+  "hitbox": [
+    2,
+    2
+  ],
+  "status_damage": {
+    "status.infection": 15.0
+  }
+}

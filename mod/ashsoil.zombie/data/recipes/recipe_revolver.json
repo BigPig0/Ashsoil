@@ -1,0 +1,20 @@
+{
+  "id": "recipe.revolver",
+  "name": "左轮手枪",
+  "result": {
+    "id": "tool.gun.revolver",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.steel_bar",
+      "count": 2
+    },
+    {
+      "id": "item.weapon_parts",
+      "count": 2
+    }
+  ],
+  "craft_time": 5.0,
+  "recipe_type": "recipe_type.zombie_lab"
+}

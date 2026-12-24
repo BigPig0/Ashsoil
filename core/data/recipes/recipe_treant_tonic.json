@@ -1,0 +1,24 @@
+{
+  "id": "recipe.treant_tonic",
+  "name": "树心补剂",
+  "result": {
+    "id": "item.treant_tonic",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.treant_heart",
+      "count": 1
+    },
+    {
+      "id": "item.living_wood",
+      "count": 1
+    },
+    {
+      "id": "item.heal_herb",
+      "count": 2
+    }
+  ],
+  "craft_time": 5.0,
+  "recipe_type": "recipe_type.alchemy"
+}

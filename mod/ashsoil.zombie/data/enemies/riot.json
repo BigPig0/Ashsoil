@@ -1,0 +1,58 @@
+{
+  "id": "enemy.zombie.riot",
+  "model": "models/units/zombie_armored.glb",
+  "name": "防暴丧尸",
+  "race": "race.zombie",
+  "sunlight_damage": 150,
+  "hp": 160,
+  "damage": 16,
+  "armor": 14,
+  "knockback_resist": 0.8,
+  "speed": 1.4,
+  "movement": "walking",
+  "layer": 2,
+  "drops": [
+    {
+      "id": "item.riot_plate",
+      "count": 1,
+      "chance": 1.0
+    },
+    {
+      "id": "item.kevlar_fiber",
+      "count": 1,
+      "chance": 0.5
+    },
+    {
+      "id": "item.weapon_parts",
+      "count": 1,
+      "chance": 0.4
+    }
+  ],
+  "spawn": {
+    "time": "night",
+    "seasons": [
+      "spring",
+      "summer",
+      "autumn",
+      "winter"
+    ],
+    "temperature": {
+      "min": -30,
+      "max": 50
+    }
+  },
+  "aggro_range": 14,
+  "experience": 60,
+  "abilities": [
+    "ability.armor_plate",
+    "ability.ground_slam",
+    "ability.bite"
+  ],
+  "hitbox": [
+    1,
+    1
+  ],
+  "status_damage": {
+    "status.infection": 8.0
+  }
+}

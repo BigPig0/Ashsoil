@@ -1,0 +1,24 @@
+{
+  "id": "recipe.acc_life_bloom",
+  "name": "生命花环",
+  "result": {
+    "id": "acc.life_bloom",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.essence.plant",
+      "count": 2
+    },
+    {
+      "id": "item.essence.healing",
+      "count": 2
+    },
+    {
+      "id": "item.energy_crystal",
+      "count": 2
+    }
+  ],
+  "craft_time": 5.0,
+  "recipe_type": "recipe_type.ability_altar"
+}

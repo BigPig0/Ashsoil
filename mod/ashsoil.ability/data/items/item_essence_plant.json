@@ -1,0 +1,10 @@
+{
+  "id": "item.essence.plant",
+  "name": "植物系精华",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 2,
+  "description": "从植物系晶核中提纯的系别精华，用于高阶晶核合成与系别装备。",
+  "sell_value": 12,
+  "weight": 0.1
+}

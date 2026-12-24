@@ -1,0 +1,19 @@
+{
+  "id": "item.water",
+  "name": "清水",
+  "type": "consumable",
+  "consumable": true,
+  "max_stack": 30,
+  "rarity": 0,
+  "description": "干净的饮用水，可直接饮用恢复 25 点饥渴。",
+  "sell_value": 1,
+  "weight": 0.3,
+  "food": {
+    "hunger": 0,
+    "thirst": 25,
+    "hp": 0
+  },
+  "use_effect": {
+    "thirst": 25
+  }
+}

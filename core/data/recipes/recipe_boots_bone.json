@@ -1,0 +1,20 @@
+{
+  "id": "recipe.boots_bone",
+  "name": "骨靴",
+  "result": {
+    "id": "item.boots_bone",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.bone",
+      "count": 3
+    },
+    {
+      "id": "item.leather",
+      "count": 1
+    }
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.tannery"
+}

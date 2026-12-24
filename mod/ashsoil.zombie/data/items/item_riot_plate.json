@@ -1,0 +1,10 @@
+{
+  "id": "item.riot_plate",
+  "name": "防暴甲片",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 2,
+  "description": "防暴丧尸身上的合金甲片，可直接加固护甲。",
+  "sell_value": 6,
+  "weight": 0.4
+}

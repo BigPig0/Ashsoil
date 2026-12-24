@@ -1,0 +1,10 @@
+{
+  "id": "item.mutant_corn",
+  "name": "变异玉米",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 1,
+  "description": "收获的变异玉米，可加工成食物。",
+  "sell_value": 4,
+  "weight": 0.15
+}

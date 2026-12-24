@@ -4,5 +4,17 @@
     "name": "晶核研究室",
     "required_building": "building.core_lab",
     "order": 0
+  },
+  {
+    "id": "recipe_type.ability_forge",
+    "name": "晶核熔炉",
+    "required_building": "building.crystal_forge",
+    "order": 1
+  },
+  {
+    "id": "recipe_type.ability_altar",
+    "name": "系别祭坛",
+    "required_building": "building.affinity_altar",
+    "order": 2
   }
 ]

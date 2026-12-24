@@ -1,0 +1,16 @@
+{
+  "id": "item.mushroom_meat_stew",
+  "name": "蘑菇炖肉",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 2,
+  "description": "蘑菇与兽肉炖煮的补身炖菜。",
+  "sell_value": 11,
+  "weight": 0.3,
+  "food": {
+    "hunger": 42,
+    "thirst": 8,
+    "hp": 10
+  },
+  "consumable": true
+}

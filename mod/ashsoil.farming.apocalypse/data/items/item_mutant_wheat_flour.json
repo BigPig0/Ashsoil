@@ -1,0 +1,10 @@
+{
+  "id": "item.mutant_wheat_flour",
+  "name": "变异面粉",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 1,
+  "description": "变异小麦磨成的面粉，是末日厨房的主料。",
+  "sell_value": 4,
+  "weight": 0.2
+}

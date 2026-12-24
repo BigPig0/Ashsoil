@@ -1,0 +1,16 @@
+{
+  "id": "recipe.ash_potato_seed",
+  "name": "灰烬土豆种子留种×2",
+  "result": {
+    "id": "item.ash_potato_seed",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.ash_potato",
+      "count": 1
+    }
+  ],
+  "craft_time": 1.5,
+  "recipe_type": "recipe_type.basic"
+}

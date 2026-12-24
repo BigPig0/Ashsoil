@@ -1,0 +1,22 @@
+{
+  "id": "acc.venom_ring",
+  "name": "毒牙指环",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "毒牙与蜥鳞编成的指环，受击时反刺来敌。",
+  "effect_text": "反弹 12% 近战伤害，掉落率 +5%",
+  "sell_value": 22,
+  "weight": 0.2,
+  "accessory_effects": [
+    {
+      "key": "thorns",
+      "value": 0.12
+    },
+    {
+      "key": "drop_rate",
+      "value": 0.05
+    }
+  ]
+}

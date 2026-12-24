@@ -1,0 +1,55 @@
+{
+  "id": "tool.resonance_pickaxe",
+  "model": "models/items/pickaxe_adamantite.glb",
+  "name": "共鸣镐",
+  "type": "pickaxe",
+  "category": "tool",
+  "weapon_length": 24,
+  "level": 4,
+  "damage": 15,
+  "attack_speed": 1.0,
+  "knockback": 1.4,
+  "crit_chance": 0.08,
+  "mining_power": 18,
+  "reach_min": -3,
+  "reach_max": 1,
+  "attack_range": 1.6,
+  "attack_width": 0.85,
+  "attack_types": [
+    {
+      "method": "melee",
+      "attack_type": "mine",
+      "damage_type": "physical",
+      "power": 22,
+      "range": 96,
+      "cooldown": 0.8
+    },
+    {
+      "method": "melee",
+      "attack_type": "attack",
+      "damage_type": "physical",
+      "power": 12,
+      "range": 80,
+      "cooldown": 0.65,
+      "knockback": 1.4,
+      "crit_chance": 0.08
+    }
+  ],
+  "durability": 420,
+  "max_durability": 420,
+  "repair_material": "item.energy_crystal",
+  "craft_cost": [
+    {
+      "id": "item.energy_crystal",
+      "count": 3
+    },
+    {
+      "id": "item.essence.earth",
+      "count": 2
+    },
+    {
+      "id": "item.adamant_bar",
+      "count": 4
+    }
+  ]
+}

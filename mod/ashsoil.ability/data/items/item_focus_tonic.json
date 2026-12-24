@@ -1,0 +1,19 @@
+{
+  "id": "item.focus_tonic",
+  "name": "专注补剂",
+  "type": "consumable",
+  "max_stack": 10,
+  "rarity": 2,
+  "description": "帮助集中精神的补剂，恢复 40 点异能能量与少量生命。",
+  "sell_value": 14,
+  "weight": 0.2,
+  "food": {
+    "hunger": 0,
+    "thirst": 0,
+    "hp": 5
+  },
+  "consumable": true,
+  "status_delta": {
+    "status.energy": 40.0
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "id": "recipe.energy_elixir",
+  "name": "能量灵药",
+  "result": {
+    "id": "item.energy_elixir",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.energy_crystal",
+      "count": 1
+    },
+    {
+      "id": "item.ability_crystal_dust",
+      "count": 2
+    },
+    {
+      "id": "item.core_fragment",
+      "count": 3
+    }
+  ],
+  "craft_time": 5.0,
+  "recipe_type": "recipe_type.ability_forge"
+}

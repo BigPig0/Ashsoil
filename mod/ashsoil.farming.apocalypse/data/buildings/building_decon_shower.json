@@ -1,0 +1,43 @@
+{
+  "id": "building.decon_shower",
+  "model": "models/buildings/purification_station.glb",
+  "name": "洗消间",
+  "category": "utility",
+  "layer": 2,
+  "hp": 160,
+  "size": [
+    2,
+    2
+  ],
+  "material_cost": [
+    {
+      "id": "item.iron_ore",
+      "count": 8
+    },
+    {
+      "id": "item.stone",
+      "count": 6
+    },
+    {
+      "id": "item.glow_dust",
+      "count": 2
+    }
+  ],
+  "function": "utility",
+  "interactable": true,
+  "max_placed": 3,
+  "light_radius": 0,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": false,
+  "destructible": true,
+  "salvage": [
+    {
+      "id": "item.iron_ore",
+      "count": 4,
+      "chance": 1.0
+    }
+  ],
+  "description": "冲洗辐射尘的简易洗消间。"
+}

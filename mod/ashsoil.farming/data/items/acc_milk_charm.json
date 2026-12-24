@@ -1,0 +1,22 @@
+{
+  "id": "acc.milk_charm",
+  "name": "牧铃",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "挂在腰间的铜铃，牲畜听了更亲近。",
+  "effect_text": "掉落率 +5%，移速 +5%",
+  "sell_value": 20,
+  "weight": 0.2,
+  "accessory_effects": [
+    {
+      "key": "drop_rate",
+      "value": 0.05
+    },
+    {
+      "key": "move_speed",
+      "value": 0.05
+    }
+  ]
+}

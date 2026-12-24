@@ -1,0 +1,12 @@
+{
+  "id": "item.arrow_venom",
+  "name": "毒箭",
+  "type": "ammo",
+  "ammo_kind": "arrow",
+  "max_stack": 99,
+  "rarity": 1,
+  "description": "淬了毒囊汁液的箭矢，命中后造成持续毒伤。",
+  "sell_value": 3,
+  "weight": 0.2,
+  "damage_bonus": 6
+}

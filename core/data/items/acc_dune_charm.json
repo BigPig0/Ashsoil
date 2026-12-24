@@ -1,0 +1,22 @@
+{
+  "id": "acc.dune_charm",
+  "name": "沙之护符",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "沙腺结晶制成的护符，炎热中带来凉意。",
+  "effect_text": "降温 +6，移速 +5%",
+  "sell_value": 24,
+  "weight": 0.3,
+  "accessory_effects": [
+    {
+      "key": "cooling",
+      "value": 6
+    },
+    {
+      "key": "move_speed",
+      "value": 0.05
+    }
+  ]
+}

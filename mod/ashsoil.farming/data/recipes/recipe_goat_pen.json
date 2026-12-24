@@ -1,0 +1,20 @@
+{
+  "id": "recipe.goat_pen",
+  "name": "山羊圈",
+  "result": {
+    "id": "building.goat_pen",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.wood",
+      "count": 15
+    },
+    {
+      "id": "item.stone",
+      "count": 8
+    }
+  ],
+  "craft_time": 3.0,
+  "recipe_type": "recipe_type.basic"
+}

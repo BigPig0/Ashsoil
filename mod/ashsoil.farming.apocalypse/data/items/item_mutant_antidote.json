@@ -1,0 +1,16 @@
+{
+  "id": "item.mutant_antidote",
+  "name": "变异解毒剂",
+  "type": "consumable",
+  "max_stack": 10,
+  "rarity": 2,
+  "description": "以荧光莓与毒菇中和的解毒剂。",
+  "sell_value": 12,
+  "weight": 0.1,
+  "food": {
+    "hunger": 0,
+    "thirst": 2,
+    "hp": 8
+  },
+  "consumable": true
+}

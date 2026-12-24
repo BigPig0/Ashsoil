@@ -1,0 +1,20 @@
+{
+  "id": "item.onion_soup",
+  "name": "洋葱汤",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 1,
+  "description": "洋葱与胡萝卜熬成的甜润浓汤。",
+  "sell_value": 13,
+  "weight": 0.3,
+  "food": {
+    "hunger": 26,
+    "thirst": 14,
+    "hp": 6
+  },
+  "consumable": true,
+  "use_effect": {
+    "satiety": 26,
+    "hp_restore": 6
+  }
+}

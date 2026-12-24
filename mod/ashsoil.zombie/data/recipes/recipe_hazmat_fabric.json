@@ -1,0 +1,20 @@
+{
+  "id": "recipe.hazmat_fabric",
+  "name": "防化布料",
+  "result": {
+    "id": "item.hazmat_fabric",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.clean_cloth",
+      "count": 2
+    },
+    {
+      "id": "item.chemicals",
+      "count": 1
+    }
+  ],
+  "craft_time": 3.0,
+  "recipe_type": "recipe_type.zombie_lab"
+}

@@ -1,0 +1,25 @@
+{
+  "id": "tool.shield.abyss",
+  "model": "models/items/weapon_shield_iron.glb",
+  "name": "深渊盾",
+  "type": "shield",
+  "category": "tool",
+  "weapon_length": 16,
+  "level": 4,
+  "damage": 7,
+  "attack_method": "melee",
+  "defense": 18,
+  "durability": 420,
+  "max_durability": 420,
+  "repair_material": "item.abyss_alloy",
+  "craft_cost": [
+    {
+      "id": "item.wood",
+      "count": 4
+    },
+    {
+      "id": "item.abyss_alloy",
+      "count": 5
+    }
+  ]
+}

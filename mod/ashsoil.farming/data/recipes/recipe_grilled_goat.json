@@ -1,0 +1,20 @@
+{
+  "id": "recipe.grilled_goat",
+  "name": "香煎山羊肉",
+  "result": {
+    "id": "item.grilled_goat",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.raw_goat",
+      "count": 1
+    },
+    {
+      "id": "item.garlic",
+      "count": 1
+    }
+  ],
+  "craft_time": 5.0,
+  "recipe_type": "recipe_type.kitchen"
+}

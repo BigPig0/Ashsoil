@@ -1,0 +1,15 @@
+{
+  "id": "ability.leap",
+  "name": "飞扑",
+  "type": "active",
+  "cooldown": 6.0,
+  "damage": 14,
+  "damage_type": "physical",
+  "range": 5.0,
+  "aoe": 1.0,
+  "duration": 0.0,
+  "buff_apply": "buff.bleeding",
+  "buff_chance": 0.3,
+  "animation": "leap",
+  "sound": "enemy/zombie/leap.ogg"
+}

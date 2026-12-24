@@ -1,0 +1,20 @@
+{
+  "id": "recipe.strawberry_jam",
+  "name": "草莓果酱",
+  "result": {
+    "id": "item.strawberry_jam",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.strawberry",
+      "count": 3
+    },
+    {
+      "id": "item.berry",
+      "count": 2
+    }
+  ],
+  "craft_time": 3.0,
+  "recipe_type": "recipe_type.kitchen"
+}

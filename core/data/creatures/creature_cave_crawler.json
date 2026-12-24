@@ -1,0 +1,53 @@
+{
+  "id": "creature.cave_crawler",
+  "name": "洞穴爬虫",
+  "race": "race.carnivore",
+  "faction": "faction.wildlife",
+  "wild": false,
+  "behavior": "hostile",
+  "body_type": "quadruped",
+  "body_color": [
+    0.42,
+    0.36,
+    0.34
+  ],
+  "body_size": [
+    0.5,
+    0.4,
+    0.8
+  ],
+  "hp": 28,
+  "speed": 3.6,
+  "movement": "walking",
+  "damage": 9,
+  "armor": 1,
+  "aggro_range": 10.0,
+  "flee_range": 0.0,
+  "flee_speed_mult": 1.0,
+  "experience": 8,
+  "drops": [
+    {
+      "id": "item.raw_meat",
+      "count": 1,
+      "chance": 1.0
+    },
+    {
+      "id": "item.leather",
+      "count": 1,
+      "chance": 0.35
+    },
+    {
+      "id": "item.bone",
+      "count": 1,
+      "chance": 0.5
+    }
+  ],
+  "spawn_conditions": {
+    "band": "cave",
+    "time": "any",
+    "min_dist": 18.0,
+    "max_dist": 34.0
+  },
+  "model": "models/units/rat_giant.glb",
+  "event_only": true
+}

@@ -1,0 +1,11 @@
+{
+  "id": "item.mutant_corn_seed",
+  "name": "变异玉米种子",
+  "type": "seed",
+  "max_stack": 99,
+  "rarity": 1,
+  "description": "变异玉米的种子，可种在净化过的土壤上。",
+  "sell_value": 4,
+  "weight": 0.1,
+  "plant": "plant.crop.mutant_corn"
+}

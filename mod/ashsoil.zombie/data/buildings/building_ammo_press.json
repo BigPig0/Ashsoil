@@ -1,0 +1,45 @@
+{
+  "id": "building.ammo_press",
+  "model": "models/buildings/lab_table.glb",
+  "name": "弹药压机",
+  "category": "crafting",
+  "layer": 2,
+  "hp": 190,
+  "size": [
+    2,
+    1
+  ],
+  "material_cost": [
+    {
+      "id": "item.steel_bar",
+      "count": 4
+    },
+    {
+      "id": "item.weapon_parts",
+      "count": 2
+    },
+    {
+      "id": "item.scrap_metal",
+      "count": 8
+    }
+  ],
+  "function": "crafting",
+  "interactable": true,
+  "max_placed": -1,
+  "light_radius": 0,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": false,
+  "destructible": true,
+  "salvage": [
+    {
+      "id": "item.steel_bar",
+      "count": 2,
+      "chance": 1.0
+    }
+  ],
+  "recipe_unlock": [
+    "recipe_type.zombie_ammo"
+  ]
+}

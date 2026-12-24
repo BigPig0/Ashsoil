@@ -1,0 +1,10 @@
+{
+  "id": "item.kevlar_fiber",
+  "name": "凯夫拉纤维",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 2,
+  "description": "防暴丧尸护甲中拆出的高强度纤维，轻而坚韧。",
+  "sell_value": 6,
+  "weight": 0.1
+}

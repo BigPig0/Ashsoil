@@ -1,0 +1,16 @@
+{
+  "id": "item.treant_tonic",
+  "name": "树心补剂",
+  "type": "consumable",
+  "max_stack": 5,
+  "rarity": 3,
+  "description": "古树之心与活木熬制的补剂，迅速恢复 60 点生命。",
+  "sell_value": 30,
+  "weight": 0.2,
+  "food": {
+    "hunger": 5,
+    "thirst": 5,
+    "hp": 60
+  },
+  "consumable": true
+}

@@ -1,0 +1,16 @@
+{
+  "id": "item.canned_food",
+  "name": "罐头",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 1,
+  "description": "铁皮封装的肉罐头，开罐即食。",
+  "sell_value": 6,
+  "weight": 0.3,
+  "food": {
+    "hunger": 35,
+    "thirst": 5,
+    "hp": 5
+  },
+  "consumable": true
+}

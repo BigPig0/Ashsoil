@@ -1,0 +1,16 @@
+{
+  "id": "item.medkit",
+  "name": "急救包",
+  "type": "consumable",
+  "max_stack": 10,
+  "rarity": 2,
+  "description": "装齐消毒敷料与止血带的急救包，恢复 60 点生命。",
+  "sell_value": 18,
+  "weight": 0.4,
+  "food": {
+    "hunger": 0,
+    "thirst": 0,
+    "hp": 60
+  },
+  "consumable": true
+}

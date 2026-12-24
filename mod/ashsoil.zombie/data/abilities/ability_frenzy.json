@@ -1,0 +1,13 @@
+{
+  "id": "ability.frenzy",
+  "name": "狂暴撕咬",
+  "type": "passive",
+  "cooldown": 0.0,
+  "damage": 0,
+  "damage_type": "",
+  "range": 0.0,
+  "aoe": 0.0,
+  "attack_speed_bonus": 0.4,
+  "animation": "frenzy",
+  "sound": ""
+}

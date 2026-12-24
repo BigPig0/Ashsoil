@@ -1,0 +1,20 @@
+{
+  "id": "recipe.core_wind_2",
+  "name": "风暴优秀晶核",
+  "result": {
+    "id": "item.core.wind.2",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.core.wind.1",
+      "count": 2
+    },
+    {
+      "id": "item.essence.wind",
+      "count": 1
+    }
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.core_lab"
+}

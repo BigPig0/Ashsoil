@@ -1,0 +1,20 @@
+{
+  "id": "recipe.dough",
+  "name": "面团×2",
+  "result": {
+    "id": "item.dough",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.flour",
+      "count": 2
+    },
+    {
+      "id": "item.egg",
+      "count": 1
+    }
+  ],
+  "craft_time": 2.0,
+  "recipe_type": "recipe_type.kitchen"
+}

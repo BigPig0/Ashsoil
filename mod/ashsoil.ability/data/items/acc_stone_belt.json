@@ -1,0 +1,22 @@
+{
+  "id": "acc.stone_belt",
+  "name": "岩脉腰带",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "大地晶核镶嵌的腰带，稳固挖掘力量。",
+  "effect_text": "挖掘力 +3，生命上限 +15",
+  "sell_value": 32,
+  "weight": 0.5,
+  "accessory_effects": [
+    {
+      "key": "mining_power",
+      "value": 3
+    },
+    {
+      "key": "max_hp",
+      "value": 15
+    }
+  ]
+}

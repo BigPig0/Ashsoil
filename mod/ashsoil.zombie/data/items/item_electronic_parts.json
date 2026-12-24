@@ -1,0 +1,10 @@
+{
+  "id": "item.electronic_parts",
+  "name": "电子元件",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 1,
+  "description": "电路板与传感器，用于制作瞄准镜、电池与自动装置。",
+  "sell_value": 4,
+  "weight": 0.15
+}

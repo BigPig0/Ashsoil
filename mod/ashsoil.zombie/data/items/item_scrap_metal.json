@@ -1,0 +1,10 @@
+{
+  "id": "item.scrap_metal",
+  "name": "废铁",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 0,
+  "description": "从废弃车辆与防暴丧尸身上拆下的金属碎片，可熔炼成钢材。",
+  "sell_value": 1,
+  "weight": 0.3
+}

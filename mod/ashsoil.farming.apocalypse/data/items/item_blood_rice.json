@@ -1,0 +1,10 @@
+{
+  "id": "item.blood_rice",
+  "name": "血稻",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 1,
+  "description": "收获的血稻，可加工成食物。",
+  "sell_value": 4,
+  "weight": 0.15
+}

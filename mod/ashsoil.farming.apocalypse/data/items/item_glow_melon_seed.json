@@ -1,0 +1,11 @@
+{
+  "id": "item.glow_melon_seed",
+  "name": "荧光瓜种子",
+  "type": "seed",
+  "max_stack": 99,
+  "rarity": 2,
+  "description": "荧光瓜的种子，可种在净化过的土壤上。",
+  "sell_value": 5,
+  "weight": 0.1,
+  "plant": "plant.crop.glow_melon"
+}

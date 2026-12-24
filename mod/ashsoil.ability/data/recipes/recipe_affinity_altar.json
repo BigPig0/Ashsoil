@@ -1,0 +1,24 @@
+{
+  "id": "recipe.affinity_altar",
+  "name": "系别祭坛",
+  "result": {
+    "id": "building.affinity_altar",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.iron_ore",
+      "count": 20
+    },
+    {
+      "id": "item.stone",
+      "count": 15
+    },
+    {
+      "id": "item.core_fragment",
+      "count": 10
+    }
+  ],
+  "craft_time": 5.0,
+  "recipe_type": "recipe_type.core_lab"
+}

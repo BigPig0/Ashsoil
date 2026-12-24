@@ -1,0 +1,20 @@
+{
+  "id": "recipe.acc_straw_hat",
+  "name": "草帽",
+  "result": {
+    "id": "acc.straw_hat",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.fiber",
+      "count": 5
+    },
+    {
+      "id": "item.strawberry",
+      "count": 2
+    }
+  ],
+  "craft_time": 3.0,
+  "recipe_type": "recipe_type.workbench"
+}

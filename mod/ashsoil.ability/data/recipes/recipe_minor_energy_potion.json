@@ -1,0 +1,20 @@
+{
+  "id": "recipe.minor_energy_potion",
+  "name": "小能量药水×2",
+  "result": {
+    "id": "item.minor_energy_potion",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.core_fragment",
+      "count": 2
+    },
+    {
+      "id": "item.ability_crystal_dust",
+      "count": 1
+    }
+  ],
+  "craft_time": 2.0,
+  "recipe_type": "recipe_type.core_lab"
+}

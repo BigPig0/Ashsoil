@@ -1,0 +1,57 @@
+{
+  "id": "enemy.zombie.ghoul",
+  "model": "models/units/zombie_crawler.glb",
+  "name": "食尸鬼",
+  "race": "race.zombie",
+  "sunlight_damage": 150,
+  "hp": 55,
+  "damage": 11,
+  "armor": 0,
+  "knockback_resist": 0.0,
+  "speed": 3.4,
+  "movement": "walking",
+  "layer": 2,
+  "drops": [
+    {
+      "id": "item.rotten_flesh",
+      "count": 1,
+      "chance": 1.0
+    },
+    {
+      "id": "item.bio_sample",
+      "count": 1,
+      "chance": 0.4
+    },
+    {
+      "id": "item.clean_cloth",
+      "count": 1,
+      "chance": 0.3
+    }
+  ],
+  "spawn": {
+    "time": "night",
+    "seasons": [
+      "spring",
+      "summer",
+      "autumn",
+      "winter"
+    ],
+    "temperature": {
+      "min": -30,
+      "max": 50
+    }
+  },
+  "aggro_range": 14,
+  "experience": 28,
+  "abilities": [
+    "ability.frenzy",
+    "ability.bite"
+  ],
+  "hitbox": [
+    1,
+    1
+  ],
+  "status_damage": {
+    "status.infection": 10.0
+  }
+}

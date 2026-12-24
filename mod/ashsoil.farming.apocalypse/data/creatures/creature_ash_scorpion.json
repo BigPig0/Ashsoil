@@ -1,0 +1,67 @@
+{
+  "id": "creature.ash_scorpion",
+  "model": "models/units/beetle.glb",
+  "name": "灰烬蝎",
+  "race": "race.herbivore",
+  "hp": 45,
+  "damage": 10,
+  "armor": 2,
+  "knockback_resist": 0.3,
+  "speed": 3.0,
+  "movement": "walking",
+  "layer": 2,
+  "drops": [
+    {
+      "id": "item.ash_husk",
+      "count": 2,
+      "chance": 1.0
+    },
+    {
+      "id": "item.toxic_gel",
+      "count": 1,
+      "chance": 0.7
+    },
+    {
+      "id": "item.chitin",
+      "count": 1,
+      "chance": 0.4
+    }
+  ],
+  "spawn": {
+    "time": "day",
+    "light_max": 15,
+    "seasons": [
+      "spring",
+      "summer",
+      "autumn"
+    ],
+    "temperature": {
+      "min": 5,
+      "max": 35
+    },
+    "biomes": [
+      "plains"
+    ]
+  },
+  "aggro_range": 0,
+  "experience": 15,
+  "abilities": [],
+  "hitbox": [
+    2,
+    2
+  ],
+  "tameable": false,
+  "tame_item": "item.blood_vine_fruit",
+  "tame_count": 1,
+  "feed_item": "item.blood_vine_fruit",
+  "max_hp": 45,
+  "defense": 3,
+  "spawn_conditions": {
+    "biomes": [
+      "desert"
+    ],
+    "time": "any"
+  },
+  "radiation_radius": 2,
+  "damage_type": "radiation"
+}

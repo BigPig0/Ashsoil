@@ -1,0 +1,10 @@
+{
+  "id": "item.venom_sac",
+  "name": "毒囊",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 1,
+  "description": "毒穴蛛的毒液囊，可熬制箭毒、解毒剂与毒牙饰品。",
+  "sell_value": 5,
+  "weight": 0.15
+}

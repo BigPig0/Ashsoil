@@ -1,0 +1,16 @@
+{
+  "id": "item.roast_feast",
+  "name": "烤肉盛宴",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 2,
+  "description": "以多种兽肉与浆果烤制的盛宴，大幅恢复饱食与生命。",
+  "sell_value": 16,
+  "weight": 0.3,
+  "food": {
+    "hunger": 60,
+    "thirst": 6,
+    "hp": 16
+  },
+  "consumable": true
+}

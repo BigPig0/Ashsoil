@@ -1,0 +1,20 @@
+{
+  "id": "item.mapo_tofu",
+  "name": "麻婆豆腐",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 2,
+  "description": "豆腐、辣酱与肉末烧制的下饭名菜。",
+  "sell_value": 20,
+  "weight": 0.3,
+  "food": {
+    "hunger": 40,
+    "thirst": 6,
+    "hp": 10
+  },
+  "consumable": true,
+  "use_effect": {
+    "satiety": 40,
+    "hp_restore": 10
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "acc.tactical_vest",
+  "name": "战术背心",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "缝满弹匣袋与凯夫拉内衬的战术背心。",
+  "effect_text": "生命上限 +20，拾取半径 +1 格",
+  "sell_value": 26,
+  "weight": 0.8,
+  "accessory_effects": [
+    {
+      "key": "max_hp",
+      "value": 20
+    },
+    {
+      "key": "pickup_radius",
+      "value": 1.0
+    }
+  ]
+}

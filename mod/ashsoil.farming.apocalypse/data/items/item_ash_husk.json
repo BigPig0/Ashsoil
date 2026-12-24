@@ -1,0 +1,10 @@
+{
+  "id": "item.ash_husk",
+  "name": "灰烬甲壳",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 2,
+  "description": "灰烬蝎背甲上的耐火硬壳，可制作防具。",
+  "sell_value": 6,
+  "weight": 0.2
+}

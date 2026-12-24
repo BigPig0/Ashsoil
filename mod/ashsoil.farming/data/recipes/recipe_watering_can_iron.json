@@ -1,0 +1,20 @@
+{
+  "id": "recipe.watering_can_iron",
+  "name": "铁水壶",
+  "result": {
+    "id": "tool.watering_can.iron",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.iron_bar",
+      "count": 4
+    },
+    {
+      "id": "item.wood",
+      "count": 3
+    }
+  ],
+  "craft_time": 3.0,
+  "recipe_type": "recipe_type.workbench"
+}

@@ -1,0 +1,10 @@
+{
+  "id": "item.weapon_parts",
+  "name": "枪械零件",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 1,
+  "description": "还能使用的枪械零件与弹簧，制作和改装枪械的关键。",
+  "sell_value": 4,
+  "weight": 0.2
+}

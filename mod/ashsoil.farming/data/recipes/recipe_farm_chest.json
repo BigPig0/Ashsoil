@@ -1,0 +1,20 @@
+{
+  "id": "recipe.farm_chest",
+  "name": "农具箱",
+  "result": {
+    "id": "building.farm_chest",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.wood",
+      "count": 16
+    },
+    {
+      "id": "item.stone",
+      "count": 6
+    }
+  ],
+  "craft_time": 3.0,
+  "recipe_type": "recipe_type.basic"
+}

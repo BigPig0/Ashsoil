@@ -60,5 +60,17 @@
     "max_stacks": 1,
     "tick_interval": 2.0,
     "source": "辐射区暴露"
+  },
+  {
+    "id": "buff.armor_set.chitin",
+    "name": "甲壳壁垒",
+    "set_name": "甲壳套装",
+    "type": "armor_set",
+    "set_id": "set.chitin",
+    "effect": "guard",
+    "damage_reduction": 0.2,
+    "duration": 1.0,
+    "icon_color": "#9b7b52",
+    "description": "4 件套：受击后 1 秒内受到的伤害 -20%，辐射抗性叠加"
   }
 ]

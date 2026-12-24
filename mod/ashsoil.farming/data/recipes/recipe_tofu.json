@@ -1,0 +1,16 @@
+{
+  "id": "recipe.tofu",
+  "name": "豆腐×2",
+  "result": {
+    "id": "item.tofu",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.soy_milk",
+      "count": 2
+    }
+  ],
+  "craft_time": 2.0,
+  "recipe_type": "recipe_type.kitchen"
+}

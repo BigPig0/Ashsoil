@@ -1,0 +1,16 @@
+{
+  "id": "item.stamina_shot",
+  "name": "强心针",
+  "type": "consumable",
+  "max_stack": 10,
+  "rarity": 2,
+  "description": "应急用的兴奋剂，恢复少量生命并让人保持清醒。",
+  "sell_value": 15,
+  "weight": 0.1,
+  "food": {
+    "hunger": 0,
+    "thirst": 0,
+    "hp": 20
+  },
+  "consumable": true
+}

@@ -1,0 +1,22 @@
+{
+  "id": "acc.gardener_gloves",
+  "name": "园艺手套",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "耐磨的园艺手套，采摘时动作更快。",
+  "effect_text": "采集额外产出 +25%，挖掘力 +1",
+  "sell_value": 22,
+  "weight": 0.2,
+  "accessory_effects": [
+    {
+      "key": "harvest_bonus",
+      "value": 0.25
+    },
+    {
+      "key": "mining_power",
+      "value": 1
+    }
+  ]
+}

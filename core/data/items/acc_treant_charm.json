@@ -1,0 +1,22 @@
+{
+  "id": "acc.treant_charm",
+  "name": "古木护符",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 3,
+  "description": "古树之心雕成的护符，缓慢滋养佩戴者。",
+  "effect_text": "生命上限 +30，保暖 +5",
+  "sell_value": 38,
+  "weight": 0.4,
+  "accessory_effects": [
+    {
+      "key": "max_hp",
+      "value": 30
+    },
+    {
+      "key": "temperature_mod",
+      "value": 5
+    }
+  ]
+}

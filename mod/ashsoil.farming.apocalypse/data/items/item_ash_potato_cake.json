@@ -1,0 +1,22 @@
+{
+  "id": "item.ash_potato_cake",
+  "name": "灰烬土豆饼",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 1,
+  "description": "灰烬土豆与面粉煎成的饼，焦香扎实。",
+  "sell_value": 10,
+  "weight": 0.2,
+  "food": {
+    "hunger": 28,
+    "thirst": 2,
+    "hp": 6,
+    "mood": 6
+  },
+  "consumable": true,
+  "use_effect": {
+    "satiety": 28,
+    "hp_restore": 6,
+    "mood": 6
+  }
+}

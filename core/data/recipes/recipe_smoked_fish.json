@@ -1,0 +1,20 @@
+{
+  "id": "recipe.smoked_fish",
+  "name": "熏鱼×2",
+  "result": {
+    "id": "item.smoked_fish",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.fish_big",
+      "count": 2
+    },
+    {
+      "id": "item.coal",
+      "count": 1
+    }
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.smokehouse"
+}

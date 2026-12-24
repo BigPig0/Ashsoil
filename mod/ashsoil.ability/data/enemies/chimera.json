@@ -1,0 +1,64 @@
+{
+  "id": "enemy.awakened.chimera",
+  "name": "晶核奇美拉",
+  "race": "race.demon",
+  "faction": "faction.demon",
+  "hp": 320,
+  "damage": 28,
+  "armor": 12,
+  "knockback_resist": 0.5,
+  "speed": 3.0,
+  "movement": "walking",
+  "layer": 2,
+  "experience": 150,
+  "drops": [
+    {
+      "id": "item.energy_crystal",
+      "count": 1,
+      "chance": 1.0
+    },
+    {
+      "id": "item.ability_crystal_dust",
+      "count": 3,
+      "chance": 1.0
+    },
+    {
+      "id": "item.core_fragment",
+      "count": 1,
+      "chance": 0.8
+    },
+    {
+      "id": "item.essence.fire",
+      "count": 1,
+      "chance": 0.25
+    },
+    {
+      "id": "item.essence.ice",
+      "count": 1,
+      "chance": 0.25
+    }
+  ],
+  "abilities": [
+    "ability.ground_slam",
+    "ability.regenerate"
+  ],
+  "aggro_range": 16,
+  "spawn": {
+    "time": "any",
+    "seasons": [
+      "spring",
+      "summer",
+      "autumn",
+      "winter"
+    ],
+    "temperature": {
+      "min": -30,
+      "max": 50
+    }
+  },
+  "hitbox": [
+    2,
+    2
+  ],
+  "model": "models/units/mutant_lizard.glb"
+}

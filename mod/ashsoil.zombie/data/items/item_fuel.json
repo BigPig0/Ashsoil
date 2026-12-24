@@ -1,0 +1,10 @@
+{
+  "id": "item.fuel",
+  "name": "燃油",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 1,
+  "description": "从废弃机械中抽出的燃油，易燃且有刺鼻气味。",
+  "sell_value": 3,
+  "weight": 0.3
+}

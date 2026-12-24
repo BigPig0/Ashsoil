@@ -1,0 +1,16 @@
+{
+  "id": "recipe.crystal_berry_seed",
+  "name": "晶莓种子留种×2",
+  "result": {
+    "id": "item.crystal_berry_seed",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.crystal_berry",
+      "count": 1
+    }
+  ],
+  "craft_time": 1.5,
+  "recipe_type": "recipe_type.basic"
+}

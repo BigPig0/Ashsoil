@@ -1,0 +1,62 @@
+{
+  "id": "enemy.zombie.engineer",
+  "model": "models/units/zombie_normal.glb",
+  "name": "感染工兵",
+  "race": "race.zombie",
+  "sunlight_damage": 150,
+  "hp": 85,
+  "damage": 12,
+  "armor": 4,
+  "knockback_resist": 0.3,
+  "speed": 1.7,
+  "movement": "walking",
+  "layer": 2,
+  "drops": [
+    {
+      "id": "item.electronic_parts",
+      "count": 2,
+      "chance": 1.0
+    },
+    {
+      "id": "item.battery",
+      "count": 1,
+      "chance": 0.6
+    },
+    {
+      "id": "item.scrap_metal",
+      "count": 2,
+      "chance": 1.0
+    },
+    {
+      "id": "item.fuel",
+      "count": 1,
+      "chance": 0.3
+    }
+  ],
+  "spawn": {
+    "time": "night",
+    "seasons": [
+      "spring",
+      "summer",
+      "autumn",
+      "winter"
+    ],
+    "temperature": {
+      "min": -30,
+      "max": 50
+    }
+  },
+  "aggro_range": 14,
+  "experience": 40,
+  "abilities": [
+    "ability.bite",
+    "ability.plague_aura"
+  ],
+  "hitbox": [
+    1,
+    1
+  ],
+  "status_damage": {
+    "status.infection": 8.0
+  }
+}

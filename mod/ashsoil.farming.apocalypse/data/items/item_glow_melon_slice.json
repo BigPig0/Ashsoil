@@ -1,0 +1,22 @@
+{
+  "id": "item.glow_melon_slice",
+  "name": "荧光瓜片",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 1,
+  "description": "切开的荧光瓜片，微光中带着清甜。",
+  "sell_value": 8,
+  "weight": 0.2,
+  "food": {
+    "hunger": 16,
+    "thirst": 12,
+    "hp": 3,
+    "mood": 6
+  },
+  "consumable": true,
+  "use_effect": {
+    "satiety": 16,
+    "hp_restore": 3,
+    "mood": 6
+  }
+}

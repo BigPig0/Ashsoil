@@ -1,0 +1,16 @@
+{
+  "id": "recipe.watermelon_seed",
+  "name": "西瓜种子留种×2",
+  "result": {
+    "id": "item.watermelon_seed",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.watermelon",
+      "count": 1
+    }
+  ],
+  "craft_time": 1.5,
+  "recipe_type": "recipe_type.mill"
+}

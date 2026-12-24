@@ -1,0 +1,42 @@
+{
+  "id": "tool.battleaxe.adamantine",
+  "name": "精金战斧",
+  "type": "battleaxe",
+  "category": "weapon",
+  "weapon_length": 24,
+  "level": 3,
+  "damage": 31,
+  "attack_speed": 0.92,
+  "knockback": 2.95,
+  "crit_chance": 0.115,
+  "reach_min": -1,
+  "reach_max": 1,
+  "attack_range": 1.9,
+  "attack_width": 1.25,
+  "attack_types": [
+    {
+      "method": "melee",
+      "attack_type": "bash",
+      "damage_type": "physical",
+      "power": 31,
+      "range": 84,
+      "cooldown": 0.9,
+      "knockback": 2.95,
+      "crit_chance": 0.115
+    }
+  ],
+  "durability": 420,
+  "max_durability": 420,
+  "repair_material": "item.adamant_bar",
+  "craft_cost": [
+    {
+      "id": "item.wood",
+      "count": 2
+    },
+    {
+      "id": "item.adamant_bar",
+      "count": 10
+    }
+  ],
+  "model": "models/items/axe_adamantite.glb"
+}

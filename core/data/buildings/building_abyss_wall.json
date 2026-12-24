@@ -1,0 +1,36 @@
+{
+  "id": "building.abyss_wall",
+  "model": "models/buildings/wall.glb",
+  "name": "深渊墙",
+  "category": "wall",
+  "layer": 2,
+  "hp": 1250,
+  "size": [
+    1,
+    1
+  ],
+  "material_cost": [
+    {
+      "id": "item.abyss_alloy",
+      "count": 2
+    }
+  ],
+  "function": "none",
+  "interactable": false,
+  "max_placed": -1,
+  "light_radius": 0,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "climbable": true,
+  "blocks_vision": true,
+  "destructible": true,
+  "salvage": [
+    {
+      "id": "item.abyss_alloy",
+      "count": 1,
+      "chance": 1.0
+    }
+  ],
+  "description": "深渊合金铸造的终局墙体。"
+}

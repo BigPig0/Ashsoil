@@ -1,0 +1,20 @@
+{
+  "id": "recipe.dune_dew",
+  "name": "沙腺露水×2",
+  "result": {
+    "id": "item.dune_dew",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.dune_gland",
+      "count": 1
+    },
+    {
+      "id": "item.waterskin",
+      "count": 1
+    }
+  ],
+  "craft_time": 2.0,
+  "recipe_type": "recipe_type.alchemy"
+}

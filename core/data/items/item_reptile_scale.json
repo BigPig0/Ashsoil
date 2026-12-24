@@ -1,0 +1,10 @@
+{
+  "id": "item.reptile_scale",
+  "name": "蜥鳞",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 1,
+  "description": "沼泽潜伏者脱落的厚实鳞片，防水且坚韧。",
+  "sell_value": 4,
+  "weight": 0.2
+}

@@ -1,0 +1,39 @@
+{
+  "id": "building.chitin_wall",
+  "model": "models/buildings/defense_wall.glb",
+  "name": "甲壳墙",
+  "category": "wall",
+  "layer": 2,
+  "hp": 520,
+  "size": [
+    1,
+    1
+  ],
+  "material_cost": [
+    {
+      "id": "item.chitin",
+      "count": 4
+    },
+    {
+      "id": "item.stone",
+      "count": 6
+    }
+  ],
+  "function": "none",
+  "interactable": false,
+  "max_placed": -1,
+  "light_radius": 0,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": true,
+  "destructible": true,
+  "salvage": [
+    {
+      "id": "item.chitin",
+      "count": 2,
+      "chance": 1.0
+    }
+  ],
+  "description": "甲壳与石块压制的防辐射墙。"
+}

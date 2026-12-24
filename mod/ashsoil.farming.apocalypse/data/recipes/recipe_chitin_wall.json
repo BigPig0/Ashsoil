@@ -1,0 +1,20 @@
+{
+  "id": "recipe.chitin_wall",
+  "name": "甲壳墙",
+  "result": {
+    "id": "building.chitin_wall",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.chitin",
+      "count": 4
+    },
+    {
+      "id": "item.stone",
+      "count": 6
+    }
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.basic"
+}

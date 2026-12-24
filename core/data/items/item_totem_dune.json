@@ -1,0 +1,14 @@
+{
+  "id": "item.totem_dune",
+  "name": "沙海图腾",
+  "type": "summon",
+  "category": "summon",
+  "description": "在干燥地面使用，召唤沙海蝎后（Boss）。",
+  "rarity": 3,
+  "max_stack": 5,
+  "sell_value": 0,
+  "weight": 1.0,
+  "summon_boss": "creature.desert_matriarch",
+  "summon_min_height": -100.0,
+  "summon_night_only": false
+}

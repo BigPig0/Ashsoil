@@ -1,0 +1,24 @@
+{
+  "id": "item.legs_venom",
+  "set_id": "set.venom",
+  "name": "毒牙护腿",
+  "type": "armor",
+  "category": "armor",
+  "armor_slot": "legs",
+  "armor": 3,
+  "armor_value": 3,
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "蜥鳞叠片护腿，行动无声。",
+  "sell_value": 20,
+  "weight": 1.0,
+  "temperature_mod": 1,
+  "durability": 240,
+  "max_durability": 240,
+  "repair_material": "item.venom_sac",
+  "color": [
+    0.32,
+    0.48,
+    0.22
+  ]
+}

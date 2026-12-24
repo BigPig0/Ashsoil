@@ -1,0 +1,20 @@
+{
+  "id": "item.butter",
+  "name": "黄油",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 1,
+  "description": "搅打牛奶得到的黄油，煎烤时香气浓郁。",
+  "sell_value": 8,
+  "weight": 0.2,
+  "food": {
+    "hunger": 12,
+    "thirst": 0,
+    "hp": 2
+  },
+  "consumable": true,
+  "use_effect": {
+    "satiety": 12,
+    "hp_restore": 2
+  }
+}

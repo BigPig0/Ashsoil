@@ -1,0 +1,16 @@
+{
+  "id": "item.smoked_fish",
+  "name": "熏鱼",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 1,
+  "description": "烟熏过的鱼干，咸香耐存。",
+  "sell_value": 7,
+  "weight": 0.2,
+  "food": {
+    "hunger": 24,
+    "thirst": 2,
+    "hp": 5
+  },
+  "consumable": true
+}

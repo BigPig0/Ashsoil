@@ -1,0 +1,10 @@
+{
+  "id": "item.hazmat_fabric",
+  "name": "防化布料",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 2,
+  "description": "浸渍化学试剂的密封布料，可阻隔感染与毒素。",
+  "sell_value": 6,
+  "weight": 0.1
+}

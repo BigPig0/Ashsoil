@@ -1,0 +1,16 @@
+{
+  "id": "recipe.void_lotus_seed",
+  "name": "虚空莲种子留种×2",
+  "result": {
+    "id": "item.void_lotus_seed",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.void_lotus",
+      "count": 1
+    }
+  ],
+  "craft_time": 1.5,
+  "recipe_type": "recipe_type.basic"
+}

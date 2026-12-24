@@ -1,0 +1,22 @@
+{
+  "id": "item.crystal_berry",
+  "name": "晶莓",
+  "type": "food",
+  "max_stack": 30,
+  "rarity": 2,
+  "description": "收获的晶莓，可直接食用或烹饪。",
+  "sell_value": 5,
+  "weight": 0.2,
+  "food": {
+    "hunger": 12,
+    "thirst": 6,
+    "hp": 2,
+    "mood": 4
+  },
+  "category": "food",
+  "use_effect": {
+    "satiety": 12,
+    "hp_restore": 2,
+    "mood": 4
+  }
+}

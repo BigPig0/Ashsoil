@@ -1,0 +1,16 @@
+{
+  "id": "recipe.flesh_pepper_seed",
+  "name": "血肉辣椒种子留种×2",
+  "result": {
+    "id": "item.flesh_pepper_seed",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.flesh_pepper",
+      "count": 1
+    }
+  ],
+  "craft_time": 1.5,
+  "recipe_type": "recipe_type.basic"
+}

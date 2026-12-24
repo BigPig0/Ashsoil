@@ -1,0 +1,95 @@
+{
+  "id": "plant.crop.flesh_pepper",
+  "name": "血肉辣椒",
+  "growth_time": 60,
+  "growth_stages": 5,
+  "harvest": [
+    {
+      "id": "item.flesh_pepper",
+      "count": 2,
+      "chance": 1.0
+    }
+  ],
+  "edible": {
+    "hunger": 5,
+    "hp": 0
+  },
+  "temperature": {
+    "min": 15,
+    "max": 40,
+    "growth_min": 20,
+    "growth_max": 34
+  },
+  "seasons": [
+    "summer"
+  ],
+  "seed": "item.crystal_cactus_seed",
+  "hp": 10,
+  "water_retention": 0.7,
+  "wither": false,
+  "radiation_boost": 1.5,
+  "mutant_seed_chance": 0.05,
+  "description": "晶化的仙人掌，刺可用于制作箭矢和武器",
+  "model": "models/items/crystal_cactus.glb",
+  "category": "crop",
+  "stages": 4,
+  "seed_item": "item.flesh_pepper_seed",
+  "soil_types": [
+    "mud"
+  ],
+  "needs_water": true,
+  "needs_light": true,
+  "yield_mod": 1.0,
+  "layer": 1,
+  "can_trample": true,
+  "stage_defs": [
+    {
+      "at": 0.0,
+      "name": "幼苗",
+      "scale": 0.3,
+      "drops": []
+    },
+    {
+      "at": 0.3,
+      "name": "生长",
+      "scale": 0.53,
+      "drops": [
+        {
+          "id": "item.fiber",
+          "count": 1,
+          "chance": 0.3
+        }
+      ]
+    },
+    {
+      "at": 0.6,
+      "name": "结果",
+      "scale": 0.77,
+      "drops": [
+        {
+          "id": "item.flesh_pepper",
+          "count": 1,
+          "chance": 0.4
+        }
+      ]
+    },
+    {
+      "at": 0.75,
+      "name": "成熟",
+      "scale": 1.0,
+      "drops": [
+        {
+          "id": "item.flesh_pepper",
+          "count": 2,
+          "chance": 1.0
+        },
+        {
+          "id": "item.flesh_pepper_seed",
+          "chance": 1.0,
+          "count_min": 0,
+          "count_max": 4
+        }
+      ]
+    }
+  ]
+}

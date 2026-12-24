@@ -1,0 +1,22 @@
+{
+  "id": "item.blood_rice_bowl",
+  "name": "血稻饭",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 2,
+  "description": "血稻蒸成的米饭，入口微腥却暖胃。",
+  "sell_value": 12,
+  "weight": 0.25,
+  "food": {
+    "hunger": 30,
+    "thirst": 4,
+    "hp": 8,
+    "mood": 5
+  },
+  "consumable": true,
+  "use_effect": {
+    "satiety": 30,
+    "hp_restore": 8,
+    "mood": 5
+  }
+}

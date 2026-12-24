@@ -10,5 +10,29 @@
     "name": "磨坊加工",
     "required_building": "building.mill",
     "description": "在磨坊中加工粮食，将小麦磨成面粉、稻谷磨成米"
+  },
+  {
+    "id": "recipe_type.bakery",
+    "name": "烘焙坊烘焙",
+    "required_building": "building.bakery",
+    "description": "在烘焙坊中烘焙面包与点心"
+  },
+  {
+    "id": "recipe_type.dairy",
+    "name": "乳品坊加工",
+    "required_building": "building.dairy",
+    "description": "在乳品坊中加工奶酪与黄油"
+  },
+  {
+    "id": "recipe_type.brewery",
+    "name": "酿造坊酿造",
+    "required_building": "building.brewery",
+    "description": "在酿造坊中酿造饮品"
+  },
+  {
+    "id": "recipe_type.smokehouse_farm",
+    "name": "熏制坊熏制",
+    "required_building": "building.farm_smokehouse",
+    "description": "在熏制坊中熏制肉干与鱼干"
   }
 ]

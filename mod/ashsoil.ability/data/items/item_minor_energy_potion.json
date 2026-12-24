@@ -1,0 +1,19 @@
+{
+  "id": "item.minor_energy_potion",
+  "name": "小能量药水",
+  "type": "consumable",
+  "max_stack": 10,
+  "rarity": 1,
+  "description": "恢复 25 点异能能量的初级药水。",
+  "sell_value": 6,
+  "weight": 0.2,
+  "food": {
+    "hunger": 0,
+    "thirst": 0,
+    "hp": 0
+  },
+  "consumable": true,
+  "status_delta": {
+    "status.energy": 25.0
+  }
+}

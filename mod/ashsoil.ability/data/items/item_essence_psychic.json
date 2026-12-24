@@ -1,0 +1,10 @@
+{
+  "id": "item.essence.psychic",
+  "name": "精神系精华",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 2,
+  "description": "从精神系晶核中提纯的系别精华，用于高阶晶核合成与系别装备。",
+  "sell_value": 12,
+  "weight": 0.1
+}

@@ -1,0 +1,53 @@
+{
+  "id": "building.duck_pond",
+  "model": "models/buildings/well.glb",
+  "name": "鸭塘",
+  "category": "utility",
+  "layer": 2,
+  "hp": 120,
+  "max_hp": 120,
+  "size": {
+    "width": 2,
+    "height": 2
+  },
+  "animal_type": "creature.duck",
+  "animal_capacity": 5,
+  "auto_collect": true,
+  "function": "utility",
+  "interactable": true,
+  "max_placed": 6,
+  "light_radius": 0,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": false,
+  "destructible": true,
+  "description": "饲养鸭与鹅，自动收集禽蛋。",
+  "craft_cost": [
+    {
+      "id": "item.wood",
+      "count": 10
+    },
+    {
+      "id": "item.stone",
+      "count": 5
+    }
+  ],
+  "material_cost": [
+    {
+      "id": "item.wood",
+      "count": 10
+    },
+    {
+      "id": "item.stone",
+      "count": 5
+    }
+  ],
+  "salvage": [
+    {
+      "id": "item.wood",
+      "count": 5,
+      "chance": 1.0
+    }
+  ]
+}

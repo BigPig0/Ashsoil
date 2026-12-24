@@ -1,0 +1,16 @@
+{
+  "id": "recipe.water",
+  "name": "清水×2",
+  "result": {
+    "id": "item.water",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.ice",
+      "count": 1
+    }
+  ],
+  "craft_time": 1.0,
+  "recipe_type": "recipe_type.kitchen"
+}

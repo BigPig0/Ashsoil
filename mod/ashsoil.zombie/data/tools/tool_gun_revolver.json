@@ -1,0 +1,39 @@
+{
+  "id": "tool.gun.revolver",
+  "model": "models/items/gun_pistol.glb",
+  "name": "左轮手枪",
+  "type": "bow",
+  "ammo_kind": "bullet",
+  "level": 2,
+  "damage": 26,
+  "attack_speed": 0.55,
+  "knockback": 0.5,
+  "crit_chance": 0.1,
+  "durability": -1,
+  "max_durability": -1,
+  "reach_min": -1,
+  "reach_max": 5,
+  "attack_range": 22.0,
+  "attack_width": 0.24,
+  "projectile": {
+    "speed": 55.0,
+    "range": 22.0,
+    "radius": 0.24,
+    "color": [
+      1.0,
+      0.85,
+      0.4,
+      1.0
+    ]
+  },
+  "craft_cost": [
+    {
+      "id": "item.steel_bar",
+      "count": 2
+    },
+    {
+      "id": "item.weapon_parts",
+      "count": 2
+    }
+  ]
+}

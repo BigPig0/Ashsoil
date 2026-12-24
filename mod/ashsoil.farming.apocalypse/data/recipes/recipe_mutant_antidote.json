@@ -1,0 +1,24 @@
+{
+  "id": "recipe.mutant_antidote",
+  "name": "变异解毒剂",
+  "result": {
+    "id": "item.mutant_antidote",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.glow_berry",
+      "count": 1
+    },
+    {
+      "id": "item.toxic_mushroom",
+      "count": 1
+    },
+    {
+      "id": "item.purified_water",
+      "count": 1
+    }
+  ],
+  "craft_time": 5.0,
+  "recipe_type": "recipe_type.mutant_still"
+}

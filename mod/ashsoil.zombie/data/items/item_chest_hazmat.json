@@ -1,0 +1,25 @@
+{
+  "id": "item.chest_hazmat",
+  "set_id": "set.hazmat",
+  "name": "防化服",
+  "type": "armor",
+  "category": "armor",
+  "armor_slot": "chest",
+  "armor": 4,
+  "armor_value": 4,
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "连体防化服，可阻隔大部分污染物。",
+  "sell_value": 24,
+  "weight": 0.9,
+  "temperature_mod": 3,
+  "durability": 280,
+  "max_durability": 280,
+  "repair_material": "item.hazmat_fabric",
+  "color": [
+    0.82,
+    0.72,
+    0.2
+  ],
+  "radiation_resist": 0.15
+}

@@ -1,0 +1,10 @@
+{
+  "id": "item.mutant_feather",
+  "name": "变异羽毛",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 1,
+  "description": "变异禽类脱落的硬羽，韧如薄钢。",
+  "sell_value": 4,
+  "weight": 0.1
+}

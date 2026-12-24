@@ -1,0 +1,24 @@
+{
+  "id": "recipe.strawberry_cake",
+  "name": "草莓蛋糕",
+  "result": {
+    "id": "item.strawberry_cake",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.flour",
+      "count": 2
+    },
+    {
+      "id": "item.strawberry",
+      "count": 3
+    },
+    {
+      "id": "item.egg",
+      "count": 2
+    }
+  ],
+  "craft_time": 5.0,
+  "recipe_type": "recipe_type.bakery"
+}

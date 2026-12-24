@@ -1,0 +1,58 @@
+{
+  "id": "creature.frost_wolf",
+  "name": "霜狼",
+  "race": "race.carnivore",
+  "faction": "faction.wildlife",
+  "wild": false,
+  "behavior": "hostile",
+  "body_type": "quadruped",
+  "body_color": [
+    0.72,
+    0.82,
+    0.92
+  ],
+  "body_size": [
+    0.65,
+    0.7,
+    1.2
+  ],
+  "hp": 42,
+  "speed": 3.8,
+  "movement": "walking",
+  "damage": 13,
+  "armor": 2,
+  "aggro_range": 13.0,
+  "flee_range": 0.0,
+  "flee_speed_mult": 1.0,
+  "experience": 12,
+  "drops": [
+    {
+      "id": "item.raw_meat",
+      "count": 2,
+      "chance": 1.0
+    },
+    {
+      "id": "item.leather",
+      "count": 1,
+      "chance": 1.0
+    },
+    {
+      "id": "item.wolf_fang",
+      "count": 1,
+      "chance": 0.7
+    },
+    {
+      "id": "item.frost_crystal",
+      "count": 1,
+      "chance": 0.25
+    }
+  ],
+  "spawn_conditions": {
+    "band": "surface",
+    "time": "night",
+    "min_dist": 22.0,
+    "max_dist": 38.0
+  },
+  "model": "models/units/wolf_mutant.glb",
+  "event_only": true
+}

@@ -1,0 +1,20 @@
+{
+  "id": "recipe.arrow_venom",
+  "name": "毒箭×5",
+  "result": {
+    "id": "item.arrow_venom",
+    "count": 5
+  },
+  "materials": [
+    {
+      "id": "item.arrow",
+      "count": 5
+    },
+    {
+      "id": "item.venom_sac",
+      "count": 1
+    }
+  ],
+  "craft_time": 2.0,
+  "recipe_type": "recipe_type.fletching"
+}

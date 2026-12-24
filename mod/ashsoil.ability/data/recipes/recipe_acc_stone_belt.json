@@ -1,0 +1,24 @@
+{
+  "id": "recipe.acc_stone_belt",
+  "name": "岩脉腰带",
+  "result": {
+    "id": "acc.stone_belt",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.essence.earth",
+      "count": 2
+    },
+    {
+      "id": "item.energy_crystal",
+      "count": 1
+    },
+    {
+      "id": "item.iron_bar",
+      "count": 3
+    }
+  ],
+  "craft_time": 5.0,
+  "recipe_type": "recipe_type.ability_forge"
+}

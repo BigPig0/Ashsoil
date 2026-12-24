@@ -1,0 +1,20 @@
+{
+  "id": "recipe.focus_tonic",
+  "name": "专注补剂×2",
+  "result": {
+    "id": "item.focus_tonic",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.ability_crystal_dust",
+      "count": 2
+    },
+    {
+      "id": "item.essence.psychic",
+      "count": 1
+    }
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.ability_altar"
+}

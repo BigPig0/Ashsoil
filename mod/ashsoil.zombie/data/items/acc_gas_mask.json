@@ -1,0 +1,19 @@
+{
+  "id": "acc.gas_mask",
+  "name": "防毒面具",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "带滤毒罐的防毒面具，可抵御毒气与感染飞沫。",
+  "effect_text": "保暖 +2，辐射抗性 +25%",
+  "sell_value": 24,
+  "weight": 0.4,
+  "accessory_effects": [
+    {
+      "key": "temperature_mod",
+      "value": 2
+    }
+  ],
+  "radiation_resist": 0.25
+}

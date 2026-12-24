@@ -1,0 +1,14 @@
+{
+  "id": "ability.queen_summon",
+  "name": "尸母号令",
+  "type": "active",
+  "cooldown": 18.0,
+  "damage": 0,
+  "damage_type": "",
+  "range": 8.0,
+  "aoe": 0.0,
+  "summon_id": "enemy.zombie.crawler",
+  "summon_count": 3,
+  "animation": "scream",
+  "sound": "enemy/zombie/queen.ogg"
+}

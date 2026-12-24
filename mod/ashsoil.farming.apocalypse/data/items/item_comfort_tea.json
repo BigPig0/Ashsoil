@@ -1,0 +1,22 @@
+{
+  "id": "item.comfort_tea",
+  "name": "安神茶",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 2,
+  "description": "晶莓与荧光莓冲泡的安神茶，驱散末日阴霾。",
+  "sell_value": 14,
+  "weight": 0.2,
+  "food": {
+    "hunger": 6,
+    "thirst": 22,
+    "hp": 2,
+    "mood": 25
+  },
+  "consumable": true,
+  "use_effect": {
+    "satiety": 6,
+    "hp_restore": 2,
+    "mood": 25
+  }
+}

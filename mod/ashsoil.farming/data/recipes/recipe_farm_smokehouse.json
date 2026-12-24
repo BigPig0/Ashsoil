@@ -1,0 +1,20 @@
+{
+  "id": "recipe.farm_smokehouse",
+  "name": "熏制坊",
+  "result": {
+    "id": "building.farm_smokehouse",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.wood",
+      "count": 12
+    },
+    {
+      "id": "item.stone",
+      "count": 8
+    }
+  ],
+  "craft_time": 3.0,
+  "recipe_type": "recipe_type.basic"
+}

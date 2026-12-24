@@ -1,0 +1,77 @@
+{
+  "id": "creature.mutant_turkey",
+  "model": "models/units/mutant_chicken.glb",
+  "name": "变异火鸡",
+  "race": "race.herbivore",
+  "hp": 30,
+  "damage": 2,
+  "armor": 2,
+  "knockback_resist": 0.3,
+  "speed": 2.0,
+  "movement": "walking",
+  "layer": 2,
+  "drops": [
+    {
+      "id": "item.raw_chicken",
+      "count": 2,
+      "chance": 1.0
+    },
+    {
+      "id": "item.mutant_feather",
+      "count": 1,
+      "chance": 0.8
+    },
+    {
+      "id": "item.bone",
+      "count": 1,
+      "chance": 0.5
+    }
+  ],
+  "spawn": {
+    "time": "day",
+    "light_max": 15,
+    "seasons": [
+      "spring",
+      "summer",
+      "autumn"
+    ],
+    "temperature": {
+      "min": 5,
+      "max": 35
+    },
+    "biomes": [
+      "plains"
+    ]
+  },
+  "aggro_range": 0,
+  "experience": 15,
+  "abilities": [],
+  "hitbox": [
+    2,
+    2
+  ],
+  "tameable": true,
+  "tame_item": "item.mutant_corn",
+  "tame_count": 1,
+  "feed_item": "item.mutant_corn",
+  "produce": {
+    "id": "item.mutant_milk",
+    "count": 1,
+    "interval": 100
+  },
+  "max_hp": 30,
+  "defense": 1,
+  "spawn_conditions": {
+    "biomes": [
+      "plains",
+      "forest"
+    ],
+    "time": "day"
+  },
+  "breedable": true,
+  "produce_item": {
+    "id": "item.mutant_egg",
+    "count": 1,
+    "interval": 70
+  }
+}

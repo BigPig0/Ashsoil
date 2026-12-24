@@ -1,0 +1,12 @@
+{
+  "id": "item.incendiary_shell",
+  "name": "燃烧霰弹",
+  "type": "ammo",
+  "ammo_kind": "bullet",
+  "max_stack": 80,
+  "rarity": 2,
+  "description": "填有燃烧剂的霰弹，命中后附带灼烧。",
+  "sell_value": 4,
+  "weight": 0.1,
+  "damage_bonus": 6
+}

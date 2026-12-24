@@ -1,0 +1,12 @@
+{
+  "id": "item.arrow_burst",
+  "name": "爆裂箭",
+  "type": "ammo",
+  "ammo_kind": "arrow",
+  "max_stack": 99,
+  "rarity": 2,
+  "description": "绑有火药囊的爆裂箭，命中引发小范围爆炸。",
+  "sell_value": 5,
+  "weight": 0.2,
+  "damage_bonus": 10
+}

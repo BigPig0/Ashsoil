@@ -1,0 +1,16 @@
+{
+  "id": "item.jerky",
+  "name": "兽肉干",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 0,
+  "description": "风干兽肉，适合长途探索的干粮。",
+  "sell_value": 5,
+  "weight": 0.15,
+  "food": {
+    "hunger": 22,
+    "thirst": 0,
+    "hp": 3
+  },
+  "consumable": true
+}

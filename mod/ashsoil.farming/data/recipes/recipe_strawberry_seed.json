@@ -1,0 +1,16 @@
+{
+  "id": "recipe.strawberry_seed",
+  "name": "草莓种子留种×2",
+  "result": {
+    "id": "item.strawberry_seed",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.strawberry",
+      "count": 1
+    }
+  ],
+  "craft_time": 1.5,
+  "recipe_type": "recipe_type.mill"
+}

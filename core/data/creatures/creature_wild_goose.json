@@ -1,0 +1,46 @@
+{
+  "id": "creature.wild_goose",
+  "name": "大雁",
+  "race": "race.herbivore",
+  "faction": "faction.wildlife",
+  "wild": true,
+  "behavior": "skittish",
+  "body_type": "bird",
+  "body_color": [
+    0.56,
+    0.52,
+    0.44
+  ],
+  "body_size": [
+    0.5,
+    0.45,
+    0.7
+  ],
+  "hp": 8,
+  "speed": 4.8,
+  "movement": "flying",
+  "damage": 0,
+  "armor": 0,
+  "aggro_range": 0.0,
+  "flee_range": 8.0,
+  "flee_speed_mult": 1.6,
+  "experience": 3,
+  "drops": [
+    {
+      "id": "item.feather",
+      "count": 2,
+      "chance": 1.0
+    },
+    {
+      "id": "item.raw_meat",
+      "count": 1,
+      "chance": 1.0
+    }
+  ],
+  "spawn_conditions": {
+    "time": "day",
+    "min_dist": 12.0,
+    "max_dist": 32.0
+  },
+  "model": "models/units/bird.glb"
+}

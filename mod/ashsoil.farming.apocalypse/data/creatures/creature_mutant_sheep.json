@@ -1,0 +1,77 @@
+{
+  "id": "creature.mutant_sheep",
+  "model": "models/units/mutant_cow.glb",
+  "name": "变异绵羊",
+  "race": "race.herbivore",
+  "hp": 55,
+  "damage": 2,
+  "armor": 2,
+  "knockback_resist": 0.3,
+  "speed": 1.8,
+  "movement": "walking",
+  "layer": 2,
+  "drops": [
+    {
+      "id": "item.raw_mutton",
+      "count": 2,
+      "chance": 1.0
+    },
+    {
+      "id": "item.mutant_wool",
+      "count": 1,
+      "chance": 1.0
+    },
+    {
+      "id": "item.bone",
+      "count": 1,
+      "chance": 0.6
+    }
+  ],
+  "spawn": {
+    "time": "day",
+    "light_max": 15,
+    "seasons": [
+      "spring",
+      "summer",
+      "autumn"
+    ],
+    "temperature": {
+      "min": 5,
+      "max": 35
+    },
+    "biomes": [
+      "plains"
+    ]
+  },
+  "aggro_range": 0,
+  "experience": 15,
+  "abilities": [],
+  "hitbox": [
+    2,
+    2
+  ],
+  "tameable": true,
+  "tame_item": "item.mutant_wheat",
+  "tame_count": 1,
+  "feed_item": "item.mutant_wheat",
+  "produce": {
+    "id": "item.mutant_milk",
+    "count": 1,
+    "interval": 100
+  },
+  "max_hp": 55,
+  "defense": 2,
+  "spawn_conditions": {
+    "biomes": [
+      "plains",
+      "tundra"
+    ],
+    "time": "day"
+  },
+  "breedable": true,
+  "produce_item": {
+    "id": "item.mutant_wool",
+    "count": 1,
+    "interval": 90
+  }
+}

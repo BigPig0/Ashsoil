@@ -1,0 +1,24 @@
+{
+  "id": "item.boots_riot",
+  "set_id": "set.riot",
+  "name": "防暴战靴",
+  "type": "armor",
+  "category": "armor",
+  "armor_slot": "boots",
+  "armor": 3,
+  "armor_value": 3,
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "钢头防暴靴，踢击有力。",
+  "sell_value": 20,
+  "weight": 1.0,
+  "temperature_mod": 1,
+  "durability": 300,
+  "max_durability": 300,
+  "repair_material": "item.riot_plate",
+  "color": [
+    0.24,
+    0.27,
+    0.32
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "id": "building.glow_tower",
+  "model": "models/buildings/mood_lamp.glb",
+  "name": "荧光塔",
+  "category": "utility",
+  "layer": 2,
+  "hp": 260,
+  "size": [
+    1,
+    1
+  ],
+  "material_cost": [
+    {
+      "id": "item.stone",
+      "count": 10
+    },
+    {
+      "id": "item.iron_ore",
+      "count": 4
+    },
+    {
+      "id": "item.glow_dust",
+      "count": 4
+    }
+  ],
+  "function": "utility",
+  "interactable": false,
+  "max_placed": 3,
+  "light_radius": 6,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": false,
+  "destructible": true,
+  "salvage": [
+    {
+      "id": "item.stone",
+      "count": 5,
+      "chance": 1.0
+    },
+    {
+      "id": "item.glow_dust",
+      "count": 2,
+      "chance": 1.0
+    }
+  ],
+  "description": "荧光粉点亮的低矮塔灯，在废土夜晚也能提供一块安心之地。"
+}

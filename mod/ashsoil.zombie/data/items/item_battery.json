@@ -1,0 +1,10 @@
+{
+  "id": "item.battery",
+  "name": "电池",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 1,
+  "description": "仍有余电的电池，可为电子设备与能量饮料提供动力。",
+  "sell_value": 3,
+  "weight": 0.2
+}

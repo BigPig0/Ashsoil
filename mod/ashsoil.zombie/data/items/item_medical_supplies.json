@@ -1,0 +1,10 @@
+{
+  "id": "item.medical_supplies",
+  "name": "医用敷料",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 1,
+  "description": "洁净布料与消毒剂封装的敷料，是急救包的核心材料。",
+  "sell_value": 3,
+  "weight": 0.1
+}

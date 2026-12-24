@@ -1,0 +1,16 @@
+{
+  "id": "item.anti_awaken_serum",
+  "name": "抗觉醒血清",
+  "type": "consumable",
+  "max_stack": 10,
+  "rarity": 2,
+  "description": "压制失控异能的血清，可恢复 25 点生命。",
+  "sell_value": 16,
+  "weight": 0.2,
+  "food": {
+    "hunger": 0,
+    "thirst": 0,
+    "hp": 25
+  },
+  "consumable": true
+}

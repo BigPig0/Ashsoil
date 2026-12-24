@@ -1,0 +1,24 @@
+{
+  "id": "recipe.glow_bow",
+  "name": "荧光弓",
+  "result": {
+    "id": "tool.glow_bow",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.glow_dust",
+      "count": 8
+    },
+    {
+      "id": "item.void_fiber",
+      "count": 4
+    },
+    {
+      "id": "item.iron_ore",
+      "count": 6
+    }
+  ],
+  "craft_time": 5.0,
+  "recipe_type": "recipe_type.workbench"
+}

@@ -1,0 +1,24 @@
+{
+  "id": "recipe.incendiary_shell",
+  "name": "燃烧霰弹×5",
+  "result": {
+    "id": "item.incendiary_shell",
+    "count": 5
+  },
+  "materials": [
+    {
+      "id": "item.shell",
+      "count": 5
+    },
+    {
+      "id": "item.fuel",
+      "count": 1
+    },
+    {
+      "id": "item.chemicals",
+      "count": 1
+    }
+  ],
+  "craft_time": 3.0,
+  "recipe_type": "recipe_type.zombie_ammo"
+}

@@ -1,0 +1,42 @@
+{
+  "id": "tool.melee.katana",
+  "model": "models/items/melee_machete.glb",
+  "name": "武士刀",
+  "type": "sword",
+  "category": "weapon",
+  "weapon_length": 26,
+  "level": 3,
+  "damage": 28,
+  "attack_speed": 1.8,
+  "knockback": 0.8,
+  "crit_chance": 0.18,
+  "reach_min": -1,
+  "reach_max": 1,
+  "attack_range": 1.6,
+  "attack_width": 0.85,
+  "attack_types": [
+    {
+      "method": "melee",
+      "attack_type": "slash",
+      "damage_type": "physical",
+      "power": 28,
+      "range": 88,
+      "cooldown": 0.42,
+      "knockback": 0.8,
+      "crit_chance": 0.18
+    }
+  ],
+  "durability": 280,
+  "max_durability": 280,
+  "repair_material": "item.steel_bar",
+  "craft_cost": [
+    {
+      "id": "item.steel_bar",
+      "count": 4
+    },
+    {
+      "id": "item.weapon_parts",
+      "count": 2
+    }
+  ]
+}

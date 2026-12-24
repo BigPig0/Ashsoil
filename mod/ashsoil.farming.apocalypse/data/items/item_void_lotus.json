@@ -1,0 +1,22 @@
+{
+  "id": "item.void_lotus",
+  "name": "虚空莲",
+  "type": "food",
+  "max_stack": 30,
+  "rarity": 3,
+  "description": "收获的虚空莲，可直接食用或烹饪。",
+  "sell_value": 8,
+  "weight": 0.2,
+  "food": {
+    "hunger": 18,
+    "thirst": 10,
+    "hp": 4,
+    "mood": 8
+  },
+  "category": "food",
+  "use_effect": {
+    "satiety": 18,
+    "hp_restore": 4,
+    "mood": 8
+  }
+}

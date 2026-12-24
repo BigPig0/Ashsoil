@@ -1,0 +1,22 @@
+{
+  "id": "item.tea",
+  "name": "清茶",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 1,
+  "description": "茶叶冲泡的清茶，饮后神清气爽。",
+  "sell_value": 8,
+  "weight": 0.2,
+  "food": {
+    "hunger": 4,
+    "thirst": 20,
+    "hp": 2
+  },
+  "consumable": true,
+  "temperature_mod": 3,
+  "temperature_duration": 120,
+  "use_effect": {
+    "satiety": 4,
+    "hp_restore": 2
+  }
+}

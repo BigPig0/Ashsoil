@@ -1,0 +1,22 @@
+{
+  "id": "acc.hunter_charm",
+  "name": "猎手护符",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "狼牙串成的狩猎护符，追猎与收获都更顺手。",
+  "effect_text": "移速 +8%，掉落率 +10%",
+  "sell_value": 22,
+  "weight": 0.3,
+  "accessory_effects": [
+    {
+      "key": "move_speed",
+      "value": 0.08
+    },
+    {
+      "key": "drop_rate",
+      "value": 0.1
+    }
+  ]
+}

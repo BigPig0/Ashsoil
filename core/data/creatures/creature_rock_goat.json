@@ -1,0 +1,52 @@
+{
+  "id": "creature.rock_goat",
+  "name": "岩羊",
+  "race": "race.herbivore",
+  "faction": "faction.wildlife",
+  "wild": true,
+  "behavior": "neutral",
+  "body_type": "quadruped",
+  "body_color": [
+    0.62,
+    0.56,
+    0.48
+  ],
+  "body_size": [
+    0.55,
+    0.7,
+    1.2
+  ],
+  "hp": 28,
+  "speed": 3.8,
+  "movement": "walking",
+  "damage": 6,
+  "armor": 1,
+  "aggro_range": 5.0,
+  "flee_range": 0.0,
+  "flee_speed_mult": 1.0,
+  "experience": 8,
+  "drops": [
+    {
+      "id": "item.raw_meat",
+      "count": 2,
+      "chance": 1.0
+    },
+    {
+      "id": "item.leather",
+      "count": 1,
+      "chance": 0.7
+    },
+    {
+      "id": "item.bone",
+      "count": 1,
+      "chance": 0.6
+    }
+  ],
+  "spawn_conditions": {
+    "time": "day",
+    "min_dist": 16.0,
+    "max_dist": 36.0,
+    "min_height_above_sea": 3.0
+  },
+  "model": "models/units/deer.glb"
+}

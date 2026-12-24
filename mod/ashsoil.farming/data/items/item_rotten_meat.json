@@ -1,0 +1,10 @@
+{
+  "id": "item.rotten_meat",
+  "name": "腐肉",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 0,
+  "description": "放置发酵的肉，可用来沤制基础肥料。",
+  "sell_value": 1,
+  "weight": 0.2
+}

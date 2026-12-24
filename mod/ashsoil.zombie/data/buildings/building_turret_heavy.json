@@ -1,0 +1,46 @@
+{
+  "id": "building.turret_heavy",
+  "model": "models/buildings/turret.glb",
+  "name": "重型炮台",
+  "category": "utility",
+  "layer": 2,
+  "hp": 360,
+  "size": [
+    1,
+    1
+  ],
+  "material_cost": [
+    {
+      "id": "item.steel_bar",
+      "count": 8
+    },
+    {
+      "id": "item.weapon_parts",
+      "count": 4
+    },
+    {
+      "id": "item.battery",
+      "count": 2
+    },
+    {
+      "id": "item.zombie_core",
+      "count": 1
+    }
+  ],
+  "function": "none",
+  "interactable": false,
+  "max_placed": 3,
+  "light_radius": 0,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": false,
+  "destructible": true,
+  "salvage": [
+    {
+      "id": "item.steel_bar",
+      "count": 4,
+      "chance": 1.0
+    }
+  ]
+}

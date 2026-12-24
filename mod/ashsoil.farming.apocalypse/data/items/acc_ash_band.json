@@ -1,0 +1,22 @@
+{
+  "id": "acc.ash_band",
+  "name": "灰烬护腕",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "灰烬甲壳与皮革编成的护腕，反伤并保暖。",
+  "effect_text": "反伤 15%，保暖 +3",
+  "sell_value": 24,
+  "weight": 0.3,
+  "accessory_effects": [
+    {
+      "key": "thorns",
+      "value": 0.15
+    },
+    {
+      "key": "temperature_mod",
+      "value": 3
+    }
+  ]
+}

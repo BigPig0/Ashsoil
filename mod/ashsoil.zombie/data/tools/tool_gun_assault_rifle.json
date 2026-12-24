@@ -1,0 +1,43 @@
+{
+  "id": "tool.gun.assault_rifle",
+  "model": "models/items/gun_smg.glb",
+  "name": "突击步枪",
+  "type": "bow",
+  "ammo_kind": "bullet",
+  "level": 3,
+  "damage": 24,
+  "attack_speed": 0.18,
+  "knockback": 0.3,
+  "crit_chance": 0.08,
+  "durability": -1,
+  "max_durability": -1,
+  "reach_min": -1,
+  "reach_max": 5,
+  "attack_range": 28.0,
+  "attack_width": 0.24,
+  "projectile": {
+    "speed": 52.0,
+    "range": 28.0,
+    "radius": 0.22,
+    "color": [
+      1.0,
+      0.85,
+      0.4,
+      1.0
+    ]
+  },
+  "craft_cost": [
+    {
+      "id": "item.steel_bar",
+      "count": 4
+    },
+    {
+      "id": "item.weapon_parts",
+      "count": 3
+    },
+    {
+      "id": "item.electronic_parts",
+      "count": 1
+    }
+  ]
+}

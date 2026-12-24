@@ -1,0 +1,24 @@
+{
+  "id": "item.legs_awakened",
+  "set_id": "set.awakened",
+  "name": "觉醒护腿",
+  "type": "armor",
+  "category": "armor",
+  "armor_slot": "legs",
+  "armor": 6,
+  "armor_value": 6,
+  "max_stack": 1,
+  "rarity": 3,
+  "description": "觉醒晶核加固的护腿，护甲 +6。",
+  "sell_value": 48,
+  "weight": 1.2,
+  "temperature_mod": 1,
+  "durability": 420,
+  "max_durability": 420,
+  "repair_material": "item.energy_crystal",
+  "color": [
+    0.48,
+    0.32,
+    0.62
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "id": "acc.void_eye_charm",
+  "name": "虚空之眼",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 3,
+  "description": "暗影与空间晶核制成的护符，可在黑夜视物。",
+  "effect_text": "黑暗视野 +2.5 格，掉落率 +8%",
+  "sell_value": 40,
+  "weight": 0.3,
+  "accessory_effects": [
+    {
+      "key": "night_vision",
+      "value": 2.5
+    },
+    {
+      "key": "drop_rate",
+      "value": 0.08
+    }
+  ]
+}

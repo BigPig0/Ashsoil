@@ -1,0 +1,61 @@
+{
+  "id": "building.mutant_still",
+  "model": "models/buildings/purification_station.glb",
+  "name": "变异蒸馏台",
+  "category": "crafting",
+  "layer": 2,
+  "hp": 150,
+  "max_hp": 150,
+  "size": [
+    2,
+    1
+  ],
+  "material_cost": [
+    {
+      "id": "item.iron_ore",
+      "count": 10
+    },
+    {
+      "id": "item.stone",
+      "count": 8
+    },
+    {
+      "id": "item.chitin",
+      "count": 2
+    }
+  ],
+  "craft_cost": [
+    {
+      "id": "item.iron_ore",
+      "count": 10
+    },
+    {
+      "id": "item.stone",
+      "count": 8
+    },
+    {
+      "id": "item.chitin",
+      "count": 2
+    }
+  ],
+  "function": "crafting",
+  "interactable": true,
+  "max_placed": 3,
+  "light_radius": 0,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": false,
+  "destructible": true,
+  "salvage": [
+    {
+      "id": "item.iron_ore",
+      "count": 5,
+      "chance": 1.0
+    }
+  ],
+  "recipe_unlock": [
+    "recipe_type.mutant_still"
+  ],
+  "description": "蒸馏药剂与抗辐射药物。"
+}

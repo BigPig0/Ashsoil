@@ -1,0 +1,20 @@
+{
+  "id": "recipe.acc_venom_ring",
+  "name": "毒牙指环",
+  "result": {
+    "id": "acc.venom_ring",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.venom_sac",
+      "count": 2
+    },
+    {
+      "id": "item.reptile_scale",
+      "count": 2
+    }
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.tannery"
+}

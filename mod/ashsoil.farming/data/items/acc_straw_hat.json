@@ -1,0 +1,22 @@
+{
+  "id": "acc.straw_hat",
+  "name": "草帽",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "农夫遮阳挡雨的草帽，戴着它下地干活更安心。",
+  "effect_text": "生命上限 +10，保暖 +2",
+  "sell_value": 18,
+  "weight": 0.3,
+  "accessory_effects": [
+    {
+      "key": "max_hp",
+      "value": 10
+    },
+    {
+      "key": "temperature_mod",
+      "value": 2
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "item.dough",
+  "name": "面团",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 0,
+  "description": "面粉加水揉成的面团，可烘焙面包与点心。",
+  "sell_value": 3,
+  "weight": 0.2
+}

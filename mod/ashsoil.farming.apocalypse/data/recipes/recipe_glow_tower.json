@@ -1,0 +1,24 @@
+{
+  "id": "recipe.glow_tower",
+  "name": "荧光塔",
+  "result": {
+    "id": "building.glow_tower",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.stone",
+      "count": 10
+    },
+    {
+      "id": "item.iron_ore",
+      "count": 4
+    },
+    {
+      "id": "item.glow_dust",
+      "count": 4
+    }
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.basic"
+}

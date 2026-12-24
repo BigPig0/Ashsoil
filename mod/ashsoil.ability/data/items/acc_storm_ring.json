@@ -1,0 +1,18 @@
+{
+  "id": "acc.storm_ring",
+  "name": "风暴指环",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "风暴晶核打造的指环，脚步轻快如风。",
+  "effect_text": "移速 +10%",
+  "sell_value": 30,
+  "weight": 0.2,
+  "accessory_effects": [
+    {
+      "key": "move_speed",
+      "value": 0.1
+    }
+  ]
+}

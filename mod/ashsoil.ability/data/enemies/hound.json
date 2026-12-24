@@ -1,0 +1,48 @@
+{
+  "id": "enemy.awakened.hound",
+  "name": "失控晶犬",
+  "race": "race.demon",
+  "faction": "faction.demon",
+  "hp": 70,
+  "damage": 16,
+  "armor": 4,
+  "knockback_resist": 0.2,
+  "speed": 3.8,
+  "movement": "walking",
+  "layer": 2,
+  "experience": 35,
+  "drops": [
+    {
+      "id": "item.ability_crystal_dust",
+      "count": 2,
+      "chance": 0.8
+    },
+    {
+      "id": "item.core_fragment",
+      "count": 1,
+      "chance": 0.4
+    }
+  ],
+  "abilities": [
+    "ability.charge"
+  ],
+  "aggro_range": 16,
+  "spawn": {
+    "time": "any",
+    "seasons": [
+      "spring",
+      "summer",
+      "autumn",
+      "winter"
+    ],
+    "temperature": {
+      "min": -30,
+      "max": 50
+    }
+  },
+  "hitbox": [
+    1,
+    1
+  ],
+  "model": "models/units/wolf_mutant.glb"
+}

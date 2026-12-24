@@ -1,0 +1,24 @@
+{
+  "id": "item.legs_riot",
+  "set_id": "set.riot",
+  "name": "防暴护腿",
+  "type": "armor",
+  "category": "armor",
+  "armor_slot": "legs",
+  "armor": 5,
+  "armor_value": 5,
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "防暴护腿，内置缓冲衬垫。",
+  "sell_value": 24,
+  "weight": 1.3,
+  "temperature_mod": 1,
+  "durability": 360,
+  "max_durability": 360,
+  "repair_material": "item.riot_plate",
+  "color": [
+    0.24,
+    0.27,
+    0.32
+  ]
+}

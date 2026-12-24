@@ -1,0 +1,20 @@
+{
+  "id": "recipe.crystal_berry_tart",
+  "name": "晶莓挞",
+  "result": {
+    "id": "item.crystal_berry_tart",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.crystal_berry",
+      "count": 3
+    },
+    {
+      "id": "item.mutant_wheat_flour",
+      "count": 1
+    }
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.mutant_kitchen"
+}

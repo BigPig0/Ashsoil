@@ -1,0 +1,45 @@
+{
+  "id": "building.crystal_forge",
+  "model": "models/buildings/core_lab.glb",
+  "name": "晶核熔炉",
+  "category": "crafting",
+  "layer": 2,
+  "hp": 210,
+  "size": [
+    3,
+    2
+  ],
+  "material_cost": [
+    {
+      "id": "item.iron_ore",
+      "count": 20
+    },
+    {
+      "id": "item.adamantine_ore",
+      "count": 5
+    },
+    {
+      "id": "item.zombie_core",
+      "count": 1
+    }
+  ],
+  "function": "crafting",
+  "interactable": true,
+  "max_placed": 2,
+  "light_radius": 0,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": false,
+  "destructible": true,
+  "salvage": [
+    {
+      "id": "item.iron_ore",
+      "count": 10,
+      "chance": 1.0
+    }
+  ],
+  "recipe_unlock": [
+    "recipe_type.ability_forge"
+  ]
+}

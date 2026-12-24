@@ -1,0 +1,24 @@
+{
+  "id": "item.chest_awakened",
+  "set_id": "set.awakened",
+  "name": "觉醒胸甲",
+  "type": "armor",
+  "category": "armor",
+  "armor_slot": "chest",
+  "armor": 10,
+  "armor_value": 10,
+  "max_stack": 1,
+  "rarity": 3,
+  "description": "晶核能量流转的胸甲，护甲 +10。",
+  "sell_value": 60,
+  "weight": 1.4,
+  "temperature_mod": 2,
+  "durability": 480,
+  "max_durability": 480,
+  "repair_material": "item.energy_crystal",
+  "color": [
+    0.48,
+    0.32,
+    0.62
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "id": "creature.dune_stalker",
+  "name": "沙地潜伏者",
+  "race": "race.carnivore",
+  "faction": "faction.wildlife",
+  "wild": false,
+  "behavior": "hostile",
+  "body_type": "quadruped",
+  "body_color": [
+    0.78,
+    0.62,
+    0.36
+  ],
+  "body_size": [
+    0.6,
+    0.5,
+    1.0
+  ],
+  "hp": 38,
+  "speed": 3.8,
+  "movement": "walking",
+  "damage": 14,
+  "armor": 2,
+  "aggro_range": 12.0,
+  "flee_range": 0.0,
+  "flee_speed_mult": 1.0,
+  "experience": 13,
+  "drops": [
+    {
+      "id": "item.dune_gland",
+      "count": 1,
+      "chance": 0.8
+    },
+    {
+      "id": "item.carapace",
+      "count": 1,
+      "chance": 0.6
+    },
+    {
+      "id": "item.raw_meat",
+      "count": 1,
+      "chance": 0.5
+    }
+  ],
+  "spawn_conditions": {
+    "band": "surface",
+    "time": "any",
+    "min_dist": 20.0,
+    "max_dist": 38.0
+  },
+  "model": "models/units/desert_scorpion.glb",
+  "event_only": true
+}

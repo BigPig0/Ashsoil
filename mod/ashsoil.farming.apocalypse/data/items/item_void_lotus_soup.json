@@ -1,0 +1,22 @@
+{
+  "id": "item.void_lotus_soup",
+  "name": "虚空莲汤",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 3,
+  "description": "虚空莲慢炖的清汤，安抚心神。",
+  "sell_value": 22,
+  "weight": 0.3,
+  "food": {
+    "hunger": 36,
+    "thirst": 18,
+    "hp": 12,
+    "mood": 14
+  },
+  "consumable": true,
+  "use_effect": {
+    "satiety": 36,
+    "hp_restore": 12,
+    "mood": 14
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "id": "item.chemicals",
+  "name": "化学试剂",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 1,
+  "description": "从医疗站与实验室搜集的化学原料，可制药、制弹药。",
+  "sell_value": 3,
+  "weight": 0.15
+}

@@ -1,0 +1,16 @@
+{
+  "id": "recipe.jerky",
+  "name": "兽肉干×2",
+  "result": {
+    "id": "item.jerky",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.raw_meat",
+      "count": 2
+    }
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.smokehouse"
+}

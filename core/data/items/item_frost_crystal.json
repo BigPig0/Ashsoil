@@ -1,0 +1,10 @@
+{
+  "id": "item.frost_crystal",
+  "name": "霜晶",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 2,
+  "description": "雪原生物体内凝结的寒霜结晶，是制作抗寒装备的核心材料。",
+  "sell_value": 8,
+  "weight": 0.2
+}

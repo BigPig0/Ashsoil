@@ -1,0 +1,24 @@
+{
+  "id": "item.chest_treant",
+  "set_id": "set.treant",
+  "name": "古木胸甲",
+  "type": "armor",
+  "category": "armor",
+  "armor_slot": "chest",
+  "armor": 7,
+  "armor_value": 7,
+  "max_stack": 1,
+  "rarity": 3,
+  "description": "古树皮与活木层叠的胸甲，护甲 +7。",
+  "sell_value": 42,
+  "weight": 1.5,
+  "temperature_mod": 2,
+  "durability": 400,
+  "max_durability": 400,
+  "repair_material": "item.living_wood",
+  "color": [
+    0.34,
+    0.48,
+    0.24
+  ]
+}

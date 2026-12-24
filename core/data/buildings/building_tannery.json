@@ -1,0 +1,42 @@
+{
+  "id": "building.tannery",
+  "model": "models/buildings/workbench.glb",
+  "name": "制革架",
+  "category": "crafting",
+  "layer": 2,
+  "hp": 120,
+  "size": [
+    2,
+    1
+  ],
+  "material_cost": [
+    {
+      "id": "item.wood",
+      "count": 10
+    },
+    {
+      "id": "item.leather",
+      "count": 4
+    }
+  ],
+  "function": "crafting",
+  "interactable": true,
+  "max_placed": -1,
+  "light_radius": 0,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": false,
+  "destructible": true,
+  "description": "鞣制皮革与制作皮甲、护符。",
+  "salvage": [
+    {
+      "id": "item.wood",
+      "count": 5,
+      "chance": 1.0
+    }
+  ],
+  "recipe_unlock": [
+    "recipe_type.tannery"
+  ]
+}

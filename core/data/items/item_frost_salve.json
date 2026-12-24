@@ -1,0 +1,18 @@
+{
+  "id": "item.frost_salve",
+  "name": "防冻膏",
+  "type": "consumable",
+  "max_stack": 10,
+  "rarity": 1,
+  "description": "涂抹后 120 秒内体温 +8，抵御严寒。",
+  "sell_value": 8,
+  "weight": 0.1,
+  "food": {
+    "hunger": 0,
+    "thirst": 0,
+    "hp": 5
+  },
+  "consumable": true,
+  "temperature_mod": 8,
+  "temperature_duration": 120
+}

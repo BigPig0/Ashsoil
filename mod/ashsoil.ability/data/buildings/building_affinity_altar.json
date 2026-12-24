@@ -1,0 +1,45 @@
+{
+  "id": "building.affinity_altar",
+  "model": "models/buildings/energy_altar.glb",
+  "name": "系别祭坛",
+  "category": "crafting",
+  "layer": 2,
+  "hp": 180,
+  "size": [
+    3,
+    2
+  ],
+  "material_cost": [
+    {
+      "id": "item.iron_ore",
+      "count": 20
+    },
+    {
+      "id": "item.stone",
+      "count": 15
+    },
+    {
+      "id": "item.core_fragment",
+      "count": 10
+    }
+  ],
+  "function": "crafting",
+  "interactable": true,
+  "max_placed": 2,
+  "light_radius": 0,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": false,
+  "destructible": true,
+  "salvage": [
+    {
+      "id": "item.iron_ore",
+      "count": 10,
+      "chance": 1.0
+    }
+  ],
+  "recipe_unlock": [
+    "recipe_type.ability_altar"
+  ]
+}

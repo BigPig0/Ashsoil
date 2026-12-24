@@ -1,0 +1,41 @@
+{
+  "id": "tool.dagger.abyss",
+  "name": "深渊匕首",
+  "type": "sword",
+  "category": "weapon",
+  "weapon_length": 14,
+  "level": 4,
+  "damage": 32,
+  "attack_speed": 2.68,
+  "knockback": 0.72,
+  "crit_chance": 0.26,
+  "reach_min": -1,
+  "reach_max": 1,
+  "attack_range": 1.25,
+  "attack_width": 0.65,
+  "attack_types": [
+    {
+      "method": "melee",
+      "attack_type": "slash",
+      "damage_type": "physical",
+      "power": 32,
+      "range": 64,
+      "cooldown": 0.24,
+      "knockback": 0.72,
+      "crit_chance": 0.26
+    }
+  ],
+  "durability": 520,
+  "max_durability": 520,
+  "repair_material": "item.abyss_alloy",
+  "craft_cost": [
+    {
+      "id": "item.abyss_alloy",
+      "count": 3
+    },
+    {
+      "id": "item.wood",
+      "count": 1
+    }
+  ]
+}

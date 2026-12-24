@@ -1,0 +1,90 @@
+{
+  "id": "creature.ancient_treant",
+  "model": "models/units/abyss_guardian.glb",
+  "name": "远古树人",
+  "race": "race.boss",
+  "faction": "faction.boss",
+  "wild": false,
+  "is_boss": true,
+  "behavior": "hostile",
+  "body_type": "quadruped",
+  "body_color": [
+    0.3,
+    0.5,
+    0.25
+  ],
+  "body_size": [
+    1.8,
+    2.2,
+    2.4
+  ],
+  "hp": 2400,
+  "speed": 2.3,
+  "movement": "walking",
+  "damage": 28,
+  "armor": 12,
+  "aggro_range": 18.0,
+  "flee_range": 0.0,
+  "flee_speed_mult": 1.0,
+  "arena_radius": 15.0,
+  "phase2_hp": 0.5,
+  "boss_skills": [
+    {
+      "type": "summon",
+      "phase": 2,
+      "cooldown": 18.0,
+      "creature": "creature.venom_spider",
+      "count": 2
+    },
+    {
+      "type": "aoe",
+      "phase": 1,
+      "cooldown": 8.0,
+      "telegraph": 0.9,
+      "radius": 3.2,
+      "damage": 32
+    },
+    {
+      "type": "aoe",
+      "phase": 2,
+      "cooldown": 6.0,
+      "telegraph": 0.7,
+      "radius": 3.5,
+      "damage": 38
+    }
+  ],
+  "drops": [
+    {
+      "id": "item.treant_heart",
+      "count": 1,
+      "chance": 0.5
+    },
+    {
+      "id": "item.living_wood",
+      "count": 2,
+      "chance": 0.8
+    },
+    {
+      "id": "item.ancient_bark",
+      "count": 2,
+      "chance": 1.0
+    }
+  ],
+  "first_kill_drops": [
+    {
+      "id": "item.treant_heart",
+      "count": 2,
+      "chance": 1.0
+    },
+    {
+      "id": "item.living_wood",
+      "count": 3,
+      "chance": 1.0
+    },
+    {
+      "id": "acc.treant_charm",
+      "count": 1,
+      "chance": 0.3
+    }
+  ]
+}

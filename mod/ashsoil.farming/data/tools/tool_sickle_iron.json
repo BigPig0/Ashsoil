@@ -1,0 +1,46 @@
+{
+  "id": "tool.sickle.iron",
+  "model": "models/items/sickle.glb",
+  "name": "铁镰刀",
+  "type": "axe",
+  "level": 2,
+  "damage": 10,
+  "attack_speed": 1.0,
+  "knockback": 0.3,
+  "crit_chance": 0.03,
+  "durability": 200,
+  "max_durability": 200,
+  "harvest_range": 3,
+  "reach_min": 0,
+  "reach_max": 2,
+  "craft_cost": [
+    {
+      "id": "item.iron_bar",
+      "count": 4
+    },
+    {
+      "id": "item.wood",
+      "count": 3
+    }
+  ],
+  "attack_types": [
+    {
+      "method": "melee",
+      "attack_type": "chop",
+      "damage_type": "physical",
+      "power": 10,
+      "range": 64,
+      "cooldown": 0.7
+    },
+    {
+      "method": "melee",
+      "attack_type": "attack",
+      "damage_type": "physical",
+      "power": 10,
+      "range": 64,
+      "cooldown": 0.65,
+      "knockback": 0.3,
+      "crit_chance": 0.03
+    }
+  ]
+}

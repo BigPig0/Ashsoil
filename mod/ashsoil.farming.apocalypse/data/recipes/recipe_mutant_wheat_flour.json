@@ -1,0 +1,16 @@
+{
+  "id": "recipe.mutant_wheat_flour",
+  "name": "变异面粉×2",
+  "result": {
+    "id": "item.mutant_wheat_flour",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.mutant_wheat",
+      "count": 3
+    }
+  ],
+  "craft_time": 3.0,
+  "recipe_type": "recipe_type.mill"
+}

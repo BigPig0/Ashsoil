@@ -1,0 +1,16 @@
+{
+  "id": "recipe.mutant_corn_seed",
+  "name": "变异玉米种子留种×2",
+  "result": {
+    "id": "item.mutant_corn_seed",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.mutant_corn",
+      "count": 1
+    }
+  ],
+  "craft_time": 1.5,
+  "recipe_type": "recipe_type.basic"
+}

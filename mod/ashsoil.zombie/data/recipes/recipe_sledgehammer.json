@@ -1,0 +1,24 @@
+{
+  "id": "recipe.sledgehammer",
+  "name": "大锤",
+  "result": {
+    "id": "tool.melee.sledgehammer",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.steel_bar",
+      "count": 4
+    },
+    {
+      "id": "item.scrap_metal",
+      "count": 6
+    },
+    {
+      "id": "item.wood",
+      "count": 3
+    }
+  ],
+  "craft_time": 6.0,
+  "recipe_type": "recipe_type.zombie_repair"
+}

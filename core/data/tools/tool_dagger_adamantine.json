@@ -1,0 +1,42 @@
+{
+  "id": "tool.dagger.adamantine",
+  "name": "精金匕首",
+  "type": "sword",
+  "category": "weapon",
+  "weapon_length": 14,
+  "level": 3,
+  "damage": 21,
+  "attack_speed": 2.56,
+  "knockback": 0.64,
+  "crit_chance": 0.24,
+  "reach_min": -1,
+  "reach_max": 1,
+  "attack_range": 1.25,
+  "attack_width": 0.65,
+  "attack_types": [
+    {
+      "method": "melee",
+      "attack_type": "slash",
+      "damage_type": "physical",
+      "power": 21,
+      "range": 64,
+      "cooldown": 0.26,
+      "knockback": 0.64,
+      "crit_chance": 0.24
+    }
+  ],
+  "durability": 380,
+  "max_durability": 380,
+  "repair_material": "item.adamant_bar",
+  "craft_cost": [
+    {
+      "id": "item.adamant_bar",
+      "count": 3
+    },
+    {
+      "id": "item.wood",
+      "count": 1
+    }
+  ],
+  "model": "models/items/sword_adamantite.glb"
+}

@@ -1,0 +1,25 @@
+{
+  "id": "tool.shield.adamantine",
+  "model": "models/items/weapon_shield_iron.glb",
+  "name": "精金盾",
+  "type": "shield",
+  "category": "tool",
+  "weapon_length": 16,
+  "level": 3,
+  "damage": 6,
+  "attack_method": "melee",
+  "defense": 12,
+  "durability": 260,
+  "max_durability": 260,
+  "repair_material": "item.adamant_bar",
+  "craft_cost": [
+    {
+      "id": "item.wood",
+      "count": 4
+    },
+    {
+      "id": "item.adamant_bar",
+      "count": 5
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "id": "recipe.warhammer_bone",
+  "name": "骨战锤",
+  "result": {
+    "id": "tool.warhammer.bone",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.bone",
+      "count": 9
+    },
+    {
+      "id": "item.wood",
+      "count": 2
+    }
+  ],
+  "craft_time": 2.5,
+  "recipe_type": "recipe_type.basic"
+}

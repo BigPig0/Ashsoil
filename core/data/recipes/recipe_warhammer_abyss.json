@@ -1,0 +1,20 @@
+{
+  "id": "recipe.warhammer_abyss",
+  "name": "深渊战锤",
+  "result": {
+    "id": "tool.warhammer.abyss",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.abyss_alloy",
+      "count": 10
+    },
+    {
+      "id": "item.wood",
+      "count": 3
+    }
+  ],
+  "craft_time": 8.0,
+  "recipe_type": "recipe_type.workbench"
+}

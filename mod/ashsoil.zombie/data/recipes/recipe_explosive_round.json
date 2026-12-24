@@ -1,0 +1,24 @@
+{
+  "id": "recipe.explosive_round",
+  "name": "高爆弹×5",
+  "result": {
+    "id": "item.explosive_round",
+    "count": 5
+  },
+  "materials": [
+    {
+      "id": "item.bullet",
+      "count": 5
+    },
+    {
+      "id": "item.gunpowder",
+      "count": 2
+    },
+    {
+      "id": "item.steel_bar",
+      "count": 1
+    }
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.zombie_ammo"
+}

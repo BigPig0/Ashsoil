@@ -1,0 +1,16 @@
+{
+  "id": "item.meat_skewer",
+  "name": "肉串",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 1,
+  "description": "炭火烤制的肉串，饱腹且恢复少量生命。",
+  "sell_value": 6,
+  "weight": 0.2,
+  "food": {
+    "hunger": 38,
+    "thirst": 0,
+    "hp": 6
+  },
+  "consumable": true
+}

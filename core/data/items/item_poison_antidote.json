@@ -1,0 +1,16 @@
+{
+  "id": "item.poison_antidote",
+  "name": "解毒剂",
+  "type": "consumable",
+  "max_stack": 10,
+  "rarity": 1,
+  "description": "以毒囊与治疗草配制的解毒剂，饮用恢复少量生命并清除毒素。",
+  "sell_value": 6,
+  "weight": 0.1,
+  "food": {
+    "hunger": 0,
+    "thirst": 2,
+    "hp": 8
+  },
+  "consumable": true
+}

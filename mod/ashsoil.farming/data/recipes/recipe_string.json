@@ -1,0 +1,16 @@
+{
+  "id": "recipe.string",
+  "name": "线",
+  "result": {
+    "id": "item.string",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.fiber",
+      "count": 2
+    }
+  ],
+  "craft_time": 1.0,
+  "recipe_type": "recipe_type.basic"
+}

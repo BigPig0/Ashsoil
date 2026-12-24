@@ -1,0 +1,45 @@
+{
+  "id": "building.repair_bench",
+  "model": "models/buildings/lab_table.glb",
+  "name": "维修台",
+  "category": "crafting",
+  "layer": 2,
+  "hp": 150,
+  "size": [
+    2,
+    1
+  ],
+  "material_cost": [
+    {
+      "id": "item.wood",
+      "count": 10
+    },
+    {
+      "id": "item.steel_bar",
+      "count": 2
+    },
+    {
+      "id": "item.weapon_parts",
+      "count": 1
+    }
+  ],
+  "function": "crafting",
+  "interactable": true,
+  "max_placed": -1,
+  "light_radius": 0,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": false,
+  "destructible": true,
+  "salvage": [
+    {
+      "id": "item.wood",
+      "count": 5,
+      "chance": 1.0
+    }
+  ],
+  "recipe_unlock": [
+    "recipe_type.zombie_repair"
+  ]
+}

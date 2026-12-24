@@ -1,0 +1,10 @@
+{
+  "id": "item.steel_bar",
+  "name": "钢材",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 2,
+  "description": "废铁熔炼成的粗钢，是修复武器与加固防线的通用材料。",
+  "sell_value": 5,
+  "weight": 0.8
+}

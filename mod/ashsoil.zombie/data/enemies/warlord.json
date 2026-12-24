@@ -1,0 +1,77 @@
+{
+  "id": "enemy.zombie.warlord",
+  "model": "models/units/zombie_alpha.glb",
+  "name": "尸潮统领",
+  "race": "race.zombie",
+  "sunlight_damage": 300,
+  "is_boss": true,
+  "hp": 1700,
+  "damage": 30,
+  "armor": 12,
+  "knockback_resist": 0.8,
+  "speed": 2.2,
+  "movement": "walking",
+  "layer": 2,
+  "drops": [
+    {
+      "id": "item.weapon_parts",
+      "count": 2,
+      "chance": 1.0
+    },
+    {
+      "id": "item.riot_plate",
+      "count": 1,
+      "chance": 1.0
+    },
+    {
+      "id": "item.zombie_core",
+      "count": 1,
+      "chance": 0.5
+    }
+  ],
+  "first_kill_drops": [
+    {
+      "id": "item.zombie_core",
+      "count": 2,
+      "chance": 1.0
+    },
+    {
+      "id": "item.steel_bar",
+      "count": 3,
+      "chance": 1.0
+    },
+    {
+      "id": "acc.tactical_vest",
+      "count": 1,
+      "chance": 0.5
+    }
+  ],
+  "spawn": {
+    "time": "night",
+    "seasons": [
+      "spring",
+      "summer",
+      "autumn",
+      "winter"
+    ],
+    "temperature": {
+      "min": -30,
+      "max": 50
+    }
+  },
+  "aggro_range": 18,
+  "experience": 500,
+  "abilities": [
+    "ability.summon_minions",
+    "ability.zombie_rage",
+    "ability.ground_slam",
+    "ability.armor_plate"
+  ],
+  "hitbox": [
+    2,
+    2
+  ],
+  "status_damage": {
+    "status.infection": 15.0
+  }
+}

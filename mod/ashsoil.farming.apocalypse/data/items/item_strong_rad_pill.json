@@ -1,0 +1,18 @@
+{
+  "id": "item.strong_rad_pill",
+  "name": "强效抗辐射药",
+  "type": "consumable",
+  "max_stack": 10,
+  "rarity": 2,
+  "description": "浓缩的抗辐射药剂，180 秒内大幅降低辐射伤害。",
+  "sell_value": 18,
+  "weight": 0.1,
+  "food": {
+    "hunger": 0,
+    "thirst": 0,
+    "hp": 5
+  },
+  "consumable": true,
+  "radiation_resist": 0.6,
+  "radiation_resist_duration": 180
+}

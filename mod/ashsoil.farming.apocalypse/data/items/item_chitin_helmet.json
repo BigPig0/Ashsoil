@@ -1,0 +1,25 @@
+{
+  "id": "item.chitin_helmet",
+  "set_id": "set.chitin",
+  "name": "甲壳头盔",
+  "type": "armor",
+  "category": "armor",
+  "armor_slot": "head",
+  "armor": 4,
+  "armor_value": 4,
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "甲壳虫壳打磨的头盔，护甲 +4。",
+  "sell_value": 16,
+  "weight": 0.8,
+  "temperature_mod": 1,
+  "durability": 240,
+  "max_durability": 240,
+  "repair_material": "item.chitin",
+  "color": [
+    0.45,
+    0.36,
+    0.3
+  ],
+  "radiation_resist": 0.08
+}

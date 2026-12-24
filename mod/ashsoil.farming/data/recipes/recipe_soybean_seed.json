@@ -1,0 +1,16 @@
+{
+  "id": "recipe.soybean_seed",
+  "name": "大豆种子留种×2",
+  "result": {
+    "id": "item.soybean_seed",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.soybean",
+      "count": 1
+    }
+  ],
+  "craft_time": 1.5,
+  "recipe_type": "recipe_type.mill"
+}

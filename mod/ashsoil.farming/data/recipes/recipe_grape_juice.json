@@ -1,0 +1,16 @@
+{
+  "id": "recipe.grape_juice",
+  "name": "葡萄汁×2",
+  "result": {
+    "id": "item.grape_juice",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.grape",
+      "count": 3
+    }
+  ],
+  "craft_time": 2.0,
+  "recipe_type": "recipe_type.brewery"
+}

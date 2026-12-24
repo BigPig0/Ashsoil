@@ -1,0 +1,16 @@
+{
+  "id": "item.energy_drink",
+  "name": "能量饮料",
+  "type": "consumable",
+  "max_stack": 20,
+  "rarity": 1,
+  "description": "刺喉的碳酸饮料，提神解渴。",
+  "sell_value": 6,
+  "weight": 0.25,
+  "food": {
+    "hunger": 4,
+    "thirst": 18,
+    "hp": 5
+  },
+  "consumable": true
+}

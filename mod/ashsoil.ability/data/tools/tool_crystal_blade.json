@@ -1,0 +1,46 @@
+{
+  "id": "tool.crystal_blade",
+  "model": "models/items/sword_adamantite.glb",
+  "name": "晶核长剑",
+  "type": "sword",
+  "category": "weapon",
+  "weapon_length": 26,
+  "level": 4,
+  "damage": 34,
+  "attack_speed": 1.6,
+  "knockback": 1.2,
+  "crit_chance": 0.15,
+  "reach_min": -1,
+  "reach_max": 1,
+  "attack_range": 1.6,
+  "attack_width": 0.85,
+  "attack_types": [
+    {
+      "method": "melee",
+      "attack_type": "slash",
+      "damage_type": "physical",
+      "power": 34,
+      "range": 88,
+      "cooldown": 0.42,
+      "knockback": 1.2,
+      "crit_chance": 0.15
+    }
+  ],
+  "durability": 420,
+  "max_durability": 420,
+  "repair_material": "item.energy_crystal",
+  "craft_cost": [
+    {
+      "id": "item.energy_crystal",
+      "count": 4
+    },
+    {
+      "id": "item.essence.body",
+      "count": 2
+    },
+    {
+      "id": "item.adamant_bar",
+      "count": 5
+    }
+  ]
+}

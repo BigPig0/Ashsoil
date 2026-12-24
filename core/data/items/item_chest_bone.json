@@ -1,0 +1,24 @@
+{
+  "id": "item.chest_bone",
+  "set_id": "set.bone",
+  "name": "骨甲",
+  "type": "armor",
+  "category": "armor",
+  "armor_slot": "chest",
+  "armor": 4,
+  "armor_value": 4,
+  "max_stack": 1,
+  "rarity": 1,
+  "description": "骨片编缀的胸甲，护甲 +4，保暖 +3。",
+  "sell_value": 12,
+  "weight": 1.2,
+  "temperature_mod": 3,
+  "durability": 180,
+  "max_durability": 180,
+  "repair_material": "item.bone",
+  "color": [
+    0.86,
+    0.82,
+    0.72
+  ]
+}

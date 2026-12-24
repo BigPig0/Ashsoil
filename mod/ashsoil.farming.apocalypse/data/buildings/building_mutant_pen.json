@@ -1,0 +1,46 @@
+{
+  "id": "building.mutant_pen",
+  "model": "models/buildings/shelter.glb",
+  "name": "变异畜栏",
+  "category": "utility",
+  "layer": 2,
+  "hp": 190,
+  "size": [
+    3,
+    2
+  ],
+  "material_cost": [
+    {
+      "id": "item.wood",
+      "count": 18
+    },
+    {
+      "id": "item.stone",
+      "count": 10
+    },
+    {
+      "id": "item.chitin",
+      "count": 2
+    }
+  ],
+  "function": "utility",
+  "interactable": true,
+  "max_placed": 6,
+  "light_radius": 0,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": false,
+  "destructible": true,
+  "animal_type": "creature.mutant_sheep",
+  "animal_capacity": 4,
+  "auto_collect": true,
+  "salvage": [
+    {
+      "id": "item.wood",
+      "count": 9,
+      "chance": 1.0
+    }
+  ],
+  "description": "圈养变异家畜的加固畜栏。"
+}

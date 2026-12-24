@@ -1,0 +1,53 @@
+{
+  "id": "creature.venom_spider",
+  "name": "毒穴蛛",
+  "race": "race.carnivore",
+  "faction": "faction.wildlife",
+  "wild": false,
+  "behavior": "hostile",
+  "body_type": "quadruped",
+  "body_color": [
+    0.28,
+    0.5,
+    0.24
+  ],
+  "body_size": [
+    0.55,
+    0.45,
+    0.8
+  ],
+  "hp": 32,
+  "speed": 3.4,
+  "movement": "walking",
+  "damage": 12,
+  "armor": 1,
+  "aggro_range": 11.0,
+  "flee_range": 0.0,
+  "flee_speed_mult": 1.0,
+  "experience": 10,
+  "drops": [
+    {
+      "id": "item.venom_sac",
+      "count": 1,
+      "chance": 0.8
+    },
+    {
+      "id": "item.carapace",
+      "count": 1,
+      "chance": 0.35
+    },
+    {
+      "id": "item.fiber",
+      "count": 1,
+      "chance": 0.5
+    }
+  ],
+  "spawn_conditions": {
+    "band": "cave",
+    "time": "any",
+    "min_dist": 18.0,
+    "max_dist": 36.0
+  },
+  "model": "models/units/cave_spider.glb",
+  "event_only": true
+}

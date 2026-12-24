@@ -1,0 +1,91 @@
+{
+  "id": "creature.desert_matriarch",
+  "model": "models/units/abyss_guardian.glb",
+  "name": "沙海蝎后",
+  "race": "race.boss",
+  "faction": "faction.boss",
+  "wild": false,
+  "is_boss": true,
+  "behavior": "hostile",
+  "body_type": "quadruped",
+  "body_color": [
+    0.7,
+    0.55,
+    0.3
+  ],
+  "body_size": [
+    2.0,
+    1.8,
+    2.8
+  ],
+  "hp": 3000,
+  "speed": 2.6,
+  "movement": "walking",
+  "damage": 36,
+  "armor": 18,
+  "aggro_range": 20.0,
+  "flee_range": 0.0,
+  "flee_speed_mult": 1.0,
+  "arena_radius": 15.0,
+  "phase2_hp": 0.5,
+  "boss_skills": [
+    {
+      "type": "summon",
+      "phase": 2,
+      "cooldown": 18.0,
+      "creature": "creature.dune_stalker",
+      "count": 2
+    },
+    {
+      "type": "aoe",
+      "phase": 2,
+      "cooldown": 7.0,
+      "telegraph": 0.7,
+      "radius": 3.5,
+      "damage": 40
+    },
+    {
+      "type": "beam",
+      "phase": 2,
+      "cooldown": 12.0,
+      "telegraph": 1.0,
+      "range": 8.0,
+      "width": 1.2,
+      "damage": 50
+    }
+  ],
+  "drops": [
+    {
+      "id": "item.dune_core",
+      "count": 1,
+      "chance": 0.6
+    },
+    {
+      "id": "item.carapace",
+      "count": 2,
+      "chance": 0.8
+    },
+    {
+      "id": "item.dune_gland",
+      "count": 2,
+      "chance": 1.0
+    }
+  ],
+  "first_kill_drops": [
+    {
+      "id": "item.dune_core",
+      "count": 2,
+      "chance": 1.0
+    },
+    {
+      "id": "acc.dune_charm",
+      "count": 1,
+      "chance": 0.3
+    },
+    {
+      "id": "item.dune_gland",
+      "count": 3,
+      "chance": 1.0
+    }
+  ]
+}

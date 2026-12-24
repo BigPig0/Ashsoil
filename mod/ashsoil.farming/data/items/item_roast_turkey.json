@@ -1,0 +1,20 @@
+{
+  "id": "item.roast_turkey",
+  "name": "烤火鸡",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 2,
+  "description": "填满香料的整只烤火鸡，盛宴主菜。",
+  "sell_value": 24,
+  "weight": 0.4,
+  "food": {
+    "hunger": 55,
+    "thirst": 4,
+    "hp": 14
+  },
+  "consumable": true,
+  "use_effect": {
+    "satiety": 55,
+    "hp_restore": 14
+  }
+}

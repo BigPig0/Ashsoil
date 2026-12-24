@@ -1,0 +1,24 @@
+{
+  "id": "item.boots_treant",
+  "set_id": "set.treant",
+  "name": "古木战靴",
+  "type": "armor",
+  "category": "armor",
+  "armor_slot": "boots",
+  "armor": 3,
+  "armor_value": 3,
+  "max_stack": 1,
+  "rarity": 3,
+  "description": "古木根须交织的战靴。",
+  "sell_value": 30,
+  "weight": 1.0,
+  "temperature_mod": 1,
+  "durability": 300,
+  "max_durability": 300,
+  "repair_material": "item.living_wood",
+  "color": [
+    0.34,
+    0.48,
+    0.24
+  ]
+}

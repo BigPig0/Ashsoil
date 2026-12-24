@@ -1,0 +1,24 @@
+{
+  "id": "recipe.arrow_burst",
+  "name": "爆裂箭×5",
+  "result": {
+    "id": "item.arrow_burst",
+    "count": 5
+  },
+  "materials": [
+    {
+      "id": "item.arrow",
+      "count": 5
+    },
+    {
+      "id": "item.coal",
+      "count": 2
+    },
+    {
+      "id": "item.fiber",
+      "count": 1
+    }
+  ],
+  "craft_time": 2.5,
+  "recipe_type": "recipe_type.fletching"
+}

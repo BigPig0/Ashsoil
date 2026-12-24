@@ -1,0 +1,52 @@
+{
+  "id": "building.core_vault",
+  "model": "models/buildings/core_storage.glb",
+  "name": "晶核宝库",
+  "category": "storage",
+  "layer": 2,
+  "hp": 280,
+  "size": [
+    2,
+    1
+  ],
+  "material_cost": [
+    {
+      "id": "item.iron_ore",
+      "count": 20
+    },
+    {
+      "id": "item.adamantine_ore",
+      "count": 4
+    },
+    {
+      "id": "item.zombie_core",
+      "count": 2
+    }
+  ],
+  "function": "storage",
+  "interactable": true,
+  "max_placed": 3,
+  "light_radius": 0,
+  "storage_slots": 40,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": false,
+  "destructible": true,
+  "salvage": [
+    {
+      "id": "item.iron_ore",
+      "count": 10,
+      "chance": 1.0
+    }
+  ],
+  "placeable": true,
+  "max_stack": 1,
+  "reclaim_attack_types": [
+    "harvest",
+    "chop",
+    "mine"
+  ],
+  "pickup_scale": 0.45,
+  "held_scale": 0.3,
+  "interact_prompt": "game.interact.open"
+}

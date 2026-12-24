@@ -1,0 +1,52 @@
+{
+  "id": "tool.melee.fire_axe",
+  "model": "models/items/axe_iron.glb",
+  "name": "消防斧",
+  "type": "axe",
+  "category": "tool",
+  "weapon_length": 22,
+  "attack_method": "melee",
+  "level": 2,
+  "damage": 22,
+  "attack_speed": 1.2,
+  "knockback": 1.8,
+  "crit_chance": 0.08,
+  "mining_power": 6,
+  "reach_min": -2,
+  "reach_max": 1,
+  "attack_range": 1.7,
+  "attack_width": 1.0,
+  "attack_types": [
+    {
+      "method": "melee",
+      "attack_type": "chop",
+      "damage_type": "physical",
+      "power": 24,
+      "range": 80,
+      "cooldown": 0.75
+    },
+    {
+      "method": "melee",
+      "attack_type": "attack",
+      "damage_type": "physical",
+      "power": 22,
+      "range": 80,
+      "cooldown": 0.65,
+      "knockback": 1.8,
+      "crit_chance": 0.08
+    }
+  ],
+  "durability": 260,
+  "max_durability": 260,
+  "repair_material": "item.steel_bar",
+  "craft_cost": [
+    {
+      "id": "item.steel_bar",
+      "count": 3
+    },
+    {
+      "id": "item.wood",
+      "count": 3
+    }
+  ]
+}

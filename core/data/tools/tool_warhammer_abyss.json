@@ -1,0 +1,43 @@
+{
+  "id": "tool.warhammer.abyss",
+  "name": "深渊战锤",
+  "type": "warhammer",
+  "category": "weapon",
+  "weapon_length": 24,
+  "level": 4,
+  "damage": 44,
+  "attack_speed": 0.75,
+  "knockback": 3.0,
+  "crit_chance": 0.05,
+  "armor_penetration": 0.5,
+  "reach_min": -1,
+  "reach_max": 1,
+  "attack_range": 1.9,
+  "attack_width": 1.3,
+  "attack_types": [
+    {
+      "method": "melee",
+      "attack_type": "bash",
+      "damage_type": "physical",
+      "power": 44,
+      "range": 80,
+      "cooldown": 1.05,
+      "knockback": 3.0,
+      "crit_chance": 0.05,
+      "armor_penetration": 0.5
+    }
+  ],
+  "durability": 680,
+  "max_durability": 680,
+  "repair_material": "item.abyss_alloy",
+  "craft_cost": [
+    {
+      "id": "item.wood",
+      "count": 3
+    },
+    {
+      "id": "item.abyss_alloy",
+      "count": 10
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "item.treant_heart",
+  "name": "古树之心",
+  "type": "material",
+  "max_stack": 20,
+  "rarity": 3,
+  "description": "远古树人的核心，蕴含旺盛生命力，是制作古木套与高等饰物的关键。",
+  "sell_value": 24,
+  "weight": 0.6
+}

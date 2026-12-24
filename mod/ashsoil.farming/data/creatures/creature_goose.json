@@ -1,0 +1,45 @@
+{
+  "id": "creature.goose",
+  "model": "models/units/chicken.glb",
+  "name": "鹅",
+  "race": "herbivore",
+  "hp": 22,
+  "max_hp": 22,
+  "speed": 1.6,
+  "movement": "walking",
+  "damage": 2,
+  "defense": 0,
+  "spawn_conditions": {
+    "biomes": [
+      "plains",
+      "forest"
+    ],
+    "time": "day"
+  },
+  "drops": [
+    {
+      "id": "item.raw_goose",
+      "count": 1,
+      "chance": 1.0
+    },
+    {
+      "id": "item.feather",
+      "count": 1,
+      "chance": 0.5
+    },
+    {
+      "id": "item.bone",
+      "count": 1,
+      "chance": 0.4
+    }
+  ],
+  "tameable": true,
+  "tame_item": "tag.seed",
+  "breedable": true,
+  "feed_item": "tag.seed",
+  "produce_item": {
+    "id": "item.duck_egg",
+    "count": 1,
+    "interval": 80
+  }
+}

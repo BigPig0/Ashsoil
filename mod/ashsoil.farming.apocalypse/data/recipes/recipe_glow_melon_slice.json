@@ -1,0 +1,16 @@
+{
+  "id": "recipe.glow_melon_slice",
+  "name": "荧光瓜片×2",
+  "result": {
+    "id": "item.glow_melon_slice",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.glow_melon",
+      "count": 1
+    }
+  ],
+  "craft_time": 2.0,
+  "recipe_type": "recipe_type.mutant_kitchen"
+}

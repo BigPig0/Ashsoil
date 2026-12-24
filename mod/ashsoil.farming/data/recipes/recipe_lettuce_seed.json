@@ -1,0 +1,16 @@
+{
+  "id": "recipe.lettuce_seed",
+  "name": "生菜种子留种×2",
+  "result": {
+    "id": "item.lettuce_seed",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.lettuce",
+      "count": 1
+    }
+  ],
+  "craft_time": 1.5,
+  "recipe_type": "recipe_type.mill"
+}

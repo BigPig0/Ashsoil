@@ -1,0 +1,16 @@
+{
+  "id": "item.smoked_meat",
+  "name": "熏肉",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 1,
+  "description": "熏肉架风干的肉条，便于携带且不易腐坏。",
+  "sell_value": 7,
+  "weight": 0.2,
+  "food": {
+    "hunger": 28,
+    "thirst": 0,
+    "hp": 4
+  },
+  "consumable": true
+}

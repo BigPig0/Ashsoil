@@ -1,0 +1,24 @@
+{
+  "id": "recipe.stamina_shot",
+  "name": "强心针",
+  "result": {
+    "id": "item.stamina_shot",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.energy_drink",
+      "count": 1
+    },
+    {
+      "id": "item.chemicals",
+      "count": 2
+    },
+    {
+      "id": "item.medical_supplies",
+      "count": 1
+    }
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.zombie_med"
+}

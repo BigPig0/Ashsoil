@@ -1,0 +1,54 @@
+{
+  "id": "building.abyss_chest",
+  "model": "models/buildings/chest.glb",
+  "name": "深渊储物箱",
+  "category": "storage",
+  "layer": 2,
+  "hp": 320,
+  "size": [
+    1,
+    1
+  ],
+  "material_cost": [
+    {
+      "id": "item.wood",
+      "count": 10
+    },
+    {
+      "id": "item.abyss_alloy",
+      "count": 3
+    }
+  ],
+  "function": "storage",
+  "interactable": true,
+  "max_placed": 5,
+  "light_radius": 0,
+  "storage_slots": 45,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": false,
+  "destructible": true,
+  "placeable": true,
+  "max_stack": 1,
+  "reclaim_attack_types": [
+    "harvest",
+    "chop",
+    "mine"
+  ],
+  "pickup_scale": 0.45,
+  "held_scale": 0.3,
+  "salvage": [
+    {
+      "id": "item.wood",
+      "count": 5,
+      "chance": 1.0
+    },
+    {
+      "id": "item.abyss_alloy",
+      "count": 1,
+      "chance": 1.0
+    }
+  ],
+  "interact_prompt": "game.interact.open",
+  "description": "以深渊合金包边的宝箱，45 格储物空间。"
+}

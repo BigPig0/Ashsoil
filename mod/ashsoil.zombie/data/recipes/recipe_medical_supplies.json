@@ -1,0 +1,16 @@
+{
+  "id": "recipe.medical_supplies",
+  "name": "医用敷料",
+  "result": {
+    "id": "item.medical_supplies",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.clean_cloth",
+      "count": 2
+    }
+  ],
+  "craft_time": 1.5,
+  "recipe_type": "recipe_type.zombie_basic"
+}

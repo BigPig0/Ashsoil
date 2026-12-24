@@ -1,0 +1,16 @@
+{
+  "id": "item.combat_ration",
+  "name": "压缩军粮",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 1,
+  "description": "高热量压缩军粮，一小块就能顶半天。",
+  "sell_value": 9,
+  "weight": 0.2,
+  "food": {
+    "hunger": 45,
+    "thirst": 0,
+    "hp": 10
+  },
+  "consumable": true
+}

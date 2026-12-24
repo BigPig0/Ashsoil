@@ -1,0 +1,19 @@
+{
+  "id": "item.strong_antibiotic",
+  "name": "强效抗感染药",
+  "type": "consumable",
+  "max_stack": 10,
+  "rarity": 2,
+  "description": "实验台配制的高浓度抗感染药，可大幅降低感染度。",
+  "sell_value": 14,
+  "weight": 0.1,
+  "food": {
+    "hunger": 0,
+    "thirst": 0,
+    "hp": 10
+  },
+  "consumable": true,
+  "status_delta": {
+    "status.infection": -50.0
+  }
+}

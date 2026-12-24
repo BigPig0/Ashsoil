@@ -1,0 +1,20 @@
+{
+  "id": "recipe.arrow_frost",
+  "name": "霜箭×5",
+  "result": {
+    "id": "item.arrow_frost",
+    "count": 5
+  },
+  "materials": [
+    {
+      "id": "item.arrow",
+      "count": 5
+    },
+    {
+      "id": "item.frost_crystal",
+      "count": 1
+    }
+  ],
+  "craft_time": 2.0,
+  "recipe_type": "recipe_type.fletching"
+}

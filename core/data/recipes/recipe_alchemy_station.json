@@ -1,0 +1,24 @@
+{
+  "id": "recipe.alchemy_station",
+  "name": "炼药台",
+  "result": {
+    "id": "building.alchemy_station",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.stone",
+      "count": 10
+    },
+    {
+      "id": "item.wood",
+      "count": 6
+    },
+    {
+      "id": "item.iron_bar",
+      "count": 2
+    }
+  ],
+  "craft_time": 3.0,
+  "recipe_type": "recipe_type.basic"
+}

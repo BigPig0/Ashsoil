@@ -10,5 +10,23 @@
     "name": "实验台合成",
     "required_building": "building.lab_table",
     "order": 1
+  },
+  {
+    "id": "recipe_type.zombie_med",
+    "name": "医疗站制药",
+    "required_building": "building.med_station",
+    "order": 2
+  },
+  {
+    "id": "recipe_type.zombie_ammo",
+    "name": "弹药压机制弹",
+    "required_building": "building.ammo_press",
+    "order": 3
+  },
+  {
+    "id": "recipe_type.zombie_repair",
+    "name": "维修台改装",
+    "required_building": "building.repair_bench",
+    "order": 4
   }
 ]

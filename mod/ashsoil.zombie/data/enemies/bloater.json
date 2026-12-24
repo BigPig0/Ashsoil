@@ -1,0 +1,62 @@
+{
+  "id": "enemy.zombie.bloater",
+  "model": "models/units/zombie_fatty.glb",
+  "name": "臃肿丧尸",
+  "race": "race.zombie",
+  "sunlight_damage": 150,
+  "hp": 90,
+  "damage": 12,
+  "armor": 2,
+  "knockback_resist": 0.2,
+  "speed": 1.0,
+  "movement": "walking",
+  "layer": 2,
+  "drops": [
+    {
+      "id": "item.rotten_flesh",
+      "count": 2,
+      "chance": 1.0
+    },
+    {
+      "id": "item.bio_sample",
+      "count": 1,
+      "chance": 0.6
+    },
+    {
+      "id": "item.fuel",
+      "count": 1,
+      "chance": 0.4
+    },
+    {
+      "id": "item.gunpowder",
+      "count": 1,
+      "chance": 0.3
+    }
+  ],
+  "spawn": {
+    "time": "night",
+    "seasons": [
+      "spring",
+      "summer",
+      "autumn",
+      "winter"
+    ],
+    "temperature": {
+      "min": -30,
+      "max": 50
+    }
+  },
+  "aggro_range": 14,
+  "experience": 40,
+  "abilities": [
+    "ability.poison_spit",
+    "ability.explode_death"
+  ],
+  "hitbox": [
+    1,
+    1
+  ],
+  "status_damage": {
+    "status.infection": 18.0
+  }
+}

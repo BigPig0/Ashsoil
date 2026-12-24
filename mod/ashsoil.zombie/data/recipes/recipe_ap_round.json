@@ -1,0 +1,24 @@
+{
+  "id": "recipe.ap_round",
+  "name": "穿甲弹×10",
+  "result": {
+    "id": "item.ap_round",
+    "count": 10
+  },
+  "materials": [
+    {
+      "id": "item.bullet",
+      "count": 10
+    },
+    {
+      "id": "item.steel_bar",
+      "count": 1
+    },
+    {
+      "id": "item.weapon_parts",
+      "count": 1
+    }
+  ],
+  "craft_time": 3.0,
+  "recipe_type": "recipe_type.zombie_ammo"
+}

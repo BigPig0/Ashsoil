@@ -1,0 +1,10 @@
+{
+  "id": "item.ability_crystal_dust",
+  "name": "晶核粉尘",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 1,
+  "description": "晶核碎片研磨的细粉，是合成与强化的基础耗材。",
+  "sell_value": 2,
+  "weight": 0.05
+}

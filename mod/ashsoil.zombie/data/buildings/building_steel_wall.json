@@ -1,0 +1,38 @@
+{
+  "id": "building.steel_wall",
+  "model": "models/buildings/barricade.glb",
+  "name": "钢制路障",
+  "category": "wall",
+  "layer": 2,
+  "hp": 650,
+  "size": [
+    1,
+    1
+  ],
+  "material_cost": [
+    {
+      "id": "item.scrap_metal",
+      "count": 6
+    },
+    {
+      "id": "item.steel_bar",
+      "count": 2
+    }
+  ],
+  "function": "none",
+  "interactable": false,
+  "max_placed": -1,
+  "light_radius": 0,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": true,
+  "destructible": true,
+  "salvage": [
+    {
+      "id": "item.scrap_metal",
+      "count": 3,
+      "chance": 1.0
+    }
+  ]
+}

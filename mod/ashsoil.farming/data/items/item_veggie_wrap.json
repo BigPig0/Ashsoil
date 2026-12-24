@@ -1,0 +1,20 @@
+{
+  "id": "item.veggie_wrap",
+  "name": "蔬菜卷",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 1,
+  "description": "面饼卷生菜与番茄，清爽管饱。",
+  "sell_value": 14,
+  "weight": 0.25,
+  "food": {
+    "hunger": 28,
+    "thirst": 6,
+    "hp": 5
+  },
+  "consumable": true,
+  "use_effect": {
+    "satiety": 28,
+    "hp_restore": 5
+  }
+}

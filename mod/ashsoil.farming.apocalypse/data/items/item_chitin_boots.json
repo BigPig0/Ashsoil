@@ -1,0 +1,25 @@
+{
+  "id": "item.chitin_boots",
+  "set_id": "set.chitin",
+  "name": "甲壳战靴",
+  "type": "armor",
+  "category": "armor",
+  "armor_slot": "boots",
+  "armor": 2,
+  "armor_value": 2,
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "甲壳包头的战靴，隔绝地面辐射。",
+  "sell_value": 12,
+  "weight": 0.8,
+  "temperature_mod": 1,
+  "durability": 200,
+  "max_durability": 200,
+  "repair_material": "item.chitin",
+  "color": [
+    0.45,
+    0.36,
+    0.3
+  ],
+  "radiation_resist": 0.05
+}

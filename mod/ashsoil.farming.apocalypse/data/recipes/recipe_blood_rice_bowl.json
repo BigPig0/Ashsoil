@@ -1,0 +1,16 @@
+{
+  "id": "recipe.blood_rice_bowl",
+  "name": "血稻饭",
+  "result": {
+    "id": "item.blood_rice_bowl",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.blood_rice",
+      "count": 2
+    }
+  ],
+  "craft_time": 3.0,
+  "recipe_type": "recipe_type.mutant_kitchen"
+}

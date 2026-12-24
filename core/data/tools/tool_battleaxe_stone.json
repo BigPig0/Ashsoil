@@ -1,0 +1,42 @@
+{
+  "id": "tool.battleaxe.stone",
+  "name": "石战斧",
+  "type": "battleaxe",
+  "category": "weapon",
+  "weapon_length": 24,
+  "level": 1,
+  "damage": 15,
+  "attack_speed": 0.92,
+  "knockback": 2.45,
+  "crit_chance": 0.085,
+  "reach_min": -1,
+  "reach_max": 1,
+  "attack_range": 1.9,
+  "attack_width": 1.25,
+  "attack_types": [
+    {
+      "method": "melee",
+      "attack_type": "bash",
+      "damage_type": "physical",
+      "power": 15,
+      "range": 84,
+      "cooldown": 0.95,
+      "knockback": 2.45,
+      "crit_chance": 0.085
+    }
+  ],
+  "durability": 140,
+  "max_durability": 140,
+  "repair_material": "item.stone",
+  "craft_cost": [
+    {
+      "id": "item.wood",
+      "count": 2
+    },
+    {
+      "id": "item.stone",
+      "count": 6
+    }
+  ],
+  "model": "models/items/axe_stone.glb"
+}

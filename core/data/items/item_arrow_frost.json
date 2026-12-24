@@ -1,0 +1,12 @@
+{
+  "id": "item.arrow_frost",
+  "name": "霜箭",
+  "type": "ammo",
+  "ammo_kind": "arrow",
+  "max_stack": 99,
+  "rarity": 1,
+  "description": "以霜晶打磨箭镞的箭矢，命中后减速目标。",
+  "sell_value": 3,
+  "weight": 0.2,
+  "damage_bonus": 7
+}

@@ -1,0 +1,24 @@
+{
+  "id": "recipe.veggie_wrap",
+  "name": "蔬菜卷",
+  "result": {
+    "id": "item.veggie_wrap",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.dough",
+      "count": 1
+    },
+    {
+      "id": "item.lettuce",
+      "count": 2
+    },
+    {
+      "id": "item.tomato",
+      "count": 1
+    }
+  ],
+  "craft_time": 3.0,
+  "recipe_type": "recipe_type.kitchen"
+}

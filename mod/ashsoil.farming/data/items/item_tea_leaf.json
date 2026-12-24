@@ -1,0 +1,20 @@
+{
+  "id": "item.tea_leaf",
+  "name": "茶树",
+  "type": "food",
+  "max_stack": 30,
+  "rarity": 1,
+  "description": "收获的茶树，可直接食用或用于烹饪。",
+  "sell_value": 4,
+  "weight": 0.2,
+  "food": {
+    "hunger": 5,
+    "thirst": 3,
+    "hp": 0
+  },
+  "category": "food",
+  "use_effect": {
+    "satiety": 5,
+    "hp_restore": 0
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "id": "building.bakery",
+  "model": "models/buildings/kitchen.glb",
+  "name": "烘焙坊",
+  "category": "crafting",
+  "layer": 2,
+  "hp": 160,
+  "max_hp": 160,
+  "size": {
+    "width": 2,
+    "height": 2
+  },
+  "unlock_recipe_type": "recipe_type.bakery",
+  "recipe_unlock": [
+    "recipe_type.bakery"
+  ],
+  "function": "crafting",
+  "interactable": true,
+  "max_placed": -1,
+  "light_radius": 0,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": false,
+  "destructible": true,
+  "description": "烘焙面包、蛋糕与点心。",
+  "craft_cost": [
+    {
+      "id": "item.wood",
+      "count": 15
+    },
+    {
+      "id": "item.stone",
+      "count": 10
+    },
+    {
+      "id": "item.iron_ore",
+      "count": 5
+    }
+  ],
+  "material_cost": [
+    {
+      "id": "item.wood",
+      "count": 15
+    },
+    {
+      "id": "item.stone",
+      "count": 10
+    },
+    {
+      "id": "item.iron_ore",
+      "count": 5
+    }
+  ],
+  "salvage": [
+    {
+      "id": "item.wood",
+      "count": 7,
+      "chance": 1.0
+    }
+  ]
+}

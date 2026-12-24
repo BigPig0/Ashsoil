@@ -1,0 +1,11 @@
+{
+  "id": "item.crystal_berry_seed",
+  "name": "晶莓种子",
+  "type": "seed",
+  "max_stack": 99,
+  "rarity": 2,
+  "description": "晶莓的种子，可种在净化过的土壤上。",
+  "sell_value": 5,
+  "weight": 0.1,
+  "plant": "plant.crop.crystal_berry"
+}

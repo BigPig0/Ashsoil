@@ -1,0 +1,22 @@
+{
+  "id": "acc.glow_lantern",
+  "name": "荧光提灯",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "荧光粉制成的提灯，照亮黑夜并便于采集。",
+  "effect_text": "黑暗视野 +2.5 格，采集额外产出 +10%",
+  "sell_value": 28,
+  "weight": 0.4,
+  "accessory_effects": [
+    {
+      "key": "night_vision",
+      "value": 2.5
+    },
+    {
+      "key": "harvest_bonus",
+      "value": 0.1
+    }
+  ]
+}

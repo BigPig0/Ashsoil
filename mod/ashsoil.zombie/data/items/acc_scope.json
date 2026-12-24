@@ -1,0 +1,18 @@
+{
+  "id": "acc.scope",
+  "name": "瞄准镜",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "精密光学瞄准镜，提升远程武器伤害。",
+  "effect_text": "远程伤害 +15%",
+  "sell_value": 24,
+  "weight": 0.2,
+  "accessory_effects": [
+    {
+      "key": "arrow_damage",
+      "value": 0.15
+    }
+  ]
+}

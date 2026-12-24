@@ -10,6 +10,13 @@
     "sell_value": 15,
     "weight": 1.5,
     "armor_value": 5,
-    "radiation_resist": 0.3
+    "radiation_resist": 0.3,
+    "armor_slot": "chest",
+    "set_id": "set.chitin",
+    "armor": 5,
+    "temperature_mod": 1,
+    "durability": 280,
+    "max_durability": 280,
+    "repair_material": "item.chitin"
   }
 ]

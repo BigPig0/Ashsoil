@@ -1,0 +1,24 @@
+{
+  "id": "recipe.crystal_blade",
+  "name": "晶核长剑",
+  "result": {
+    "id": "tool.crystal_blade",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.energy_crystal",
+      "count": 4
+    },
+    {
+      "id": "item.essence.body",
+      "count": 2
+    },
+    {
+      "id": "item.adamant_bar",
+      "count": 5
+    }
+  ],
+  "craft_time": 8.0,
+  "recipe_type": "recipe_type.ability_forge"
+}

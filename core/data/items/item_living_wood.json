@@ -1,0 +1,10 @@
+{
+  "id": "item.living_wood",
+  "name": "活木",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 2,
+  "description": "古树皮与松脂调制的活性木材，轻而韧，可制作古木装备与图腾。",
+  "sell_value": 7,
+  "weight": 0.8
+}

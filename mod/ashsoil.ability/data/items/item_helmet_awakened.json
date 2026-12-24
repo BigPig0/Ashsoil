@@ -1,0 +1,24 @@
+{
+  "id": "item.helmet_awakened",
+  "set_id": "set.awakened",
+  "name": "觉醒头冠",
+  "type": "armor",
+  "category": "armor",
+  "armor_slot": "head",
+  "armor": 5,
+  "armor_value": 5,
+  "max_stack": 1,
+  "rarity": 3,
+  "description": "晶核共鸣锻造的头冠，护甲 +5。",
+  "sell_value": 40,
+  "weight": 0.8,
+  "temperature_mod": 1,
+  "durability": 380,
+  "max_durability": 380,
+  "repair_material": "item.energy_crystal",
+  "color": [
+    0.48,
+    0.32,
+    0.62
+  ]
+}

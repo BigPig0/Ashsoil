@@ -1,0 +1,54 @@
+{
+  "id": "enemy.awakened.golem",
+  "name": "晶岩魔像",
+  "race": "race.demon",
+  "faction": "faction.demon",
+  "hp": 260,
+  "damage": 24,
+  "armor": 18,
+  "knockback_resist": 0.9,
+  "speed": 1.2,
+  "movement": "walking",
+  "layer": 2,
+  "experience": 90,
+  "drops": [
+    {
+      "id": "item.ability_crystal_dust",
+      "count": 3,
+      "chance": 1.0
+    },
+    {
+      "id": "item.energy_crystal",
+      "count": 1,
+      "chance": 0.4
+    },
+    {
+      "id": "item.core_fragment",
+      "count": 1,
+      "chance": 0.5
+    }
+  ],
+  "abilities": [
+    "ability.ground_slam",
+    "ability.armor_plate"
+  ],
+  "aggro_range": 16,
+  "spawn": {
+    "time": "any",
+    "seasons": [
+      "spring",
+      "summer",
+      "autumn",
+      "winter"
+    ],
+    "temperature": {
+      "min": -30,
+      "max": 50
+    }
+  },
+  "hitbox": [
+    2,
+    2
+  ],
+  "model": "models/units/rock_crab.glb"
+}

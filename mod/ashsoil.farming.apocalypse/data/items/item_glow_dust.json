@@ -1,0 +1,10 @@
+{
+  "id": "item.glow_dust",
+  "name": "荧光粉",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 1,
+  "description": "荧光蛾与荧光莓散发的磷光粉末，可制作灯具与药剂。",
+  "sell_value": 4,
+  "weight": 0.1
+}

@@ -1,0 +1,10 @@
+{
+  "id": "item.dune_core",
+  "name": "沙海之核",
+  "type": "material",
+  "max_stack": 20,
+  "rarity": 3,
+  "description": "沙海蝎后的晶化核心，凝聚着沙漠深处的水汽与剧毒。",
+  "sell_value": 26,
+  "weight": 0.6
+}

@@ -1,0 +1,22 @@
+{
+  "id": "item.flesh_pepper_sauce",
+  "name": "血肉椒酱",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 1,
+  "description": "血肉辣椒熬成的辣酱，吃一口心情都热起来。",
+  "sell_value": 8,
+  "weight": 0.15,
+  "food": {
+    "hunger": 10,
+    "thirst": 4,
+    "hp": 2,
+    "mood": 5
+  },
+  "consumable": true,
+  "use_effect": {
+    "satiety": 10,
+    "hp_restore": 2,
+    "mood": 5
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "id": "item.watermelon",
+  "name": "西瓜",
+  "type": "food",
+  "max_stack": 30,
+  "rarity": 1,
+  "description": "收获的西瓜，可直接食用或用于烹饪。",
+  "sell_value": 4,
+  "weight": 0.2,
+  "food": {
+    "hunger": 14,
+    "thirst": 14,
+    "hp": 0
+  },
+  "category": "food",
+  "use_effect": {
+    "satiety": 14,
+    "hp_restore": 0
+  }
+}

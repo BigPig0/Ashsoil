@@ -1,0 +1,62 @@
+{
+  "id": "creature.glow_moth",
+  "model": "models/units/beetle.glb",
+  "name": "荧光蛾",
+  "race": "race.herbivore",
+  "hp": 20,
+  "damage": 0,
+  "armor": 2,
+  "knockback_resist": 0.3,
+  "speed": 3.5,
+  "movement": "flying",
+  "layer": 2,
+  "drops": [
+    {
+      "id": "item.glow_dust",
+      "count": 2,
+      "chance": 1.0
+    },
+    {
+      "id": "item.mutant_feather",
+      "count": 1,
+      "chance": 0.6
+    }
+  ],
+  "spawn": {
+    "time": "day",
+    "light_max": 15,
+    "seasons": [
+      "spring",
+      "summer",
+      "autumn"
+    ],
+    "temperature": {
+      "min": 5,
+      "max": 35
+    },
+    "biomes": [
+      "plains"
+    ]
+  },
+  "aggro_range": 0,
+  "experience": 15,
+  "abilities": [],
+  "hitbox": [
+    2,
+    2
+  ],
+  "tameable": false,
+  "tame_item": "item.blood_vine_fruit",
+  "tame_count": 1,
+  "feed_item": "item.blood_vine_fruit",
+  "max_hp": 20,
+  "defense": 0,
+  "spawn_conditions": {
+    "biomes": [
+      "plains",
+      "forest"
+    ],
+    "time": "night"
+  },
+  "radiation_radius": 1
+}

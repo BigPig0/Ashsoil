@@ -1,0 +1,22 @@
+{
+  "id": "acc.garden_bell",
+  "name": "田园铃",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "丰收时节摇响的铜铃，带来意外之喜。",
+  "effect_text": "采集额外产出 +15%，生命上限 +15",
+  "sell_value": 24,
+  "weight": 0.3,
+  "accessory_effects": [
+    {
+      "key": "harvest_bonus",
+      "value": 0.15
+    },
+    {
+      "key": "max_hp",
+      "value": 15
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "recipe.acc_glow_lantern",
+  "name": "荧光提灯",
+  "result": {
+    "id": "acc.glow_lantern",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.glow_dust",
+      "count": 3
+    },
+    {
+      "id": "item.iron_ore",
+      "count": 3
+    },
+    {
+      "id": "item.crystal_spike",
+      "count": 1
+    }
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.purification"
+}

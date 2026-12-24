@@ -1,0 +1,57 @@
+{
+  "id": "enemy.zombie.stalker",
+  "model": "models/units/zombie_runner.glb",
+  "name": "潜行丧尸",
+  "race": "race.zombie",
+  "sunlight_damage": 150,
+  "hp": 65,
+  "damage": 15,
+  "armor": 1,
+  "knockback_resist": 0.1,
+  "speed": 3.2,
+  "movement": "walking",
+  "layer": 2,
+  "drops": [
+    {
+      "id": "item.clean_cloth",
+      "count": 1,
+      "chance": 0.4
+    },
+    {
+      "id": "item.weapon_parts",
+      "count": 1,
+      "chance": 0.3
+    },
+    {
+      "id": "item.bio_sample",
+      "count": 1,
+      "chance": 0.25
+    }
+  ],
+  "spawn": {
+    "time": "night",
+    "seasons": [
+      "spring",
+      "summer",
+      "autumn",
+      "winter"
+    ],
+    "temperature": {
+      "min": -30,
+      "max": 50
+    }
+  },
+  "aggro_range": 14,
+  "experience": 32,
+  "abilities": [
+    "ability.leap",
+    "ability.bite"
+  ],
+  "hitbox": [
+    1,
+    1
+  ],
+  "status_damage": {
+    "status.infection": 10.0
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "id": "item.chest_riot",
+  "set_id": "set.riot",
+  "name": "防暴胸甲",
+  "type": "armor",
+  "category": "armor",
+  "armor_slot": "chest",
+  "armor": 8,
+  "armor_value": 8,
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "厚重防暴胸甲，正面可挡霰弹。",
+  "sell_value": 30,
+  "weight": 1.6,
+  "temperature_mod": 2,
+  "durability": 420,
+  "max_durability": 420,
+  "repair_material": "item.riot_plate",
+  "color": [
+    0.24,
+    0.27,
+    0.32
+  ]
+}

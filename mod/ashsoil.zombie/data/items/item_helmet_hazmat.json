@@ -1,0 +1,25 @@
+{
+  "id": "item.helmet_hazmat",
+  "set_id": "set.hazmat",
+  "name": "防化头罩",
+  "type": "armor",
+  "category": "armor",
+  "armor_slot": "head",
+  "armor": 2,
+  "armor_value": 2,
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "密封防化头罩，配滤毒呼吸器。",
+  "sell_value": 18,
+  "weight": 0.5,
+  "temperature_mod": 2,
+  "durability": 220,
+  "max_durability": 220,
+  "repair_material": "item.hazmat_fabric",
+  "color": [
+    0.82,
+    0.72,
+    0.2
+  ],
+  "radiation_resist": 0.08
+}

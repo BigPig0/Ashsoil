@@ -1,0 +1,20 @@
+{
+  "id": "item.soy_milk",
+  "name": "豆浆",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 1,
+  "description": "大豆磨煮的豆浆，解渴又顶饱。",
+  "sell_value": 6,
+  "weight": 0.25,
+  "food": {
+    "hunger": 10,
+    "thirst": 20,
+    "hp": 3
+  },
+  "consumable": true,
+  "use_effect": {
+    "satiety": 10,
+    "hp_restore": 3
+  }
+}

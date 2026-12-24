@@ -1,0 +1,53 @@
+{
+  "id": "creature.deep_borer",
+  "name": "深层钻虫",
+  "race": "race.carnivore",
+  "faction": "faction.wildlife",
+  "wild": false,
+  "behavior": "hostile",
+  "body_type": "quadruped",
+  "body_color": [
+    0.36,
+    0.3,
+    0.4
+  ],
+  "body_size": [
+    0.6,
+    0.5,
+    1.4
+  ],
+  "hp": 75,
+  "speed": 2.4,
+  "movement": "walking",
+  "damage": 20,
+  "armor": 4,
+  "aggro_range": 14.0,
+  "flee_range": 0.0,
+  "flee_speed_mult": 1.0,
+  "experience": 22,
+  "drops": [
+    {
+      "id": "item.abyss_shard",
+      "count": 1,
+      "chance": 0.55
+    },
+    {
+      "id": "item.carapace",
+      "count": 1,
+      "chance": 1.0
+    },
+    {
+      "id": "item.stone",
+      "count": 2,
+      "chance": 1.0
+    }
+  ],
+  "spawn_conditions": {
+    "band": "deep",
+    "time": "any",
+    "min_dist": 22.0,
+    "max_dist": 40.0
+  },
+  "model": "models/units/abyss_worm.glb",
+  "event_only": true
+}

@@ -1,0 +1,22 @@
+{
+  "id": "item.crystal_berry_tart",
+  "name": "晶莓挞",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 2,
+  "description": "晶莓与面粉烤成的晶亮果挞。",
+  "sell_value": 15,
+  "weight": 0.2,
+  "food": {
+    "hunger": 24,
+    "thirst": 4,
+    "hp": 5,
+    "mood": 10
+  },
+  "consumable": true,
+  "use_effect": {
+    "satiety": 24,
+    "hp_restore": 5,
+    "mood": 10
+  }
+}

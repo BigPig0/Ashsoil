@@ -1,0 +1,49 @@
+{
+  "id": "building.energy_well",
+  "model": "models/buildings/energy_altar.glb",
+  "name": "能量井",
+  "category": "utility",
+  "layer": 2,
+  "hp": 220,
+  "size": [
+    2,
+    2
+  ],
+  "material_cost": [
+    {
+      "id": "item.stone",
+      "count": 15
+    },
+    {
+      "id": "item.iron_ore",
+      "count": 10
+    },
+    {
+      "id": "item.core_fragment",
+      "count": 10
+    }
+  ],
+  "function": "utility",
+  "interactable": false,
+  "max_placed": 2,
+  "light_radius": 4,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": false,
+  "destructible": true,
+  "salvage": [
+    {
+      "id": "item.stone",
+      "count": 7,
+      "chance": 1.0
+    }
+  ],
+  "effects": [
+    {
+      "type": "energy_regen",
+      "radius": 5,
+      "value": 3.0
+    }
+  ]
+}

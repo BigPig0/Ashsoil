@@ -1,0 +1,20 @@
+{
+  "id": "recipe.abyss_chest",
+  "name": "深渊储物箱",
+  "result": {
+    "id": "building.abyss_chest",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.wood",
+      "count": 10
+    },
+    {
+      "id": "item.abyss_alloy",
+      "count": 3
+    }
+  ],
+  "craft_time": 3.0,
+  "recipe_type": "recipe_type.workbench"
+}

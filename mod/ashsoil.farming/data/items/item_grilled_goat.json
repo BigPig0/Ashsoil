@@ -1,0 +1,20 @@
+{
+  "id": "item.grilled_goat",
+  "name": "香煎山羊肉",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 2,
+  "description": "香草煎烤的山羊肉，鲜嫩少膻。",
+  "sell_value": 20,
+  "weight": 0.3,
+  "food": {
+    "hunger": 44,
+    "thirst": 2,
+    "hp": 10
+  },
+  "consumable": true,
+  "use_effect": {
+    "satiety": 44,
+    "hp_restore": 10
+  }
+}

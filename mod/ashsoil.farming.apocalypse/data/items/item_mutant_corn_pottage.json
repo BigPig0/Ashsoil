@@ -1,0 +1,22 @@
+{
+  "id": "item.mutant_corn_pottage",
+  "name": "变异玉米糊",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 1,
+  "description": "变异玉米熬成的浓稠玉米糊。",
+  "sell_value": 11,
+  "weight": 0.25,
+  "food": {
+    "hunger": 32,
+    "thirst": 6,
+    "hp": 8,
+    "mood": 8
+  },
+  "consumable": true,
+  "use_effect": {
+    "satiety": 32,
+    "hp_restore": 8,
+    "mood": 8
+  }
+}

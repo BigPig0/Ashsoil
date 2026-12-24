@@ -1,0 +1,52 @@
+{
+  "id": "creature.frost_hare",
+  "name": "雪兔",
+  "race": "race.herbivore",
+  "faction": "faction.wildlife",
+  "wild": true,
+  "behavior": "passive",
+  "body_type": "rabbit",
+  "body_color": [
+    0.92,
+    0.94,
+    0.98
+  ],
+  "body_size": [
+    0.45,
+    0.45,
+    0.78
+  ],
+  "hp": 10,
+  "speed": 4.4,
+  "movement": "walking",
+  "damage": 0,
+  "armor": 0,
+  "aggro_range": 0.0,
+  "flee_range": 7.0,
+  "flee_speed_mult": 1.4,
+  "experience": 4,
+  "drops": [
+    {
+      "id": "item.raw_meat",
+      "count": 1,
+      "chance": 1.0
+    },
+    {
+      "id": "item.leather",
+      "count": 1,
+      "chance": 0.4
+    },
+    {
+      "id": "item.frost_crystal",
+      "count": 1,
+      "chance": 0.12
+    }
+  ],
+  "spawn_conditions": {
+    "time": "day",
+    "min_dist": 12.0,
+    "max_dist": 30.0,
+    "min_height_above_sea": 2.0
+  },
+  "model": "models/units/rabbit.glb"
+}

@@ -1,0 +1,87 @@
+{
+  "id": "enemy.zombie.queen",
+  "model": "models/units/zombie_giant.glb",
+  "name": "尸母",
+  "race": "race.zombie",
+  "sunlight_damage": 400,
+  "is_boss": true,
+  "hp": 2600,
+  "damage": 38,
+  "armor": 16,
+  "knockback_resist": 1.0,
+  "speed": 1.7,
+  "movement": "walking",
+  "layer": 2,
+  "drops": [
+    {
+      "id": "item.bio_sample",
+      "count": 2,
+      "chance": 1.0
+    },
+    {
+      "id": "item.venom_gland",
+      "count": 2,
+      "chance": 1.0
+    },
+    {
+      "id": "item.zombie_essence",
+      "count": 2,
+      "chance": 1.0
+    },
+    {
+      "id": "item.zombie_core",
+      "count": 1,
+      "chance": 0.7
+    }
+  ],
+  "first_kill_drops": [
+    {
+      "id": "item.zombie_core",
+      "count": 3,
+      "chance": 1.0
+    },
+    {
+      "id": "item.bio_sample",
+      "count": 5,
+      "chance": 1.0
+    },
+    {
+      "id": "acc.gas_mask",
+      "count": 1,
+      "chance": 0.4
+    },
+    {
+      "id": "item.steel_bar",
+      "count": 5,
+      "chance": 1.0
+    }
+  ],
+  "spawn": {
+    "time": "night",
+    "seasons": [
+      "spring",
+      "summer",
+      "autumn",
+      "winter"
+    ],
+    "temperature": {
+      "min": -30,
+      "max": 50
+    }
+  },
+  "aggro_range": 20,
+  "experience": 800,
+  "abilities": [
+    "ability.queen_summon",
+    "ability.plague_aura",
+    "ability.acid_spray",
+    "ability.regenerate"
+  ],
+  "hitbox": [
+    2,
+    2
+  ],
+  "status_damage": {
+    "status.infection": 20.0
+  }
+}

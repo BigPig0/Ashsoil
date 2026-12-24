@@ -1,0 +1,22 @@
+{
+  "id": "acc.deep_pearl",
+  "name": "深渊珍珠",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 3,
+  "description": "深层水域孕育的黑色珍珠，能牵引远处战利品。",
+  "effect_text": "拾取半径 +2 格，弓箭伤害 +8%",
+  "sell_value": 40,
+  "weight": 0.3,
+  "accessory_effects": [
+    {
+      "key": "pickup_radius",
+      "value": 2.0
+    },
+    {
+      "key": "arrow_damage",
+      "value": 0.08
+    }
+  ]
+}

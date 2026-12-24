@@ -1,0 +1,12 @@
+{
+  "id": "item.sniper_round",
+  "name": "狙击弹",
+  "type": "ammo",
+  "ammo_kind": "bullet",
+  "max_stack": 100,
+  "rarity": 2,
+  "description": "大口径狙击弹，弹道稳定且穿透力强。",
+  "sell_value": 5,
+  "weight": 0.08,
+  "damage_bonus": 9
+}

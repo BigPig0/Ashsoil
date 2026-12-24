@@ -1,0 +1,19 @@
+{
+  "id": "item.energy_elixir",
+  "name": "能量灵药",
+  "type": "consumable",
+  "max_stack": 10,
+  "rarity": 3,
+  "description": "浓郁的能量灵药，恢复 80 点异能能量。",
+  "sell_value": 20,
+  "weight": 0.25,
+  "food": {
+    "hunger": 0,
+    "thirst": 0,
+    "hp": 0
+  },
+  "consumable": true,
+  "status_delta": {
+    "status.energy": 80.0
+  }
+}

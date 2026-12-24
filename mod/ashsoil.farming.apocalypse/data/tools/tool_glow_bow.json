@@ -1,0 +1,49 @@
+{
+  "id": "tool.glow_bow",
+  "model": "models/items/bow_adamantite.glb",
+  "name": "荧光弓",
+  "type": "bow",
+  "ammo_kind": "arrow",
+  "category": "weapon",
+  "weapon_length": 18,
+  "level": 3,
+  "damage": 24,
+  "attack_speed": 0.7,
+  "knockback": 0.6,
+  "crit_chance": 0.12,
+  "reach_min": 0,
+  "reach_max": 10,
+  "attack_range": 16.0,
+  "attack_width": 0.3,
+  "projectile": "projectile.arrow.adamantine",
+  "attack_types": [
+    {
+      "method": "arrow",
+      "attack_type": "attack",
+      "damage_type": "pierce",
+      "power": 25,
+      "range": 320,
+      "cooldown": 0.75,
+      "knockback": 0.8,
+      "crit_chance": 0.15,
+      "projectile": "projectile.arrow"
+    }
+  ],
+  "durability": 320,
+  "max_durability": 320,
+  "repair_material": "item.glow_dust",
+  "craft_cost": [
+    {
+      "id": "item.glow_dust",
+      "count": 8
+    },
+    {
+      "id": "item.void_fiber",
+      "count": 4
+    },
+    {
+      "id": "item.iron_ore",
+      "count": 6
+    }
+  ]
+}

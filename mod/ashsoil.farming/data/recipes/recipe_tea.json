@@ -1,0 +1,16 @@
+{
+  "id": "recipe.tea",
+  "name": "清茶×2",
+  "result": {
+    "id": "item.tea",
+    "count": 2
+  },
+  "materials": [
+    {
+      "id": "item.tea_leaf",
+      "count": 2
+    }
+  ],
+  "craft_time": 2.0,
+  "recipe_type": "recipe_type.brewery"
+}

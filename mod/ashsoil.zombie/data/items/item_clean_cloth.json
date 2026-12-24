@@ -1,0 +1,10 @@
+{
+  "id": "item.clean_cloth",
+  "name": "洁净布料",
+  "type": "material",
+  "max_stack": 99,
+  "rarity": 0,
+  "description": "经煮沸消毒的布料，可用于包扎、制作防化服与战术背心。",
+  "sell_value": 2,
+  "weight": 0.1
+}

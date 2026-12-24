@@ -1,0 +1,24 @@
+{
+  "id": "item.legs_treant",
+  "set_id": "set.treant",
+  "name": "古木护腿",
+  "type": "armor",
+  "category": "armor",
+  "armor_slot": "legs",
+  "armor": 4,
+  "armor_value": 4,
+  "max_stack": 1,
+  "rarity": 3,
+  "description": "柔韧活木编织的护腿。",
+  "sell_value": 34,
+  "weight": 1.2,
+  "temperature_mod": 1,
+  "durability": 340,
+  "max_durability": 340,
+  "repair_material": "item.living_wood",
+  "color": [
+    0.34,
+    0.48,
+    0.24
+  ]
+}

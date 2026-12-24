@@ -1,0 +1,20 @@
+{
+  "id": "recipe.core_plant_2",
+  "name": "植物优秀晶核",
+  "result": {
+    "id": "item.core.plant.2",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.core.plant.1",
+      "count": 2
+    },
+    {
+      "id": "item.essence.plant",
+      "count": 1
+    }
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.core_lab"
+}

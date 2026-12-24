@@ -1,0 +1,49 @@
+{
+  "id": "building.farm_chest",
+  "model": "models/buildings/silo.glb",
+  "name": "农具箱",
+  "category": "storage",
+  "layer": 2,
+  "hp": 160,
+  "size": [
+    2,
+    1
+  ],
+  "material_cost": [
+    {
+      "id": "item.wood",
+      "count": 16
+    },
+    {
+      "id": "item.stone",
+      "count": 6
+    }
+  ],
+  "function": "storage",
+  "interactable": true,
+  "max_placed": -1,
+  "light_radius": 0,
+  "storage_slots": 20,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": false,
+  "destructible": true,
+  "placeable": true,
+  "max_stack": 1,
+  "reclaim_attack_types": [
+    "harvest",
+    "chop",
+    "mine"
+  ],
+  "pickup_scale": 0.45,
+  "held_scale": 0.3,
+  "salvage": [
+    {
+      "id": "item.wood",
+      "count": 8,
+      "chance": 1.0
+    }
+  ],
+  "interact_prompt": "game.interact.open",
+  "description": "存放种子、农具与收获物的木箱，20 格储物空间。"
+}

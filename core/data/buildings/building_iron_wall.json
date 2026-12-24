@@ -1,0 +1,36 @@
+{
+  "id": "building.iron_wall",
+  "model": "models/buildings/wall.glb",
+  "name": "铁墙",
+  "category": "wall",
+  "layer": 2,
+  "hp": 760,
+  "size": [
+    1,
+    1
+  ],
+  "material_cost": [
+    {
+      "id": "item.iron_bar",
+      "count": 4
+    }
+  ],
+  "function": "none",
+  "interactable": false,
+  "max_placed": -1,
+  "light_radius": 0,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "climbable": true,
+  "blocks_vision": true,
+  "destructible": true,
+  "salvage": [
+    {
+      "id": "item.iron_bar",
+      "count": 2,
+      "chance": 1.0
+    }
+  ],
+  "description": "铁锭铆接的防御墙。"
+}

@@ -1,0 +1,14 @@
+{
+  "id": "item.totem_treant",
+  "name": "古树图腾",
+  "type": "summon",
+  "category": "summon",
+  "description": "在海拔 2m 以上的地面使用，召唤远古树人（Boss）。",
+  "rarity": 3,
+  "max_stack": 5,
+  "sell_value": 0,
+  "weight": 1.0,
+  "summon_boss": "creature.ancient_treant",
+  "summon_min_height": 2.0,
+  "summon_night_only": false
+}

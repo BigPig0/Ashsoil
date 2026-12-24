@@ -1,0 +1,20 @@
+{
+  "id": "item.cheese",
+  "name": "奶酪",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 1,
+  "description": "牛奶发酵浓缩的奶酪，可直接食用。",
+  "sell_value": 9,
+  "weight": 0.2,
+  "food": {
+    "hunger": 18,
+    "thirst": 3,
+    "hp": 2
+  },
+  "consumable": true,
+  "use_effect": {
+    "satiety": 18,
+    "hp_restore": 2
+  }
+}

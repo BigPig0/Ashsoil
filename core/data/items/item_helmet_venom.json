@@ -1,0 +1,24 @@
+{
+  "id": "item.helmet_venom",
+  "set_id": "set.venom",
+  "name": "毒牙盔",
+  "type": "armor",
+  "category": "armor",
+  "armor_slot": "head",
+  "armor": 3,
+  "armor_value": 3,
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "毒牙与蜥鳞嵌成的盔，泛着幽绿光泽。",
+  "sell_value": 18,
+  "weight": 0.8,
+  "temperature_mod": 1,
+  "durability": 220,
+  "max_durability": 220,
+  "repair_material": "item.venom_sac",
+  "color": [
+    0.32,
+    0.48,
+    0.22
+  ]
+}

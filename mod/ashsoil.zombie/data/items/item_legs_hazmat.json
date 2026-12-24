@@ -1,0 +1,25 @@
+{
+  "id": "item.legs_hazmat",
+  "set_id": "set.hazmat",
+  "name": "防化裤",
+  "type": "armor",
+  "category": "armor",
+  "armor_slot": "legs",
+  "armor": 2,
+  "armor_value": 2,
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "防化裤与密封胶靴。",
+  "sell_value": 20,
+  "weight": 0.7,
+  "temperature_mod": 2,
+  "durability": 240,
+  "max_durability": 240,
+  "repair_material": "item.hazmat_fabric",
+  "color": [
+    0.82,
+    0.72,
+    0.2
+  ],
+  "radiation_resist": 0.08
+}

@@ -1,0 +1,12 @@
+{
+  "id": "item.ap_round",
+  "name": "穿甲弹",
+  "type": "ammo",
+  "ammo_kind": "bullet",
+  "max_stack": 150,
+  "rarity": 1,
+  "description": "钢芯穿甲弹，对护甲目标伤害更高。",
+  "sell_value": 3,
+  "weight": 0.05,
+  "damage_bonus": 5
+}

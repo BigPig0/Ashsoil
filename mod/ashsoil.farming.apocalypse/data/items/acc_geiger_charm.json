@@ -1,0 +1,19 @@
+{
+  "id": "acc.geiger_charm",
+  "name": "盖革护符",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "能提前预警辐射的护符，降低辐射伤害。",
+  "effect_text": "辐射抗性 +20%，掉落率 +5%",
+  "sell_value": 26,
+  "weight": 0.3,
+  "accessory_effects": [
+    {
+      "key": "drop_rate",
+      "value": 0.05
+    }
+  ],
+  "radiation_resist": 0.2
+}

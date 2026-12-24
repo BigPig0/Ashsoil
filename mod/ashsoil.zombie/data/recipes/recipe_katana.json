@@ -1,0 +1,24 @@
+{
+  "id": "recipe.katana",
+  "name": "武士刀",
+  "result": {
+    "id": "tool.melee.katana",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.steel_bar",
+      "count": 4
+    },
+    {
+      "id": "item.weapon_parts",
+      "count": 2
+    },
+    {
+      "id": "item.clean_cloth",
+      "count": 1
+    }
+  ],
+  "craft_time": 6.0,
+  "recipe_type": "recipe_type.zombie_lab"
+}

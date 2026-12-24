@@ -1,0 +1,15 @@
+{
+  "id": "ability.acid_spray",
+  "name": "酸液喷吐",
+  "type": "active",
+  "cooldown": 4.0,
+  "damage": 16,
+  "damage_type": "poison",
+  "range": 6.0,
+  "aoe": 2.0,
+  "duration": 3.0,
+  "buff_apply": "buff.poison",
+  "buff_chance": 0.7,
+  "animation": "spit",
+  "sound": "enemy/zombie/acid.ogg"
+}

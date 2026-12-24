@@ -1,0 +1,22 @@
+{
+  "id": "acc.frost_charm",
+  "name": "霜纹护符",
+  "type": "accessory",
+  "category": "accessory",
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "霜晶镶嵌的护符，寒冷中保持体温与活力。",
+  "effect_text": "保暖 +8，生命上限 +10",
+  "sell_value": 24,
+  "weight": 0.3,
+  "accessory_effects": [
+    {
+      "key": "temperature_mod",
+      "value": 8
+    },
+    {
+      "key": "max_hp",
+      "value": 10
+    }
+  ]
+}

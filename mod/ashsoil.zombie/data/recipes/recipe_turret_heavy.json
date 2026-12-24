@@ -1,0 +1,28 @@
+{
+  "id": "recipe.turret_heavy",
+  "name": "重型炮台",
+  "result": {
+    "id": "building.turret_heavy",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.steel_bar",
+      "count": 8
+    },
+    {
+      "id": "item.weapon_parts",
+      "count": 4
+    },
+    {
+      "id": "item.battery",
+      "count": 2
+    },
+    {
+      "id": "item.zombie_core",
+      "count": 1
+    }
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.zombie_lab"
+}

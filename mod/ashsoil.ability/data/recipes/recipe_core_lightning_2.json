@@ -1,0 +1,20 @@
+{
+  "id": "recipe.core_lightning_2",
+  "name": "雷电优秀晶核",
+  "result": {
+    "id": "item.core.lightning.2",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.core.lightning.1",
+      "count": 2
+    },
+    {
+      "id": "item.essence.lightning",
+      "count": 1
+    }
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.core_lab"
+}

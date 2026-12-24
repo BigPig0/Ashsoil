@@ -92,5 +92,29 @@
     "stackable": false,
     "max_stacks": 1,
     "tick_interval": 1.0
+  },
+  {
+    "id": "buff.armor_set.riot",
+    "name": "防暴阵型",
+    "set_name": "防暴套装",
+    "type": "armor_set",
+    "set_id": "set.riot",
+    "effect": "guard",
+    "damage_reduction": 0.25,
+    "duration": 1.0,
+    "icon_color": "#7d8b9c",
+    "description": "4 件套：受击后 1 秒内受到的伤害 -25%"
+  },
+  {
+    "id": "buff.armor_set.hazmat",
+    "name": "防化密封",
+    "set_name": "防化套装",
+    "type": "armor_set",
+    "set_id": "set.hazmat",
+    "effect": "guard",
+    "damage_reduction": 0.15,
+    "duration": 1.0,
+    "icon_color": "#d6c040",
+    "description": "4 件套：受击后 1 秒内受到的伤害 -15%，辐射抗性叠加"
   }
 ]

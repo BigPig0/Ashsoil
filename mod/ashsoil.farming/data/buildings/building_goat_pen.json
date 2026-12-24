@@ -1,0 +1,53 @@
+{
+  "id": "building.goat_pen",
+  "model": "models/buildings/sheep_pen.glb",
+  "name": "山羊圈",
+  "category": "utility",
+  "layer": 2,
+  "hp": 180,
+  "max_hp": 180,
+  "size": {
+    "width": 3,
+    "height": 2
+  },
+  "animal_type": "creature.goat",
+  "animal_capacity": 3,
+  "auto_collect": true,
+  "function": "utility",
+  "interactable": true,
+  "max_placed": 6,
+  "light_radius": 0,
+  "storage_slots": 0,
+  "requires_ground": "any",
+  "blocks_movement": true,
+  "blocks_vision": false,
+  "destructible": true,
+  "description": "饲养山羊与羊驼，自动收集羊奶与羊毛。",
+  "craft_cost": [
+    {
+      "id": "item.wood",
+      "count": 15
+    },
+    {
+      "id": "item.stone",
+      "count": 8
+    }
+  ],
+  "material_cost": [
+    {
+      "id": "item.wood",
+      "count": 15
+    },
+    {
+      "id": "item.stone",
+      "count": 8
+    }
+  ],
+  "salvage": [
+    {
+      "id": "item.wood",
+      "count": 7,
+      "chance": 1.0
+    }
+  ]
+}

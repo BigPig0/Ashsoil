@@ -1,0 +1,24 @@
+{
+  "id": "recipe.sniper_round",
+  "name": "狙击弹×5",
+  "result": {
+    "id": "item.sniper_round",
+    "count": 5
+  },
+  "materials": [
+    {
+      "id": "item.rifle_ammo",
+      "count": 5
+    },
+    {
+      "id": "item.steel_bar",
+      "count": 2
+    },
+    {
+      "id": "item.weapon_parts",
+      "count": 1
+    }
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.zombie_ammo"
+}

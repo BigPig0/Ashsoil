@@ -1,0 +1,20 @@
+{
+  "id": "item.grape_juice",
+  "name": "葡萄汁",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 1,
+  "description": "鲜榨葡萄汁，生津解渴。",
+  "sell_value": 8,
+  "weight": 0.25,
+  "food": {
+    "hunger": 6,
+    "thirst": 24,
+    "hp": 2
+  },
+  "consumable": true,
+  "use_effect": {
+    "satiety": 6,
+    "hp_restore": 2
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "id": "recipe.chest_bone",
+  "name": "骨甲",
+  "result": {
+    "id": "item.chest_bone",
+    "count": 1
+  },
+  "materials": [
+    {
+      "id": "item.bone",
+      "count": 6
+    },
+    {
+      "id": "item.leather",
+      "count": 2
+    }
+  ],
+  "craft_time": 4.0,
+  "recipe_type": "recipe_type.tannery"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "item.raw_goat",
+  "name": "生山羊肉",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 1,
+  "description": "山羊肉纤维紧实，煎烤皆宜。",
+  "sell_value": 5,
+  "weight": 0.3,
+  "food": {
+    "hunger": 12,
+    "thirst": 0,
+    "hp": 0
+  },
+  "consumable": true,
+  "use_effect": {
+    "satiety": 12,
+    "hp_restore": 0
+  }
+}

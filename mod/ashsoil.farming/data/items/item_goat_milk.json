@@ -1,0 +1,20 @@
+{
+  "id": "item.goat_milk",
+  "name": "山羊奶",
+  "type": "consumable",
+  "max_stack": 30,
+  "rarity": 1,
+  "description": "刚挤出的山羊奶，可直接饮用。",
+  "sell_value": 5,
+  "weight": 0.25,
+  "food": {
+    "hunger": 10,
+    "thirst": 18,
+    "hp": 2
+  },
+  "consumable": true,
+  "use_effect": {
+    "satiety": 10,
+    "hp_restore": 2
+  }
+}
