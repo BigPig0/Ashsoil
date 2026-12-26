@@ -1,10 +1,13 @@
 extends Node
-## 异能体系回归：晶核觉醒（只觉醒一次/属性随机波动）、施放异能获得经验、消耗同系晶核升级、技能大幅增强并获得新技能、存档快照
+## 异能体系回归：晶核觉醒（只觉醒一次/按技能配置等级随机属性）、施放异能获得经验、消耗同系晶核升级（每次升级按当前等级重掷全部技能属性/至少翻倍增强/获得新技能）、存档快照
 
 var _main: Main3D = null
 var _player: Player3D = null
 var _ability: AbilitySystem = null
 var _fails: int = 0
+
+const ROLL_FIELDS: Array = ["damage", "range", "aoe", "cooldown", "heal", "shield"]
+const POS_FIELDS: Array = ["damage", "range", "aoe", "heal", "shield"]
 
 
 func _check(name: String, ok: bool, detail: String = "") -> void:
@@ -30,6 +33,19 @@ func _on_mods_loaded(_data = null) -> void:
 	get_tree().quit(1 if _fails > 0 else 0)
 
 
+func _in_range(value: float, rng_v) -> bool:
+	if not (rng_v is Array) or (rng_v as Array).size() < 2:
+		return false
+	return value >= float((rng_v as Array)[0]) - 0.0001 and value <= float((rng_v as Array)[1]) + 0.0001
+
+
+func _roll_in_cfg(roll: Dictionary, cfg_row: Dictionary) -> bool:
+	for f in ROLL_FIELDS:
+		if not _in_range(float(roll.get(f, -1.0)), cfg_row.get(f, null)):
+			return false
+	return true
+
+
 func _run_checks() -> void:
 	_player = _main.player
 	_ability = _main.ability_system
@@ -40,23 +56,68 @@ func _run_checks() -> void:
 		return
 	_check("player starts unawakened", not _player.ability_awakened and _player.ability_affinity == ""
 		and _player.ability_level == 0, "")
-	var awaken_cfg: Dictionary = _ability.config.get("awaken", {})
-	var variance: float = float((_ability.config.get("roll", {}) as Dictionary).get("variance", 0.15))
+	var max_level: int = int((_ability.config.get("progression", {}) as Dictionary).get("max_level", 20))
 
-	# ① 技能随机属性波动：范围内且多次生成有差异
+	# ① 技能配置文件包含每级属性范围，且每级正向属性至少翻倍提升
+	var cfg_bad: Array = []
+	var level_growth_bad: Array = []
+	var checked_skills: int = 0
+	for skill_v in DataRegistry.get_all("skills"):
+		if not (skill_v is Dictionary):
+			continue
+		var sk: Dictionary = skill_v
+		var sid: String = str(sk.get("id", ""))
+		if not sid.begins_with("ability."):
+			continue
+		checked_skills += 1
+		var lr = sk.get("level_ranges", null)
+		if not (lr is Dictionary):
+			cfg_bad.append("no-level-ranges:" + sid)
+			continue
+		var lr_dict: Dictionary = lr
+		for lv in range(1, max_level + 1):
+			var row_v = lr_dict.get(str(lv), null)
+			if not (row_v is Dictionary):
+				cfg_bad.append("no-lv%d:%s" % [lv, sid])
+				continue
+			var row: Dictionary = row_v
+			for f in ROLL_FIELDS:
+				var rv = row.get(f, null)
+				if not (rv is Array) or (rv as Array).size() != 2 or float((rv as Array)[0]) <= 0.0 or float((rv as Array)[0]) > float((rv as Array)[1]):
+					cfg_bad.append("bad-range:%s:l%d:%s" % [sid, lv, f])
+			if lv > 1:
+				var prev: Dictionary = lr_dict.get(str(lv - 1), {})
+				for f in POS_FIELDS:
+					var cur_r = row.get(f, [0.0, 0.0])
+					var prev_r = prev.get(f, [0.0, 0.0])
+					if float((cur_r as Array)[0]) < float((prev_r as Array)[1]) * 2.0 - 0.0001:
+						level_growth_bad.append("%s:l%d:%s %.3f<2*%.3f" % [sid, lv, f, float((cur_r as Array)[0]), float((prev_r as Array)[1])])
+				var cur_cd = row.get("cooldown", [0.0, 0.0])
+				var prev_cd = prev.get("cooldown", [0.0, 0.0])
+				if float((cur_cd as Array)[1]) > float((prev_cd as Array)[0]) * 0.5 + 0.0001 and float((cur_cd as Array)[1]) > 0.05:
+					level_growth_bad.append("%s:l%d:cooldown %.3f>0.5*%.3f" % [sid, lv, float((cur_cd as Array)[1]), float((prev_cd as Array)[0])])
+	_check("all ability skills configure per-level ranges", checked_skills >= 96 and cfg_bad.is_empty(),
+		"skills=%d bad=%s" % [checked_skills, str(cfg_bad.slice(0, 8))])
+	_check("per-level positive attributes grow at least 2x (cooldown halves)", level_growth_bad.is_empty(),
+		str(level_growth_bad.slice(0, 8)))
+
+	# ② 技能随机属性按当前等级范围生成：多次生成有差异且落在配置范围内
+	var fireball: Dictionary = _main._get_skill_data("ability.fire.fireball")
+	var lr1: Dictionary = (fireball.get("level_ranges", {}) as Dictionary).get("1", {})
+	var lr2: Dictionary = (fireball.get("level_ranges", {}) as Dictionary).get("2", {})
 	var roll_bad: Array = []
 	var distinct_damage: Dictionary = {}
 	for i in 40:
-		var roll: Dictionary = _ability.roll_skill("ability.fire.fireball")
-		for field in ["damage", "range", "aoe", "cooldown", "heal", "shield"]:
-			var v: float = float(roll.get(field, -1.0))
-			if v < 1.0 - variance - 0.0001 or v > 1.0 + variance + 0.0001:
-				roll_bad.append("%s=%.3f" % [field, v])
+		var roll: Dictionary = _ability.roll_skill("ability.fire.fireball", 1)
+		if not _roll_in_cfg(roll, lr1):
+			roll_bad.append(str(roll))
 		distinct_damage[snappedf(float(roll.get("damage", 0.0)), 0.0001)] = true
-	_check("skill rolls within variance and random each time", roll_bad.is_empty() and distinct_damage.size() > 3,
-		"bad=%s distinct=%d" % [str(roll_bad), distinct_damage.size()])
+	var roll_l2: Dictionary = _ability.roll_skill("ability.fire.fireball", 2)
+	_check("skill rolls use per-level ranges and random each time", roll_bad.is_empty() and distinct_damage.size() > 3
+		and _roll_in_cfg(roll_l2, lr2) and float(roll_l2.get("damage", 0.0)) >= float(lr1["damage"][1]) * 2.0 - 0.0001,
+		"bad=%d distinct=%d l2_dmg=%.3f l1max=%.3f" % [roll_bad.size(), distinct_damage.size(), float(roll_l2.get("damage", 0.0)), float(lr1["damage"][1])])
 
-	# ② 使用系别晶核觉醒（史诗品质 100%）；成功后记录随机属性并发放首个主动异能
+	# ③ 使用系别晶核觉醒（史诗品质 100%）；记录该等级随机属性并发放首个主动异能
 	var fire5: Dictionary = DataRegistry.get_item("item.core.fire.5")
 	_player.add_item("item.core.fire.5", 1)
 	var count_before: int = _player.get_item_count("item.core.fire.5")
@@ -71,18 +132,14 @@ func _run_checks() -> void:
 	_check("core consumed on awaken + first skill item granted", _player.get_item_count("item.core.fire.5") == count_before - 1
 		and _player.get_item_count(first_skill) >= 1, "core=%d skill=%d" % [_player.get_item_count("item.core.fire.5"), _player.get_item_count(first_skill)])
 	var first_roll_v = _player.ability_skill_rolls.get(first_skill, null)
-	var first_roll_ok: bool = first_roll_v is Dictionary
-	if first_roll_ok:
-		for field in ["damage", "range", "aoe", "cooldown", "heal", "shield"]:
-			var rv: float = float((first_roll_v as Dictionary).get(field, 99.0))
-			if rv < 1.0 - variance - 0.0001 or rv > 1.0 + variance + 0.0001:
-				first_roll_ok = false
-	_check("awakened skill stores random attribute roll", first_roll_ok, str(first_roll_v))
+	var first_cfg_l1: Dictionary = ((first_data.get("level_ranges", {}) as Dictionary).get("1", {}) as Dictionary)
+	var first_roll_ok: bool = first_roll_v is Dictionary and _roll_in_cfg(first_roll_v as Dictionary, first_cfg_l1) and int((first_roll_v as Dictionary).get("level", 0)) == 1
+	_check("awakened skill stores level-1 random attribute roll", first_roll_ok, str(first_roll_v))
 	_check("ability level/status synced", _player.ability_exp_required > 0.0
 		and is_equal_approx(_player.get_status_value("status.ability_level"), 1.0),
 		"exp_need=%.0f status=%.0f" % [_player.ability_exp_required, _player.get_status_value("status.ability_level")])
 
-	# ③ 觉醒只能一次：已觉醒后再用晶核只能走升级校验，不会改系别/重置
+	# ④ 觉醒只能一次：已觉醒后再用晶核只能走升级校验，不会改系别/重置
 	_player.add_item("item.core.fire.5", 1)
 	_player.add_item("item.core.ice.5", 1)
 	var fire5_count: int = _player.get_item_count("item.core.fire.5")
@@ -96,7 +153,7 @@ func _run_checks() -> void:
 		and _player.get_item_count("item.core.fire.5") == fire5_count and _player.get_item_count("item.core.ice.5") == ice5_count,
 		"not_full=%s wrong=%s" % [str(not_full), str(wrong_aff)])
 
-	# ④ 施放异能提升经验（单次施放成功 + exp_per_cast，封顶当前升级需求）
+	# ⑤ 施放异能提升经验（单次施放成功 + exp_per_cast，封顶当前升级需求）
 	_player.energy = Player3D.ENERGY_MAX
 	_player._skill_cooldowns.clear()
 	var exp_before: float = _player.ability_exp
@@ -106,7 +163,8 @@ func _run_checks() -> void:
 		and is_equal_approx(_player.ability_exp, minf(_player.ability_exp_required, exp_before + exp_gain_cfg)),
 		"cast=%s exp=%.0f→%.0f need=%.0f" % [str(cast_ok), exp_before, _player.ability_exp, _player.ability_exp_required])
 
-	# ⑤ 经验未满不能升级；经验满后消耗同系晶核升级：现有技能增强 + 获得新技能
+	# ⑥ 经验满后消耗同系晶核升级：全部已有技能按当前等级重新随机（至少 2 倍增强）+ 新技能
+	var old_roll: Dictionary = (_player.ability_skill_rolls.get(first_skill, {}) as Dictionary).duplicate(true)
 	var eff_before: Dictionary = _player.get_effective_skill_data(first_data)
 	var old_skill_count: int = _player.ability_skills.size()
 	_player.ability_exp = _player.ability_exp_required
@@ -126,21 +184,30 @@ func _run_checks() -> void:
 		and _player._skill_cooldowns.is_empty() and _player.ability_exp == 0.0
 		and _player.ability_exp_required > 0.0,
 		"energy=%.0f cd=%s exp_need=%.0f" % [_player.energy, str(_player._skill_cooldowns), _player.ability_exp_required])
+	var new_roll: Dictionary = _player.ability_skill_rolls.get(first_skill, {}) as Dictionary
+	var first_cfg_l2: Dictionary = ((first_data.get("level_ranges", {}) as Dictionary).get("2", {}) as Dictionary)
+	var reroll_ok: bool = _roll_in_cfg(new_roll, first_cfg_l2) and int(new_roll.get("level", 0)) == 2
+	var at_least_double: bool = true
+	for f in POS_FIELDS:
+		if float(new_roll.get(f, 0.0)) < float(old_roll.get(f, 0.0)) * 2.0 - 0.0001:
+			at_least_double = false
+	if float(new_roll.get("cooldown", 99.0)) > float(old_roll.get("cooldown", 0.0)) * 0.5 + 0.0001:
+		at_least_double = false
+	_check("level up rerolls existing skills >=2x with new level ranges", reroll_ok and at_least_double,
+		"old=%s new=%s" % [str(old_roll), str(new_roll)])
 	var eff_after: Dictionary = _player.get_effective_skill_data(first_data)
-	var scaling_cfg: Dictionary = _ability.config.get("level_scaling", {})
-	var dmg_expected: float = 1.0 + float(scaling_cfg.get("damage_per_level", 0.15))
 	var dmg_ratio: float = float(eff_after.get("base_damage", 0.0)) / maxf(float(eff_before.get("base_damage", 0.0)), 0.0001)
 	var cd_ratio: float = float(eff_after.get("base_cooldown", 0.0)) / maxf(float(eff_before.get("base_cooldown", 0.0)), 0.0001)
-	var cd_expected: float = 1.0 - float(scaling_cfg.get("cooldown_reduction_per_level", 0.04))
+	var new_skill_data: Dictionary = _main._get_skill_data(new_skill)
 	var new_roll_v = _player.ability_skill_rolls.get(new_skill, null)
-	_check("existing skills greatly enhanced by level", exp_before < _player.ability_exp_required
-		and is_equal_approx(dmg_ratio, dmg_expected) and cd_ratio < 1.0 and absf(cd_ratio - cd_expected) < 0.02
-		and new_roll_v is Dictionary,
-		"dmg_ratio=%.3f (exp %.3f) cd_ratio=%.3f" % [dmg_ratio, dmg_expected, cd_ratio])
+	var new_cfg_l2: Dictionary = ((new_skill_data.get("level_ranges", {}) as Dictionary).get("2", {}) as Dictionary)
+	_check("effective skill enhanced and new skill rolled at current level", dmg_ratio >= 2.0 - 0.0001 and cd_ratio <= 0.5 + 0.0001
+		and new_roll_v is Dictionary and _roll_in_cfg(new_roll_v as Dictionary, new_cfg_l2),
+		"dmg_ratio=%.3f cd_ratio=%.3f new=%s" % [dmg_ratio, cd_ratio, str(new_roll_v)])
 	_check("core tier gate scales with level", _ability.required_core_tier(1) == 0 and _ability.required_core_tier(6) == 1
 		and _ability.required_core_tier(10) == 2, "t1=%d t6=%d t10=%d" % [_ability.required_core_tier(1), _ability.required_core_tier(6), _ability.required_core_tier(10)])
 
-	# ⑥ 存档快照往返
+	# ⑦ 存档快照往返
 	var snap: Dictionary = _player.get_ability_snapshot()
 	_player.apply_ability_snapshot({})
 	_player.apply_ability_snapshot(snap)

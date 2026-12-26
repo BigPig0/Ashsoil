@@ -26,19 +26,6 @@
     "first_skills": 1,
     "prefer_active_skill": true
   },
-  "roll": {
-    "variance": 0.15,
-    "fields": [
-      "damage",
-      "range",
-      "aoe",
-      "cooldown",
-      "heal",
-      "shield"
-    ],
-    "min_mult": 0.5,
-    "max_mult": 1.5
-  },
   "progression": {
     "max_level": 20,
     "exp_per_cast": 25,
@@ -49,15 +36,7 @@
     "max_core_tier": 5,
     "refill_energy_on_level": true,
     "reset_cooldowns_on_level": true,
-    "exp_only_owned_skills": true
-  },
-  "level_scaling": {
-    "damage_per_level": 0.15,
-    "range_per_level": 0.05,
-    "aoe_per_level": 0.05,
-    "cooldown_reduction_per_level": 0.04,
-    "cooldown_reduction_cap": 0.6,
-    "heal_per_level": 0.08,
-    "shield_per_level": 0.08
+    "exp_only_owned_skills": true,
+    "skill_level_reroll": true
   }
 }

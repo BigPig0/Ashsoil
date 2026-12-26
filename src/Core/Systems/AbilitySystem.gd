@@ -53,8 +53,6 @@ func _refresh_runtime() -> void:
 	_build_skill_pools()
 	if player == null:
 		return
-	var scaling_v = config.get("level_scaling", {})
-	player.ability_scaling = (scaling_v as Dictionary).duplicate(true) if scaling_v is Dictionary else {}
 	var prog: Dictionary = _prog()
 	player.ability_max_level = int(prog.get("max_level", 20))
 	refresh_player_derived()
@@ -203,7 +201,7 @@ func _try_awaken(core: Dictionary) -> Dictionary:
 		var skill_data: Dictionary = _pick_skill(chosen_aff, bool(aw.get("prefer_active_skill", true)), player.ability_skills)
 		if skill_data.is_empty():
 			break
-		var sid: String = _grant_skill(skill_data)
+		var sid: String = _grant_skill(skill_data, 1)
 		if sid != "":
 			learned.append(sid)
 	refresh_player_derived()
@@ -256,13 +254,18 @@ func _try_upgrade(core: Dictionary) -> Dictionary:
 	if bool(prog.get("reset_cooldowns_on_level", true)):
 		player._skill_cooldowns.clear()
 		player._skill_cooldown_totals.clear()
+	# 每次升级：已有技能全部按当前等级重新随机赋予属性（范围来自各技能配置文件 level_ranges）
+	var new_level: int = player.ability_level
+	for sid_v in player.ability_skills:
+		var owned_id: String = str(sid_v)
+		player.ability_skill_rolls[owned_id] = roll_skill(owned_id, new_level)
 	var learned: Array = []
 	var new_count: int = maxi(0, int(prog.get("skills_per_level", 1)))
 	for i in new_count:
 		var skill_data: Dictionary = _pick_skill(player.ability_affinity, true, player.ability_skills)
 		if skill_data.is_empty():
 			break
-		var sid: String = _grant_skill(skill_data)
+		var sid: String = _grant_skill(skill_data, new_level)
 		if sid != "":
 			learned.append(sid)
 	refresh_player_derived()
@@ -271,7 +274,7 @@ func _try_upgrade(core: Dictionary) -> Dictionary:
 		_notify("ability.new_skill", {"skill": I18nManager.data_display_name(_skill_data(str(sid)), str(sid))})
 	EventBus.emit("ability_level_up", {
 		"level": player.ability_level, "new_skills": learned.duplicate(),
-		"skills": player.ability_skills.duplicate(), "scaling": player.ability_scaling.duplicate(true),
+		"skills": player.ability_skills.duplicate(), "rolls": player.ability_skill_rolls.duplicate(true),
 	})
 	state_changed.emit()
 	return {
@@ -281,18 +284,27 @@ func _try_upgrade(core: Dictionary) -> Dictionary:
 	}
 
 
-func roll_skill(skill_id: String = "") -> Dictionary:
-	## 生成单个异能的随机属性波动乘数（每次觉醒/习得新技能独立随机）
-	var roll_cfg: Dictionary = config.get("roll", {}) if config.get("roll", {}) is Dictionary else {}
-	var variance: float = float(roll_cfg.get("variance", 0.15))
-	var min_mult: float = float(roll_cfg.get("min_mult", 0.5))
-	var max_mult: float = float(roll_cfg.get("max_mult", 1.5))
-	var fields_v = roll_cfg.get("fields", ["damage", "range", "aoe", "cooldown", "heal", "shield"])
-	var fields: Array = fields_v if fields_v is Array else ["damage", "range", "aoe", "cooldown", "heal", "shield"]
+func roll_skill(skill_id: String = "", level: int = 1) -> Dictionary:
+	## 按技能配置文件 level_ranges[当前等级] 给技能属性随机赋值（每次觉醒/升级独立随机）
+	var lv: int = maxi(level, 1)
+	var skill: Dictionary = _skill_data(skill_id) if skill_id != "" else {}
+	var ranges_root = skill.get("level_ranges", {})
+	var level_cfg: Dictionary = {}
+	if ranges_root is Dictionary:
+		var lv_v = (ranges_root as Dictionary).get(str(lv), null)
+		if lv_v is Dictionary:
+			level_cfg = lv_v
+	var fields: Array = ["damage", "range", "aoe", "cooldown", "heal", "shield"]
 	var out: Dictionary = {}
 	for f in fields:
-		var value: float = 1.0 + _rng.randf_range(-variance, variance)
-		out[str(f)] = clampf(value, min_mult, max_mult)
+		var value: float = 1.0
+		var rng_v = level_cfg.get(f, null)
+		if rng_v is Array and (rng_v as Array).size() >= 2:
+			var lo: float = float((rng_v as Array)[0])
+			var hi: float = float((rng_v as Array)[1])
+			value = _rng.randf_range(minf(lo, hi), maxf(lo, hi))
+		out[str(f)] = value
+	out["level"] = lv
 	if skill_id != "":
 		out["skill_id"] = skill_id
 	return out
@@ -320,14 +332,13 @@ func _pick_skill(affinity: String, prefer_active: bool, owned: Array) -> Diction
 	return candidates[idx]
 
 
-func _grant_skill(skill_data: Dictionary) -> String:
+func _grant_skill(skill_data: Dictionary, level: int = 1) -> String:
 	var sid: String = str(skill_data.get("id", ""))
 	if sid == "":
 		return ""
 	if not player.ability_skills.has(sid):
 		player.ability_skills.append(sid)
-	if not player.ability_skill_rolls.has(sid):
-		player.ability_skill_rolls[sid] = roll_skill(sid)
+	player.ability_skill_rolls[sid] = roll_skill(sid, level)
 	_grant_skill_item(sid, skill_data)
 	return sid
 

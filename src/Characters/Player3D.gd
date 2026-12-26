@@ -183,8 +183,7 @@ var ability_exp: float = 0.0				## 当前等级异能经验
 var ability_exp_required: float = 0.0		## 升级所需经验（UI/提示用）
 var ability_max_level: int = 0				## 异能等级上限（配置同步）
 var ability_skills: Array = []				## 已掌握异能 id 列表
-var ability_skill_rolls: Dictionary = {}		## 技能 id → 觉醒随机属性乘数 {damage/range/aoe/cooldown/heal/shield}
-var ability_scaling: Dictionary = {}			## 等级增强配置（worldgen.ability_system.level_scaling）
+var ability_skill_rolls: Dictionary = {}		## 技能 id → 当前等级随机属性乘数 {damage/range/aoe/cooldown/heal/shield/level}
 
 ## 基础天赋（奔跑/游泳/攀爬，创建时随机拥有 + 随机速度/体力消耗倍率）
 var basic_talents: Dictionary = {}
@@ -3990,7 +3989,7 @@ func apply_ability_snapshot(data: Dictionary) -> void:
 
 
 func get_effective_skill_data(skill_item: Dictionary) -> Dictionary:
-	## 异能实际生效数据：已觉醒且已记录该技能随机属性时，叠加觉醒波动 + 等级增强
+	## 异能实际生效数据：已觉醒且已记录该技能当前等级随机属性时，直接套用该随机属性值
 	var eff: Dictionary = skill_item.duplicate(true)
 	if not ability_awakened:
 		return eff
@@ -4001,26 +4000,17 @@ func get_effective_skill_data(skill_item: Dictionary) -> Dictionary:
 	if not (roll_v is Dictionary):
 		return eff
 	var roll: Dictionary = roll_v
-	var levels: float = float(maxi(ability_level, 1) - 1)
-	var sc: Dictionary = ability_scaling
-	var dmg_per: float = float(sc.get("damage_per_level", 0.0))
-	var rng_per: float = float(sc.get("range_per_level", 0.0))
-	var aoe_per: float = float(sc.get("aoe_per_level", 0.0))
-	var cd_per: float = float(sc.get("cooldown_reduction_per_level", 0.0))
-	var cd_cap: float = float(sc.get("cooldown_reduction_cap", 1.0))
-	var heal_per: float = float(sc.get("heal_per_level", 0.0))
-	var shield_per: float = float(sc.get("shield_per_level", 0.0))
-	var dmg_mult: float = float(roll.get("damage", 1.0)) * (1.0 + dmg_per * levels)
-	var rng_mult: float = float(roll.get("range", 1.0)) * (1.0 + rng_per * levels)
-	var aoe_mult: float = float(roll.get("aoe", 1.0)) * (1.0 + aoe_per * levels)
-	var cd_mult: float = float(roll.get("cooldown", 1.0)) * (1.0 - clampf(cd_per * levels, 0.0, cd_cap))
-	var heal_mult: float = float(roll.get("heal", 1.0)) * (1.0 + heal_per * levels)
-	var shield_mult: float = float(roll.get("shield", 1.0)) * (1.0 + shield_per * levels)
+	var dmg_mult: float = float(roll.get("damage", 1.0))
+	var rng_mult: float = float(roll.get("range", 1.0))
+	var aoe_mult: float = float(roll.get("aoe", 1.0))
+	var cd_mult: float = float(roll.get("cooldown", 1.0))
+	var heal_mult: float = float(roll.get("heal", 1.0))
+	var shield_mult: float = float(roll.get("shield", 1.0))
 	eff["base_damage"] = float(eff.get("base_damage", 0.0)) * dmg_mult
 	eff["base_range"] = float(eff.get("base_range", 0.0)) * rng_mult
 	eff["aoe"] = float(eff.get("aoe", 0.0)) * aoe_mult
 	var base_cd: float = float(eff.get("base_cooldown", 3.0))
-	eff["base_cooldown"] = maxf(0.1, base_cd * cd_mult)
+	eff["base_cooldown"] = maxf(0.01, base_cd * cd_mult)
 	eff["heal_mult"] = heal_mult
 	eff["shield_mult"] = shield_mult
 	eff["ability_roll_applied"] = true
