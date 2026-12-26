@@ -3,10 +3,10 @@
   "model": "models/buildings/kitchen.glb",
   "name": "厨房",
   "category": "crafting",
-  "size": {
-    "width": 2,
-    "height": 2
-  },
+  "size": [
+    5,
+    4
+  ],
   "hp": 150,
   "max_hp": 150,
   "unlocks_recipe_type": "recipe_type.kitchen",
@@ -25,5 +25,29 @@
       "count": 5
     }
   ],
-  "icon": "textures/content/ashsoil.farming__buildings__building_kitchen.png"
+  "icon": "textures/content/ashsoil.farming__buildings__building_kitchen.png",
+  "blocks_movement": true,
+  "climbable": true,
+  "enterable": true,
+  "interior": {
+    "width": 4.4,
+    "depth": 4.0,
+    "height": 2.8,
+    "wall_thickness": 0.18,
+    "base_height": 0.08,
+    "roof_height": 1.4,
+    "roof_thickness": 0.18,
+    "door": {
+      "side": "front",
+      "offset": 0.0,
+      "width": 1.0,
+      "height": 2.0
+    },
+    "door_node": "door_hinge",
+    "roof_nodes": [
+      "roof",
+      "chimney",
+      "awning"
+    ]
+  }
 }

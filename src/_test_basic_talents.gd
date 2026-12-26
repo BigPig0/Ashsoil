@@ -321,11 +321,61 @@ func _run_checks() -> void:
 		player._fp_view.update_climbing(0.1, false)
 		_check("first-person climbing animation poses both arms up", fp_ok, "")
 	Input.action_release("move_up")
+	var down_start_y: float = player.global_position.y
 	Input.action_press("move_down")
-	for i in 18:
+	for i in 14:
 		await get_tree().physics_frame
 	Input.action_release("move_down")
-	_check("moving away detaches climbing", not player.is_climbing, "")
+	_check("S moves down while climbing (W/S up/down)", player.is_climbing and player.global_position.y < down_start_y - 0.05,
+		"climbing=%s y=%.2f→%.2f" % [str(player.is_climbing), down_start_y, player.global_position.y])
+	# Alt 松手：脱离墙面并往下掉
+	var release_y: float = player.global_position.y
+	Input.action_press("descend")
+	await get_tree().physics_frame
+	Input.action_release("descend")
+	for i in 3:
+		await get_tree().physics_frame
+	_check("Alt releases climbing and drops", not player.is_climbing and player.global_position.y < release_y - 0.02
+		and player.velocity.y <= 0.0,
+		"climbing=%s y=%.2f→%.2f vy=%.2f" % [str(player.is_climbing), release_y, player.global_position.y, player.velocity.y])
+	# 空格蹬墙远跳 + W 斜上跳
+	await _settle_on_land(player, land)
+	player.velocity = Vector3.ZERO
+	player._climb_push_timer = 0.0
+	_aim_for_up(player, Vector3(1, 0, 0))
+	Input.action_press("move_up")
+	for i in 32:
+		await get_tree().physics_frame
+	var jump_up_ready: bool = player.is_climbing
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	Input.action_release("move_up")
+	var up_jump_vel: Vector3 = player.velocity
+	_check("space jumps farther from wall; W+space diagonal up-jump", jump_up_ready and not player.is_climbing
+		and up_jump_vel.y > 2.5 and Vector2(up_jump_vel.x, up_jump_vel.z).length() > 3.5,
+		"ready=%s vel=%s" % [str(jump_up_ready), str(up_jump_vel)])
+	# S+空格 斜下跳
+	await _settle_on_land(player, land)
+	player.velocity = Vector3.ZERO
+	player._climb_push_timer = 0.0
+	_aim_for_up(player, Vector3(1, 0, 0))
+	Input.action_press("move_up")
+	for i in 32:
+		await get_tree().physics_frame
+	Input.action_release("move_up")
+	var jump_down_ready: bool = player.is_climbing
+	Input.action_press("move_down")
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	Input.action_release("move_down")
+	var down_jump_vel: Vector3 = player.velocity
+	_check("space jumps farther from wall; S+space diagonal down-jump", jump_down_ready and not player.is_climbing
+		and down_jump_vel.y < -1.0 and Vector2(down_jump_vel.x, down_jump_vel.z).length() > 3.5,
+		"ready=%s vel=%s" % [str(jump_down_ready), str(down_jump_vel)])
 	# 无攀爬天赋：贴墙持续行走不进入攀爬
 	await _settle_on_land(player, land)
 	player.velocity = Vector3.ZERO

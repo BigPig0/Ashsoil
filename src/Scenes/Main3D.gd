@@ -2930,20 +2930,27 @@ func _target_interact_world_pos(node: Node3D) -> Vector3:
 
 
 func _position_interact_prompt(target: Node3D) -> void:
-	## 第三人称：提示在目标锚点上方；第一人称：固定到相机视线内（下方居中），不因门太高跑出画面
+	## 提示锚定在目标（单位/建筑/物件）世界位置；第一人称把高度调到视角区域，但位置不跟随角色视角移动
 	if _interact_prompt == null or target == null:
 		return
+	var anchor: Vector3 = _target_interact_world_pos(target)
 	if player != null and player.is_first_person:
+		## 水平位置锚定目标；仅垂直高度按相机视线方向投到目标水平距离处（保持落在视角区域，不随视角平移）
+		var cfg: Dictionary = _interaction_cfg_get()
+		var prompt_y: float = anchor.y + 1.62 - float(cfg.get("first_person_prompt_down", 0.22))
 		var cam: Camera3D = player.get_camera()
 		if cam != null:
-			var cfg: Dictionary = _interaction_cfg_get()
-			var dist: float = maxf(float(cfg.get("first_person_prompt_distance", 1.2)), 0.4)
-			var down: float = float(cfg.get("first_person_prompt_down", 0.22))
-			_interact_prompt.global_position = cam.global_position \
-				+ cam.global_transform.basis * Vector3(0.0, -down, -dist)
-			return
-	_interact_prompt.global_position = _target_interact_world_pos(target) \
-		+ Vector3(0.0, _interaction_height, 0.0)
+			var horiz: Vector3 = Vector3(anchor.x - cam.global_position.x, 0.0, anchor.z - cam.global_position.z)
+			var horiz_dist: float = horiz.length()
+			var fwd: Vector3 = -cam.global_transform.basis.z
+			var fwd_horiz: float = Vector2(fwd.x, fwd.z).length()
+			prompt_y = cam.global_position.y
+			if fwd_horiz > 0.001 and horiz_dist > 0.001:
+				prompt_y += fwd.y / fwd_horiz * horiz_dist
+			prompt_y -= float(cfg.get("first_person_prompt_down", 0.22))
+		_interact_prompt.global_position = Vector3(anchor.x, prompt_y, anchor.z)
+		return
+	_interact_prompt.global_position = anchor + Vector3(0.0, _interaction_height, 0.0)
 
 
 func _update_interaction(delta: float) -> void:
@@ -3030,6 +3037,10 @@ func _perform_interaction() -> bool:
 			return true
 	elif _interaction_target is BuildingProp:
 		var bp: BuildingProp = _interaction_target as BuildingProp
+		if bp.is_enterable() and bp.is_storage() and bp.is_player_inside_interior():
+			_clear_interaction_target()
+			_open_storage_chest(bp)
+			return true
 		if bp.has_usable_door():
 			bp.toggle_door()
 			_world_live_save_debounce = 3.0

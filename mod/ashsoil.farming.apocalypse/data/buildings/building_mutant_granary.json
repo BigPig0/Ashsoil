@@ -6,8 +6,8 @@
   "layer": 2,
   "hp": 240,
   "size": [
-    2,
-    2
+    4,
+    4
   ],
   "material_cost": [
     {
@@ -50,5 +50,26 @@
   ],
   "interact_prompt": "game.interact.open",
   "description": "加固密封的粮仓，24 格储物空间，防止变异作物受潮。",
-  "icon": "textures/content/ashsoil.farming.apocalypse__buildings__building_mutant_granary.png"
+  "icon": "textures/content/ashsoil.farming.apocalypse__buildings__building_mutant_granary.png",
+  "climbable": true,
+  "enterable": true,
+  "interior": {
+    "width": 4.0,
+    "depth": 3.6,
+    "height": 2.6,
+    "wall_thickness": 0.18,
+    "base_height": 0.08,
+    "roof_height": 1.2,
+    "roof_thickness": 0.18,
+    "door": {
+      "side": "front",
+      "offset": 0.0,
+      "width": 1.0,
+      "height": 1.9
+    },
+    "door_node": "door_hinge",
+    "roof_nodes": [
+      "roof"
+    ]
+  }
 }

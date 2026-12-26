@@ -95,13 +95,19 @@
         "id": "climb",
         "name": "攀爬",
         "name_key": "ui.talent.basic.climb.name",
-        "description": "靠近高大树干或有碰撞体积的墙壁、围栏持续朝其行走可攀爬；游泳与攀爬时无法攻击。",
+        "description": "靠近高大树干或有碰撞体积的墙壁、围栏持续朝其行走可攀爬；攀爬时 W/S 向上/向下移动，Alt 松手下落，空格蹬墙远跳（W 斜上跳、S 斜下跳）；游泳与攀爬时无法攻击。",
         "speed_mult_min": 0.35,
         "speed_mult_max": 0.65,
         "stamina_mult_min": 8.0,
         "stamina_mult_max": 16.0,
         "trigger_delay_sec": 0.2,
-        "min_height_m": 1.2
+        "min_height_m": 1.2,
+        "jump_away_speed": 5.4,
+        "jump_up_speed": 5.6,
+        "jump_up_diag_speed": 6.6,
+        "jump_down_diag_speed": -3.2,
+        "release_push": 0.5,
+        "jump_lock_sec": 0.28
       }
     ]
   },
@@ -1479,12 +1485,11 @@
   {
     "id": "worldgen.interaction",
     "name": "场景互动",
-    "description": "F 互动探测范围与提示高度（数据驱动；储物箱/门/宝箱等可互动对象共用）",
+    "description": "F 互动探测范围与提示高度（数据驱动；储物箱/门/宝箱等可互动对象共用；第一人称水平锚定目标、高度按视角方向调整）",
     "range_m": 2.6,
     "probe_interval": 0.08,
     "prompt_height_chest": 1.45,
     "prompt_height_building": 2.2,
-    "first_person_prompt_distance": 1.2,
     "first_person_prompt_down": 0.22
   },
   {

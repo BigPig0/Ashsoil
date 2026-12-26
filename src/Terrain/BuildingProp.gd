@@ -22,6 +22,7 @@ var _roof_nodes: Array = []			## 可进入建筑顶部节点（玩家在室内�
 var _interior_player: Node3D = null
 var _interior_timer: float = 0.0
 var _blocks_movement: bool = false
+var _roof_cols: Array = []		## 可进入建筑屋顶斜坡碰撞
 var _reclaimed: bool = false
 
 var _label: Label3D = null
@@ -211,6 +212,78 @@ func _add_collider_box(center: Vector3, size: Vector3) -> CollisionShape3D:
 	return cs
 
 
+func _player_in_interior() -> bool:
+	## 玩家当前是否处于本建筑室内（用于储物建筑室内开启储物/第三人称隐藏屋顶）
+	if not is_enterable():
+		return false
+	if _interior_player == null or not is_instance_valid(_interior_player):
+		_interior_player = get_tree().get_first_node_in_group("player") as Node3D
+	return _interior_player != null and _is_point_inside_interior(_interior_player.global_position)
+
+
+func is_player_inside_interior() -> bool:
+	return _player_in_interior()
+
+
+func get_climb_top_y() -> float:
+	## 可进入建筑：攀爬到墙顶（屋檐）即翻上屋顶；不把屋顶斜坡峰值作为攀爬终点
+	if not is_enterable():
+		return global_position.y
+	var cfg: Dictionary = _interior_cfg()
+	var h: float = maxf(float(cfg.get("height", 2.8)), 1.0)
+	var base_h: float = maxf(float(cfg.get("base_height", 0.0)), 0.0)
+	return global_position.y + base_h + h
+
+
+func get_roof_surface_y_at(world_pos: Vector3) -> float:
+	## 屋顶外表面世界高度（人字坡按 |x| 线性降低；含碰撞厚度）
+	var cfg: Dictionary = _interior_cfg()
+	var foot: Vector2 = footprint(building_data)
+	var w: float = maxf(float(cfg.get("width", foot.x)), 1.5)
+	var d: float = maxf(float(cfg.get("depth", foot.y)), 1.5)
+	var h: float = maxf(float(cfg.get("height", 2.8)), 1.8)
+	var base_h: float = maxf(float(cfg.get("base_height", 0.0)), 0.0)
+	var roof_h: float = maxf(float(cfg.get("roof_height", 0.0)), 0.02)
+	var thick: float = clampf(float(cfg.get("roof_thickness", 0.18)), 0.08, 0.6)
+	var local: Vector3 = global_transform.affine_inverse() * world_pos
+	var half_w: float = maxf(w * 0.5, 0.25)
+	var lx: float = clampf(local.x, -half_w, half_w)
+	var lz: float = clampf(local.z, -d * 0.5, d * 0.5)
+	var slope_len: float = sqrt(half_w * half_w + roof_h * roof_h)
+	var surf_y: float = base_h + h + roof_h * maxf(1.0 - absf(lx) / half_w, 0.0) + thick * (half_w / slope_len)
+	return (global_transform * Vector3(lx, surf_y, lz)).y
+
+
+func _build_roof_colliders(cfg: Dictionary, w: float, d: float, h: float, base_h: float) -> void:
+	## 人字坡屋顶碰撞：左右两片斜面 Box，可站立且阻挡室内跳出/穿顶
+	var roof_h: float = float(cfg.get("roof_height", 0.0))
+	if roof_h <= 0.02:
+		return
+	var thick: float = clampf(float(cfg.get("roof_thickness", 0.18)), 0.08, 0.6)
+	var half_w: float = maxf(w * 0.5, 0.25)
+	var depth: float = maxf(d, 0.5)
+	var slope_len: float = sqrt(half_w * half_w + roof_h * roof_h)
+	var eave_y: float = base_h + h
+	for side_v in [-1.0, 1.0]:
+		var s: float = float(side_v)
+		var dx: float = -s * half_w
+		var slope_angle: float = atan2(roof_h, dx)
+		var normal: Vector3 = Vector3(s * roof_h, half_w, 0.0).normalized()
+		var center: Vector3 = Vector3(
+			s * half_w * 0.5 + normal.x * thick * 0.5,
+			eave_y + roof_h * 0.5 + normal.y * thick * 0.5,
+			0.0)
+		var cs: CollisionShape3D = CollisionShape3D.new()
+		var box: BoxShape3D = BoxShape3D.new()
+		box.size = Vector3(slope_len + 0.06, thick, depth)
+		cs.shape = box
+		cs.position = center
+		cs.rotation.z = slope_angle
+		add_child(cs)
+		if not _blocks_movement:
+			cs.disabled = true
+		_roof_cols.append(cs)
+
 func _build_enterable_setup() -> void:
 	## 可进入建筑：四周墙体碰撞（门洞留缺口）+ 独立门碰撞 + 门铰链节点 + 屋顶节点缓存
 	var cfg: Dictionary = _interior_cfg()
@@ -300,6 +373,7 @@ func _build_enterable_setup() -> void:
 		door_center.z += off
 		_door_col = _add_collider_box(Vector3(door_center.x, door_h_total * 0.5, door_center.z),
 			Vector3(maxf(t, 0.12), door_h_total, dw))
+	_build_roof_colliders(cfg, w, d, h, base_h)
 	# 模型门铰链 / 屋顶节点
 	if _model != null:
 		var door_node_name: String = str(cfg.get("door_node", "door_hinge"))
@@ -324,7 +398,7 @@ func _is_point_inside_interior(world_pos: Vector3) -> bool:
 	var h: float = maxf(float(cfg.get("height", 2.8)), 1.8)
 	var base_h: float = maxf(float(cfg.get("base_height", 0.0)), 0.0)
 	var local: Vector3 = global_transform.affine_inverse() * world_pos
-	if local.y < -1.0 or local.y > base_h + h + 1.0:
+	if local.y < -1.0 or local.y > base_h + h - 0.08:
 		return false
 	return absf(local.x) <= w * 0.5 - 0.02 and absf(local.z) <= d * 0.5 - 0.02
 
@@ -375,6 +449,9 @@ func get_interact_highlight_nodes() -> Array:
 
 func get_interact_prompt_key() -> String:
 	if has_usable_door():
+		if is_enterable() and is_storage() and _player_in_interior():
+			var skey: String = str(building_data.get("interact_prompt", "game.interact.open"))
+			return skey if not skey.is_empty() else "game.interact.open"
 		var key: String = str(building_data.get("interact_prompt_close" if is_open else "interact_prompt_open", ""))
 		if key.is_empty():
 			var door_v = _interior_cfg().get("door", {}) if is_enterable() else {}

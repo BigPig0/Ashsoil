@@ -535,15 +535,30 @@ func _run_checks() -> void:
 			outline_door_only = false
 	_check("house interact highlight only covers door", outline_door_only,
 		"meshes=%d pivot=%s" % [_main._outline_meshes.size(), str(house._door_pivot)])
-	# 第一人称 F 提示位于相机视线内（不是固定在门上方太高）
+	# 第一人称 F 提示：水平锚定目标（门/建筑位置），仅高度落到视角区域，不整段跟随角色视角
 	_player.is_first_person = true
 	_player._apply_camera_mode()
+	var fp_look_dir: Vector3 = house.get_interact_world_position() - _player.global_position
+	_player._cam_yaw = atan2(-fp_look_dir.x, -fp_look_dir.z)
+	_player._update_camera_rig()
 	_main._update_interaction(0.2)
 	var fp_cam: Camera3D = _player.get_camera()
-	var fp_prompt_local: Vector3 = fp_cam.global_transform.affine_inverse() * _main._interact_prompt.global_position
-	_check("first-person F prompt shown inside view", fp_cam != null and _main._interact_prompt.visible
-		and fp_prompt_local.z < -0.3 and fp_prompt_local.z > -3.0 and absf(fp_prompt_local.y) < 0.8,
-		"local=%s" % str(fp_prompt_local))
+	var fp_anchor: Vector3 = house.get_interact_world_position()
+	var fp_prompt_pos: Vector3 = _main._interact_prompt.global_position
+	var fp_prompt_local: Vector3 = fp_cam.global_transform.affine_inverse() * fp_prompt_pos
+	_check("first-person F prompt inside view and horizontally anchored on door", fp_cam != null and _main._interact_prompt.visible
+		and fp_prompt_local.z < -0.3 and fp_prompt_local.z > -3.0 and absf(fp_prompt_local.y) < 0.8
+		and absf(fp_prompt_pos.x - fp_anchor.x) < 0.01 and absf(fp_prompt_pos.z - fp_anchor.z) < 0.01,
+		"local=%s pos=%s anchor=%s" % [str(fp_prompt_local), str(fp_prompt_pos), str(fp_anchor)])
+	_player._cam_yaw += 0.45
+	_player._update_camera_rig()
+	_main._update_interaction(0.2)
+	var fp_prompt_rot: Vector3 = _main._interact_prompt.global_position
+	_check("first-person F prompt xz stays anchored when view turns", absf(fp_prompt_rot.x - fp_anchor.x) < 0.01
+		and absf(fp_prompt_rot.z - fp_anchor.z) < 0.01,
+		"pos=%s anchor=%s" % [str(fp_prompt_rot), str(fp_anchor)])
+	_player._cam_yaw -= 0.45
+	_player._update_camera_rig()
 	_player.is_first_person = false
 	_player._apply_camera_mode()
 	_main._update_interaction(0.2)
@@ -608,6 +623,92 @@ func _run_checks() -> void:
 				and bool((ent as Dictionary).get("open", false)):
 			saved_house_open = true
 	_check("house door open state snapshotted", saved_house_open, "")
+	# ⑨b 新房屋（牛棚/厨房/庇护所/变异畜栏/变异粮仓）：墙体碰撞、门可开关、屋顶碰撞、可攀爬翻上屋顶
+	var new_house_ids: Array = ["building.barn", "building.kitchen", "building.shelter", "building.mutant_pen", "building.mutant_granary"]
+	var nh_bad: Array = []
+	var nh_spawned: Array = []
+	var nh_offset: float = 0.0
+	for nh_id in new_house_ids:
+		var nh_data_v = DataRegistry.get_data("buildings", str(nh_id))
+		if not (nh_data_v is Dictionary) or (nh_data_v as Dictionary).is_empty():
+			nh_bad.append(str(nh_id) + ":missing")
+			continue
+		var nh_data: Dictionary = (nh_data_v as Dictionary).duplicate(true)
+		var nh_cfg: Dictionary = nh_data.get("interior", {}) if nh_data.get("interior", {}) is Dictionary else {}
+		var nh_pos: Vector3 = house.global_position + Vector3(20.0 + nh_offset, 0.0, 14.0)
+		nh_offset += 12.0
+		nh_pos.y = tw.get_height(nh_pos.x, nh_pos.z)
+		var nh: BuildingProp = BuildingProp.new()
+		nh.setup(nh_data)
+		nh.collision_layer = 4
+		_main.add_child(nh)
+		nh.global_position = nh_pos
+		await get_tree().physics_frame
+		await get_tree().process_frame
+		var nh_cols: int = 0
+		for ch in nh.get_children():
+			if ch is CollisionShape3D and not (ch as CollisionShape3D).disabled:
+				nh_cols += 1
+		var nh_door_ok: bool = nh.has_usable_door() and nh._door_col != null and nh._door_pivot != null
+		var nh_door_closed: bool = nh._door_col != null and not nh._door_col.disabled
+		nh.toggle_door()
+		var nh_door_opened: bool = nh._door_col != null and nh._door_col.disabled and nh._door_pivot != null and not is_zero_approx(nh._door_pivot.rotation.y)
+		nh.toggle_door()
+		var nh_probe: CharacterBody3D = CharacterBody3D.new()
+		nh_probe.collision_layer = 2
+		nh_probe.collision_mask = 4
+		var nh_pcol: CollisionShape3D = CollisionShape3D.new()
+		var nh_pshape: CapsuleShape3D = CapsuleShape3D.new()
+		nh_pshape.radius = 0.3
+		nh_pshape.height = 1.7
+		nh_pcol.shape = nh_pshape
+		nh_pcol.position = Vector3(0, 0.85, 0)
+		nh_probe.add_child(nh_pcol)
+		_main.add_child(nh_probe)
+		nh_probe.global_position = nh.to_global(Vector3(0.0, 12.0, 0.0))
+		await get_tree().physics_frame
+		nh_probe.move_and_collide(Vector3(0.0, -24.0, 0.0))
+		var nh_roof_local: Vector3 = nh.to_local(nh_probe.global_position)
+		var nh_h: float = float(nh_cfg.get("height", 2.8))
+		var nh_base: float = float(nh_cfg.get("base_height", 0.08))
+		var nh_roof_h: float = float(nh_cfg.get("roof_height", 1.0))
+		var nh_stand_roof: bool = nh_roof_local.y > nh_base + nh_h - 0.1 and nh_roof_local.y < nh_base + nh_h + nh_roof_h + 1.5
+		nh_probe.global_position = nh.to_global(Vector3(0.0, 0.1, 0.0))
+		await get_tree().physics_frame
+		nh_probe.move_and_collide(Vector3(0.0, 12.0, 0.0))
+		var nh_inside_after: Vector3 = nh.to_local(nh_probe.global_position)
+		var nh_roof_blocks: bool = nh_inside_after.y < nh_base + nh_h + nh_roof_h + 0.2
+		var nh_climb_ok: bool = _player._is_climbable(nh) and is_equal_approx(nh.get_climb_top_y(), nh.global_position.y + nh_base + nh_h) \
+			and nh.get_roof_surface_y_at(nh.to_global(Vector3(0.0, 0.0, 0.0))) > nh.global_position.y + nh_base + nh_h
+		if not (nh.is_enterable() and bool(nh_data.get("climbable", false)) and nh_cols >= 6 and nh_door_ok
+				and nh_door_closed and nh_door_opened and nh_stand_roof and nh_roof_blocks and nh_climb_ok):
+			nh_bad.append("%s:cols=%d door=%s closed=%s open=%s roofStand=%s(%.2f) block=%s climb=%s" % [
+				str(nh_id), nh_cols, str(nh_door_ok), str(nh_door_closed), str(nh_door_opened),
+				str(nh_stand_roof), nh_roof_local.y, str(nh_roof_blocks), str(nh_climb_ok)])
+		nh_spawned.append(nh)
+		nh_probe.queue_free()
+	_check("new house buildings have wall/door/roof collision and climb support", nh_bad.is_empty(), str(nh_bad))
+	if nh_spawned.size() > 2:
+		var roof_house: BuildingProp = nh_spawned[2] as BuildingProp
+		var rh_cfg: Dictionary = roof_house._interior_cfg()
+		var rh_w: float = float(rh_cfg.get("width", 4.0))
+		var rh_h: float = float(rh_cfg.get("height", 2.6))
+		var rh_base: float = float(rh_cfg.get("base_height", 0.08))
+		_player.is_first_person = false
+		_player._stop_climbing()
+		_player._climb_collider = roof_house
+		_player._climb_surface_normal = Vector3(1.0, 0.0, 0.0)
+		_player._climb_top_y = roof_house.get_climb_top_y()
+		_player.is_climbing = true
+		_player.global_position = roof_house.to_global(Vector3(rh_w * 0.5 + 0.32, rh_base + rh_h - 0.2, 0.0))
+		_player._climb_exit_to_top()
+		var rh_local: Vector3 = roof_house.to_local(_player.global_position)
+		_check("climbing house wall exits onto roof surface", not _player.is_climbing and absf(rh_local.x) < rh_w * 0.5
+			and rh_local.y > rh_base + rh_h,
+			"local=%s roof_y=%.2f" % [str(rh_local), roof_house.get_roof_surface_y_at(_player.global_position)])
+	for nh_v in nh_spawned:
+		if is_instance_valid(nh_v):
+			(nh_v as Node).queue_free()
 	probe.queue_free()
 
 

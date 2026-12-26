@@ -6,8 +6,8 @@
   "layer": 2,
   "hp": 190,
   "size": [
-    3,
-    2
+    4,
+    4
   ],
   "material_cost": [
     {
@@ -43,5 +43,26 @@
     }
   ],
   "description": "圈养变异家畜的加固畜栏。",
-  "icon": "textures/content/ashsoil.farming.apocalypse__buildings__building_mutant_pen.png"
+  "icon": "textures/content/ashsoil.farming.apocalypse__buildings__building_mutant_pen.png",
+  "climbable": true,
+  "enterable": true,
+  "interior": {
+    "width": 4.0,
+    "depth": 3.6,
+    "height": 2.6,
+    "wall_thickness": 0.18,
+    "base_height": 0.08,
+    "roof_height": 1.2,
+    "roof_thickness": 0.18,
+    "door": {
+      "side": "front",
+      "offset": 0.0,
+      "width": 1.0,
+      "height": 1.9
+    },
+    "door_node": "door_hinge",
+    "roof_nodes": [
+      "roof"
+    ]
+  }
 }

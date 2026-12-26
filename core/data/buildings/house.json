@@ -24,7 +24,13 @@
       "height": 2.1
     },
     "door_node": "door_hinge",
-    "roof_nodes": ["roof", "chimney", "awning"]
+    "roof_nodes": [
+      "roof",
+      "chimney",
+      "awning"
+    ],
+    "roof_height": 1.8,
+    "roof_thickness": 0.18
   },
   "material_cost": [
     {
@@ -56,5 +62,6 @@
       "count": 3,
       "chance": 1.0
     }
-  ]
+  ],
+  "climbable": true
 }

@@ -196,6 +196,7 @@ var _climb_collider: Node3D = null
 var _climb_surface_normal: Vector3 = Vector3.ZERO
 var _climb_top_y: float = 0.0
 var _climb_push_timer: float = 0.0
+var _climb_jump_lock_timer: float = 0.0	## 蹬墙跳后短暂保留离墙水平冲量（不被移动输入立即覆盖）
 var _climb_candidate: Node3D = null
 var _climb_candidate_normal: Vector3 = Vector3.ZERO
 var _want_move_dir: Vector3 = Vector3.ZERO
@@ -900,11 +901,15 @@ func _is_climbable(node: Node3D) -> bool:
 		return wp.kind == WorldProp.Kind.TREE and bool(wp.object_data.get("climbable", false))
 	if node is BuildingProp:
 		var bp: BuildingProp = node as BuildingProp
-		return bool(bp.building_data.get("climbable", false))
+		if bp.is_enterable() and bp.is_player_inside_interior():
+			return false		# 室内墙不可翻顶逃出（屋顶碰撞封闭）
+		return bool(bp.building_data.get("climbable", false)) or bp.is_enterable()
 	return false
 
 
 func _climb_top_y_of(node: Node3D) -> float:
+	if node is BuildingProp and (node as BuildingProp).is_enterable():
+		return (node as BuildingProp).get_climb_top_y()
 	var top: float = node.global_position.y + 0.5
 	for child in node.get_children():
 		if not (child is CollisionShape3D):
@@ -999,41 +1004,69 @@ func _stop_climbing() -> void:
 
 
 func _update_climb_velocity() -> void:
-	## 攀爬移动：继续朝墙面方向按住=向上；按住 descend=向下；朝墙反向=松手脱离；空格=蹬墙跳开
+	## 攀爬移动：W/S（move_up/move_down）向上/向下；Alt=松开往下掉；空格=蹬墙远跳（W 斜上跳/S 斜下跳）
 	if not is_climbing:
 		return
 	if not has_basic_talent("climb") or _climb_collider == null or not is_instance_valid(_climb_collider):
 		_stop_climbing()
 		return
+	var entry: Dictionary = _climb_entry()
 	if input_enabled and Input.is_action_just_pressed("jump"):
-		var away_jump: Vector3 = _climb_surface_normal
+		var axis: float = Input.get_action_strength("move_up") - Input.get_action_strength("move_down")
+		var up_speed: float = float(entry.get("jump_up_speed", JUMP_VELOCITY * 0.8))
+		if axis > 0.1:
+			up_speed = float(entry.get("jump_up_diag_speed", JUMP_VELOCITY * 0.95))
+		elif axis < -0.1:
+			up_speed = float(entry.get("jump_down_diag_speed", -GRAVITY * 0.15))
+		var away_dir: Vector3 = Vector3(_climb_surface_normal.x, 0.0, _climb_surface_normal.z)
+		if away_dir.length_squared() > 0.0001:
+			away_dir = away_dir.normalized()
+		var away_speed: float = float(entry.get("jump_away_speed", 5.2))
+		_climb_jump_lock_timer = float(entry.get("jump_lock_sec", 0.28))
 		_stop_climbing()
-		velocity = away_jump * 3.2 + Vector3.UP * JUMP_VELOCITY * 0.8
+		velocity = away_dir * away_speed + Vector3.UP * up_speed
 		return
-	var into_wall: float = -_want_move_dir.dot(_climb_surface_normal)
-	var descending: bool = Input.is_action_pressed("descend") or Input.is_key_pressed(KEY_ALT)
-	if input_enabled and _want_move_dir.length_squared() > 0.01 and into_wall < -0.35 and not descending:
-		var away: Vector3 = _climb_surface_normal
+	var release_held: bool = Input.is_action_pressed("descend") or Input.is_key_pressed(KEY_ALT)
+	if input_enabled and release_held:
+		var push_dir: Vector3 = Vector3(_climb_surface_normal.x, 0.0, _climb_surface_normal.z)
 		_stop_climbing()
-		velocity = away * 2.2
+		velocity = push_dir * float(entry.get("release_push", 0.5)) + Vector3(0.0, -0.2, 0.0)
 		return
-	if input_enabled and into_wall > 0.15:
-		var climb_speed: float = WALK_SPEED * get_move_speed_multiplier()
-		velocity = Vector3(-_climb_surface_normal.x, 0.0, -_climb_surface_normal.z) * 0.15
-		if descending:
-			velocity.y = -climb_speed
-		else:
-			velocity.y = climb_speed
-			if _climb_top_y > 0.0 and global_position.y >= _climb_top_y - 0.25:
-				var top_y: float = _climb_top_y
-				var toward: Vector3 = -_climb_surface_normal
-				_stop_climbing()
-				global_position.x += toward.x * 0.55
-				global_position.z += toward.z * 0.55
-				global_position.y = top_y + 0.05
-				velocity = Vector3.ZERO
+	var climb_axis: float = 0.0
+	if input_enabled:
+		climb_axis = Input.get_action_strength("move_up") - Input.get_action_strength("move_down")
+	var climb_speed: float = WALK_SPEED * get_move_speed_multiplier()
+	velocity = Vector3(-_climb_surface_normal.x, 0.0, -_climb_surface_normal.z) * 0.15
+	if climb_axis > 0.1:
+		velocity.y = climb_speed
+		if _climb_top_y > 0.0 and global_position.y >= _climb_top_y - 0.25:
+			_climb_exit_to_top()
+			return
+	elif climb_axis < -0.1:
+		velocity.y = -climb_speed
 	else:
-		velocity = Vector3.ZERO
+		velocity.y = 0.0
+
+
+func _climb_exit_to_top() -> void:
+	## 到达墙顶：可进入建筑翻上屋顶斜面；普通墙体/树干仍落到顶部
+	var collider: Node3D = _climb_collider
+	var normal: Vector3 = _climb_surface_normal
+	var top_y: float = _climb_top_y
+	var toward: Vector3 = Vector3(-normal.x, 0.0, -normal.z)
+	if toward.length_squared() > 0.0001:
+		toward = toward.normalized()
+	var on_roof: bool = collider != null and collider is BuildingProp and (collider as BuildingProp).is_enterable() and collider.has_method("get_roof_surface_y_at")
+	var step: float = 0.65 if on_roof else 0.55
+	_stop_climbing()
+	var next_pos: Vector3 = global_position + toward * step
+	if on_roof:
+		next_pos.y = float(collider.call("get_roof_surface_y_at", next_pos)) + 0.04
+	else:
+		next_pos.y = top_y + 0.05
+	global_position = next_pos
+	velocity = Vector3.ZERO
+	_fall_peak_speed = 0.0
 
 
 func get_pickup_radius() -> float:
@@ -1162,6 +1195,7 @@ func _apply_weather_shake(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	# 攻击冷却统一每帧递减（朝前攻击没有 _attack_target，不能只在追击分支里扣）
 	_attack_timer = maxf(0.0, _attack_timer - delta)
+	_climb_jump_lock_timer = maxf(0.0, _climb_jump_lock_timer - delta)
 	if is_first_person:
 		rotation.y = _cam_yaw
 	elif input_enabled and _attack_target == null and mouse_facing_enabled \
@@ -4289,6 +4323,8 @@ func _nav_dir_to(target: Vector3) -> Vector3:
 
 func _handle_click_move(_delta: float) -> void:
 	## WASD 平面移动（策划 ⚡.4：按屏幕方向，相机 yaw 基准）+ 跳跃；空输入减速停止
+	if _climb_jump_lock_timer > 0.0:
+		return
 	var input_dir: Vector2 = Vector2.ZERO
 	if input_enabled:
 		input_dir = Input.get_vector("move_left", "move_right", "move_up", "move_down")

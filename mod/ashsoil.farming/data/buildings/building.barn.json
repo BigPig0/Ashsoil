@@ -3,10 +3,10 @@
   "model": "models/buildings/barn.glb",
   "name": "牛棚",
   "category": "utility",
-  "size": {
-    "width": 3,
-    "height": 2
-  },
+  "size": [
+    6,
+    7
+  ],
   "hp": 200,
   "max_hp": 200,
   "animal_type": "creature.cow",
@@ -23,5 +23,27 @@
       "count": 10
     }
   ],
-  "icon": "textures/content/ashsoil.farming__buildings__building_barn.png"
+  "icon": "textures/content/ashsoil.farming__buildings__building_barn.png",
+  "blocks_movement": true,
+  "climbable": true,
+  "enterable": true,
+  "interior": {
+    "width": 5.2,
+    "depth": 7.0,
+    "height": 3.6,
+    "wall_thickness": 0.18,
+    "base_height": 0.08,
+    "roof_height": 2.4,
+    "roof_thickness": 0.18,
+    "door": {
+      "side": "front",
+      "offset": 0.0,
+      "width": 1.8,
+      "height": 2.5
+    },
+    "door_node": "door_hinge",
+    "roof_nodes": [
+      "roof"
+    ]
+  }
 }
