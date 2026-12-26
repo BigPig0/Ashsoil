@@ -11,20 +11,53 @@
   "damage": 8,
   "attack_speed": 0.7,
   "knockback": 0.5,
-  "crit_chance": 0.10,
+  "crit_chance": 0.1,
   "reach_min": 0,
   "reach_max": 8,
   "attack_range": 16.0,
   "attack_width": 0.3,
   "projectile": "projectile.arrow.wood",
   "attack_types": [
-    {"method": "arrow", "attack_type": "attack", "damage_type": "pierce", "power": 8, "range": 320, "cooldown": 1.0, "knockback": 0.5, "crit_chance": 0.10, "damage": 12, "projectile": {"size": [4, 4], "speed": 450, "lifetime": 2.0, "pierce": 0, "gravity": 100, "color": [1.0, 0.8, 0.0, 1.0]}}
+    {
+      "method": "arrow",
+      "attack_type": "attack",
+      "damage_type": "pierce",
+      "power": 8,
+      "range": 320,
+      "cooldown": 1.0,
+      "knockback": 0.5,
+      "crit_chance": 0.1,
+      "damage": 12,
+      "projectile": {
+        "size": [
+          4,
+          4
+        ],
+        "speed": 450,
+        "lifetime": 2.0,
+        "pierce": 0,
+        "gravity": 100,
+        "color": [
+          1.0,
+          0.8,
+          0.0,
+          1.0
+        ]
+      }
+    }
   ],
   "durability": 60,
   "max_durability": 60,
   "repair_material": "item.wood",
   "craft_cost": [
-    {"id": "item.wood", "count": 8},
-    {"id": "item.fiber", "count": 2}
-  ]
+    {
+      "id": "item.wood",
+      "count": 8
+    },
+    {
+      "id": "item.fiber",
+      "count": 2
+    }
+  ],
+  "icon": "textures/placeholders/tool_default.png"
 }

@@ -10,16 +10,32 @@
   "damage": 1,
   "defense": 0,
   "spawn_conditions": {
-    "biomes": ["plains", "forest"],
+    "biomes": [
+      "plains",
+      "forest"
+    ],
     "time": "day"
   },
   "drops": [
-    {"id": "item.raw_chicken", "count": 1, "chance": 1.0},
-    {"id": "item.bone", "count": 1, "chance": 0.5}
+    {
+      "id": "item.raw_chicken",
+      "count": 1,
+      "chance": 1.0
+    },
+    {
+      "id": "item.bone",
+      "count": 1,
+      "chance": 0.5
+    }
   ],
   "tameable": true,
   "tame_item": "tag.seed",
   "breedable": true,
   "feed_item": "tag.seed",
-  "produce_item": {"id": "item.egg", "count": 1, "interval": 60}
+  "produce_item": {
+    "id": "item.egg",
+    "count": 1,
+    "interval": 60
+  },
+  "icon": "textures/placeholders/unit_default.png"
 }

@@ -11,5 +11,6 @@
   "core_tier": 5,
   "core_affinity": "wind",
   "core_energy": 800,
-  "awaken_chance": 1.00
+  "awaken_chance": 1.0,
+  "icon": "textures/placeholders/item_default.png"
 }

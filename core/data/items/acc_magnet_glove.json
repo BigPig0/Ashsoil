@@ -10,6 +10,11 @@
   "sell_value": 22,
   "weight": 0.4,
   "accessory_effects": [
-    {"key": "pickup_radius", "value": 2.0}
-  ]
+    {
+      "key": "pickup_radius",
+      "value": 2.0
+    }
+  ],
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

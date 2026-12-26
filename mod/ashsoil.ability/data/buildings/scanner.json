@@ -5,9 +5,15 @@
   "category": "utility",
   "layer": 2,
   "hp": 80,
-  "size": [1, 1],
+  "size": [
+    1,
+    1
+  ],
   "material_cost": [
-    {"id": "item.iron_ore", "count": 10}
+    {
+      "id": "item.iron_ore",
+      "count": 10
+    }
   ],
   "function": "none",
   "interactable": true,
@@ -19,6 +25,11 @@
   "blocks_vision": false,
   "destructible": true,
   "salvage": [
-    {"id": "item.iron_ore", "count": 5, "chance": 1.0}
-  ]
+    {
+      "id": "item.iron_ore",
+      "count": 5,
+      "chance": 1.0
+    }
+  ],
+  "icon": "textures/placeholders/building_default.png"
 }

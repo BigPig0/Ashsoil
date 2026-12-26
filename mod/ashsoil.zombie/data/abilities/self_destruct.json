@@ -8,5 +8,7 @@
   "aoe": 2.0,
   "duration": 0,
   "animation": "explode",
-  "sound": "enemy/zombie/explode.ogg"
+  "sound": "enemy/zombie/explode.ogg",
+  "model": "models/placeholders/skill_default.glb",
+  "icon": "textures/placeholders/skill_default.png"
 }

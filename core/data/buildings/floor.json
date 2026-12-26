@@ -5,9 +5,15 @@
   "category": "floor",
   "layer": 2,
   "hp": 80,
-  "size": [1, 1],
+  "size": [
+    1,
+    1
+  ],
   "material_cost": [
-    {"id": "item.wood", "count": 3}
+    {
+      "id": "item.wood",
+      "count": 3
+    }
   ],
   "function": "none",
   "interactable": false,
@@ -21,6 +27,11 @@
   "blocks_vision": false,
   "destructible": true,
   "salvage": [
-    {"id": "item.wood", "count": 1, "chance": 1.0}
-  ]
+    {
+      "id": "item.wood",
+      "count": 1,
+      "chance": 1.0
+    }
+  ],
+  "icon": "textures/placeholders/building_default.png"
 }

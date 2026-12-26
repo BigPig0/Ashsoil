@@ -6,5 +6,7 @@
   "range": 0,
   "aoe": 0,
   "duration": 0,
-  "description": "每秒恢复1HP"
+  "description": "每秒恢复1HP",
+  "model": "models/placeholders/skill_default.glb",
+  "icon": "textures/placeholders/skill_default.png"
 }

@@ -3,18 +3,35 @@
   "name": "精金矿脉",
   "layer": 2,
   "hp": 60,
-  "hitbox": [32, 32],
+  "hitbox": [
+    32,
+    32
+  ],
   "blocks_movement": true,
   "mine_tier": 2,
-  "color": [0.62, 0.72, 0.42],
+  "color": [
+    0.62,
+    0.72,
+    0.42
+  ],
   "interactions": [
     {
       "attack_type": "mine",
       "drops": [
-        {"id": "item.adamantine_ore", "count": 1, "chance": 1.0},
-        {"id": "item.adamantine_ore", "count": 1, "chance": 0.2}
+        {
+          "id": "item.adamantine_ore",
+          "count": 1,
+          "chance": 1.0
+        },
+        {
+          "id": "item.adamantine_ore",
+          "count": 1,
+          "chance": 0.2
+        }
       ],
       "consume": true
     }
-  ]
+  ],
+  "model": "models/placeholders/object_default.glb",
+  "icon": "textures/placeholders/object_default.png"
 }

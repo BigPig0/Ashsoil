@@ -8,5 +8,7 @@
   "description": "装有微型炸药的子弹，命中后产生小范围爆炸。",
   "sell_value": 8,
   "weight": 0.1,
-  "damage_bonus": 12
+  "damage_bonus": 12,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

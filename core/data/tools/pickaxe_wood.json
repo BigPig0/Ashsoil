@@ -15,13 +15,33 @@
   "attack_range": 1.6,
   "attack_width": 0.85,
   "attack_types": [
-    {"method": "melee", "attack_type": "mine", "damage_type": "physical", "power": 3, "range": 96, "cooldown": 1.1},
-    {"method": "melee", "attack_type": "attack", "damage_type": "physical", "power": 3, "range": 80, "cooldown": 1.0, "knockback": 1.0}
+    {
+      "method": "melee",
+      "attack_type": "mine",
+      "damage_type": "physical",
+      "power": 3,
+      "range": 96,
+      "cooldown": 1.1
+    },
+    {
+      "method": "melee",
+      "attack_type": "attack",
+      "damage_type": "physical",
+      "power": 3,
+      "range": 80,
+      "cooldown": 1.0,
+      "knockback": 1.0
+    }
   ],
   "durability": 60,
   "max_durability": 60,
   "repair_material": "item.wood",
   "craft_cost": [
-    {"id": "item.wood", "count": 5}
-  ]
+    {
+      "id": "item.wood",
+      "count": 5
+    }
+  ],
+  "model": "models/placeholders/tool_default.glb",
+  "icon": "textures/placeholders/tool_default.png"
 }

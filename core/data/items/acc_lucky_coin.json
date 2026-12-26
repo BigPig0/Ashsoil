@@ -10,6 +10,11 @@
   "sell_value": 35,
   "weight": 0.1,
   "accessory_effects": [
-    {"key": "drop_rate", "value": 0.15}
-  ]
+    {
+      "key": "drop_rate",
+      "value": 0.15
+    }
+  ],
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

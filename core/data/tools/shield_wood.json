@@ -13,6 +13,10 @@
   "max_durability": 40,
   "repair_material": "item.wood",
   "craft_cost": [
-    {"id": "item.wood", "count": 8}
-  ]
+    {
+      "id": "item.wood",
+      "count": 8
+    }
+  ],
+  "icon": "textures/placeholders/tool_default.png"
 }

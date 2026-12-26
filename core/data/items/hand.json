@@ -21,6 +21,8 @@
     "attack_range": 1.2,
     "attack_width": 0.9,
     "cooldown": 0.4,
-    "damage_type": "physical"
+    "damage_type": "physical",
+    "model": "models/placeholders/item_default.glb",
+    "icon": "textures/placeholders/item_default.png"
   }
 ]

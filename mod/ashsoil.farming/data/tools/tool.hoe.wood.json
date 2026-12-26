@@ -13,7 +13,14 @@
   "reach_min": 0,
   "reach_max": 2,
   "craft_cost": [
-    {"id": "item.wood", "count": 5},
-    {"id": "item.stone", "count": 2}
-  ]
+    {
+      "id": "item.wood",
+      "count": 5
+    },
+    {
+      "id": "item.stone",
+      "count": 2
+    }
+  ],
+  "icon": "textures/placeholders/tool_default.png"
 }

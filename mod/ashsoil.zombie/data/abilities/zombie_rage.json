@@ -6,5 +6,7 @@
   "range": 8.0,
   "aoe": 8.0,
   "duration": 0,
-  "description": "周围丧尸伤害+50%"
+  "description": "周围丧尸伤害+50%",
+  "model": "models/placeholders/skill_default.glb",
+  "icon": "textures/placeholders/skill_default.png"
 }

@@ -8,5 +8,7 @@
   "description": "钢芯穿甲弹，对护甲目标伤害更高。",
   "sell_value": 3,
   "weight": 0.05,
-  "damage_bonus": 5
+  "damage_bonus": 5,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

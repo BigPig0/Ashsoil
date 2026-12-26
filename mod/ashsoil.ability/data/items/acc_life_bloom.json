@@ -14,5 +14,7 @@
       "key": "max_hp",
       "value": 30
     }
-  ]
+  ],
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

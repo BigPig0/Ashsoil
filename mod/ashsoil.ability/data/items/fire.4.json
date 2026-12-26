@@ -11,5 +11,6 @@
   "core_tier": 4,
   "core_affinity": "fire",
   "core_energy": 300,
-  "awaken_chance": 0.80
+  "awaken_chance": 0.8,
+  "icon": "textures/placeholders/item_default.png"
 }

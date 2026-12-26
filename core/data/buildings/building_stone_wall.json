@@ -32,5 +32,6 @@
       "chance": 1.0
     }
   ],
-  "description": "石块垒砌的坚固墙体。"
+  "description": "石块垒砌的坚固墙体。",
+  "icon": "textures/placeholders/building_default.png"
 }

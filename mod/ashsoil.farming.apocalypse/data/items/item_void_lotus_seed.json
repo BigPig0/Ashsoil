@@ -7,5 +7,7 @@
   "description": "虚空莲的种子，可种在净化过的土壤上。",
   "sell_value": 8,
   "weight": 0.1,
-  "plant": "plant.crop.void_lotus"
+  "plant": "plant.crop.void_lotus",
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

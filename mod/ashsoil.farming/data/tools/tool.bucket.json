@@ -13,7 +13,14 @@
   "reach_min": 0,
   "reach_max": 2,
   "craft_cost": [
-    {"id": "item.iron_ore", "count": 4},
-    {"id": "item.wood", "count": 2}
-  ]
+    {
+      "id": "item.iron_ore",
+      "count": 4
+    },
+    {
+      "id": "item.wood",
+      "count": 2
+    }
+  ],
+  "icon": "textures/placeholders/tool_default.png"
 }

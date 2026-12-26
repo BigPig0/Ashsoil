@@ -6,5 +6,7 @@
   "rarity": 2,
   "description": "防暴丧尸身上的合金甲片，可直接加固护甲。",
   "sell_value": 6,
-  "weight": 0.4
+  "weight": 0.4,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

@@ -21,5 +21,6 @@
       "id": "item.abyss_alloy",
       "count": 5
     }
-  ]
+  ],
+  "icon": "textures/placeholders/tool_default.png"
 }

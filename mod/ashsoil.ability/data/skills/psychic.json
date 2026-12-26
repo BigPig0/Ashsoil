@@ -544,7 +544,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.psychic.telekinesis",
@@ -1087,7 +1089,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.psychic.telepathy",
@@ -1630,7 +1634,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.psychic.mind_barrier",
@@ -2173,7 +2179,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.psychic.memory_read",
@@ -2716,7 +2724,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.psychic.mind_control",
@@ -3259,7 +3269,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.psychic.soul_blast",
@@ -3803,7 +3815,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.psychic.psychic_domain",
@@ -4346,7 +4360,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     }
   ]
 }

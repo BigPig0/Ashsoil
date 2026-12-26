@@ -10,5 +10,7 @@
   "weight": 1.0,
   "summon_boss": "creature.doom_eye",
   "summon_min_height": -100.0,
-  "summon_night_only": true
+  "summon_night_only": true,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

@@ -10,5 +10,7 @@
   "summon_id": "enemy.zombie.crawler",
   "summon_count": 3,
   "animation": "scream",
-  "sound": "enemy/zombie/queen.ogg"
+  "sound": "enemy/zombie/queen.ogg",
+  "model": "models/placeholders/skill_default.glb",
+  "icon": "textures/placeholders/skill_default.png"
 }

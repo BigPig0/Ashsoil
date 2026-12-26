@@ -10,6 +10,11 @@
   "sell_value": 38,
   "weight": 0.2,
   "accessory_effects": [
-    {"key": "thorns", "value": 0.15}
-  ]
+    {
+      "key": "thorns",
+      "value": 0.15
+    }
+  ],
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

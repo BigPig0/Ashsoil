@@ -54,5 +54,6 @@
     }
   ],
   "interact_prompt": "game.interact.open",
-  "description": "加固的军械库，提供 30 格储物空间。"
+  "description": "加固的军械库，提供 30 格储物空间。",
+  "icon": "textures/placeholders/building_default.png"
 }

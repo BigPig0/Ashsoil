@@ -12,6 +12,7 @@
     "weight": 0.1,
     "radiation_resist": 0.5,
     "radiation_resist_duration": 60,
-    "category": "consumable"
+    "category": "consumable",
+    "icon": "textures/placeholders/item_default.png"
   }
 ]

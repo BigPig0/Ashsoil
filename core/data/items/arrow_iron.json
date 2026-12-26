@@ -8,5 +8,7 @@
   "description": "铁制箭头，伤害加成 +8",
   "sell_value": 2,
   "weight": 0.2,
-  "damage_bonus": 8
+  "damage_bonus": 8,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

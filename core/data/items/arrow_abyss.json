@@ -8,5 +8,7 @@
   "description": "深渊合金锻造的箭头，伤害加成 +15",
   "sell_value": 6,
   "weight": 0.2,
-  "damage_bonus": 15
+  "damage_bonus": 15,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

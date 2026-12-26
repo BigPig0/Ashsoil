@@ -11,5 +11,7 @@
   "buff_apply": "buff.poison",
   "buff_chance": 0.7,
   "animation": "spit",
-  "sound": "enemy/zombie/acid.ogg"
+  "sound": "enemy/zombie/acid.ogg",
+  "model": "models/placeholders/skill_default.glb",
+  "icon": "textures/placeholders/skill_default.png"
 }

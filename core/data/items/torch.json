@@ -13,5 +13,10 @@
   "heat_radius": 3,
   "active_below_c": 30,
   "placeable": true,
-  "reclaim_attack_types": ["harvest", "chop", "mine"]
+  "reclaim_attack_types": [
+    "harvest",
+    "chop",
+    "mine"
+  ],
+  "icon": "textures/placeholders/item_default.png"
 }

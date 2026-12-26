@@ -7,5 +7,7 @@
   "description": "晶莓的种子，可种在净化过的土壤上。",
   "sell_value": 5,
   "weight": 0.1,
-  "plant": "plant.crop.crystal_berry"
+  "plant": "plant.crop.crystal_berry",
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

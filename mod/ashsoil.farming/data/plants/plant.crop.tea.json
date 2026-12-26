@@ -93,5 +93,7 @@
   "yield_mod": 1.0,
   "layer": 1,
   "hp": 10,
-  "can_trample": true
+  "can_trample": true,
+  "model": "models/placeholders/plant_default.glb",
+  "icon": "textures/placeholders/plant_default.png"
 }

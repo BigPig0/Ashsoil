@@ -15,5 +15,7 @@
       "value": 0.05
     }
   ],
-  "radiation_resist": 0.2
+  "radiation_resist": 0.2,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

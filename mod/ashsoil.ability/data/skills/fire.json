@@ -544,7 +544,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.fire.firestorm",
@@ -1087,7 +1089,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.fire.flame_barrier",
@@ -1631,7 +1635,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.fire.meteor",
@@ -2175,7 +2181,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.fire.fire_spear",
@@ -2719,7 +2727,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.fire.hellfire",
@@ -3263,7 +3273,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.fire.scorching_blaze",
@@ -3806,7 +3818,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.fire.eternal_flame",
@@ -4349,7 +4363,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     }
   ]
 }

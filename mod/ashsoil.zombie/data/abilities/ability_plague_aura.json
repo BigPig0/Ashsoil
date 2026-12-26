@@ -10,5 +10,7 @@
   "aura_range": 5.0,
   "infection_per_sec": 2.0,
   "animation": "aura",
-  "sound": ""
+  "sound": "",
+  "model": "models/placeholders/skill_default.glb",
+  "icon": "textures/placeholders/skill_default.png"
 }

@@ -35,5 +35,6 @@
       "chance": 1.0
     }
   ],
-  "description": "甲壳与石块压制的防辐射墙。"
+  "description": "甲壳与石块压制的防辐射墙。",
+  "icon": "textures/placeholders/building_default.png"
 }

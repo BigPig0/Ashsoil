@@ -7,5 +7,6 @@
   "description": "基础石材，可制作工具和建筑",
   "model": "models/items/stone.glb",
   "sell_value": 1,
-  "weight": 1.0
+  "weight": 1.0,
+  "icon": "textures/placeholders/item_default.png"
 }

@@ -6,5 +6,7 @@
   "rarity": 1,
   "description": "洁净布料与消毒剂封装的敷料，是急救包的核心材料。",
   "sell_value": 3,
-  "weight": 0.1
+  "weight": 0.1,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

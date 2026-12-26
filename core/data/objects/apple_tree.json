@@ -3,44 +3,91 @@
   "name": "苹果树",
   "layer": 2,
   "hp": 30,
-  "hitbox": [32, 32],
+  "hitbox": [
+    32,
+    32
+  ],
   "blocks_movement": true,
   "climbable": true,
   "interactions": [
     {
       "attack_type": "chop",
       "drops": [
-        {"id": "item.wood", "count": 3, "chance": 1.0},
-        {"id": "item.seed", "count": 1, "chance": 0.4}
+        {
+          "id": "item.wood",
+          "count": 3,
+          "chance": 1.0
+        },
+        {
+          "id": "item.seed",
+          "count": 1,
+          "chance": 0.4
+        }
       ],
       "transform_to": "object.apple_tree_stump"
     }
   ],
-  "sprite": {"model": "models/objects/apple_tree.glb", "name": "apple_tree", "size": [2, 2]},
+  "sprite": {
+    "model": "models/objects/apple_tree.glb",
+    "name": "apple_tree",
+    "size": [
+      2,
+      2
+    ]
+  },
   "variants": {
-    "no_fruit": {"pos": [1, 0], "size": [2, 2]},
+    "no_fruit": {
+      "pos": [
+        1,
+        0
+      ],
+      "size": [
+        2,
+        2
+      ]
+    },
     "with_fruit": {
       "name": "apple_tree_fruit",
-      "pos": [3, 0],
-      "size": [2, 2],
+      "pos": [
+        3,
+        0
+      ],
+      "size": [
+        2,
+        2
+      ],
       "interactions": [
         {
           "attack_type": "harvest",
           "drops": [
-            {"id": "item.fruit", "count": 2, "chance": 1.0}
+            {
+              "id": "item.fruit",
+              "count": 2,
+              "chance": 1.0
+            }
           ],
           "transform_to": "object.apple_tree"
         },
         {
           "attack_type": "chop",
           "drops": [
-            {"id": "item.wood", "count": 3, "chance": 1.0},
-            {"id": "item.fruit", "count": 2, "chance": 1.0}
+            {
+              "id": "item.wood",
+              "count": 3,
+              "chance": 1.0
+            },
+            {
+              "id": "item.fruit",
+              "count": 2,
+              "chance": 1.0
+            }
           ],
           "transform_to": "object.apple_tree_stump"
         }
       ]
     }
   },
-  "note": "结果状态(with_fruit)可手摘集苹果变回无果，或砍伐获木+苹果"
+  "note": "结果状态(with_fruit)可手摘集苹果变回无果，或砍伐获木+苹果",
+  "model": "models/objects/apple_tree.glb",
+  "icon": "textures/placeholders/object_default.png"
 }

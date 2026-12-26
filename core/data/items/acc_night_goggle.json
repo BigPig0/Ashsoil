@@ -10,6 +10,11 @@
   "sell_value": 36,
   "weight": 0.3,
   "accessory_effects": [
-    {"key": "night_vision", "value": 1}
-  ]
+    {
+      "key": "night_vision",
+      "value": 1
+    }
+  ],
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

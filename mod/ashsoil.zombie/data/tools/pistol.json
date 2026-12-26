@@ -15,9 +15,26 @@
   "reach_max": 5,
   "attack_range": 22.0,
   "attack_width": 0.25,
-  "projectile": {"speed": 38.0, "range": 22.0, "radius": 0.25, "color": [1.0, 0.85, 0.4, 1.0]},
+  "projectile": {
+    "speed": 38.0,
+    "range": 22.0,
+    "radius": 0.25,
+    "color": [
+      1.0,
+      0.85,
+      0.4,
+      1.0
+    ]
+  },
   "craft_cost": [
-    {"id": "item.iron_ore", "count": 15},
-    {"id": "item.wood", "count": 5}
-  ]
+    {
+      "id": "item.iron_ore",
+      "count": 15
+    },
+    {
+      "id": "item.wood",
+      "count": 5
+    }
+  ],
+  "icon": "textures/placeholders/tool_default.png"
 }

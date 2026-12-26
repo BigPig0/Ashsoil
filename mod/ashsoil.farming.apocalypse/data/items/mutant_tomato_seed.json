@@ -8,5 +8,6 @@
   "model": "models/items/mutant_tomato_seed.glb",
   "sell_value": 2,
   "weight": 0.1,
-  "plant": "plant.crop.mutant_tomato"
+  "plant": "plant.crop.mutant_tomato",
+  "icon": "textures/placeholders/item_default.png"
 }

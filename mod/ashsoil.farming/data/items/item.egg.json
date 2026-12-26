@@ -7,5 +7,6 @@
   "description": "鸡产下的蛋，生吃可恢复5点饱食度",
   "model": "models/items/egg.glb",
   "sell_value": 2,
-  "weight": 0.1
+  "weight": 0.1,
+  "icon": "textures/placeholders/item_default.png"
 }

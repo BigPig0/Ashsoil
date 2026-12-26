@@ -6,5 +6,7 @@
   "rarity": 0,
   "description": "植物纤维搓成的细线，可用于制作钓竿与缝制衣物。",
   "sell_value": 1,
-  "weight": 0.05
+  "weight": 0.05,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

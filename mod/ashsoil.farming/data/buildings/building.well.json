@@ -3,14 +3,24 @@
   "model": "models/buildings/well.glb",
   "name": "水井",
   "category": "utility",
-  "size": {"width": 1, "height": 1},
+  "size": {
+    "width": 1,
+    "height": 1
+  },
   "hp": 80,
   "max_hp": 80,
   "infinite_water": true,
   "refill_watering_can": true,
   "description": "提供无限水源，可用于补充水壶",
   "craft_cost": [
-    {"id": "item.stone", "count": 15},
-    {"id": "item.iron_ore", "count": 5}
-  ]
+    {
+      "id": "item.stone",
+      "count": 15
+    },
+    {
+      "id": "item.iron_ore",
+      "count": 5
+    }
+  ],
+  "icon": "textures/placeholders/building_default.png"
 }

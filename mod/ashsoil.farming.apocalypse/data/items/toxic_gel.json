@@ -7,5 +7,6 @@
   "description": "毒液史莱姆分泌的凝胶，制作毒药和陷阱弹药的材料",
   "model": "models/items/toxic_gel.glb",
   "sell_value": 3,
-  "weight": 0.2
+  "weight": 0.2,
+  "icon": "textures/placeholders/item_default.png"
 }

@@ -38,5 +38,6 @@
       "id": "item.iron_bar",
       "count": 5
     }
-  ]
+  ],
+  "icon": "textures/placeholders/tool_default.png"
 }

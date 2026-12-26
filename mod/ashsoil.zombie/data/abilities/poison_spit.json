@@ -12,5 +12,7 @@
   "buff_chance": 1.0,
   "projectile": "projectile.venom_spit",
   "animation": "spit",
-  "sound": "enemy/zombie/spit.ogg"
+  "sound": "enemy/zombie/spit.ogg",
+  "model": "models/placeholders/skill_default.glb",
+  "icon": "textures/placeholders/skill_default.png"
 }

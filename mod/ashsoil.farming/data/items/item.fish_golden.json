@@ -12,5 +12,6 @@
   "use_effect": {
     "satiety": 5
   },
-  "category": "consumable"
+  "category": "consumable",
+  "icon": "textures/placeholders/item_default.png"
 }

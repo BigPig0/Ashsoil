@@ -544,7 +544,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.wind.tornado",
@@ -1088,7 +1090,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.wind.wind_step",
@@ -1632,7 +1636,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.wind.storm_eye",
@@ -2176,7 +2182,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.wind.vacuum_slash",
@@ -2720,7 +2728,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.wind.hurricane_wall",
@@ -3264,7 +3274,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.wind.flight",
@@ -3807,7 +3819,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.wind.wind_god",
@@ -4350,7 +4364,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     }
   ]
 }

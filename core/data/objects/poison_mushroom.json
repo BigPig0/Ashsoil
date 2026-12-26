@@ -3,21 +3,48 @@
   "name": "毒蘑菇",
   "layer": 2,
   "hp": 1,
-  "hitbox": [32, 32],
+  "hitbox": [
+    32,
+    32
+  ],
   "blocks_movement": false,
   "interactions": [
     {
       "attack_type": "harvest",
       "drops": [
-        {"id": "item.fiber", "count": 1, "chance": 1.0}
+        {
+          "id": "item.fiber",
+          "count": 1,
+          "chance": 1.0
+        }
       ],
       "consume": true
     }
   ],
-  "sprite": {"model": "models/objects/poison_mushroom.glb", "name": "poison_mushroom", "size": [1, 1]},
-  "variants": {
-    "single": {"pos": [7, 0]},
-    "pair": {"name": "poison_mushroom_pair", "pos": [8, 0]}
+  "sprite": {
+    "model": "models/objects/poison_mushroom.glb",
+    "name": "poison_mushroom",
+    "size": [
+      1,
+      1
+    ]
   },
-  "note": "食用会中毒（暂未实现状态效果）"
+  "variants": {
+    "single": {
+      "pos": [
+        7,
+        0
+      ]
+    },
+    "pair": {
+      "name": "poison_mushroom_pair",
+      "pos": [
+        8,
+        0
+      ]
+    }
+  },
+  "note": "食用会中毒（暂未实现状态效果）",
+  "model": "models/objects/poison_mushroom.glb",
+  "icon": "textures/placeholders/object_default.png"
 }

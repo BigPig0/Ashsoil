@@ -20,5 +20,7 @@
     0.86,
     0.82,
     0.72
-  ]
+  ],
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

@@ -6,5 +6,7 @@
   "rarity": 2,
   "description": "高纯度异能能量凝结的晶体，可用于制作高阶装备。",
   "sell_value": 12,
-  "weight": 0.2
+  "weight": 0.2,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

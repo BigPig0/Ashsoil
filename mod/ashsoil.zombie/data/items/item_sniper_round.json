@@ -8,5 +8,7 @@
   "description": "大口径狙击弹，弹道稳定且穿透力强。",
   "sell_value": 5,
   "weight": 0.08,
-  "damage_bonus": 9
+  "damage_bonus": 9,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

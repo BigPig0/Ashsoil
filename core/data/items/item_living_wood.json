@@ -6,5 +6,7 @@
   "rarity": 2,
   "description": "古树皮与松脂调制的活性木材，轻而韧，可制作古木装备与图腾。",
   "sell_value": 7,
-  "weight": 0.8
+  "weight": 0.8,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

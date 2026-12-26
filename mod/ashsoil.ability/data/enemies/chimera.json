@@ -60,5 +60,6 @@
     2,
     2
   ],
-  "model": "models/units/mutant_lizard.glb"
+  "model": "models/units/mutant_lizard.glb",
+  "icon": "textures/placeholders/enemy_default.png"
 }

@@ -8,8 +8,16 @@
   "is_boss": true,
   "behavior": "hostile",
   "body_type": "bird",
-  "body_color": [0.28, 0.12, 0.4],
-  "body_size": [1.8, 1.8, 2.2],
+  "body_color": [
+    0.28,
+    0.12,
+    0.4
+  ],
+  "body_size": [
+    1.8,
+    1.8,
+    2.2
+  ],
   "hp": 3600,
   "speed": 3.0,
   "movement": "flying",
@@ -22,15 +30,46 @@
   "phase2_hp": 0.5,
   "phase3_hp": 0.2,
   "boss_skills": [
-    {"type": "summon", "phase": 1, "cooldown": 18.0, "creature": "creature.mutant_lizard", "count": 3},
-    {"type": "beam", "phase": 2, "cooldown": 10.0, "telegraph": 1.0, "range": 8.0, "width": 1.2, "damage": 55}
+    {
+      "type": "summon",
+      "phase": 1,
+      "cooldown": 18.0,
+      "creature": "creature.mutant_lizard",
+      "count": 3
+    },
+    {
+      "type": "beam",
+      "phase": 2,
+      "cooldown": 10.0,
+      "telegraph": 1.0,
+      "range": 8.0,
+      "width": 1.2,
+      "damage": 55
+    }
   ],
   "drops": [
-    {"id": "item.abyss_alloy", "count": 1, "chance": 0.6},
-    {"id": "acc.lucky_coin", "count": 1, "chance": 0.15}
+    {
+      "id": "item.abyss_alloy",
+      "count": 1,
+      "chance": 0.6
+    },
+    {
+      "id": "acc.lucky_coin",
+      "count": 1,
+      "chance": 0.15
+    }
   ],
   "first_kill_drops": [
-    {"id": "acc.thorn_ring", "count": 1, "chance": 1.0},
-    {"id": "item.abyss_alloy", "count": 3, "chance": 1.0}
-  ]
+    {
+      "id": "acc.thorn_ring",
+      "count": 1,
+      "chance": 1.0
+    },
+    {
+      "id": "item.abyss_alloy",
+      "count": 3,
+      "chance": 1.0
+    }
+  ],
+  "icon": "textures/placeholders/unit_default.png"
 }

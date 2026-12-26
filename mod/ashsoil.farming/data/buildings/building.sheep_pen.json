@@ -3,7 +3,10 @@
   "model": "models/buildings/sheep_pen.glb",
   "name": "羊圈",
   "category": "utility",
-  "size": {"width": 3, "height": 2},
+  "size": {
+    "width": 3,
+    "height": 2
+  },
   "hp": 180,
   "max_hp": 180,
   "animal_type": "creature.sheep",
@@ -11,7 +14,14 @@
   "auto_collect": true,
   "description": "用于饲养羊，上限3只，自动收集羊毛",
   "craft_cost": [
-    {"id": "item.wood", "count": 15},
-    {"id": "item.stone", "count": 8}
-  ]
+    {
+      "id": "item.wood",
+      "count": 15
+    },
+    {
+      "id": "item.stone",
+      "count": 8
+    }
+  ],
+  "icon": "textures/placeholders/building_default.png"
 }

@@ -9,5 +9,6 @@
   "consumable": true,
   "sell_value": 8,
   "weight": 0.2,
-  "category": "consumable"
+  "category": "consumable",
+  "icon": "textures/placeholders/item_default.png"
 }

@@ -45,5 +45,6 @@
       "id": "item.iron_ore",
       "count": 6
     }
-  ]
+  ],
+  "icon": "textures/placeholders/tool_default.png"
 }

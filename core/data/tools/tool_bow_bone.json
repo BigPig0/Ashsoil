@@ -58,5 +58,6 @@
       "id": "item.fiber",
       "count": 2
     }
-  ]
+  ],
+  "icon": "textures/placeholders/tool_default.png"
 }

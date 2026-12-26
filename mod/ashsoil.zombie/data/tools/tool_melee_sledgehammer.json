@@ -43,5 +43,7 @@
       "id": "item.wood",
       "count": 3
     }
-  ]
+  ],
+  "model": "models/placeholders/tool_default.glb",
+  "icon": "textures/placeholders/tool_default.png"
 }

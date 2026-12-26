@@ -43,5 +43,6 @@
     "id": "item.goat_milk",
     "count": 1,
     "interval": 85
-  }
+  },
+  "icon": "textures/placeholders/unit_default.png"
 }

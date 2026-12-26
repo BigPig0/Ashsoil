@@ -8,8 +8,14 @@
   "max_stack": 99,
   "sell_value": 6,
   "weight": 0.2,
-  "food": {"hunger": 5, "thirst": 8, "hp": 0},
+  "food": {
+    "hunger": 5,
+    "thirst": 8,
+    "hp": 0
+  },
   "temperature_mod": 6,
   "temperature_duration": 300,
-  "cold_damage_halved": true
+  "cold_damage_halved": true,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

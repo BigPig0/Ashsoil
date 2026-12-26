@@ -544,7 +544,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.healing.mass_heal",
@@ -1087,7 +1089,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.healing.purify",
@@ -1631,7 +1635,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.healing.life_link",
@@ -2174,7 +2180,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.healing.resurrection",
@@ -2717,7 +2725,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.healing.holy_shield",
@@ -3260,7 +3270,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.healing.life_blessing",
@@ -3803,7 +3815,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.healing.divine_descent",
@@ -4346,7 +4360,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     }
   ]
 }

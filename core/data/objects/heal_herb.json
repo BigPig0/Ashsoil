@@ -3,17 +3,30 @@
   "name": "治疗草",
   "layer": 2,
   "hp": 1,
-  "hitbox": [32, 32],
+  "hitbox": [
+    32,
+    32
+  ],
   "blocks_movement": false,
-  "color": [0.55, 0.82, 0.45],
+  "color": [
+    0.55,
+    0.82,
+    0.45
+  ],
   "respawn_days": 3,
   "interactions": [
     {
       "attack_type": "harvest",
       "drops": [
-        {"id": "item.heal_herb", "count": 1, "chance": 1.0}
+        {
+          "id": "item.heal_herb",
+          "count": 1,
+          "chance": 1.0
+        }
       ],
       "consume": true
     }
-  ]
+  ],
+  "model": "models/placeholders/object_default.glb",
+  "icon": "textures/placeholders/object_default.png"
 }

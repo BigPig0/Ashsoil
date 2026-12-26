@@ -18,5 +18,7 @@
       "key": "pickup_radius",
       "value": 1.0
     }
-  ]
+  ],
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

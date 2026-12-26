@@ -7,5 +7,6 @@
   "description": "虚空草的纤维，制作高级护甲和绳索的材料",
   "model": "models/items/void_fiber.glb",
   "sell_value": 5,
-  "weight": 0.2
+  "weight": 0.2,
+  "icon": "textures/placeholders/item_default.png"
 }

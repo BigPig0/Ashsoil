@@ -12,5 +12,7 @@
     "hunger": 0,
     "thirst": 60,
     "hp": 0
-  }
+  },
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

@@ -7,5 +7,6 @@
   "description": "收获的番茄，生吃可恢复8点饱食度",
   "model": "models/items/tomato.glb",
   "sell_value": 3,
-  "weight": 0.15
+  "weight": 0.15,
+  "icon": "textures/placeholders/item_default.png"
 }

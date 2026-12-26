@@ -9,5 +9,7 @@
   "aoe": 4.0,
   "duration": 0,
   "animation": "ground_slam",
-  "sound": "enemy/zombie/ground_slam.ogg"
+  "sound": "enemy/zombie/ground_slam.ogg",
+  "model": "models/placeholders/skill_default.glb",
+  "icon": "textures/placeholders/skill_default.png"
 }

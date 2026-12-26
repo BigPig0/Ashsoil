@@ -13,5 +13,6 @@
     "satiety": 15,
     "infection_add": 5
   },
-  "category": "consumable"
+  "category": "consumable",
+  "icon": "textures/placeholders/item_default.png"
 }

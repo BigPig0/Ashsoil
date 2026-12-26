@@ -17,6 +17,7 @@
     "temperature_mod": 1,
     "durability": 280,
     "max_durability": 280,
-    "repair_material": "item.chitin"
+    "repair_material": "item.chitin",
+    "icon": "textures/placeholders/item_default.png"
   }
 ]

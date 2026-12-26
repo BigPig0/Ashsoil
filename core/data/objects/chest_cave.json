@@ -136,5 +136,7 @@
       "consume": true
     }
   ],
-  "interact_prompt": "game.interact.open"
+  "interact_prompt": "game.interact.open",
+  "model": "models/placeholders/object_default.glb",
+  "icon": "textures/placeholders/object_default.png"
 }

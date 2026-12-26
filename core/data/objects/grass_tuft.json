@@ -1,22 +1,49 @@
-﻿{
+{
   "id": "object.grass_tuft",
   "name": "鑽変笡",
   "layer": 2,
   "hp": 1,
-  "hitbox": [32, 32],
+  "hitbox": [
+    32,
+    32
+  ],
   "blocks_movement": false,
   "interactions": [
     {
       "attack_type": "harvest",
       "drops": [
-        {"id": "item.fiber", "count": 1, "chance": 0.8}
+        {
+          "id": "item.fiber",
+          "count": 1,
+          "chance": 0.8
+        }
       ],
       "consume": true
     }
   ],
-  "sprite": {"model": "models/objects/grass_tuft.glb", "name": "grass_tuft", "size": [1, 1]},
+  "sprite": {
+    "model": "models/objects/grass_tuft.glb",
+    "name": "grass_tuft",
+    "size": [
+      1,
+      1
+    ]
+  },
   "variants": {
-    "single": {"pos": [5, 1]},
-    "pair": {"name": "grass_tuft_pair", "pos": [6, 1]}
-  }
+    "single": {
+      "pos": [
+        5,
+        1
+      ]
+    },
+    "pair": {
+      "name": "grass_tuft_pair",
+      "pos": [
+        6,
+        1
+      ]
+    }
+  },
+  "model": "models/placeholders/object_default.glb",
+  "icon": "textures/placeholders/object_default.png"
 }

@@ -6,5 +6,7 @@
   "rarity": 0,
   "description": "经煮沸消毒的布料，可用于包扎、制作防化服与战术背心。",
   "sell_value": 2,
-  "weight": 0.1
+  "weight": 0.1,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

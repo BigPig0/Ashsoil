@@ -8,5 +8,11 @@
   "max_stack": 99,
   "sell_value": 1,
   "weight": 0.1,
-  "food": {"hunger": 8, "thirst": 2, "hp": 0}
+  "food": {
+    "hunger": 8,
+    "thirst": 2,
+    "hp": 0
+  },
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

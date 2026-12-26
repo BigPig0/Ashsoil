@@ -545,7 +545,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.plant.thorn_wall",
@@ -1089,7 +1091,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.plant.life_bloom",
@@ -1633,7 +1637,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.plant.poison_vine",
@@ -2177,7 +2183,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.plant.forest_fury",
@@ -2721,7 +2729,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.plant.parasitic_seed",
@@ -3265,7 +3275,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.plant.rapid_growth",
@@ -3809,7 +3821,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     },
     {
       "id": "ability.plant.tree_realm",
@@ -4353,7 +4367,9 @@
             8580750.3138
           ]
         }
-      }
+      },
+      "model": "models/placeholders/skill_default.glb",
+      "icon": "textures/placeholders/skill_default.png"
     }
   ]
 }

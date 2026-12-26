@@ -42,5 +42,6 @@
       "chance": 1.0
     }
   ],
-  "description": "圈养变异家畜的加固畜栏。"
+  "description": "圈养变异家畜的加固畜栏。",
+  "icon": "textures/placeholders/building_default.png"
 }

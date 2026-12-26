@@ -6,5 +6,7 @@
   "rarity": 2,
   "description": "变异丧尸体内的活性组织，可用于研制抗感染药物。",
   "sell_value": 6,
-  "weight": 0.15
+  "weight": 0.15,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

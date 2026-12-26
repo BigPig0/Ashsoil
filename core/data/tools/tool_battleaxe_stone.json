@@ -38,5 +38,6 @@
       "count": 6
     }
   ],
-  "model": "models/items/axe_stone.glb"
+  "model": "models/items/axe_stone.glb",
+  "icon": "textures/placeholders/tool_default.png"
 }

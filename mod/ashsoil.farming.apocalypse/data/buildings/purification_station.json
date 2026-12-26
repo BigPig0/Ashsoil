@@ -5,11 +5,23 @@
   "category": "crafting",
   "layer": 2,
   "hp": 150,
-  "size": [2, 2],
+  "size": [
+    2,
+    2
+  ],
   "material_cost": [
-    {"id": "item.iron_ore", "count": 15},
-    {"id": "item.stone", "count": 10},
-    {"id": "item.zombie_core", "count": 1}
+    {
+      "id": "item.iron_ore",
+      "count": 15
+    },
+    {
+      "id": "item.stone",
+      "count": 10
+    },
+    {
+      "id": "item.zombie_core",
+      "count": 1
+    }
   ],
   "function": "crafting",
   "interactable": true,
@@ -21,9 +33,18 @@
   "blocks_vision": false,
   "destructible": true,
   "salvage": [
-    {"id": "item.iron_ore", "count": 7, "chance": 1.0},
-    {"id": "item.stone", "count": 5, "chance": 1.0}
+    {
+      "id": "item.iron_ore",
+      "count": 7,
+      "chance": 1.0
+    },
+    {
+      "id": "item.stone",
+      "count": 5,
+      "chance": 1.0
+    }
   ],
   "recipe_type": "recipe_type.purification",
-  "description": "净化水和食物，解锁高级配方"
+  "description": "净化水和食物，解锁高级配方",
+  "icon": "textures/placeholders/building_default.png"
 }

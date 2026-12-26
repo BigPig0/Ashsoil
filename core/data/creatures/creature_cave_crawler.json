@@ -49,5 +49,6 @@
     "max_dist": 34.0
   },
   "model": "models/units/rat_giant.glb",
-  "event_only": true
+  "event_only": true,
+  "icon": "textures/placeholders/unit_default.png"
 }

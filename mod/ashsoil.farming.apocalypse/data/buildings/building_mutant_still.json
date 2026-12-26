@@ -57,5 +57,6 @@
   "recipe_unlock": [
     "recipe_type.mutant_still"
   ],
-  "description": "蒸馏药剂与抗辐射药物。"
+  "description": "蒸馏药剂与抗辐射药物。",
+  "icon": "textures/placeholders/building_default.png"
 }

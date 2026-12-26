@@ -14,6 +14,12 @@
   "durability": 400,
   "max_durability": 400,
   "repair_material": "item.adamant_bar",
-  "color": [0.58, 0.7, 0.42],
-  "outfit_style": 2
+  "color": [
+    0.58,
+    0.7,
+    0.42
+  ],
+  "outfit_style": 2,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

@@ -1,9 +1,12 @@
-﻿{
+{
   "id": "object.water_lily",
   "name": "姘磋幉",
   "layer": 2,
   "hp": 1,
-  "hitbox": [32, 32],
+  "hitbox": [
+    32,
+    32
+  ],
   "blocks_movement": false,
   "interactions": [
     {
@@ -12,10 +15,30 @@
       "consume": true
     }
   ],
-  "sprite": {"model": "models/objects/water_lily_single.glb", "name": "water_lily_single", "size": [1, 1]},
-  "variants": {
-    "single": {"pos": [7, 4]},
-    "pair": {"name": "water_lily_pair", "pos": [8, 4]}
+  "sprite": {
+    "model": "models/objects/water_lily_single.glb",
+    "name": "water_lily_single",
+    "size": [
+      1,
+      1
+    ]
   },
-  "note": "绾楗帮紝姘撮潰娴彾"
+  "variants": {
+    "single": {
+      "pos": [
+        7,
+        4
+      ]
+    },
+    "pair": {
+      "name": "water_lily_pair",
+      "pos": [
+        8,
+        4
+      ]
+    }
+  },
+  "note": "绾楗帮紝姘撮潰娴彾",
+  "model": "models/placeholders/object_default.glb",
+  "icon": "textures/placeholders/object_default.png"
 }

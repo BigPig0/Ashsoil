@@ -6,5 +6,7 @@
   "rarity": 2,
   "description": "浸渍化学试剂的密封布料，可阻隔感染与毒素。",
   "sell_value": 6,
-  "weight": 0.1
+  "weight": 0.1,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

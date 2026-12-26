@@ -3,18 +3,35 @@
   "name": "煤矿脉",
   "layer": 2,
   "hp": 25,
-  "hitbox": [32, 32],
+  "hitbox": [
+    32,
+    32
+  ],
   "blocks_movement": true,
   "mine_tier": 1,
-  "color": [0.16, 0.16, 0.18],
+  "color": [
+    0.16,
+    0.16,
+    0.18
+  ],
   "interactions": [
     {
       "attack_type": "mine",
       "drops": [
-        {"id": "item.coal", "count": 1, "chance": 1.0},
-        {"id": "item.coal", "count": 1, "chance": 0.5}
+        {
+          "id": "item.coal",
+          "count": 1,
+          "chance": 1.0
+        },
+        {
+          "id": "item.coal",
+          "count": 1,
+          "chance": 0.5
+        }
       ],
       "consume": true
     }
-  ]
+  ],
+  "model": "models/placeholders/object_default.glb",
+  "icon": "textures/placeholders/object_default.png"
 }

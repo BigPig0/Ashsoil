@@ -41,5 +41,6 @@
   ],
   "recipe_unlock": [
     "recipe_type.zombie_med"
-  ]
+  ],
+  "icon": "textures/placeholders/building_default.png"
 }

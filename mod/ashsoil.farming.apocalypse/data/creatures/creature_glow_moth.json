@@ -58,5 +58,6 @@
     ],
     "time": "night"
   },
-  "radiation_radius": 1
+  "radiation_radius": 1,
+  "icon": "textures/placeholders/unit_default.png"
 }

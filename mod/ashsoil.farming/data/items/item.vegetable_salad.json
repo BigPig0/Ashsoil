@@ -13,5 +13,6 @@
     "satiety": 18,
     "hp_restore": 3
   },
-  "category": "consumable"
+  "category": "consumable",
+  "icon": "textures/placeholders/item_default.png"
 }

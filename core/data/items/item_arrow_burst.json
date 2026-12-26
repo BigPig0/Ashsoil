@@ -8,5 +8,7 @@
   "description": "绑有火药囊的爆裂箭，命中引发小范围爆炸。",
   "sell_value": 5,
   "weight": 0.2,
-  "damage_bonus": 10
+  "damage_bonus": 10,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

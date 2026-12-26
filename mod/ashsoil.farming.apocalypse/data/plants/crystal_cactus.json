@@ -3,10 +3,22 @@
   "name": "晶化仙人掌",
   "growth_time": 180,
   "growth_stages": 5,
-  "harvest": {"id": "item.crystal_spike", "count": 3},
-  "edible": {"hunger": 5, "hp": 0},
-  "temperature": {"min": 20, "max": 55},
-  "seasons": ["summer", "autumn"],
+  "harvest": {
+    "id": "item.crystal_spike",
+    "count": 3
+  },
+  "edible": {
+    "hunger": 5,
+    "hp": 0
+  },
+  "temperature": {
+    "min": 20,
+    "max": 55
+  },
+  "seasons": [
+    "summer",
+    "autumn"
+  ],
   "seed": "item.crystal_cactus_seed",
   "hp": 30,
   "water_retention": 0.7,
@@ -14,5 +26,6 @@
   "radiation_boost": 1.5,
   "mutant_seed_chance": 0.05,
   "description": "晶化的仙人掌，刺可用于制作箭矢和武器",
-  "model": "models/items/crystal_cactus.glb"
+  "model": "models/items/crystal_cactus.glb",
+  "icon": "textures/placeholders/plant_default.png"
 }

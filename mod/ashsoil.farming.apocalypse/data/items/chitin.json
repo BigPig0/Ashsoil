@@ -7,5 +7,6 @@
   "description": "甲壳虫的壳，制作护甲的核心材料，护甲值+5",
   "model": "models/items/chitin.glb",
   "sell_value": 5,
-  "weight": 0.4
+  "weight": 0.4,
+  "icon": "textures/placeholders/item_default.png"
 }

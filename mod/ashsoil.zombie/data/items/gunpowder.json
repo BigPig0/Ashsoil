@@ -7,5 +7,6 @@
   "description": "制作子弹和炸药的关键材料",
   "model": "models/items/gunpowder.glb",
   "sell_value": 3,
-  "weight": 0.3
+  "weight": 0.3,
+  "icon": "textures/placeholders/item_default.png"
 }

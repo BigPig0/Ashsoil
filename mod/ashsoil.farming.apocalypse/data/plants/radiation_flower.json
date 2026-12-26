@@ -34,6 +34,7 @@
     "pollution": {
       "radius": 3.0,
       "per_day": 1.5
-    }
+    },
+    "icon": "textures/placeholders/plant_default.png"
   }
 ]

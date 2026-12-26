@@ -7,8 +7,16 @@
   "wild": true,
   "behavior": "skittish",
   "body_type": "bat",
-  "body_color": [0.22, 0.2, 0.26],
-  "body_size": [0.3, 0.25, 0.45],
+  "body_color": [
+    0.22,
+    0.2,
+    0.26
+  ],
+  "body_size": [
+    0.3,
+    0.25,
+    0.45
+  ],
   "hp": 10,
   "speed": 3.8,
   "movement": "flying",
@@ -17,9 +25,22 @@
   "aggro_range": 0,
   "flee_range": 8.0,
   "flee_speed_mult": 1.5,
-  "spawn_conditions": {"time": "day", "min_dist": 20.0, "max_dist": 38.0},
+  "spawn_conditions": {
+    "time": "day",
+    "min_dist": 20.0,
+    "max_dist": 38.0
+  },
   "drops": [
-    {"id": "item.raw_meat", "count": 1, "chance": 0.5},
-    {"id": "item.bone", "count": 1, "chance": 0.5}
-  ]
+    {
+      "id": "item.raw_meat",
+      "count": 1,
+      "chance": 0.5
+    },
+    {
+      "id": "item.bone",
+      "count": 1,
+      "chance": 0.5
+    }
+  ],
+  "icon": "textures/placeholders/unit_default.png"
 }

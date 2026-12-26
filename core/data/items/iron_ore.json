@@ -7,5 +7,6 @@
   "description": "地下矿脉产出，可冶炼成铁锭",
   "model": "models/items/iron_ore.glb",
   "sell_value": 3,
-  "weight": 2.0
+  "weight": 2.0,
+  "icon": "textures/placeholders/item_default.png"
 }

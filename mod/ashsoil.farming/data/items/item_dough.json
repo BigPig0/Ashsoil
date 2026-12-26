@@ -6,5 +6,7 @@
   "rarity": 0,
   "description": "面粉加水揉成的面团，可烘焙面包与点心。",
   "sell_value": 3,
-  "weight": 0.2
+  "weight": 0.2,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

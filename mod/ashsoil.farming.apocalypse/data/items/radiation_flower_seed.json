@@ -8,5 +8,6 @@
   "model": "models/items/radiation_flower_seed.glb",
   "sell_value": 2,
   "weight": 0.1,
-  "plant": "plant.crop.radiation_flower"
+  "plant": "plant.crop.radiation_flower",
+  "icon": "textures/placeholders/item_default.png"
 }

@@ -3,37 +3,73 @@
   "name": "浆果灌木",
   "layer": 2,
   "hp": 1,
-  "hitbox": [32, 32],
+  "hitbox": [
+    32,
+    32
+  ],
   "blocks_movement": false,
-  "color": [0.55, 0.75, 0.35],
+  "color": [
+    0.55,
+    0.75,
+    0.35
+  ],
   "show_fruit": true,
   "respawn_days": 3,
   "interactions": [
     {
       "attack_type": "harvest",
       "drops": [
-        {"id": "item.berry", "count": 2, "chance": 1.0},
-        {"id": "item.berry", "count": 1, "chance": 0.6}
+        {
+          "id": "item.berry",
+          "count": 2,
+          "chance": 1.0
+        },
+        {
+          "id": "item.berry",
+          "count": 1,
+          "chance": 0.6
+        }
       ],
       "consume": true
     }
   ],
-  "sprite": {"model": "models/objects/raspberry_bush.glb", "name": "raspberry_bush", "size": [1, 1]},
+  "sprite": {
+    "model": "models/objects/raspberry_bush.glb",
+    "name": "raspberry_bush",
+    "size": [
+      1,
+      1
+    ]
+  },
   "variants": {
-    "no_fruit": {"pos": [1, 3]},
+    "no_fruit": {
+      "pos": [
+        1,
+        3
+      ]
+    },
     "with_fruit": {
       "name": "raspberry_bush_fruit",
-      "pos": [0, 3],
+      "pos": [
+        0,
+        3
+      ],
       "interactions": [
         {
           "attack_type": "harvest",
           "drops": [
-            {"id": "item.berry", "count": 2, "chance": 1.0}
+            {
+              "id": "item.berry",
+              "count": 2,
+              "chance": 1.0
+            }
           ],
           "transform_to": "object.raspberry_bush"
         }
       ]
     }
   },
-  "note": "3 游戏日刷新；结果状态(with_fruit)采集后变回无果状态(no_fruit)"
+  "note": "3 游戏日刷新；结果状态(with_fruit)采集后变回无果状态(no_fruit)",
+  "model": "models/objects/raspberry_bush.glb",
+  "icon": "textures/placeholders/object_default.png"
 }

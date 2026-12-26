@@ -42,5 +42,6 @@
       "count": 4,
       "chance": 1.0
     }
-  ]
+  ],
+  "icon": "textures/placeholders/building_default.png"
 }

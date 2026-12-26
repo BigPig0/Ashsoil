@@ -53,5 +53,6 @@
   ],
   "status_damage": {
     "status.infection": 8.0
-  }
+  },
+  "icon": "textures/placeholders/enemy_default.png"
 }

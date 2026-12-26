@@ -5,9 +5,15 @@
   "category": "trap",
   "layer": 2,
   "hp": 100,
-  "size": [1, 1],
+  "size": [
+    1,
+    1
+  ],
   "material_cost": [
-    {"id": "item.iron_ore", "count": 8}
+    {
+      "id": "item.iron_ore",
+      "count": 8
+    }
   ],
   "function": "none",
   "interactable": false,
@@ -19,10 +25,23 @@
   "blocks_vision": false,
   "destructible": true,
   "salvage": [
-    {"id": "item.iron_ore", "count": 3, "chance": 1.0}
+    {
+      "id": "item.iron_ore",
+      "count": 3,
+      "chance": 1.0
+    }
   ],
   "effects": [
-    {"type": "damage", "radius": 0, "value": 5},
-    {"type": "slow", "radius": 0, "value": 0.5}
-  ]
+    {
+      "type": "damage",
+      "radius": 0,
+      "value": 5
+    },
+    {
+      "type": "slow",
+      "radius": 0,
+      "value": 0.5
+    }
+  ],
+  "icon": "textures/placeholders/building_default.png"
 }

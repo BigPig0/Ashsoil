@@ -13,6 +13,7 @@
     "status_delta": {
       "status.infection": -30.0
     },
-    "category": "consumable"
+    "category": "consumable",
+    "icon": "textures/placeholders/item_default.png"
   }
 ]

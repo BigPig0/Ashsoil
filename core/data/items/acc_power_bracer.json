@@ -10,7 +10,15 @@
   "sell_value": 20,
   "weight": 0.5,
   "accessory_effects": [
-    {"key": "mining_power", "value": 2},
-    {"key": "knockback", "value": 0.20}
-  ]
+    {
+      "key": "mining_power",
+      "value": 2
+    },
+    {
+      "key": "knockback",
+      "value": 0.2
+    }
+  ],
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

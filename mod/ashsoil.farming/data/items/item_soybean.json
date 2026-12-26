@@ -16,5 +16,7 @@
   "use_effect": {
     "satiety": 9,
     "hp_restore": 0
-  }
+  },
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

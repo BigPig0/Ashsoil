@@ -7,5 +7,6 @@
   "description": "由骨头磨制而成的骨粉，使作物生长速度×1.5，持续120秒",
   "model": "models/items/bone_meal.glb",
   "sell_value": 3,
-  "weight": 0.2
+  "weight": 0.2,
+  "icon": "textures/placeholders/item_default.png"
 }

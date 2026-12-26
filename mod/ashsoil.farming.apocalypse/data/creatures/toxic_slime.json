@@ -56,5 +56,6 @@
     "interval": 60
   },
   "radiation_radius": 2,
-  "damage_type": "radiation"
+  "damage_type": "radiation",
+  "icon": "textures/placeholders/unit_default.png"
 }

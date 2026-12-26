@@ -3,7 +3,10 @@
   "model": "models/buildings/pigsty.glb",
   "name": "猪圈",
   "category": "utility",
-  "size": {"width": 2, "height": 2},
+  "size": {
+    "width": 2,
+    "height": 2
+  },
   "hp": 150,
   "max_hp": 150,
   "animal_type": "creature.pig",
@@ -11,7 +14,14 @@
   "auto_collect": false,
   "description": "用于饲养猪，上限3只，猪只可屠宰无自动产物",
   "craft_cost": [
-    {"id": "item.wood", "count": 12},
-    {"id": "item.stone", "count": 8}
-  ]
+    {
+      "id": "item.wood",
+      "count": 12
+    },
+    {
+      "id": "item.stone",
+      "count": 8
+    }
+  ],
+  "icon": "textures/placeholders/building_default.png"
 }

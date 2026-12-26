@@ -6,5 +6,7 @@
   "rarity": 2,
   "description": "变异绵羊的粗羊毛，保暖且耐腐蚀。",
   "sell_value": 6,
-  "weight": 0.2
+  "weight": 0.2,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

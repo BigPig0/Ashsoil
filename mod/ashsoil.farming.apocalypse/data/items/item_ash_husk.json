@@ -6,5 +6,7 @@
   "rarity": 2,
   "description": "灰烬蝎背甲上的耐火硬壳，可制作防具。",
   "sell_value": 6,
-  "weight": 0.2
+  "weight": 0.2,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

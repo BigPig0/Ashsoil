@@ -44,5 +44,6 @@
     1,
     1
   ],
-  "model": "models/units/wolf_mutant.glb"
+  "model": "models/units/wolf_mutant.glb",
+  "icon": "textures/placeholders/enemy_default.png"
 }

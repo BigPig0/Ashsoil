@@ -6,5 +6,7 @@
   "rarity": 1,
   "description": "从医疗站与实验室搜集的化学原料，可制药、制弹药。",
   "sell_value": 3,
-  "weight": 0.15
+  "weight": 0.15,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

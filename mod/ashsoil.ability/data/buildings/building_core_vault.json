@@ -48,5 +48,6 @@
   ],
   "pickup_scale": 0.45,
   "held_scale": 0.3,
-  "interact_prompt": "game.interact.open"
+  "interact_prompt": "game.interact.open",
+  "icon": "textures/placeholders/building_default.png"
 }

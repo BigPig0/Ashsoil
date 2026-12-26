@@ -8,5 +8,7 @@
   "description": "淬了毒囊汁液的箭矢，命中后造成持续毒伤。",
   "sell_value": 3,
   "weight": 0.2,
-  "damage_bonus": 6
+  "damage_bonus": 6,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

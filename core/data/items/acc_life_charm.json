@@ -10,6 +10,11 @@
   "sell_value": 40,
   "weight": 0.3,
   "accessory_effects": [
-    {"key": "max_hp", "value": 20}
-  ]
+    {
+      "key": "max_hp",
+      "value": 20
+    }
+  ],
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

@@ -38,5 +38,6 @@
       "count": 10
     }
   ],
-  "model": "models/items/axe_adamantite.glb"
+  "model": "models/items/axe_adamantite.glb",
+  "icon": "textures/placeholders/tool_default.png"
 }

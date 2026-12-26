@@ -7,5 +7,6 @@
   "description": "晶化仙人掌的刺，制作箭矢和武器的材料",
   "model": "models/items/crystal_spike.glb",
   "sell_value": 3,
-  "weight": 0.1
+  "weight": 0.1,
+  "icon": "textures/placeholders/item_default.png"
 }

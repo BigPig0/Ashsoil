@@ -17,5 +17,7 @@
     "satiety": 32,
     "hp_restore": 8
   },
-  "category": "food"
+  "category": "food",
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

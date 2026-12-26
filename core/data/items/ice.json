@@ -9,7 +9,12 @@
   "sell_value": 4,
   "weight": 0.1,
   "model": "models/items/stone.glb",
-  "food": {"hunger": 0, "thirst": 15, "hp": 0},
+  "food": {
+    "hunger": 0,
+    "thirst": 15,
+    "hp": 0
+  },
   "temperature_mod": -2.5,
-  "temperature_duration": 90
+  "temperature_duration": 90,
+  "icon": "textures/placeholders/item_default.png"
 }

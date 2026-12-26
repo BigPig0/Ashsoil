@@ -6,5 +6,7 @@
   "rarity": 0,
   "description": "放置发酵的肉，可用来沤制基础肥料。",
   "sell_value": 1,
-  "weight": 0.2
+  "weight": 0.2,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

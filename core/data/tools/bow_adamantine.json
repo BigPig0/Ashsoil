@@ -17,13 +17,30 @@
   "attack_width": 0.3,
   "projectile": "projectile.arrow.adamantine",
   "attack_types": [
-    {"method": "arrow", "attack_type": "attack", "damage_type": "pierce", "power": 25, "range": 320, "cooldown": 0.75, "knockback": 0.8, "crit_chance": 0.15, "projectile": "projectile.arrow"}
+    {
+      "method": "arrow",
+      "attack_type": "attack",
+      "damage_type": "pierce",
+      "power": 25,
+      "range": 320,
+      "cooldown": 0.75,
+      "knockback": 0.8,
+      "crit_chance": 0.15,
+      "projectile": "projectile.arrow"
+    }
   ],
   "durability": 250,
   "max_durability": 250,
   "repair_material": "item.adamant_bar",
   "craft_cost": [
-    {"id": "item.fiber", "count": 2},
-    {"id": "item.adamant_bar", "count": 5}
-  ]
+    {
+      "id": "item.fiber",
+      "count": 2
+    },
+    {
+      "id": "item.adamant_bar",
+      "count": 5
+    }
+  ],
+  "icon": "textures/placeholders/tool_default.png"
 }

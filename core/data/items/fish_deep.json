@@ -8,7 +8,13 @@
   "max_stack": 99,
   "sell_value": 10,
   "weight": 0.3,
-  "food": {"hunger": 18, "thirst": 0, "hp": 2},
+  "food": {
+    "hunger": 18,
+    "thirst": 0,
+    "hp": 2
+  },
   "gather_speed_bonus": 0.1,
-  "gather_speed_duration": 300
+  "gather_speed_duration": 300,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

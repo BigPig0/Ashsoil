@@ -73,5 +73,6 @@
     "id": "item.mutant_wool",
     "count": 1,
     "interval": 90
-  }
+  },
+  "icon": "textures/placeholders/unit_default.png"
 }

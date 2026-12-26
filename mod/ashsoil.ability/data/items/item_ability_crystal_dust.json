@@ -6,5 +6,7 @@
   "rarity": 1,
   "description": "晶核碎片研磨的细粉，是合成与强化的基础耗材。",
   "sell_value": 2,
-  "weight": 0.05
+  "weight": 0.05,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

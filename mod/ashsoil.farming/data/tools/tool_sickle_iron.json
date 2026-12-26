@@ -42,5 +42,6 @@
       "knockback": 0.3,
       "crit_chance": 0.03
     }
-  ]
+  ],
+  "icon": "textures/placeholders/tool_default.png"
 }

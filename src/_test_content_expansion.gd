@@ -57,6 +57,7 @@ const EXPANSION_ITEM_IDS: Array = [
 	"item.watermelon_salad", "item.watermelon_seed", "item.weapon_parts", "item.wolf_fang",
 ]
 const NEW_ARMOR_SETS: Array = ["set.bone", "set.treant", "set.venom", "set.riot", "set.hazmat", "set.chitin", "set.awakened"]
+const ASSET_CATS: Array = ["items", "tools", "buildings", "creatures", "enemies", "plants", "objects", "skills", "abilities"]
 const REF_CATS: Array = ["items", "tools", "buildings", "objects", "skills", "recipes", "buffs", "status_attrs", "projectiles"]
 
 var _fails: int = 0
@@ -124,6 +125,23 @@ func _run_checks() -> void:
 		if not recipe_results.has(str(exp_id)):
 			expansion_no_recipe.append(str(exp_id))
 	_check("all expanded items have crafting recipes", expansion_no_recipe.is_empty(), str(expansion_no_recipe))
+	# 所有内容条目必须同时具备 icon + model 字段，且资源路径可解析（允许通用占位资源）
+	var asset_bad: Array = []
+	var asset_checked: int = 0
+	for cat in ASSET_CATS:
+		for entry_v in DataRegistry.get_all(str(cat)):
+			if not (entry_v is Dictionary):
+				continue
+			var entry: Dictionary = entry_v
+			var eid: String = str(entry.get("id", "?"))
+			asset_checked += 1
+			if str(entry.get("icon", "")) == "" or PathResolver.icon_path_for_data(entry) == "":
+				asset_bad.append("icon:%s:%s" % [str(cat), eid])
+			if str(entry.get("model", "")) == "" or PathResolver.model_path_for_data(entry) == "":
+				asset_bad.append("model:%s:%s" % [str(cat), eid])
+	_check("all content entries have icon + model assets", asset_bad.is_empty(),
+		"checked=%d bad=%s" % [asset_checked, str(asset_bad.slice(0, 12))])
+
 	# 代表条目存在
 	var reps: Dictionary = {
 		"item.wolf_fang": "items", "item.essence.fire": "items", "item.mutant_wheat_seed": "items",

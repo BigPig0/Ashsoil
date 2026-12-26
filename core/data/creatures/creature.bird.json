@@ -7,8 +7,16 @@
   "wild": true,
   "behavior": "skittish",
   "body_type": "bird",
-  "body_color": [0.45, 0.55, 0.7],
-  "body_size": [0.35, 0.3, 0.55],
+  "body_color": [
+    0.45,
+    0.55,
+    0.7
+  ],
+  "body_size": [
+    0.35,
+    0.3,
+    0.55
+  ],
   "hp": 4,
   "speed": 5.0,
   "movement": "flying",
@@ -17,9 +25,22 @@
   "aggro_range": 0,
   "flee_range": 9.0,
   "flee_speed_mult": 1.6,
-  "spawn_conditions": {"time": "day", "min_dist": 8.0, "max_dist": 22.0},
+  "spawn_conditions": {
+    "time": "day",
+    "min_dist": 8.0,
+    "max_dist": 22.0
+  },
   "drops": [
-    {"id": "item.feather", "count": 1, "chance": 1.0},
-    {"id": "item.raw_meat", "count": 1, "chance": 0.5}
-  ]
+    {
+      "id": "item.feather",
+      "count": 1,
+      "chance": 1.0
+    },
+    {
+      "id": "item.raw_meat",
+      "count": 1,
+      "chance": 0.5
+    }
+  ],
+  "icon": "textures/placeholders/unit_default.png"
 }

@@ -49,5 +49,6 @@
     }
   ],
   "interact_prompt": "game.interact.open",
-  "description": "加固密封的粮仓，24 格储物空间，防止变异作物受潮。"
+  "description": "加固密封的粮仓，24 格储物空间，防止变异作物受潮。",
+  "icon": "textures/placeholders/building_default.png"
 }

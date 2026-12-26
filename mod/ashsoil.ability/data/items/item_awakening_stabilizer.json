@@ -6,5 +6,7 @@
   "rarity": 3,
   "description": "稳定觉醒能量波动的药剂，是合成史诗晶核的必需材料。",
   "sell_value": 24,
-  "weight": 0.1
+  "weight": 0.1,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

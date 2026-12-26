@@ -11,5 +11,6 @@
   "core_tier": 1,
   "core_affinity": "healing",
   "core_energy": 20,
-  "awaken_chance": 0.15
+  "awaken_chance": 0.15,
+  "icon": "textures/placeholders/item_default.png"
 }

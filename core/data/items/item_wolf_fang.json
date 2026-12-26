@@ -6,5 +6,7 @@
   "rarity": 1,
   "description": "变异狼与霜狼的锋利犬齿，可打磨成矛尖、箭镞与饰物。",
   "sell_value": 4,
-  "weight": 0.1
+  "weight": 0.1,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

@@ -18,5 +18,7 @@
     "satiety": 18,
     "hp_restore": 4,
     "mood": 8
-  }
+  },
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

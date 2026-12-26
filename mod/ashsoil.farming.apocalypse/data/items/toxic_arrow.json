@@ -9,5 +9,6 @@
   "sell_value": 2,
   "weight": 0.1,
   "poison_damage": 3,
-  "poison_duration": 5
+  "poison_duration": 5,
+  "icon": "textures/placeholders/item_default.png"
 }

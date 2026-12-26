@@ -7,5 +7,7 @@
   "description": "生菜的种子，可种植在开垦的泥土上。",
   "sell_value": 1,
   "weight": 0.05,
-  "plant": "plant.crop.lettuce"
+  "plant": "plant.crop.lettuce",
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

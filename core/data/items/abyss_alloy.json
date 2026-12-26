@@ -6,5 +6,7 @@
   "rarity": 4,
   "description": "深渊晶石与精金锭熔炼的终局合金，泛着幽暗的紫光",
   "sell_value": 45,
-  "weight": 1.5
+  "weight": 1.5,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

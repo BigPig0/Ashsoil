@@ -16,5 +16,7 @@
   "status_delta": {
     "status.energy": 40.0
   },
-  "category": "food"
+  "category": "food",
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

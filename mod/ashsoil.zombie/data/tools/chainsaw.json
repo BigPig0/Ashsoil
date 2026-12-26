@@ -35,6 +35,7 @@
         "method": "melee",
         "damage_type": "physical"
       }
-    ]
+    ],
+    "icon": "textures/placeholders/tool_default.png"
   }
 ]

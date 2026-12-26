@@ -9,5 +9,7 @@
   "aoe": 0.0,
   "armor_bonus": 8,
   "animation": "armor",
-  "sound": ""
+  "sound": "",
+  "model": "models/placeholders/skill_default.glb",
+  "icon": "textures/placeholders/skill_default.png"
 }

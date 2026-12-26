@@ -7,5 +7,6 @@
   "description": "有毒的蘑菇，生吃会中毒，可制作毒箭和毒药",
   "model": "models/items/toxic_mushroom.glb",
   "sell_value": 2,
-  "weight": 0.1
+  "weight": 0.1,
+  "icon": "textures/placeholders/item_default.png"
 }

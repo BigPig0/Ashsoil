@@ -16,6 +16,11 @@
   "durability": 240,
   "max_durability": 240,
   "repair_material": "item.iron_bar",
-  "color": [0.48, 0.5, 0.58],
-  "outfit_style": 3
+  "color": [
+    0.48,
+    0.5,
+    0.58
+  ],
+  "outfit_style": 3,
+  "icon": "textures/placeholders/item_default.png"
 }

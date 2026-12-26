@@ -5,10 +5,19 @@
   "category": "wall",
   "layer": 2,
   "hp": 500,
-  "size": [1, 1],
+  "size": [
+    1,
+    1
+  ],
   "material_cost": [
-    {"id": "item.iron_ore", "count": 15},
-    {"id": "item.stone", "count": 10}
+    {
+      "id": "item.iron_ore",
+      "count": 15
+    },
+    {
+      "id": "item.stone",
+      "count": 10
+    }
   ],
   "function": "wall",
   "interactable": false,
@@ -21,8 +30,17 @@
   "destructible": true,
   "explosion_immune": true,
   "salvage": [
-    {"id": "item.iron_ore", "count": 7, "chance": 1.0},
-    {"id": "item.stone", "count": 5, "chance": 1.0}
+    {
+      "id": "item.iron_ore",
+      "count": 7,
+      "chance": 1.0
+    },
+    {
+      "id": "item.stone",
+      "count": 5,
+      "chance": 1.0
+    }
   ],
-  "description": "高耐久墙壁，丧尸需要攻击破坏，免疫爆炸"
+  "description": "高耐久墙壁，丧尸需要攻击破坏，免疫爆炸",
+  "icon": "textures/placeholders/building_default.png"
 }

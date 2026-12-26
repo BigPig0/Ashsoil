@@ -7,5 +7,7 @@
   "description": "灰烬土豆的种子，可种在净化过的土壤上。",
   "sell_value": 4,
   "weight": 0.1,
-  "plant": "plant.crop.ash_potato"
+  "plant": "plant.crop.ash_potato",
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

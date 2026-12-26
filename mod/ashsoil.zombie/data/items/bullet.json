@@ -8,5 +8,6 @@
   "description": "手枪和冲锋枪的弹药",
   "model": "models/items/bullet.glb",
   "sell_value": 1,
-  "weight": 0.05
+  "weight": 0.05,
+  "icon": "textures/placeholders/item_default.png"
 }

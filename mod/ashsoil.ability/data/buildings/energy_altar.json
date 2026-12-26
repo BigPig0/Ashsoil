@@ -5,9 +5,15 @@
   "category": "utility",
   "layer": 2,
   "hp": 150,
-  "size": [2, 2],
+  "size": [
+    2,
+    2
+  ],
   "material_cost": [
-    {"id": "item.stone", "count": 20}
+    {
+      "id": "item.stone",
+      "count": 20
+    }
   ],
   "function": "none",
   "interactable": false,
@@ -19,9 +25,18 @@
   "blocks_vision": false,
   "destructible": true,
   "salvage": [
-    {"id": "item.stone", "count": 10, "chance": 1.0}
+    {
+      "id": "item.stone",
+      "count": 10,
+      "chance": 1.0
+    }
   ],
   "effects": [
-    {"type": "energy_regen", "radius": 5, "value": 3.0}
-  ]
+    {
+      "type": "energy_regen",
+      "radius": 5,
+      "value": 3.0
+    }
+  ],
+  "icon": "textures/placeholders/building_default.png"
 }

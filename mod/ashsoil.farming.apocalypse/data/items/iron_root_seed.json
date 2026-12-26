@@ -8,5 +8,6 @@
   "model": "models/items/iron_root_seed.glb",
   "sell_value": 2,
   "weight": 0.1,
-  "plant": "plant.crop.iron_root"
+  "plant": "plant.crop.iron_root",
+  "icon": "textures/placeholders/item_default.png"
 }

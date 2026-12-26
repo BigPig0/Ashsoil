@@ -8,5 +8,6 @@
   "description": "霰弹枪的弹药，近距离威力巨大",
   "model": "models/items/shell.glb",
   "sell_value": 2,
-  "weight": 0.1
+  "weight": 0.1,
+  "icon": "textures/placeholders/item_default.png"
 }

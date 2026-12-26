@@ -7,5 +7,6 @@
   "description": "深层矿脉产出，可制作最高级工具",
   "model": "models/items/adamantine_ore.glb",
   "sell_value": 8,
-  "weight": 3.0
+  "weight": 3.0,
+  "icon": "textures/placeholders/item_default.png"
 }

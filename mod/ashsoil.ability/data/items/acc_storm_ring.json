@@ -14,5 +14,7 @@
       "key": "move_speed",
       "value": 0.1
     }
-  ]
+  ],
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

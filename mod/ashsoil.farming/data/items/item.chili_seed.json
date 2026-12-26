@@ -8,5 +8,6 @@
   "max_stack": 99,
   "sell_value": 2,
   "weight": 0.1,
-  "model": "models/items/seed.glb"
+  "model": "models/items/seed.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

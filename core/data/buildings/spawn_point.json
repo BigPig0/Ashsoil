@@ -5,10 +5,19 @@
   "category": "utility",
   "layer": 2,
   "hp": 100,
-  "size": [1, 1],
+  "size": [
+    1,
+    1
+  ],
   "material_cost": [
-    {"id": "item.wood", "count": 10},
-    {"id": "item.stone", "count": 5}
+    {
+      "id": "item.wood",
+      "count": 10
+    },
+    {
+      "id": "item.stone",
+      "count": 5
+    }
   ],
   "function": "spawn",
   "interactable": true,
@@ -20,7 +29,16 @@
   "blocks_vision": false,
   "destructible": true,
   "salvage": [
-    {"id": "item.wood", "count": 5, "chance": 1.0},
-    {"id": "item.stone", "count": 2, "chance": 1.0}
-  ]
+    {
+      "id": "item.wood",
+      "count": 5,
+      "chance": 1.0
+    },
+    {
+      "id": "item.stone",
+      "count": 2,
+      "chance": 1.0
+    }
+  ],
+  "icon": "textures/placeholders/building_default.png"
 }

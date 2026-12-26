@@ -49,5 +49,6 @@
       "id": "item.stone",
       "count": 5
     }
-  ]
+  ],
+  "icon": "textures/placeholders/tool_default.png"
 }

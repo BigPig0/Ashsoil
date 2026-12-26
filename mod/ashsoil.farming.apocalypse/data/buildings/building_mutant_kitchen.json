@@ -57,5 +57,6 @@
   "recipe_unlock": [
     "recipe_type.mutant_kitchen"
   ],
-  "description": "烹制变异作物与恢复心情的菜肴。"
+  "description": "烹制变异作物与恢复心情的菜肴。",
+  "icon": "textures/placeholders/building_default.png"
 }

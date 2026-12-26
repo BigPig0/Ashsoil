@@ -8,6 +8,11 @@
   "speed_mult": 1.0,
   "scale": 1.5,
   "loot_mult": 2.0,
-  "guaranteed_drop": {"id": "item.leather", "count": 1},
-  "name_prefix": "精英"
+  "guaranteed_drop": {
+    "id": "item.leather",
+    "count": 1
+  },
+  "name_prefix": "精英",
+  "model": "models/placeholders/unit_default.glb",
+  "icon": "textures/placeholders/unit_default.png"
 }

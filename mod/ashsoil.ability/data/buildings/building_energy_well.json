@@ -45,5 +45,6 @@
       "radius": 5,
       "value": 3.0
     }
-  ]
+  ],
+  "icon": "textures/placeholders/building_default.png"
 }

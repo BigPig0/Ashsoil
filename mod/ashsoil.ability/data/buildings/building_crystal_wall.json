@@ -36,5 +36,6 @@
     }
   ],
   "description": "镶嵌晶核碎片的防护墙，能抵御变异体的冲击。",
-  "climbable": true
+  "climbable": true,
+  "icon": "textures/placeholders/building_default.png"
 }

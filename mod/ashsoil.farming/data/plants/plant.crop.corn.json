@@ -5,24 +5,93 @@
   "growth_time": 80,
   "stages": 5,
   "stage_defs": [
-    {"at": 0.0, "name": "幼苗", "scale": 0.25, "drops": []},
-    {"at": 0.20, "name": "拔节", "scale": 0.45, "drops": [{"id": "item.fiber", "count": 1, "chance": 0.6}]},
-    {"at": 0.40, "name": "抽雄", "scale": 0.65, "drops": [{"id": "item.corn", "count": 1, "chance": 0.35}]},
-    {"at": 0.60, "name": "灌浆", "scale": 0.85, "drops": [{"id": "item.fiber", "count": 2, "chance": 0.8}]},
-    {"at": 0.80, "name": "成熟", "scale": 1.0, "drops": [
-      {"id": "item.corn", "count": 2, "chance": 1.0},
-      {"id": "item.corn_seed", "chance": 1.0, "count_min": 0, "count_max": 4}
-    ]}
+    {
+      "at": 0.0,
+      "name": "幼苗",
+      "scale": 0.25,
+      "drops": []
+    },
+    {
+      "at": 0.2,
+      "name": "拔节",
+      "scale": 0.45,
+      "drops": [
+        {
+          "id": "item.fiber",
+          "count": 1,
+          "chance": 0.6
+        }
+      ]
+    },
+    {
+      "at": 0.4,
+      "name": "抽雄",
+      "scale": 0.65,
+      "drops": [
+        {
+          "id": "item.corn",
+          "count": 1,
+          "chance": 0.35
+        }
+      ]
+    },
+    {
+      "at": 0.6,
+      "name": "灌浆",
+      "scale": 0.85,
+      "drops": [
+        {
+          "id": "item.fiber",
+          "count": 2,
+          "chance": 0.8
+        }
+      ]
+    },
+    {
+      "at": 0.8,
+      "name": "成熟",
+      "scale": 1.0,
+      "drops": [
+        {
+          "id": "item.corn",
+          "count": 2,
+          "chance": 1.0
+        },
+        {
+          "id": "item.corn_seed",
+          "chance": 1.0,
+          "count_min": 0,
+          "count_max": 4
+        }
+      ]
+    }
   ],
-  "harvest": [{"id": "item.corn", "count": 2, "chance": 1.0}],
+  "harvest": [
+    {
+      "id": "item.corn",
+      "count": 2,
+      "chance": 1.0
+    }
+  ],
   "seed_item": "item.corn_seed",
-  "soil_types": ["mud"],
-  "seasons": ["summer"],
-  "temperature": {"min": 10, "max": 40, "growth_min": 18, "growth_max": 32},
+  "soil_types": [
+    "mud"
+  ],
+  "seasons": [
+    "summer"
+  ],
+  "temperature": {
+    "min": 10,
+    "max": 40,
+    "growth_min": 18,
+    "growth_max": 32
+  },
   "needs_water": true,
   "needs_light": true,
   "yield_mod": 1.0,
   "layer": 1,
   "hp": 10,
-  "can_trample": true
+  "can_trample": true,
+  "model": "models/placeholders/plant_default.glb",
+  "icon": "textures/placeholders/plant_default.png"
 }

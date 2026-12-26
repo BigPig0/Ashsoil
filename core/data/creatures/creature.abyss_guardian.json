@@ -8,8 +8,16 @@
   "is_boss": true,
   "behavior": "hostile",
   "body_type": "quadruped",
-  "body_color": [0.32, 0.2, 0.45],
-  "body_size": [1.6, 1.6, 2.6],
+  "body_color": [
+    0.32,
+    0.2,
+    0.45
+  ],
+  "body_size": [
+    1.6,
+    1.6,
+    2.6
+  ],
   "hp": 1800,
   "speed": 2.8,
   "movement": "amphibious",
@@ -21,16 +29,50 @@
   "arena_radius": 15.0,
   "phase2_hp": 0.5,
   "boss_skills": [
-    {"type": "summon", "phase": 2, "cooldown": 20.0, "creature": "creature.rock_crab", "count": 2},
-    {"type": "aoe", "phase": 2, "cooldown": 8.0, "telegraph": 0.8, "radius": 3.0, "damage": 35}
+    {
+      "type": "summon",
+      "phase": 2,
+      "cooldown": 20.0,
+      "creature": "creature.rock_crab",
+      "count": 2
+    },
+    {
+      "type": "aoe",
+      "phase": 2,
+      "cooldown": 8.0,
+      "telegraph": 0.8,
+      "radius": 3.0,
+      "damage": 35
+    }
   ],
   "drops": [
-    {"id": "item.abyss_crystal", "count": 1, "chance": 0.8},
-    {"id": "item.abyss_alloy", "count": 1, "chance": 0.6}
+    {
+      "id": "item.abyss_crystal",
+      "count": 1,
+      "chance": 0.8
+    },
+    {
+      "id": "item.abyss_alloy",
+      "count": 1,
+      "chance": 0.6
+    }
   ],
   "first_kill_drops": [
-    {"id": "item.abyss_crystal", "count": 5, "chance": 1.0},
-    {"id": "item.abyss_alloy", "count": 1, "chance": 1.0},
-    {"id": "acc.lucky_coin", "count": 1, "chance": 0.3}
-  ]
+    {
+      "id": "item.abyss_crystal",
+      "count": 5,
+      "chance": 1.0
+    },
+    {
+      "id": "item.abyss_alloy",
+      "count": 1,
+      "chance": 1.0
+    },
+    {
+      "id": "acc.lucky_coin",
+      "count": 1,
+      "chance": 0.3
+    }
+  ],
+  "icon": "textures/placeholders/unit_default.png"
 }

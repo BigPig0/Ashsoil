@@ -8,5 +8,6 @@
   "model": "models/items/glow_berry_seed.glb",
   "sell_value": 2,
   "weight": 0.1,
-  "plant": "plant.crop.glow_berry"
+  "plant": "plant.crop.glow_berry",
+  "icon": "textures/placeholders/item_default.png"
 }

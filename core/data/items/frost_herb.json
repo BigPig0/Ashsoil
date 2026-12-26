@@ -7,5 +7,7 @@
   "rarity": 0,
   "max_stack": 99,
   "sell_value": 3,
-  "weight": 0.1
+  "weight": 0.1,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

@@ -13,10 +13,23 @@
   "reach_min": 1,
   "reach_max": 3,
   "craft_cost": [
-    {"id": "item.crystal_spike", "count": 15},
-    {"id": "item.iron_ore", "count": 10},
-    {"id": "item.zombie_core", "count": 1}
+    {
+      "id": "item.crystal_spike",
+      "count": 15
+    },
+    {
+      "id": "item.iron_ore",
+      "count": 10
+    },
+    {
+      "id": "item.zombie_core",
+      "count": 1
+    }
   ],
-  "bonus_damage": {"race": "zombie", "mod": 0.30},
-  "description": "对丧尸伤害+30%，暴击率+15%"
+  "bonus_damage": {
+    "race": "zombie",
+    "mod": 0.3
+  },
+  "description": "对丧尸伤害+30%，暴击率+15%",
+  "icon": "textures/placeholders/tool_default.png"
 }

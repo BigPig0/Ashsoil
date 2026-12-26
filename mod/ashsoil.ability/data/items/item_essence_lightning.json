@@ -6,5 +6,7 @@
   "rarity": 2,
   "description": "从雷电系晶核中提纯的系别精华，用于高阶晶核合成与系别装备。",
   "sell_value": 12,
-  "weight": 0.1
+  "weight": 0.1,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

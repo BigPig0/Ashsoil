@@ -9,5 +9,7 @@
   "duration": 0,
   "animation": "scream",
   "sound": "enemy/zombie/scream.ogg",
-  "description": "发出尖叫，召唤周围3只丧尸助战"
+  "description": "发出尖叫，召唤周围3只丧尸助战",
+  "model": "models/placeholders/skill_default.glb",
+  "icon": "textures/placeholders/skill_default.png"
 }

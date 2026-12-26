@@ -90,7 +90,8 @@ func _run_checks() -> void:
 	}
 	_check("missing model path empty", PathResolver.model_path_for_data(missing_model_data) == "")
 	_check("missing model load returns null", PathResolver.load_model_for_data(missing_model_data) == null)
-	_check("missing icon load returns null", PathResolver.load_icon_for_data(campfire_data) == null)
+	var missing_icon_data: Dictionary = {"id": "test.missing_icon", "category": "items"}
+	_check("missing icon load returns null", PathResolver.load_icon_for_data(missing_icon_data) == null)
 	# 音频加载链：内置 res://assets/audio 优先
 	_check("builtin audio loads", PathResolver.load_audio_asset("sfx/ui/test") != null)
 	for sfx_name in ["hit_flesh", "hit_wood", "hit_stone", "hit_plant"]:

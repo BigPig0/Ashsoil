@@ -41,5 +41,6 @@
   ],
   "recipe_unlock": [
     "recipe_type.ability_forge"
-  ]
+  ],
+  "icon": "textures/placeholders/building_default.png"
 }

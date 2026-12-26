@@ -7,5 +7,7 @@
   "description": "血肉辣椒的种子，可种在净化过的土壤上。",
   "sell_value": 5,
   "weight": 0.1,
-  "plant": "plant.crop.flesh_pepper"
+  "plant": "plant.crop.flesh_pepper",
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

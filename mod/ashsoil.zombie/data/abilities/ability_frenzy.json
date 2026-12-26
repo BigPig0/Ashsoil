@@ -9,5 +9,7 @@
   "aoe": 0.0,
   "attack_speed_bonus": 0.4,
   "animation": "frenzy",
-  "sound": ""
+  "sound": "",
+  "model": "models/placeholders/skill_default.glb",
+  "icon": "textures/placeholders/skill_default.png"
 }

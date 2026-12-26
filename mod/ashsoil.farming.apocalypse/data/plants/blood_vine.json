@@ -3,10 +3,22 @@
   "name": "血藤",
   "growth_time": 150,
   "growth_stages": 5,
-  "harvest": {"id": "item.blood_vine_fruit", "count": 1},
-  "edible": {"hunger": 20, "hp": 10},
-  "temperature": {"min": 10, "max": 40},
-  "seasons": ["spring", "autumn"],
+  "harvest": {
+    "id": "item.blood_vine_fruit",
+    "count": 1
+  },
+  "edible": {
+    "hunger": 20,
+    "hp": 10
+  },
+  "temperature": {
+    "min": 10,
+    "max": 40
+  },
+  "seasons": [
+    "spring",
+    "autumn"
+  ],
   "seed": "item.blood_vine_seed",
   "hp": 30,
   "water_retention": 0.7,
@@ -14,5 +26,6 @@
   "radiation_boost": 1.5,
   "mutant_seed_chance": 0.05,
   "description": "血色的藤蔓植物，果实可制作高级回血药",
-  "model": "models/items/blood_vine.glb"
+  "model": "models/items/blood_vine.glb",
+  "icon": "textures/placeholders/plant_default.png"
 }

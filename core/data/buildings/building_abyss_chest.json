@@ -50,5 +50,6 @@
     }
   ],
   "interact_prompt": "game.interact.open",
-  "description": "以深渊合金包边的宝箱，45 格储物空间。"
+  "description": "以深渊合金包边的宝箱，45 格储物空间。",
+  "icon": "textures/placeholders/building_default.png"
 }

@@ -41,5 +41,6 @@
   ],
   "recipe_unlock": [
     "recipe_type.zombie_repair"
-  ]
+  ],
+  "icon": "textures/placeholders/building_default.png"
 }

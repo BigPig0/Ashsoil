@@ -39,5 +39,6 @@
       "id": "item.electronic_parts",
       "count": 1
     }
-  ]
+  ],
+  "icon": "textures/placeholders/tool_default.png"
 }

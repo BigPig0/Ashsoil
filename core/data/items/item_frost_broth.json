@@ -15,5 +15,7 @@
   "consumable": true,
   "temperature_mod": 6,
   "temperature_duration": 180,
-  "category": "food"
+  "category": "food",
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

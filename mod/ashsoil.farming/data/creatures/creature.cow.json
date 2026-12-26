@@ -10,13 +10,27 @@
   "damage": 3,
   "defense": 2,
   "spawn_conditions": {
-    "biomes": ["plains"],
+    "biomes": [
+      "plains"
+    ],
     "time": "day"
   },
   "drops": [
-    {"id": "item.raw_beef", "count": 2, "chance": 1.0},
-    {"id": "item.bone", "count": 2, "chance": 1.0},
-    {"id": "item.leather", "count": 1, "chance": 0.8}
+    {
+      "id": "item.raw_beef",
+      "count": 2,
+      "chance": 1.0
+    },
+    {
+      "id": "item.bone",
+      "count": 2,
+      "chance": 1.0
+    },
+    {
+      "id": "item.leather",
+      "count": 1,
+      "chance": 0.8
+    }
   ],
   "tameable": true,
   "tame_item": "item.wheat",
@@ -24,5 +38,10 @@
   "breedable": true,
   "feed_item": "item.wheat",
   "feed_item_count": 3,
-  "produce_item": {"id": "item.milk", "count": 1, "interval": 90}
+  "produce_item": {
+    "id": "item.milk",
+    "count": 1,
+    "interval": 90
+  },
+  "icon": "textures/placeholders/unit_default.png"
 }

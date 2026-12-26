@@ -15,5 +15,7 @@
   "consumable": true,
   "radiation_resist": 0.6,
   "radiation_resist_duration": 180,
-  "category": "food"
+  "category": "food",
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

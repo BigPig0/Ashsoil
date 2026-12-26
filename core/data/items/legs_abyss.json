@@ -14,6 +14,12 @@
   "durability": 600,
   "max_durability": 600,
   "repair_material": "item.abyss_alloy",
-  "color": [0.33, 0.18, 0.52],
-  "outfit_style": 2
+  "color": [
+    0.33,
+    0.18,
+    0.52
+  ],
+  "outfit_style": 2,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

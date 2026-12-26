@@ -6,5 +6,7 @@
   "rarity": 1,
   "description": "荧光蛾与荧光莓散发的磷光粉末，可制作灯具与药剂。",
   "sell_value": 4,
-  "weight": 0.1
+  "weight": 0.1,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

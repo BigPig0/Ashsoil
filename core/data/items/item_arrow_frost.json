@@ -8,5 +8,7 @@
   "description": "以霜晶打磨箭镞的箭矢，命中后减速目标。",
   "sell_value": 3,
   "weight": 0.2,
-  "damage_bonus": 7
+  "damage_bonus": 7,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

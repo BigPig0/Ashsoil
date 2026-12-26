@@ -11,22 +11,44 @@
   "movement": "walking",
   "layer": 2,
   "drops": [
-    {"id": "item.chitin", "count": 2, "chance": 1.0}
+    {
+      "id": "item.chitin",
+      "count": 2,
+      "chance": 1.0
+    }
   ],
   "spawn": {
     "time": "day",
     "light_max": 15,
-    "seasons": ["spring", "summer", "autumn"],
-    "temperature": {"min": 15, "max": 50},
-    "biomes": ["desert", "tundra"]
+    "seasons": [
+      "spring",
+      "summer",
+      "autumn"
+    ],
+    "temperature": {
+      "min": 15,
+      "max": 50
+    },
+    "biomes": [
+      "desert",
+      "tundra"
+    ]
   },
   "aggro_range": 0,
   "experience": 8,
   "abilities": [],
-  "hitbox": [1, 1],
+  "hitbox": [
+    1,
+    1
+  ],
   "tameable": true,
   "tame_item": "item.iron_root",
   "tame_count": 1,
   "feed_item": "item.iron_root",
-  "produce": {"id": "item.chitin", "count": 1, "interval": 120}
+  "produce": {
+    "id": "item.chitin",
+    "count": 1,
+    "interval": 120
+  },
+  "icon": "textures/placeholders/unit_default.png"
 }

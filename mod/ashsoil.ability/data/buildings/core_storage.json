@@ -5,10 +5,19 @@
   "category": "storage",
   "layer": 2,
   "hp": 120,
-  "size": [2, 1],
+  "size": [
+    2,
+    1
+  ],
   "material_cost": [
-    {"id": "item.iron_ore", "count": 15},
-    {"id": "item.stone", "count": 10}
+    {
+      "id": "item.iron_ore",
+      "count": 15
+    },
+    {
+      "id": "item.stone",
+      "count": 10
+    }
   ],
   "function": "storage",
   "interactable": true,
@@ -20,6 +29,11 @@
   "blocks_vision": false,
   "destructible": true,
   "salvage": [
-    {"id": "item.iron_ore", "count": 7, "chance": 1.0}
-  ]
+    {
+      "id": "item.iron_ore",
+      "count": 7,
+      "chance": 1.0
+    }
+  ],
+  "icon": "textures/placeholders/building_default.png"
 }

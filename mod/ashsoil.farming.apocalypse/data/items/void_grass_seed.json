@@ -8,5 +8,6 @@
   "model": "models/items/void_grass_seed.glb",
   "sell_value": 2,
   "weight": 0.1,
-  "plant": "plant.crop.void_grass"
+  "plant": "plant.crop.void_grass",
+  "icon": "textures/placeholders/item_default.png"
 }

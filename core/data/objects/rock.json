@@ -3,17 +3,37 @@
   "name": "大石块",
   "layer": 2,
   "hp": 20,
-  "hitbox": [32, 32],
+  "hitbox": [
+    32,
+    32
+  ],
   "blocks_movement": true,
   "interactions": [
     {
       "attack_type": "mine",
       "drops": [
-        {"id": "item.stone", "count": 2, "chance": 1.0},
-        {"id": "item.stone", "count": 1, "chance": 0.5}
+        {
+          "id": "item.stone",
+          "count": 2,
+          "chance": 1.0
+        },
+        {
+          "id": "item.stone",
+          "count": 1,
+          "chance": 0.5
+        }
       ],
       "consume": true
     }
   ],
-  "sprite": {"model": "models/objects/stone_large.glb", "name": "stone_large", "size": [1, 1]}
+  "sprite": {
+    "model": "models/objects/stone_large.glb",
+    "name": "stone_large",
+    "size": [
+      1,
+      1
+    ]
+  },
+  "model": "models/objects/stone_large.glb",
+  "icon": "textures/placeholders/object_default.png"
 }

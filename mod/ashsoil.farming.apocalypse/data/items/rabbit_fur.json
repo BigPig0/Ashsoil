@@ -7,5 +7,6 @@
   "description": "变异兔的毛，可制作保暖衣物",
   "model": "models/items/rabbit_fur.glb",
   "sell_value": 2,
-  "weight": 0.1
+  "weight": 0.1,
+  "icon": "textures/placeholders/item_default.png"
 }

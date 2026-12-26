@@ -6,5 +6,7 @@
   "rarity": 1,
   "description": "还能使用的枪械零件与弹簧，制作和改装枪械的关键。",
   "sell_value": 4,
-  "weight": 0.2
+  "weight": 0.2,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

@@ -49,5 +49,6 @@
     1,
     1
   ],
-  "model": "models/units/bat.glb"
+  "model": "models/units/bat.glb",
+  "icon": "textures/placeholders/enemy_default.png"
 }

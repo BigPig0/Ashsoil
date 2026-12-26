@@ -35,5 +35,6 @@
       "id": "item.weapon_parts",
       "count": 2
     }
-  ]
+  ],
+  "icon": "textures/placeholders/tool_default.png"
 }

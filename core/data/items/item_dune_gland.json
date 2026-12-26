@@ -6,5 +6,7 @@
   "rarity": 1,
   "description": "沙地潜伏者尾部的蓄水腺体，可提炼止渴的露水。",
   "sell_value": 4,
-  "weight": 0.15
+  "weight": 0.15,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

@@ -7,5 +7,6 @@
   "description": "变异牛的皮革，制作护甲和背包的材料",
   "model": "models/items/leather.glb",
   "sell_value": 4,
-  "weight": 0.3
+  "weight": 0.3,
+  "icon": "textures/placeholders/item_default.png"
 }

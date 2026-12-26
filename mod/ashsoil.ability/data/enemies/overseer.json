@@ -74,5 +74,6 @@
       "count": 1,
       "chance": 0.3
     }
-  ]
+  ],
+  "icon": "textures/placeholders/enemy_default.png"
 }

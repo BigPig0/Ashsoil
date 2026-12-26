@@ -6,5 +6,7 @@
   "rarity": 0,
   "description": "从废弃车辆与防暴丧尸身上拆下的金属碎片，可熔炼成钢材。",
   "sell_value": 1,
-  "weight": 0.3
+  "weight": 0.3,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

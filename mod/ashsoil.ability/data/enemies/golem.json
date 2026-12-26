@@ -50,5 +50,6 @@
     2,
     2
   ],
-  "model": "models/units/rock_crab.glb"
+  "model": "models/units/rock_crab.glb",
+  "icon": "textures/placeholders/enemy_default.png"
 }

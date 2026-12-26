@@ -9,5 +9,7 @@
   "duration": 0,
   "animation": "summon",
   "sound": "enemy/zombie/summon.ogg",
-  "description": "召唤3只普通丧尸助战"
+  "description": "召唤3只普通丧尸助战",
+  "model": "models/placeholders/skill_default.glb",
+  "icon": "textures/placeholders/skill_default.png"
 }

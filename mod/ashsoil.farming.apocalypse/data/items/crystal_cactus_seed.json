@@ -8,5 +8,6 @@
   "model": "models/items/crystal_cactus_seed.glb",
   "sell_value": 2,
   "weight": 0.1,
-  "plant": "plant.crop.crystal_cactus"
+  "plant": "plant.crop.crystal_cactus",
+  "icon": "textures/placeholders/item_default.png"
 }

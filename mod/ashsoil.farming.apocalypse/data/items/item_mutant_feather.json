@@ -6,5 +6,7 @@
   "rarity": 1,
   "description": "变异禽类脱落的硬羽，韧如薄钢。",
   "sell_value": 4,
-  "weight": 0.1
+  "weight": 0.1,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

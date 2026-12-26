@@ -11,24 +11,51 @@
   "movement": "walking",
   "layer": 2,
   "drops": [
-    {"id": "item.mutant_rabbit_meat", "count": 2, "chance": 1.0},
-    {"id": "item.rabbit_fur", "count": 1, "chance": 0.5}
+    {
+      "id": "item.mutant_rabbit_meat",
+      "count": 2,
+      "chance": 1.0
+    },
+    {
+      "id": "item.rabbit_fur",
+      "count": 1,
+      "chance": 0.5
+    }
   ],
   "spawn": {
     "time": "any",
     "light_max": 15,
-    "seasons": ["spring", "summer", "autumn", "winter"],
-    "temperature": {"min": -10, "max": 40},
-    "biomes": ["plains", "forest"]
+    "seasons": [
+      "spring",
+      "summer",
+      "autumn",
+      "winter"
+    ],
+    "temperature": {
+      "min": -10,
+      "max": 40
+    },
+    "biomes": [
+      "plains",
+      "forest"
+    ]
   },
   "aggro_range": 0,
   "experience": 5,
   "abilities": [],
-  "hitbox": [1, 1],
+  "hitbox": [
+    1,
+    1
+  ],
   "tameable": true,
   "tame_item": "item.toxic_mushroom",
   "tame_count": 2,
   "feed_item": "item.toxic_mushroom",
-  "produce": {"id": "item.mutant_rabbit_meat", "count": 1, "interval": 90},
-  "mood_effect": -5
+  "produce": {
+    "id": "item.mutant_rabbit_meat",
+    "count": 1,
+    "interval": 90
+  },
+  "mood_effect": -5,
+  "icon": "textures/placeholders/unit_default.png"
 }

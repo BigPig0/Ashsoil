@@ -5,9 +5,15 @@
   "category": "wall",
   "layer": 2,
   "hp": 200,
-  "size": [1, 1],
+  "size": [
+    1,
+    1
+  ],
   "material_cost": [
-    {"id": "item.wood", "count": 5}
+    {
+      "id": "item.wood",
+      "count": 5
+    }
   ],
   "function": "none",
   "interactable": false,
@@ -20,6 +26,11 @@
   "blocks_vision": true,
   "destructible": true,
   "salvage": [
-    {"id": "item.wood", "count": 2, "chance": 1.0}
-  ]
+    {
+      "id": "item.wood",
+      "count": 2,
+      "chance": 1.0
+    }
+  ],
+  "icon": "textures/placeholders/building_default.png"
 }

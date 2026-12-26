@@ -11,5 +11,7 @@
   "buff_apply": "buff.bleeding",
   "buff_chance": 0.3,
   "animation": "leap",
-  "sound": "enemy/zombie/leap.ogg"
+  "sound": "enemy/zombie/leap.ogg",
+  "model": "models/placeholders/skill_default.glb",
+  "icon": "textures/placeholders/skill_default.png"
 }

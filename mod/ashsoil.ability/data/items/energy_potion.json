@@ -17,5 +17,6 @@
   },
   "status_delta": {
     "status.energy": 50.0
-  }
+  },
+  "icon": "textures/placeholders/item_default.png"
 }

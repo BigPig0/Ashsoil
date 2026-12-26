@@ -8,5 +8,6 @@
   "description": "步枪的弹药，穿透力强",
   "model": "models/items/rifle_ammo.glb",
   "sell_value": 2,
-  "weight": 0.08
+  "weight": 0.08,
+  "icon": "textures/placeholders/item_default.png"
 }

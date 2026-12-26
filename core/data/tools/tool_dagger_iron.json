@@ -38,5 +38,6 @@
       "count": 1
     }
   ],
-  "model": "models/items/sword_iron.glb"
+  "model": "models/items/sword_iron.glb",
+  "icon": "textures/placeholders/tool_default.png"
 }

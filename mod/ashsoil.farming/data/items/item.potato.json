@@ -7,5 +7,6 @@
   "description": "收获的土豆，生吃可恢复8点饱食度，可烤制食用",
   "model": "models/items/potato.glb",
   "sell_value": 3,
-  "weight": 0.2
+  "weight": 0.2,
+  "icon": "textures/placeholders/item_default.png"
 }

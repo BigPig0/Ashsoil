@@ -6,5 +6,7 @@
   "rarity": 1,
   "description": "变异小麦磨成的面粉，是末日厨房的主料。",
   "sell_value": 4,
-  "weight": 0.2
+  "weight": 0.2,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

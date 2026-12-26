@@ -5,11 +5,23 @@
   "category": "crafting",
   "layer": 2,
   "hp": 200,
-  "size": [3, 2],
+  "size": [
+    3,
+    2
+  ],
   "material_cost": [
-    {"id": "item.iron_ore", "count": 30},
-    {"id": "item.adamantine_ore", "count": 5},
-    {"id": "item.zombie_core", "count": 2}
+    {
+      "id": "item.iron_ore",
+      "count": 30
+    },
+    {
+      "id": "item.adamantine_ore",
+      "count": 5
+    },
+    {
+      "id": "item.zombie_core",
+      "count": 2
+    }
   ],
   "function": "crafting",
   "interactable": true,
@@ -21,8 +33,19 @@
   "blocks_vision": false,
   "destructible": true,
   "salvage": [
-    {"id": "item.iron_ore", "count": 15, "chance": 1.0},
-    {"id": "item.adamantine_ore", "count": 2, "chance": 1.0}
+    {
+      "id": "item.iron_ore",
+      "count": 15,
+      "chance": 1.0
+    },
+    {
+      "id": "item.adamantine_ore",
+      "count": 2,
+      "chance": 1.0
+    }
   ],
-  "recipe_unlock": ["recipe_type.core_lab"]
+  "recipe_unlock": [
+    "recipe_type.core_lab"
+  ],
+  "icon": "textures/placeholders/building_default.png"
 }

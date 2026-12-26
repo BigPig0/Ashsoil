@@ -3,33 +3,61 @@
   "name": "水中石头",
   "layer": 2,
   "hp": 15,
-  "hitbox": [32, 32],
+  "hitbox": [
+    32,
+    32
+  ],
   "blocks_movement": true,
   "interactions": [
     {
       "attack_type": "mine",
       "drops": [
-        {"id": "item.stone", "count": 1, "chance": 1.0}
+        {
+          "id": "item.stone",
+          "count": 1,
+          "chance": 1.0
+        }
       ],
       "consume": true
     }
   ],
-  "sprite": {"model": "models/objects/water_stone_small.glb", "name": "water_stone_small", "size": [1, 1]},
+  "sprite": {
+    "model": "models/objects/water_stone_small.glb",
+    "name": "water_stone_small",
+    "size": [
+      1,
+      1
+    ]
+  },
   "variants": {
-    "small": {"pos": [6, 4]},
+    "small": {
+      "pos": [
+        6,
+        4
+      ]
+    },
     "large": {
       "name": "water_stone_large",
-      "pos": [5, 4],
+      "pos": [
+        5,
+        4
+      ],
       "interactions": [
         {
           "attack_type": "mine",
           "drops": [
-            {"id": "item.stone", "count": 2, "chance": 1.0}
+            {
+              "id": "item.stone",
+              "count": 2,
+              "chance": 1.0
+            }
           ],
           "consume": true
         }
       ]
     }
   },
-  "note": "水面上露出的石头，可踩踏"
+  "note": "水面上露出的石头，可踩踏",
+  "model": "models/objects/water_stone_small.glb",
+  "icon": "textures/placeholders/object_default.png"
 }

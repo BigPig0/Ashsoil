@@ -5,9 +5,15 @@
   "category": "crafting",
   "layer": 2,
   "hp": 100,
-  "size": [2, 1],
+  "size": [
+    2,
+    1
+  ],
   "material_cost": [
-    {"id": "item.wood", "count": 10}
+    {
+      "id": "item.wood",
+      "count": 10
+    }
   ],
   "function": "crafting",
   "interactable": true,
@@ -19,9 +25,14 @@
   "blocks_vision": false,
   "destructible": true,
   "salvage": [
-    {"id": "item.wood", "count": 5, "chance": 1.0}
+    {
+      "id": "item.wood",
+      "count": 5,
+      "chance": 1.0
+    }
   ],
   "recipe_unlock": [
     "recipe_type.workbench"
-  ]
+  ],
+  "icon": "textures/placeholders/building_default.png"
 }

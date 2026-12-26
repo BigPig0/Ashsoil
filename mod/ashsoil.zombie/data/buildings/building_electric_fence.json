@@ -50,5 +50,6 @@
       "radius": 0,
       "value": 0.5
     }
-  ]
+  ],
+  "icon": "textures/placeholders/building_default.png"
 }

@@ -6,5 +6,7 @@
   "rarity": 1,
   "description": "从废弃机械中抽出的燃油，易燃且有刺鼻气味。",
   "sell_value": 3,
-  "weight": 0.3
+  "weight": 0.3,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

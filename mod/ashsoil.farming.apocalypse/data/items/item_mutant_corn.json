@@ -6,5 +6,7 @@
   "rarity": 1,
   "description": "收获的变异玉米，可加工成食物。",
   "sell_value": 4,
-  "weight": 0.15
+  "weight": 0.15,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

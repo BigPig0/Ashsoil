@@ -16,14 +16,37 @@
   "attack_range": 1.7,
   "attack_width": 1.0,
   "attack_types": [
-    {"method": "melee", "attack_type": "chop", "damage_type": "physical", "power": 22, "range": 64, "cooldown": 0.6},
-    {"method": "melee", "attack_type": "attack", "damage_type": "physical", "power": 18, "range": 80, "cooldown": 0.55, "knockback": 2.0, "crit_chance": 0.08}
+    {
+      "method": "melee",
+      "attack_type": "chop",
+      "damage_type": "physical",
+      "power": 22,
+      "range": 64,
+      "cooldown": 0.6
+    },
+    {
+      "method": "melee",
+      "attack_type": "attack",
+      "damage_type": "physical",
+      "power": 18,
+      "range": 80,
+      "cooldown": 0.55,
+      "knockback": 2.0,
+      "crit_chance": 0.08
+    }
   ],
   "durability": 400,
   "max_durability": 400,
   "repair_material": "item.adamant_bar",
   "craft_cost": [
-    {"id": "item.wood", "count": 2},
-    {"id": "item.adamant_bar", "count": 5}
-  ]
+    {
+      "id": "item.wood",
+      "count": 2
+    },
+    {
+      "id": "item.adamant_bar",
+      "count": 5
+    }
+  ],
+  "icon": "textures/placeholders/tool_default.png"
 }

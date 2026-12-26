@@ -50,5 +50,6 @@
     1,
     1
   ],
-  "model": "models/units/abyss_guardian.glb"
+  "model": "models/units/abyss_guardian.glb",
+  "icon": "textures/placeholders/enemy_default.png"
 }

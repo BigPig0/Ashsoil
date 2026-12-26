@@ -6,5 +6,7 @@
   "rarity": 2,
   "description": "铁矿经熔炉冶炼而成的金属锭，T2 装备的核心材料",
   "sell_value": 6,
-  "weight": 1.5
+  "weight": 1.5,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

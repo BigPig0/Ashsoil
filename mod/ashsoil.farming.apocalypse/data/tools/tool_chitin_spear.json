@@ -42,5 +42,6 @@
       "count": 4
     }
   ],
-  "model": "models/items/spear_wood.glb"
+  "model": "models/items/spear_wood.glb",
+  "icon": "textures/placeholders/tool_default.png"
 }

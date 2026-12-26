@@ -7,5 +7,6 @@
   "description": "变异鸡的蛋，可制作发光料理",
   "model": "models/items/mutant_egg.glb",
   "sell_value": 3,
-  "weight": 0.2
+  "weight": 0.2,
+  "icon": "textures/placeholders/item_default.png"
 }

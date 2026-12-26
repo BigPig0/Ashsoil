@@ -39,5 +39,7 @@
       "id": "item.abyss_alloy",
       "count": 10
     }
-  ]
+  ],
+  "model": "models/placeholders/tool_default.glb",
+  "icon": "textures/placeholders/tool_default.png"
 }

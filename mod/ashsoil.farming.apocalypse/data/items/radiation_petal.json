@@ -7,5 +7,6 @@
   "description": "辐射花的花瓣，制作抗感染药和血清的核心材料",
   "model": "models/items/radiation_petal.glb",
   "sell_value": 3,
-  "weight": 0.1
+  "weight": 0.1,
+  "icon": "textures/placeholders/item_default.png"
 }

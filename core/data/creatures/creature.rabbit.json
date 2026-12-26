@@ -7,8 +7,16 @@
   "wild": true,
   "behavior": "passive",
   "body_type": "rabbit",
-  "body_color": [0.62, 0.55, 0.45],
-  "body_size": [0.42, 0.42, 0.8],
+  "body_color": [
+    0.62,
+    0.55,
+    0.45
+  ],
+  "body_size": [
+    0.42,
+    0.42,
+    0.8
+  ],
   "hp": 8,
   "speed": 4.2,
   "movement": "walking",
@@ -17,9 +25,22 @@
   "aggro_range": 0,
   "flee_range": 7.0,
   "flee_speed_mult": 1.35,
-  "spawn_conditions": {"time": "day", "min_dist": 10.0, "max_dist": 28.0},
+  "spawn_conditions": {
+    "time": "day",
+    "min_dist": 10.0,
+    "max_dist": 28.0
+  },
   "drops": [
-    {"id": "item.raw_meat", "count": 1, "chance": 1.0},
-    {"id": "item.leather", "count": 1, "chance": 0.5}
-  ]
+    {
+      "id": "item.raw_meat",
+      "count": 1,
+      "chance": 1.0
+    },
+    {
+      "id": "item.leather",
+      "count": 1,
+      "chance": 0.5
+    }
+  ],
+  "icon": "textures/placeholders/unit_default.png"
 }

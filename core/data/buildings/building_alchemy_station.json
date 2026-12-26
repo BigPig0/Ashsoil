@@ -42,5 +42,6 @@
   ],
   "recipe_unlock": [
     "recipe_type.alchemy"
-  ]
+  ],
+  "icon": "textures/placeholders/building_default.png"
 }

@@ -6,5 +6,7 @@
   "rarity": 1,
   "description": "毒穴蛛的毒液囊，可熬制箭毒、解毒剂与毒牙饰品。",
   "sell_value": 5,
-  "weight": 0.15
+  "weight": 0.15,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

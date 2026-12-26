@@ -10,12 +10,23 @@
   "damage": 1,
   "defense": 0,
   "spawn_conditions": {
-    "biomes": ["plains", "forest"],
+    "biomes": [
+      "plains",
+      "forest"
+    ],
     "time": "all"
   },
   "drops": [
-    {"id": "item.raw_rabbit", "count": 1, "chance": 1.0},
-    {"id": "item.rabbit_fur", "count": 1, "chance": 0.8}
+    {
+      "id": "item.raw_rabbit",
+      "count": 1,
+      "chance": 1.0
+    },
+    {
+      "id": "item.rabbit_fur",
+      "count": 1,
+      "chance": 0.8
+    }
   ],
   "tameable": true,
   "tame_item": "item.carrot",
@@ -23,5 +34,10 @@
   "breedable": true,
   "feed_item": "item.carrot",
   "feed_item_count": 1,
-  "produce_item": {"id": "item.rabbit_fur", "count": 1, "interval": 70}
+  "produce_item": {
+    "id": "item.rabbit_fur",
+    "count": 1,
+    "interval": 70
+  },
+  "icon": "textures/placeholders/unit_default.png"
 }

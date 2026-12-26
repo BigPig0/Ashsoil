@@ -6,5 +6,7 @@
   "rarity": 4,
   "description": "深层矿脉中凝结的暗紫晶体，对精金镐以上的工具才有反应",
   "sell_value": 30,
-  "weight": 1.0
+  "weight": 1.0,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

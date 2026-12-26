@@ -11,23 +11,49 @@
   "movement": "walking",
   "layer": 2,
   "drops": [
-    {"id": "item.mutant_chicken_meat", "count": 2, "chance": 1.0},
-    {"id": "item.bone", "count": 1, "chance": 0.5}
+    {
+      "id": "item.mutant_chicken_meat",
+      "count": 2,
+      "chance": 1.0
+    },
+    {
+      "id": "item.bone",
+      "count": 1,
+      "chance": 0.5
+    }
   ],
   "spawn": {
     "time": "day",
     "light_max": 15,
-    "seasons": ["spring", "summer", "autumn"],
-    "temperature": {"min": 0, "max": 35},
-    "biomes": ["plains", "forest"]
+    "seasons": [
+      "spring",
+      "summer",
+      "autumn"
+    ],
+    "temperature": {
+      "min": 0,
+      "max": 35
+    },
+    "biomes": [
+      "plains",
+      "forest"
+    ]
   },
   "aggro_range": 0,
   "experience": 4,
   "abilities": [],
-  "hitbox": [1, 1],
+  "hitbox": [
+    1,
+    1
+  ],
   "tameable": true,
   "tame_item": "item.glow_berry",
   "tame_count": 2,
   "feed_item": "item.glow_berry",
-  "produce": {"id": "item.mutant_egg", "count": 1, "interval": 70}
+  "produce": {
+    "id": "item.mutant_egg",
+    "count": 1,
+    "interval": 70
+  },
+  "icon": "textures/placeholders/unit_default.png"
 }

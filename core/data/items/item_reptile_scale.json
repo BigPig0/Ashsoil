@@ -6,5 +6,7 @@
   "rarity": 1,
   "description": "沼泽潜伏者脱落的厚实鳞片，防水且坚韧。",
   "sell_value": 4,
-  "weight": 0.2
+  "weight": 0.2,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

@@ -91,5 +91,6 @@
         }
       ]
     }
-  ]
+  ],
+  "icon": "textures/placeholders/plant_default.png"
 }

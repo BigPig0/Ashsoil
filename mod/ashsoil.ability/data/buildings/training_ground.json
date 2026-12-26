@@ -5,11 +5,23 @@
   "category": "utility",
   "layer": 2,
   "hp": 250,
-  "size": [3, 3],
+  "size": [
+    3,
+    3
+  ],
   "material_cost": [
-    {"id": "item.wood", "count": 30},
-    {"id": "item.stone", "count": 20},
-    {"id": "item.iron_ore", "count": 15}
+    {
+      "id": "item.wood",
+      "count": 30
+    },
+    {
+      "id": "item.stone",
+      "count": 20
+    },
+    {
+      "id": "item.iron_ore",
+      "count": 15
+    }
   ],
   "function": "none",
   "interactable": false,
@@ -21,7 +33,16 @@
   "blocks_vision": false,
   "destructible": true,
   "salvage": [
-    {"id": "item.wood", "count": 15, "chance": 1.0},
-    {"id": "item.stone", "count": 10, "chance": 1.0}
-  ]
+    {
+      "id": "item.wood",
+      "count": 15,
+      "chance": 1.0
+    },
+    {
+      "id": "item.stone",
+      "count": 10,
+      "chance": 1.0
+    }
+  ],
+  "icon": "textures/placeholders/building_default.png"
 }

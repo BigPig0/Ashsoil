@@ -16,6 +16,11 @@
   "durability": 120,
   "max_durability": 120,
   "repair_material": "item.fiber",
-  "color": [0.5, 0.34, 0.19],
-  "outfit_style": 0
+  "color": [
+    0.5,
+    0.34,
+    0.19
+  ],
+  "outfit_style": 0,
+  "icon": "textures/placeholders/item_default.png"
 }

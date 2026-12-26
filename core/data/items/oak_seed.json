@@ -7,5 +7,6 @@
   "description": "成熟橡树掉落的种子，可种在草地上长成新的橡树",
   "model": "models/items/seed.glb",
   "sell_value": 2,
-  "weight": 0.1
+  "weight": 0.1,
+  "icon": "textures/placeholders/item_default.png"
 }

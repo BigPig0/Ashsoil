@@ -21,5 +21,7 @@
     0.72,
     0.2
   ],
-  "radiation_resist": 0.08
+  "radiation_resist": 0.08,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

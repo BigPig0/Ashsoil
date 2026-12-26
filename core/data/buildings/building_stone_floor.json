@@ -31,5 +31,6 @@
       "chance": 1.0
     }
   ],
-  "description": "平整耐用的石质地板。"
+  "description": "平整耐用的石质地板。",
+  "icon": "textures/placeholders/building_default.png"
 }

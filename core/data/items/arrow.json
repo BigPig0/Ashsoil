@@ -9,5 +9,6 @@
   "model": "models/items/arrow.glb",
   "sell_value": 1,
   "weight": 0.2,
-  "damage_bonus": 3
+  "damage_bonus": 3,
+  "icon": "textures/placeholders/item_default.png"
 }

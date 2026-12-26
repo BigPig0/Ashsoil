@@ -41,5 +41,6 @@
     "id": "item.duck_egg",
     "count": 1,
     "interval": 80
-  }
+  },
+  "icon": "textures/placeholders/unit_default.png"
 }

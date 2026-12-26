@@ -6,5 +6,7 @@
   "rarity": 0,
   "description": "谷物与草虫揉成的鱼饵，钓鱼时能吸引更多鱼群。",
   "sell_value": 1,
-  "weight": 0.05
+  "weight": 0.05,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/placeholders/item_default.png"
 }

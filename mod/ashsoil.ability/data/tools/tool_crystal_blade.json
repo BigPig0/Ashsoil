@@ -42,5 +42,6 @@
       "id": "item.adamant_bar",
       "count": 5
     }
-  ]
+  ],
+  "icon": "textures/placeholders/tool_default.png"
 }

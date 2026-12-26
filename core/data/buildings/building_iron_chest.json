@@ -50,5 +50,6 @@
     }
   ],
   "interact_prompt": "game.interact.open",
-  "description": "加固的铁皮箱，30 格储物空间。"
+  "description": "加固的铁皮箱，30 格储物空间。",
+  "icon": "textures/placeholders/building_default.png"
 }
