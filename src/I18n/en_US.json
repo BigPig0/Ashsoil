@@ -888,6 +888,7 @@
   "game.interact.open": "Open",
   "game.interact.door_open": "Open Door",
   "game.interact.door_close": "Close Door",
+"game.interact.craft": "Craft",
   "game.interact.chest_cannot_attack": "Chests cannot be attacked; press F nearby to open",
   "game.interact.storage_title": "Storage Chest",
   "game.interact.storage_info": "Click a stored item to take it; click the button below to store the held item",

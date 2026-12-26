@@ -888,6 +888,7 @@
   "game.interact.open": "打开",
   "game.interact.door_open": "开门",
   "game.interact.door_close": "关门",
+"game.interact.craft": "制作",
   "game.interact.chest_cannot_attack": "宝箱无法被攻击，靠近按 F 打开",
   "game.interact.storage_title": "储物箱",
   "game.interact.storage_info": "点击箱内物品取出；点击下方按钮存入当前手持物品",

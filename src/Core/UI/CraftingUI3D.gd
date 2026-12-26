@@ -26,6 +26,8 @@ var _station_provider: Callable = Callable()
 var _toast_timer: float = 0.0
 var _recipes: Array = []
 var _repairs: Array = []
+var _station_only_types: Array = []
+var _station_only_name: String = ""
 
 
 func setup(p_player: Player3D, p_station_provider: Callable = Callable()) -> void:
@@ -107,6 +109,17 @@ func _build_ui() -> void:
 
 
 func open() -> void:
+	_station_only_types.clear()
+	_station_only_name = ""
+	visible = true
+	refresh()
+
+
+func open_for_station(station_name: String, recipe_types: Array) -> void:
+	## 由附近制作站建筑 F 打开：只显示该建筑可制作的配方（不含其他站/基础/修复）
+	_station_only_types = recipe_types.duplicate()
+	_station_only_name = station_name
+	_current_tab = "all"
 	visible = true
 	refresh()
 
@@ -121,8 +134,10 @@ func is_open() -> bool:
 
 
 func refresh() -> void:
-	## 收集可用配方 + 修复项，构建页签与网格
+	## 收集可用配方 + 修复项，构建页签与网格（制作站 F 面板仅保留该站 recipe_type）
 	var available: Array = _available_recipe_types()
+	if not _station_only_types.is_empty():
+		available = _station_only_types.duplicate()
 	_recipes.clear()
 	var recipes: Array = DataRegistry.get_all("recipes")
 	for recipe in recipes:
@@ -137,12 +152,16 @@ func refresh() -> void:
 		if building_check is Dictionary and not (building_check as Dictionary).is_empty():
 			continue
 		var recipe_type: String = str((recipe as Dictionary).get("recipe_type", ""))
-		if recipe_type != "" and not available.has(recipe_type):
+		if not _station_only_types.is_empty():
+			if recipe_type == "" or not _station_only_types.has(recipe_type):
+				continue
+		elif recipe_type != "" and not available.has(recipe_type):
 			continue
 		_recipes.append(recipe)
-	_repairs = player.get_repair_options()
+	_repairs = [] if not _station_only_types.is_empty() else player.get_repair_options()
 	if _station_label != null:
-		_station_label.text = I18nManager.t("ui.craft.stations", {"stations": _station_names(available)})
+		var station_text: String = _station_only_name if not _station_only_name.is_empty() else _station_names(available)
+		_station_label.text = I18nManager.t("ui.craft.stations", {"stations": station_text})
 	_build_tabs()
 	_rebuild_grid()
 

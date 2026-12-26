@@ -46,6 +46,24 @@ func _run_checks() -> void:
 	player.teleport_to(target)
 	_check("creative teleport", player.global_position.distance_to(target) < 0.6,
 		"dist=%.2f" % player.global_position.distance_to(target))
+	# 创造模式：制作面板直接显示全部配方（不依赖附近制作站）；建造面板直接显示全部建筑
+	_main.crafting_ui.open()
+	var all_recipe_count: int = _main.crafting_ui._recipes.size()
+	var has_workbench_recipe: bool = false
+	for rv in _main.crafting_ui._recipes:
+		if rv is Dictionary and str((rv as Dictionary).get("result", {}).get("id", "")) == "tool.sword.abyss":
+			has_workbench_recipe = true
+	_check("creative crafting panel shows all recipes without nearby stations", all_recipe_count >= 420 and has_workbench_recipe,
+		"recipes=%d workbench_recipe=%s" % [all_recipe_count, str(has_workbench_recipe)])
+	_main._close_all_panels()
+	_main._set_build_mode(true)
+	await get_tree().process_frame
+	var all_building_count: int = DataRegistry.get_all("buildings").size()
+	var build_cell_count: int = _main._build_buttons_box.get_child_count()
+	_check("creative build panel shows all buildings", build_cell_count == all_building_count and build_cell_count >= 79
+		and _main._build_tab == "all",
+		"buildings=%d cells=%d tab=%s" % [all_building_count, build_cell_count, _main._build_tab])
+	_main._set_build_mode(false)
 	# 免费制作（无材料也成功）
 	var recipe = DataRegistry.get_recipe("recipe.abyss_shard")
 	_check("recipe loaded", recipe is Dictionary)

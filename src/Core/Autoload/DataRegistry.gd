@@ -495,6 +495,33 @@ func get_item_or_tool(id: String):
 		return item
 	return get_data("tools", id)
 
+
+func get_station_recipe_types(building_data: Dictionary) -> Array:
+	## 某建筑可作为制作站解锁的 recipe_type（required_building 匹配 + recipe_unlock/单字段声明）
+	var out: Array = []
+	if building_data == null or building_data.is_empty():
+		return out
+	var bid: String = str(building_data.get("id", ""))
+	for rt_v in get_all("recipe_types"):
+		if not (rt_v is Dictionary):
+			continue
+		var req_v = (rt_v as Dictionary).get("required_building", null)
+		if req_v != null and str(req_v) == bid:
+			var rt_id: String = str((rt_v as Dictionary).get("id", ""))
+			if rt_id != "" and not out.has(rt_id):
+				out.append(rt_id)
+	var unlock_v = building_data.get("recipe_unlock", [])
+	if unlock_v is Array:
+		for x in (unlock_v as Array):
+			var s: String = str(x)
+			if s != "" and not out.has(s):
+				out.append(s)
+	for key in ["unlock_recipe_type", "unlocks_recipe_type", "recipe_type"]:
+		var one: String = str(building_data.get(key, ""))
+		if one != "" and not out.has(one):
+			out.append(one)
+	return out
+
 func get_recipe(id: String):
 	return get_data("recipes", id)
 

@@ -1014,8 +1014,15 @@ func _sync_cam_labels() -> void:
 
 
 func _get_nearby_station_types() -> Array:
-	## 内容体系 §9.2：玩家 3.5m 内建筑解锁对应 recipe_type；无 required_building 的（随身制作）永远可用
-	## 建筑可用 recipe_unlock 一次解锁多个类型（如炉灶同时支持单食材篝火配方与多食材炉灶配方）
+	## 配方可见性：创造模式直接返回全部 recipe_type（无需附近制作站）；普通模式仅附近 3.5m 制作站解锁类型
+	var all_types: Array = []
+	for rt in DataRegistry.get_all("recipe_types"):
+		if rt is Dictionary:
+			var rt_all: String = str((rt as Dictionary).get("id", ""))
+			if rt_all != "":
+				all_types.append(rt_all)
+	if GameManager.is_creative() or (player != null and player.creative_mode):
+		return all_types
 	var nearby_ids: Dictionary = {}
 	var unlocked: Dictionary = {}
 	for node in get_tree().get_nodes_in_group("buildings3d"):
@@ -1026,10 +1033,12 @@ func _get_nearby_station_types() -> Array:
 		if node is BuildingProp:
 			var bdata: Dictionary = (node as BuildingProp).building_data
 			nearby_ids[str(bdata.get("id", ""))] = true
-			for rt_id in bdata.get("recipe_unlock", []):
+			for rt_id in DataRegistry.get_station_recipe_types(bdata):
 				unlocked[str(rt_id)] = true
 		elif node is CampfireProp:
 			nearby_ids["building.campfire"] = true
+			for rt_id in DataRegistry.get_station_recipe_types((node as CampfireProp).building_data):
+				unlocked[str(rt_id)] = true
 	var types: Array = []
 	for rt in DataRegistry.get_all("recipe_types"):
 		if not (rt is Dictionary):
@@ -1042,6 +1051,21 @@ func _get_nearby_station_types() -> Array:
 	if types.is_empty():
 		types.append("recipe_type.basic")
 	return types
+
+
+func _open_station_crafting(station_data: Dictionary) -> void:
+	## 制作站建筑/篝火 F：打开制作面板，仅显示该建筑可制作的配方，同时打开背包
+	if crafting_ui == null or inventory_ui == null or station_data == null or station_data.is_empty():
+		return
+	var types: Array = DataRegistry.get_station_recipe_types(station_data)
+	if types.is_empty():
+		return
+	var station_name: String = I18nManager.data_display_name(station_data, "?")
+	_close_all_panels()
+	_set_build_mode(false)
+	crafting_ui.open_for_station(station_name, types)
+	inventory_ui.open()
+	player.input_enabled = false
 
 
 func _build_skill_hud(canvas: CanvasLayer) -> void:
@@ -2912,6 +2936,9 @@ func _target_interact_prompt_key(node: Node3D) -> String:
 		return (node as WorldProp).get_interact_prompt_key()
 	if node is BuildingProp:
 		return (node as BuildingProp).get_interact_prompt_key()
+	if node is CampfireProp:
+		if not DataRegistry.get_station_recipe_types((node as CampfireProp).building_data).is_empty():
+			return "game.interact.craft"
 	return ""
 
 
@@ -2921,6 +2948,39 @@ func _target_interact_height(node: Node3D) -> float:
 	if node is BuildingProp:
 		return (node as BuildingProp).get_interact_height()
 	return 1.5
+
+
+func _target_interact_focus_pos(node: Node3D) -> Vector3:
+	## 朝向/视线判定焦点：目标互动锚点 + 中等高度（门/柜/站台本体）
+	var anchor: Vector3 = _target_interact_world_pos(node)
+	var fh: float = clampf(_target_interact_height(node) * 0.45, 0.35, 1.3)
+	return anchor + Vector3(0.0, fh, 0.0)
+
+
+func _can_face_interact_target(node: Node3D) -> bool:
+	## 互动需角色面朝目标：第三人称用角色朝向水平夹角；第一人称用相机朝向夹角（目标须在可见视角内）
+	if player == null or node == null:
+		return false
+	var cfg: Dictionary = _interaction_cfg_get()
+	var focus: Vector3 = _target_interact_focus_pos(node)
+	if player.is_first_person:
+		var cam: Camera3D = player.get_camera()
+		if cam == null:
+			return false
+		var to_cam: Vector3 = focus - cam.global_position
+		if to_cam.length_squared() < 0.0001:
+			return true
+		var fwd_cam: Vector3 = -cam.global_transform.basis.z
+		return fwd_cam.dot(to_cam.normalized()) >= float(cfg.get("first_person_facing_min_dot", 0.45))
+	var to_target: Vector3 = focus - player.global_position
+	to_target.y = 0.0
+	if to_target.length_squared() < 0.0001:
+		return true
+	var fwd: Vector3 = -player.global_transform.basis.z
+	fwd.y = 0.0
+	if fwd.length_squared() < 0.0001:
+		return false
+	return fwd.normalized().dot(to_target.normalized()) >= float(cfg.get("facing_min_dot", 0.35))
 
 
 func _target_interact_world_pos(node: Node3D) -> Vector3:
@@ -2969,6 +3029,10 @@ func _update_interaction(delta: float) -> void:
 	if _interaction_target == null or not is_instance_valid(_interaction_target):
 		_interact_prompt.visible = false
 		return
+	if not _can_face_interact_target(_interaction_target):
+		_clear_interaction_target()
+		_interact_prompt.visible = false
+		return
 	var prompt_key: String = _target_interact_prompt_key(_interaction_target)
 	if prompt_key.is_empty():
 		_clear_interaction_target()
@@ -2996,6 +3060,8 @@ func _probe_interaction_target() -> void:
 			continue
 		if _target_interact_prompt_key(node as Node3D).is_empty():
 			continue
+		if not _can_face_interact_target(node as Node3D):
+			continue
 		var d2: float = _flat_distance_squared(_target_interact_world_pos(node as Node3D), ppos)
 		if d2 <= best_d2:
 			best_d2 = d2
@@ -3022,12 +3088,15 @@ func _clear_interaction_target() -> void:
 		_interact_prompt.visible = false
 
 
-func _perform_interaction() -> bool:
+func _perform_interaction(secondary: bool = false) -> bool:
+	## F（主）/右键（secondary）：制作站建筑=F 制作面板；可进入制作站右键=开关门；其余为宝箱/储物/门
 	if player == null or _panels_open():
 		return false
 	if _interaction_target == null or not is_instance_valid(_interaction_target):
 		_probe_interaction_target()
 	if _interaction_target == null or not is_instance_valid(_interaction_target):
+		return false
+	if not _can_face_interact_target(_interaction_target):
 		return false
 	if _interaction_target is WorldProp:
 		var wp: WorldProp = _interaction_target as WorldProp
@@ -3035,8 +3104,26 @@ func _perform_interaction() -> bool:
 			_clear_interaction_target()
 			_open_chest(wp)
 			return true
+	elif _interaction_target is CampfireProp:
+		var fire: CampfireProp = _interaction_target as CampfireProp
+		var fire_data: Dictionary = fire.building_data
+		_clear_interaction_target()
+		_open_station_crafting(fire_data)
+		return true
 	elif _interaction_target is BuildingProp:
 		var bp: BuildingProp = _interaction_target as BuildingProp
+		var station_types: Array = DataRegistry.get_station_recipe_types(bp.building_data)
+		if not station_types.is_empty():
+			if secondary and bp.is_enterable():
+				bp.toggle_door()
+				_world_live_save_debounce = 3.0
+				AudioManager.play_sfx("ui_click")
+				_interaction_prompt_key = bp.get_interact_prompt_key()
+				_interact_prompt.text = I18nManager.t("game.interact.prompt", {"action": I18nManager.t(_interaction_prompt_key)})
+				return true
+			_clear_interaction_target()
+			_open_station_crafting(bp.building_data)
+			return true
 		if bp.is_enterable() and bp.is_storage() and bp.is_player_inside_interior():
 			_clear_interaction_target()
 			_open_storage_chest(bp)
@@ -5406,7 +5493,8 @@ func _input(event: InputEvent) -> void:
 	# 互动键（默认 F / 可重绑定 interact_key；右键 interact 亦可）：按附近目标执行打开宝箱/储物箱、开关门
 	if event.is_action_pressed("interact_key") or event.is_action_pressed("interact"):
 		if not _panels_open() and not edit_mode and not build_mode and not _placement_active and not _held_place_active:
-			if _perform_interaction():
+			var secondary_interact: bool = event.is_action_pressed("interact") and not event.is_action_pressed("interact_key")
+			if _perform_interaction(secondary_interact):
 				get_viewport().set_input_as_handled()
 				return
 	## 放置虚影中打开其他面板/编辑模式：先退出放置（恢复角色操作）
@@ -6269,6 +6357,8 @@ func _set_creative_mode(enabled: bool) -> void:
 		_creative_check.button_pressed = enabled
 	# 面板数值依赖创意标记（材料不足置灰等），打开时立即重算
 	if build_mode:
+		if enabled:
+			_build_tab = "all"
 		_refresh_build_panel()
 	if crafting_ui != null and crafting_ui.is_open():
 		crafting_ui.refresh()

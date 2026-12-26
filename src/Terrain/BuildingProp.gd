@@ -63,7 +63,7 @@ func setup(data: Dictionary) -> void:
 
 func _ready() -> void:
 	add_to_group("buildings3d")
-	if is_door() or is_storage() or is_enterable():
+	if is_door() or is_storage() or is_enterable() or is_crafting_station():
 		add_to_group("interactables")
 	_blocks_movement = bool(building_data.get("blocks_movement", false))
 	var foot: Vector2 = footprint(building_data)
@@ -191,6 +191,15 @@ func is_enterable() -> bool:
 
 func has_usable_door() -> bool:
 	return is_door() or is_enterable()
+
+
+func get_station_recipe_types() -> Array:
+	## 作为制作站可解锁的配方类型列表（F 制作）
+	return DataRegistry.get_station_recipe_types(building_data)
+
+
+func is_crafting_station() -> bool:
+	return not get_station_recipe_types().is_empty()
 
 
 func _storage_has_items() -> bool:
@@ -448,6 +457,8 @@ func get_interact_highlight_nodes() -> Array:
 
 
 func get_interact_prompt_key() -> String:
+	if is_crafting_station():
+		return "game.interact.craft"
 	if has_usable_door():
 		if is_enterable() and is_storage() and _player_in_interior():
 			var skey: String = str(building_data.get("interact_prompt", "game.interact.open"))

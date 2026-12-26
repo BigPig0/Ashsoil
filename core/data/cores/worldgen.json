@@ -1490,6 +1490,8 @@
     "probe_interval": 0.08,
     "prompt_height_chest": 1.45,
     "prompt_height_building": 2.2,
+    "facing_min_dot": 0.35,
+    "first_person_facing_min_dot": 0.45,
     "first_person_prompt_down": 0.22
   },
   {

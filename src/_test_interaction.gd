@@ -169,6 +169,7 @@ func _run_checks() -> void:
 	_player.velocity = Vector3.ZERO
 	for i in 4:
 		await get_tree().physics_frame
+	_face_interact(chest)
 	_main._update_interaction(0.2)
 	_check("near chest becomes interaction target", _main._interaction_target == chest and _main._interact_prompt != null
 		and _main._interact_prompt.visible and _main._interact_prompt.text.contains("F")
@@ -202,6 +203,7 @@ func _run_checks() -> void:
 	_player.global_position = Vector3(base_pos.x + 1.5, tw.get_height(base_pos.x + 1.5, base_pos.z) + 0.8, base_pos.z + 1.0)
 	_player.velocity = Vector3.ZERO
 	await get_tree().physics_frame
+	_face_interact(door)
 	_main._update_interaction(0.2)
 	_check("door prompt says open", _main._interaction_target == door and _main._interact_prompt.visible
 		and _main._interact_prompt.text.contains(I18nManager.t("game.interact.door_open")),
@@ -228,6 +230,7 @@ func _run_checks() -> void:
 	_player.global_position = Vector3(base_pos.x - 1.5, tw.get_height(base_pos.x - 1.5, base_pos.z) + 0.8, base_pos.z + 1.0)
 	_player.velocity = Vector3.ZERO
 	await get_tree().physics_frame
+	_face_interact(storage)
 	_main._update_interaction(0.2)
 	_check("storage prompt says open", _main._interaction_target == storage and _main._interact_prompt.visible
 		and _main._interact_prompt.text.contains(I18nManager.t("game.interact.open")),
@@ -517,9 +520,12 @@ func _run_checks() -> void:
 	_check("closed house door blocks unit", door_closed_after.z < -(hd * 0.5 - 0.4),
 		"local_after=%s" % str(door_closed_after))
 	# 门前 F 提示：打开/关门
-	_player.global_position = house.to_global(Vector3(0.0, 0.9, -(hd * 0.5 + 0.9)))
+	var door_front_pos: Vector3 = house.to_global(Vector3(0.0, 0.0, -(hd * 0.5 + 0.9)))
+	door_front_pos.y = tw.get_height(door_front_pos.x, door_front_pos.z) + 0.15
+	_player.global_position = door_front_pos
 	_player.velocity = Vector3.ZERO
 	await get_tree().physics_frame
+	_face_interact(house)
 	_main._update_interaction(0.2)
 	_check("house door prompt says open", _main._interaction_target == house
 		and _main._interact_prompt.visible
@@ -557,10 +563,17 @@ func _run_checks() -> void:
 	_check("first-person F prompt xz stays anchored when view turns", absf(fp_prompt_rot.x - fp_anchor.x) < 0.01
 		and absf(fp_prompt_rot.z - fp_anchor.z) < 0.01,
 		"pos=%s anchor=%s" % [str(fp_prompt_rot), str(fp_anchor)])
-	_player._cam_yaw -= 0.45
+	_player._cam_yaw += PI
+	_player._update_camera_rig()
+	_main._update_interaction(0.2)
+	_check("first-person interaction requires target within view angle", _main._interaction_target == null
+		and not _main._interact_prompt.visible,
+		"target=%s vis=%s" % [str(_main._interaction_target), str(_main._interact_prompt.visible)])
+	_player._cam_yaw -= PI + 0.45
 	_player._update_camera_rig()
 	_player.is_first_person = false
 	_player._apply_camera_mode()
+	_face_interact(house)
 	_main._update_interaction(0.2)
 	var house_open_ok: bool = _main._perform_interaction()
 	_check("F opens house door (collision off, hinge turned)", house_open_ok and house.is_open
@@ -706,10 +719,84 @@ func _run_checks() -> void:
 		_check("climbing house wall exits onto roof surface", not _player.is_climbing and absf(rh_local.x) < rh_w * 0.5
 			and rh_local.y > rh_base + rh_h,
 			"local=%s roof_y=%.2f" % [str(rh_local), roof_house.get_roof_surface_y_at(_player.global_position)])
+	# ⑨c 制作站建筑：面朝显示 F 制作，F 打开仅该站配方；背面/第一人称转开不触发
+	var wb_data_v = DataRegistry.get_data("buildings", "building.workbench")
+	if wb_data_v is Dictionary and not (wb_data_v as Dictionary).is_empty():
+		var wb_data: Dictionary = (wb_data_v as Dictionary).duplicate(true)
+		var wb_spot: Vector3 = _find_house_spot(base_pos, wb_data)
+		var wb: BuildingProp = BuildingProp.new()
+		wb.setup(wb_data)
+		_main.add_child(wb)
+		wb.global_position = Vector3(wb_spot.x, tw.get_height(wb_spot.x, wb_spot.z), wb_spot.z)
+		await get_tree().physics_frame
+		var wb_front: Vector3 = wb.global_position + Vector3(0.0, 0.0, 1.4)
+		wb_front.y = tw.get_height(wb_front.x, wb_front.z) + 0.15
+		_player.is_first_person = false
+		_player._apply_camera_mode()
+		_player.global_position = wb_front
+		_player.velocity = Vector3.ZERO
+		await get_tree().physics_frame
+		_face_interact(wb)
+		_main._update_interaction(0.2)
+		_check("crafting station shows F craft prompt when faced", wb_spot != Vector3.ZERO
+			and _main._interaction_target == wb and _main._interact_prompt.visible
+			and _main._interact_prompt.text.contains(I18nManager.t("game.interact.craft")),
+			"spot=%s target=%s text=%s" % [str(wb_spot), str(_main._interaction_target),
+				_main._interact_prompt.text if _main._interact_prompt != null else "no prompt"])
+		_player.rotation.y += PI
+		_main._update_interaction(0.2)
+		_check("interaction target drops when player faces away", _main._interaction_target == null
+			and not _main._interact_prompt.visible,
+			"target=%s" % str(_main._interaction_target))
+		_face_interact(wb)
+		var wb_interact: bool = _main._perform_interaction()
+		var station_recipes = _main.crafting_ui._recipes
+		var wrong_recipe: Array = []
+		var has_other_recipe: bool = false
+		for rv in station_recipes:
+			if rv is Dictionary and str((rv as Dictionary).get("recipe_type", "")) != "recipe_type.workbench":
+				wrong_recipe.append(str((rv as Dictionary).get("id", "?")))
+			if rv is Dictionary and str((rv as Dictionary).get("id", "")) == "recipe.arrow":
+				has_other_recipe = true
+		_check("F on station opens crafting filtered to station recipes only", wb_interact
+			and _main.crafting_ui.is_open() and _main.inventory_ui.is_open()
+			and station_recipes.size() > 0 and wrong_recipe.is_empty() and not has_other_recipe
+			and _main.crafting_ui._station_only_types == ["recipe_type.workbench"],
+			"open=%s recipes=%d wrong=%s other=%s" % [str(wb_interact), station_recipes.size(),
+				str(wrong_recipe.slice(0, 4)), str(has_other_recipe)])
+		_main._close_all_panels()
+		_player.input_enabled = true
+		# 第一人称：面向能看到工作台才触发，转身背对不触发
+		_player.is_first_person = true
+		_player._apply_camera_mode()
+		var wb_dir: Vector3 = _main._target_interact_focus_pos(wb) - _player.global_position
+		_player._cam_yaw = atan2(-wb_dir.x, -wb_dir.z)
+		_player._update_camera_rig()
+		_main._update_interaction(0.2)
+		var fp_station_ok: bool = _main._interaction_target == wb and _main._interact_prompt.visible
+		_player._cam_yaw += PI
+		_player._update_camera_rig()
+		_main._update_interaction(0.2)
+		var fp_station_off: bool = _main._interaction_target == null and not _main._interact_prompt.visible
+		_check("first-person station interaction requires facing it in view", fp_station_ok and fp_station_off,
+			"front=%s back=%s" % [str(fp_station_ok), str(fp_station_off)])
+		_player.is_first_person = false
+		_player._apply_camera_mode()
+		if is_instance_valid(wb):
+			wb.queue_free()
 	for nh_v in nh_spawned:
 		if is_instance_valid(nh_v):
 			(nh_v as Node).queue_free()
 	probe.queue_free()
+
+
+func _face_interact(node: Node3D) -> void:
+	## 测试辅助：第三人称角色面朝互动目标（真实游戏由鼠标朝向控制）
+	var dir: Vector3 = _main._target_interact_focus_pos(node) - _player.global_position
+	dir.y = 0.0
+	if dir.length_squared() > 0.0001:
+		_player.rotation.y = atan2(-dir.x, -dir.z)
+		_player._cam_yaw = _player.rotation.y
 
 
 func _find_house_spot(origin: Vector3, data: Dictionary) -> Vector3:
