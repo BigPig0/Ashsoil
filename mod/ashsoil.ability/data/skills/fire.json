@@ -546,7 +546,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_fire_fireball.png"
     },
     {
       "id": "ability.fire.firestorm",
@@ -1091,7 +1091,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_fire_firestorm.png"
     },
     {
       "id": "ability.fire.flame_barrier",
@@ -1637,7 +1637,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_fire_flame_barrier.png"
     },
     {
       "id": "ability.fire.meteor",
@@ -2183,7 +2183,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_fire_meteor.png"
     },
     {
       "id": "ability.fire.fire_spear",
@@ -2729,7 +2729,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_fire_fire_spear.png"
     },
     {
       "id": "ability.fire.hellfire",
@@ -3275,7 +3275,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_fire_hellfire.png"
     },
     {
       "id": "ability.fire.scorching_blaze",
@@ -3820,7 +3820,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_fire_scorching_blaze.png"
     },
     {
       "id": "ability.fire.eternal_flame",
@@ -4365,7 +4365,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_fire_eternal_flame.png"
     }
   ]
 }

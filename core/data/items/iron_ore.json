@@ -8,5 +8,5 @@
   "model": "models/items/iron_ore.glb",
   "sell_value": 3,
   "weight": 2.0,
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/core__items__item_iron_ore.png"
 }

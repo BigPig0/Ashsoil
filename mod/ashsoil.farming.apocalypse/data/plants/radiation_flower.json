@@ -35,6 +35,6 @@
       "radius": 3.0,
       "per_day": 1.5
     },
-    "icon": "textures/placeholders/plant_default.png"
+    "icon": "textures/content/ashsoil.farming.apocalypse__plants__plant_crop_radiation_flower.png"
   }
 ]

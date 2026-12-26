@@ -43,5 +43,5 @@
     "recipe_type.furnace"
   ],
   "model": "models/placeholders/building_default.glb",
-  "icon": "textures/placeholders/building_default.png"
+  "icon": "textures/content/core__buildings__building_furnace.png"
 }

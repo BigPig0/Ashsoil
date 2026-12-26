@@ -40,5 +40,5 @@
     }
   ],
   "description": "冲洗辐射尘的简易洗消间。",
-  "icon": "textures/placeholders/building_default.png"
+  "icon": "textures/content/ashsoil.farming.apocalypse__buildings__building_decon_shower.png"
 }

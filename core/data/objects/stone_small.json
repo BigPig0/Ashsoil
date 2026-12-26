@@ -30,5 +30,5 @@
     ]
   },
   "model": "models/objects/stone_small.glb",
-  "icon": "textures/placeholders/object_default.png"
+  "icon": "textures/content/core__objects__object_stone_small.png"
 }

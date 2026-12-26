@@ -39,5 +39,5 @@
     }
   ],
   "model": "models/items/sword_stone.glb",
-  "icon": "textures/placeholders/tool_default.png"
+  "icon": "textures/content/core__tools__tool_dagger_stone.png"
 }

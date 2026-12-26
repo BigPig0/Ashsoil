@@ -32,5 +32,5 @@
     "damage_per_second": 3
   },
   "description": "射出的箭附带毒素效果",
-  "icon": "textures/placeholders/tool_default.png"
+  "icon": "textures/content/ashsoil.farming.apocalypse__tools__tool_toxic_bow.png"
 }

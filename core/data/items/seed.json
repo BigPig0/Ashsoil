@@ -8,5 +8,5 @@
   "model": "models/items/seed.glb",
   "sell_value": 1,
   "weight": 0.1,
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/core__items__item_seed.png"
 }

@@ -546,7 +546,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_shadow_shadow_bolt.png"
     },
     {
       "id": "ability.shadow.shadow_stealth",
@@ -1092,7 +1092,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_shadow_shadow_stealth.png"
     },
     {
       "id": "ability.shadow.shadow_clone",
@@ -1638,7 +1638,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_shadow_shadow_clone.png"
     },
     {
       "id": "ability.shadow.shadow_consume",
@@ -2183,7 +2183,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_shadow_shadow_consume.png"
     },
     {
       "id": "ability.shadow.void_touch",
@@ -2728,7 +2728,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_shadow_void_touch.png"
     },
     {
       "id": "ability.shadow.shadow_domain",
@@ -3274,7 +3274,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_shadow_shadow_domain.png"
     },
     {
       "id": "ability.shadow.death_decay",
@@ -3819,7 +3819,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_shadow_death_decay.png"
     },
     {
       "id": "ability.shadow.shadow_lord",
@@ -4365,7 +4365,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_shadow_shadow_lord.png"
     }
   ]
 }

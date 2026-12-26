@@ -12,5 +12,5 @@
   "core_affinity": "healing",
   "core_energy": 800,
   "awaken_chance": 1.0,
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.ability__items__item_core_healing_5.png"
 }

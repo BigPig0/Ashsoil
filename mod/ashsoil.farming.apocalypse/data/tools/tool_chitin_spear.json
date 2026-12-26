@@ -43,5 +43,5 @@
     }
   ],
   "model": "models/items/spear_wood.glb",
-  "icon": "textures/placeholders/tool_default.png"
+  "icon": "textures/content/ashsoil.farming.apocalypse__tools__tool_chitin_spear.png"
 }

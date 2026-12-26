@@ -8,5 +8,5 @@
   "sell_value": 6,
   "weight": 0.15,
   "model": "models/placeholders/item_default.glb",
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.zombie__items__item_bio_sample.png"
 }

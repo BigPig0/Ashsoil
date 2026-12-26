@@ -41,5 +41,5 @@
     }
   ],
   "model": "models/placeholders/tool_default.glb",
-  "icon": "textures/placeholders/tool_default.png"
+  "icon": "textures/content/core__tools__tool_warhammer_stone.png"
 }

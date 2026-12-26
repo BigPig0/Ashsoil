@@ -8,5 +8,5 @@
   "model": "models/items/stone.glb",
   "sell_value": 1,
   "weight": 1.0,
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/core__items__item_stone.png"
 }

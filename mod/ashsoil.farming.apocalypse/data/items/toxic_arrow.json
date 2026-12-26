@@ -10,5 +10,5 @@
   "weight": 0.1,
   "poison_damage": 3,
   "poison_duration": 5,
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.farming.apocalypse__items__item_toxic_arrow.png"
 }

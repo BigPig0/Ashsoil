@@ -546,7 +546,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_psychic_psychic_blast.png"
     },
     {
       "id": "ability.psychic.telekinesis",
@@ -1091,7 +1091,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_psychic_telekinesis.png"
     },
     {
       "id": "ability.psychic.telepathy",
@@ -1636,7 +1636,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_psychic_telepathy.png"
     },
     {
       "id": "ability.psychic.mind_barrier",
@@ -2181,7 +2181,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_psychic_mind_barrier.png"
     },
     {
       "id": "ability.psychic.memory_read",
@@ -2726,7 +2726,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_psychic_memory_read.png"
     },
     {
       "id": "ability.psychic.mind_control",
@@ -3271,7 +3271,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_psychic_mind_control.png"
     },
     {
       "id": "ability.psychic.soul_blast",
@@ -3817,7 +3817,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_psychic_soul_blast.png"
     },
     {
       "id": "ability.psychic.psychic_domain",
@@ -4362,7 +4362,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_psychic_psychic_domain.png"
     }
   ]
 }

@@ -26,6 +26,21 @@
       "id": "item.core_fragment",
       "count": 1,
       "chance": 0.5
+    },
+    {
+      "id": "item.core.fire.1",
+      "count": 1,
+      "chance": 0.3
+    },
+    {
+      "id": "item.core.psychic.1",
+      "count": 1,
+      "chance": 0.3
+    },
+    {
+      "id": "item.core.healing.0",
+      "count": 1,
+      "chance": 0.2
     }
   ],
   "abilities": [
@@ -51,5 +66,5 @@
     1
   ],
   "model": "models/units/abyss_guardian.glb",
-  "icon": "textures/placeholders/enemy_default.png"
+  "icon": "textures/content/ashsoil.ability__enemies__enemy_awakened_zealot.png"
 }

@@ -18,5 +18,5 @@
     "hp_restore": 0
   },
   "model": "models/placeholders/item_default.glb",
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.farming__items__item_garlic.png"
 }

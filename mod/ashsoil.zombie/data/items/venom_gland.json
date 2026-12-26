@@ -8,5 +8,5 @@
   "model": "models/items/venom_gland.glb",
   "sell_value": 5,
   "weight": 0.3,
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.zombie__items__item_venom_gland.png"
 }

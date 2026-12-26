@@ -18,6 +18,6 @@
     "durability": 280,
     "max_durability": 280,
     "repair_material": "item.chitin",
-    "icon": "textures/placeholders/item_default.png"
+    "icon": "textures/content/ashsoil.farming.apocalypse__items__item_chitin_armor.png"
   }
 ]

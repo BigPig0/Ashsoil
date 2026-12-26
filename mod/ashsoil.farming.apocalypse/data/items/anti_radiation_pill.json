@@ -13,6 +13,6 @@
     "radiation_resist": 0.5,
     "radiation_resist_duration": 60,
     "category": "consumable",
-    "icon": "textures/placeholders/item_default.png"
+    "icon": "textures/content/ashsoil.farming.apocalypse__items__item_anti_radiation_pill.png"
   }
 ]

@@ -47,5 +47,5 @@
   "recipe_unlock": [
     "recipe_type.core_lab"
   ],
-  "icon": "textures/placeholders/building_default.png"
+  "icon": "textures/content/ashsoil.ability__buildings__building_core_lab.png"
 }

@@ -33,5 +33,5 @@
     }
   ],
   "description": "石块垒砌的坚固墙体。",
-  "icon": "textures/placeholders/building_default.png"
+  "icon": "textures/content/core__buildings__building_stone_wall.png"
 }

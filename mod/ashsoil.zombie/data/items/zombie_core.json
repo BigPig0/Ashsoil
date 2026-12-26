@@ -12,6 +12,6 @@
     "status_delta": {
       "status.infection": -100.0
     },
-    "icon": "textures/placeholders/item_default.png"
+    "icon": "textures/content/ashsoil.zombie__items__item_zombie_core.png"
   }
 ]

@@ -8,5 +8,5 @@
   "model": "models/items/zombie_essence.glb",
   "sell_value": 10,
   "weight": 0.5,
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.zombie__items__item_zombie_essence.png"
 }

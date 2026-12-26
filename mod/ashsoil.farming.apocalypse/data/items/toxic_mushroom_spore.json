@@ -9,5 +9,5 @@
   "sell_value": 2,
   "weight": 0.1,
   "plant": "plant.crop.toxic_mushroom",
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.farming.apocalypse__items__item_toxic_mushroom_spore.png"
 }

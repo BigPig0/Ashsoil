@@ -546,7 +546,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_wind_wind_blade.png"
     },
     {
       "id": "ability.wind.tornado",
@@ -1092,7 +1092,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_wind_tornado.png"
     },
     {
       "id": "ability.wind.wind_step",
@@ -1638,7 +1638,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_wind_wind_step.png"
     },
     {
       "id": "ability.wind.storm_eye",
@@ -2184,7 +2184,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_wind_storm_eye.png"
     },
     {
       "id": "ability.wind.vacuum_slash",
@@ -2730,7 +2730,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_wind_vacuum_slash.png"
     },
     {
       "id": "ability.wind.hurricane_wall",
@@ -3276,7 +3276,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_wind_hurricane_wall.png"
     },
     {
       "id": "ability.wind.flight",
@@ -3821,7 +3821,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_wind_flight.png"
     },
     {
       "id": "ability.wind.wind_god",
@@ -4366,7 +4366,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_wind_wind_god.png"
     }
   ]
 }

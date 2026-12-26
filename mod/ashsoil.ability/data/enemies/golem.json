@@ -26,6 +26,16 @@
       "id": "item.core_fragment",
       "count": 1,
       "chance": 0.5
+    },
+    {
+      "id": "item.core.earth.3",
+      "count": 1,
+      "chance": 0.4
+    },
+    {
+      "id": "item.core.body.2",
+      "count": 1,
+      "chance": 0.3
     }
   ],
   "abilities": [
@@ -51,5 +61,5 @@
     2
   ],
   "model": "models/units/rock_crab.glb",
-  "icon": "textures/placeholders/enemy_default.png"
+  "icon": "textures/content/ashsoil.ability__enemies__enemy_awakened_golem.png"
 }

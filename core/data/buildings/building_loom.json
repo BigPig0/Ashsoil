@@ -39,5 +39,5 @@
   "recipe_unlock": [
     "recipe_type.loom"
   ],
-  "icon": "textures/placeholders/building_default.png"
+  "icon": "textures/content/core__buildings__building_loom.png"
 }

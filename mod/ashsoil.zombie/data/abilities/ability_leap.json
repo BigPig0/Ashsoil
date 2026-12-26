@@ -13,5 +13,5 @@
   "animation": "leap",
   "sound": "enemy/zombie/leap.ogg",
   "model": "models/placeholders/skill_default.glb",
-  "icon": "textures/placeholders/skill_default.png"
+  "icon": "textures/content/ashsoil.zombie__abilities__ability_leap.png"
 }

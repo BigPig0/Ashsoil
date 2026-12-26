@@ -12,5 +12,5 @@
   "core_affinity": "universal",
   "core_energy": 5,
   "awaken_chance": 0.05,
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.ability__items__item_core_universal_0.png"
 }

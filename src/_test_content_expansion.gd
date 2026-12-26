@@ -141,6 +141,14 @@ func _run_checks() -> void:
 				asset_bad.append("model:%s:%s" % [str(cat), eid])
 	_check("all content entries have icon + model assets", asset_bad.is_empty(),
 		"checked=%d bad=%s" % [asset_checked, str(asset_bad.slice(0, 12))])
+	# 图标均为按内容制作的专属图标（不再使用通用占位图）
+	var placeholder_icons: Array = []
+	for cat in ASSET_CATS:
+		for entry_v in DataRegistry.get_all(str(cat)):
+			if entry_v is Dictionary and str((entry_v as Dictionary).get("icon", "")).contains("textures/placeholders/"):
+				placeholder_icons.append("%s:%s" % [str(cat), str((entry_v as Dictionary).get("id", "?"))])
+	_check("all content entries use dedicated icons", placeholder_icons.is_empty(),
+		"placeholder=%d %s" % [placeholder_icons.size(), str(placeholder_icons.slice(0, 12))])
 
 	# 代表条目存在
 	var reps: Dictionary = {
@@ -209,6 +217,31 @@ func _run_checks() -> void:
 					if not (cd is Dictionary) or (cd as Dictionary).is_empty():
 						drop_bad.append(uid + ":summon:" + cid)
 	_check("all unit drops / boss summons resolvable", drop_bad.is_empty(), str(drop_bad))
+
+	# 异能晶核来源：12 系晶核均有敌人掉落；晶核碎片配方消耗破碎晶核（不再空材料）
+	var core_drop_aff: Dictionary = {}
+	var core_drop_entries: int = 0
+	for unit_v in DataRegistry.get_all("enemies"):
+		if not (unit_v is Dictionary):
+			continue
+		for drop_v in (unit_v as Dictionary).get("drops", []):
+			if not (drop_v is Dictionary):
+				continue
+			var did: String = str((drop_v as Dictionary).get("id", ""))
+			if did.begins_with("item.core."):
+				core_drop_entries += 1
+				var parts: PackedStringArray = did.split(".")
+				if parts.size() >= 4:
+					core_drop_aff[parts[2]] = true
+	_check("all 12 affinity cores drop from enemies", core_drop_aff.size() >= 12 and core_drop_entries >= 20,
+		"affinities=%d drops=%d" % [core_drop_aff.size(), core_drop_entries])
+	var frag_recipe_v = DataRegistry.get_data("recipes", "recipe.core_fragment")
+	var frag_recipe: Dictionary = frag_recipe_v if frag_recipe_v is Dictionary else {}
+	var frag_mats: Array = frag_recipe.get("materials", [])
+	var frag_ok: bool = frag_mats.size() == 1 and frag_mats[0] is Dictionary \
+		and str((frag_mats[0] as Dictionary).get("id", "")) == "item.core.universal.0" \
+		and int((frag_mats[0] as Dictionary).get("count", 0)) == 1
+	_check("crystal fragment recipe consumes broken crystal", frag_ok, str(frag_mats))
 
 	# 植物：成熟阶段种子 0~4 且只掉一次种子
 	var plant_bad: Array = []

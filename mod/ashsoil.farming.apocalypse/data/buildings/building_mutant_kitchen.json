@@ -58,5 +58,5 @@
     "recipe_type.mutant_kitchen"
   ],
   "description": "烹制变异作物与恢复心情的菜肴。",
-  "icon": "textures/placeholders/building_default.png"
+  "icon": "textures/content/ashsoil.farming.apocalypse__buildings__building_mutant_kitchen.png"
 }

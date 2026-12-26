@@ -8,5 +8,5 @@
   "sell_value": 5,
   "weight": 0.15,
   "model": "models/placeholders/item_default.glb",
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/core__items__item_venom_sac.png"
 }

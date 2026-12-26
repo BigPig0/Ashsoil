@@ -17,6 +17,6 @@
       }
     ],
     "model": "models/placeholders/skill_default.glb",
-    "icon": "textures/placeholders/skill_default.png"
+    "icon": "textures/content/core__skills__skill_core_harvest.png"
   }
 ]

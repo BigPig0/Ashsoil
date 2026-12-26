@@ -49,5 +49,5 @@
     "min_height_above_sea": 3.0
   },
   "model": "models/units/deer.glb",
-  "icon": "textures/placeholders/unit_default.png"
+  "icon": "textures/content/core__creatures__creature_rock_goat.png"
 }

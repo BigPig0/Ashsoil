@@ -58,5 +58,5 @@
     }
   ],
   "description": "内部作物不受季节/天气影响，生长速度×1.3",
-  "icon": "textures/placeholders/building_default.png"
+  "icon": "textures/content/ashsoil.farming.apocalypse__buildings__building_greenhouse.png"
 }

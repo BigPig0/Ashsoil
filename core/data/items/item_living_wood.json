@@ -8,5 +8,5 @@
   "sell_value": 7,
   "weight": 0.8,
   "model": "models/placeholders/item_default.glb",
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/core__items__item_living_wood.png"
 }

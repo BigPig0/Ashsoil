@@ -9,5 +9,5 @@
   "weight": 0.1,
   "plant": "plant.crop.void_lotus",
   "model": "models/placeholders/item_default.glb",
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.farming.apocalypse__items__item_void_lotus_seed.png"
 }

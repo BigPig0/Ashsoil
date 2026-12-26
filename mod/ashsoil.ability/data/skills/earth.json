@@ -546,7 +546,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_earth_earth_spike.png"
     },
     {
       "id": "ability.earth.earthquake",
@@ -1091,7 +1091,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_earth_earthquake.png"
     },
     {
       "id": "ability.earth.rock_armor",
@@ -1636,7 +1636,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_earth_rock_armor.png"
     },
     {
       "id": "ability.earth.earth_grasp",
@@ -2181,7 +2181,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_earth_earth_grasp.png"
     },
     {
       "id": "ability.earth.petrification",
@@ -2727,7 +2727,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_earth_petrification.png"
     },
     {
       "id": "ability.earth.rockfall",
@@ -3273,7 +3273,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_earth_rockfall.png"
     },
     {
       "id": "ability.earth.gravity_field",
@@ -3818,7 +3818,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_earth_gravity_field.png"
     },
     {
       "id": "ability.earth.earth_fury",
@@ -4363,7 +4363,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_earth_earth_fury.png"
     }
   ]
 }

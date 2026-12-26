@@ -11,5 +11,5 @@
   "sell_value": 30,
   "weight": 0.1,
   "category": "consumable",
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.zombie__items__item_full_cure.png"
 }

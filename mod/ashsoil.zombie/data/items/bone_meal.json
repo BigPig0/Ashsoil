@@ -8,5 +8,5 @@
   "model": "models/items/bone_meal.glb",
   "sell_value": 2,
   "weight": 0.2,
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.zombie__items__item_bone_meal.png"
 }

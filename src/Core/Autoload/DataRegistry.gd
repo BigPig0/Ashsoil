@@ -488,6 +488,13 @@ func has_data(category: String, id: String) -> bool:
 func get_item(id: String):
 	return get_data("items", id)
 
+func get_item_or_tool(id: String):
+	## 物品或工具统一查询（配方结果/修复项可能为工具）
+	var item = get_data("items", id)
+	if item is Dictionary and not (item as Dictionary).is_empty():
+		return item
+	return get_data("tools", id)
+
 func get_recipe(id: String):
 	return get_data("recipes", id)
 

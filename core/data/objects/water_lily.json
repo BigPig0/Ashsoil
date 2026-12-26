@@ -1,6 +1,6 @@
 {
   "id": "object.water_lily",
-  "name": "姘磋幉",
+  "name": "睡莲",
   "layer": 2,
   "hp": 1,
   "hitbox": [
@@ -38,7 +38,7 @@
       ]
     }
   },
-  "note": "绾楗帮紝姘撮潰娴彾",
+  "note": "纯装饰，水面浮叶",
   "model": "models/placeholders/object_default.glb",
-  "icon": "textures/placeholders/object_default.png"
+  "icon": "textures/content/core__objects__object_water_lily.png"
 }

@@ -10,5 +10,5 @@
   "weight": 0.2,
   "damage_bonus": 10,
   "model": "models/placeholders/item_default.glb",
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/core__items__item_arrow_burst.png"
 }

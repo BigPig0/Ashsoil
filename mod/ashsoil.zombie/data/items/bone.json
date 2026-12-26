@@ -8,5 +8,5 @@
   "model": "models/items/bone.glb",
   "sell_value": 1,
   "weight": 0.3,
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.zombie__items__item_bone.png"
 }

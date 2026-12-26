@@ -33,5 +33,5 @@
     }
   ],
   "description": "铁锭铆接的防御墙。",
-  "icon": "textures/placeholders/building_default.png"
+  "icon": "textures/content/core__buildings__building_iron_wall.png"
 }

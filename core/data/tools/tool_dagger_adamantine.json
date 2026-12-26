@@ -39,5 +39,5 @@
     }
   ],
   "model": "models/items/sword_adamantite.glb",
-  "icon": "textures/placeholders/tool_default.png"
+  "icon": "textures/content/core__tools__tool_dagger_adamantine.png"
 }

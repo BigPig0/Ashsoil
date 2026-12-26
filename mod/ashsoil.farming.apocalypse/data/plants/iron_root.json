@@ -29,5 +29,5 @@
   "mutant_seed_chance": 0.05,
   "description": "根茎含铁，可冶炼出铁矿石",
   "model": "models/items/iron_root.glb",
-  "icon": "textures/placeholders/plant_default.png"
+  "icon": "textures/content/ashsoil.farming.apocalypse__plants__plant_crop_iron_root.png"
 }

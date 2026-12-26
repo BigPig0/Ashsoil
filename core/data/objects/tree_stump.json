@@ -46,5 +46,5 @@
   },
   "note": "树木被砍后遗留，可继续砍获少量木材",
   "model": "models/objects/tree_stump.glb",
-  "icon": "textures/placeholders/object_default.png"
+  "icon": "textures/content/core__objects__object_tree_stump.png"
 }

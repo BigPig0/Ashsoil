@@ -9,5 +9,5 @@
   "model": "models/items/bone_arrow.glb",
   "sell_value": 1,
   "weight": 0.2,
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.zombie__items__item_bone_arrow.png"
 }

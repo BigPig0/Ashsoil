@@ -42,5 +42,5 @@
   "recipe_unlock": [
     "recipe_type.ability_forge"
   ],
-  "icon": "textures/placeholders/building_default.png"
+  "icon": "textures/content/ashsoil.ability__buildings__building_crystal_forge.png"
 }

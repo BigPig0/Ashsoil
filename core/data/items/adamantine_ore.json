@@ -8,5 +8,5 @@
   "model": "models/items/adamantine_ore.glb",
   "sell_value": 8,
   "weight": 3.0,
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/core__items__item_adamantine_ore.png"
 }

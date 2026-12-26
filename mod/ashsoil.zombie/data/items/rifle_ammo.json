@@ -9,5 +9,5 @@
   "model": "models/items/rifle_ammo.glb",
   "sell_value": 2,
   "weight": 0.08,
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.zombie__items__item_rifle_ammo.png"
 }

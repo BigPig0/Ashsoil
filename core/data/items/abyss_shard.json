@@ -8,5 +8,5 @@
   "sell_value": 8,
   "weight": 0.1,
   "model": "models/placeholders/item_default.glb",
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/core__items__item_abyss_shard.png"
 }

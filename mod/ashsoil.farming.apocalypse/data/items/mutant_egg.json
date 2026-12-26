@@ -8,5 +8,5 @@
   "model": "models/items/mutant_egg.glb",
   "sell_value": 3,
   "weight": 0.2,
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.farming.apocalypse__items__item_mutant_egg.png"
 }

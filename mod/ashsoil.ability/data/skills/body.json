@@ -545,7 +545,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_body_iron_skin.png"
     },
     {
       "id": "ability.body.super_strength",
@@ -1091,7 +1091,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_body_super_strength.png"
     },
     {
       "id": "ability.body.super_speed",
@@ -1638,7 +1638,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_body_super_speed.png"
     },
     {
       "id": "ability.body.regeneration",
@@ -2184,7 +2184,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_body_regeneration.png"
     },
     {
       "id": "ability.body.berserk",
@@ -2731,7 +2731,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_body_berserk.png"
     },
     {
       "id": "ability.body.diamond_body",
@@ -3276,7 +3276,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_body_diamond_body.png"
     },
     {
       "id": "ability.body.blood_rage",
@@ -3821,7 +3821,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_body_blood_rage.png"
     },
     {
       "id": "ability.body.immortal_body",
@@ -4367,7 +4367,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_body_immortal_body.png"
     }
   ]
 }

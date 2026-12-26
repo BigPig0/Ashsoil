@@ -46,5 +46,5 @@
   ],
   "recipe_type": "recipe_type.purification",
   "description": "净化水和食物，解锁高级配方",
-  "icon": "textures/placeholders/building_default.png"
+  "icon": "textures/content/ashsoil.farming.apocalypse__buildings__building_purification_station.png"
 }

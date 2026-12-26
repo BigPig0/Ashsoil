@@ -547,7 +547,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_plant_vine_bind.png"
     },
     {
       "id": "ability.plant.thorn_wall",
@@ -1093,7 +1093,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_plant_thorn_wall.png"
     },
     {
       "id": "ability.plant.life_bloom",
@@ -1639,7 +1639,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_plant_life_bloom.png"
     },
     {
       "id": "ability.plant.poison_vine",
@@ -2185,7 +2185,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_plant_poison_vine.png"
     },
     {
       "id": "ability.plant.forest_fury",
@@ -2731,7 +2731,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_plant_forest_fury.png"
     },
     {
       "id": "ability.plant.parasitic_seed",
@@ -3277,7 +3277,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_plant_parasitic_seed.png"
     },
     {
       "id": "ability.plant.rapid_growth",
@@ -3823,7 +3823,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_plant_rapid_growth.png"
     },
     {
       "id": "ability.plant.tree_realm",
@@ -4369,7 +4369,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_plant_tree_realm.png"
     }
   ]
 }

@@ -18,5 +18,5 @@
   },
   "category": "food",
   "model": "models/placeholders/item_default.glb",
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.ability__items__item_minor_energy_potion.png"
 }

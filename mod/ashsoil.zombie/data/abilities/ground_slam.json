@@ -11,5 +11,5 @@
   "animation": "ground_slam",
   "sound": "enemy/zombie/ground_slam.ogg",
   "model": "models/placeholders/skill_default.glb",
-  "icon": "textures/placeholders/skill_default.png"
+  "icon": "textures/content/ashsoil.zombie__abilities__ability_ground_slam.png"
 }

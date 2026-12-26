@@ -442,6 +442,7 @@
   "ui.craft.title_stations": "制作（{stations} · C/Esc 关闭）",
   "ui.craft.recipe_line": "{name}\n  材料：{materials}",
   "ui.craft.missing": "材料不足",
+  "ui.craft.need_station": "需要靠近{station}",
   "ui.craft.repair_divider": "---------- 修复 ----------",
   "ui.craft.repair_line": "修复 {name}（耐久 {current}/{max} → +{amount}）\n  材料：{material}×{count}",
   "ui.craft.repair": "修复",

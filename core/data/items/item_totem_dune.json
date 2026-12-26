@@ -12,5 +12,5 @@
   "summon_min_height": -100.0,
   "summon_night_only": false,
   "model": "models/placeholders/item_default.glb",
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/core__items__item_totem_dune.png"
 }

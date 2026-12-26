@@ -9,5 +9,5 @@
   "weight": 0.05,
   "plant": "plant.crop.grape",
   "model": "models/placeholders/item_default.glb",
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.farming__items__item_grape_seed.png"
 }

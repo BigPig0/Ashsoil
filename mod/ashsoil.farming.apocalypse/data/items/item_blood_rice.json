@@ -8,5 +8,5 @@
   "sell_value": 4,
   "weight": 0.15,
   "model": "models/placeholders/item_default.glb",
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.farming.apocalypse__items__item_blood_rice.png"
 }

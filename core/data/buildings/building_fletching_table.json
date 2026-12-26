@@ -43,5 +43,5 @@
   "recipe_unlock": [
     "recipe_type.fletching"
   ],
-  "icon": "textures/placeholders/building_default.png"
+  "icon": "textures/content/core__buildings__building_fletching_table.png"
 }

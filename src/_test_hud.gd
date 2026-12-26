@@ -336,10 +336,46 @@ func _run_checks() -> void:
 	await get_tree().process_frame
 	_check("craft grid 20 columns", _main.crafting_ui._grid.columns == 20, "cols=%d" % _main.crafting_ui._grid.columns)
 	_check("craft opens inventory", _main.inventory_ui.is_open(), "")
+	# 制作列表：全部配方均展示（未解锁制作站置灰），名称走本地化/tooltip 不再只有英文 ID，图标可加载
+	var craft_cells: int = 0
+	var craft_bad_name: Array = []
+	var craft_bad_icon: Array = []
+	var craft_abyss: bool = false
+	for child in _main.crafting_ui._grid.get_children():
+		if not (child is Button):
+			continue
+		craft_cells += 1
+		var cell: Button = child
+		var first_line: String = cell.tooltip_text.split("\n")[0]
+		if first_line.begins_with("item.") or first_line.begins_with("tool.") or first_line.begins_with("recipe."):
+			craft_bad_name.append(first_line)
+		var cell_icon = cell.get_node_or_null("Icon")
+		if cell_icon != null and cell_icon._icon_texture == null:
+			craft_bad_icon.append(first_line)
+		if first_line.begins_with("深渊剑"):
+			craft_abyss = true
+	_check("crafting lists all recipes with localized names", craft_cells >= 400 and craft_bad_name.is_empty() and craft_abyss,
+		"cells=%d bad=%s abyss=%s" % [craft_cells, str(craft_bad_name.slice(0, 4)), str(craft_abyss)])
+	_check("crafting cells load icons", craft_bad_icon.is_empty(), str(craft_bad_icon.slice(0, 4)))
 	_main._close_all_panels()
 	_main._set_build_mode(true)
+	await get_tree().process_frame
 	_check("build grid 20 columns", _main._build_buttons_box.columns == 20, "cols=%d" % _main._build_buttons_box.columns)
 	_check("build sell button exists", _main._build_sell_btn != null, "")
+	# 建造列表：工作台等建筑可见且名称/图标正常
+	var build_bad_name: Array = []
+	var build_workbench: bool = false
+	for child in _main._build_buttons_box.get_children():
+		if not (child is Button):
+			continue
+		var bcell: Button = child
+		var bfirst: String = bcell.tooltip_text.split("\n")[0]
+		if bfirst == "工作台":
+			build_workbench = true
+		if bfirst.begins_with("building.") or bfirst.begins_with("item."):
+			build_bad_name.append(bfirst)
+	_check("build panel lists workbench with localized names", build_workbench and build_bad_name.is_empty(),
+		"workbench=%s bad=%s" % [str(build_workbench), str(build_bad_name.slice(0, 4))])
 	_main._set_build_mode(false)
 	_main._toggle_equipment_pair()
 	await get_tree().process_frame

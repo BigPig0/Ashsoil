@@ -8,5 +8,5 @@
   "model": "models/items/core_fragment.glb",
   "sell_value": 1,
   "weight": 0.1,
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.ability__items__item_core_fragment.png"
 }

@@ -8,5 +8,5 @@
   "model": "models/items/iron_root.glb",
   "sell_value": 5,
   "weight": 0.5,
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.farming.apocalypse__items__item_iron_root.png"
 }

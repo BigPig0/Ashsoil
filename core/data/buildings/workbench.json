@@ -34,5 +34,5 @@
   "recipe_unlock": [
     "recipe_type.workbench"
   ],
-  "icon": "textures/placeholders/building_default.png"
+  "icon": "textures/content/core__buildings__building_workbench.png"
 }

@@ -11,5 +11,5 @@
   "sound": "enemy/zombie/scream.ogg",
   "description": "发出尖叫，召唤周围3只丧尸助战",
   "model": "models/placeholders/skill_default.glb",
-  "icon": "textures/placeholders/skill_default.png"
+  "icon": "textures/content/ashsoil.zombie__abilities__ability_scream.png"
 }

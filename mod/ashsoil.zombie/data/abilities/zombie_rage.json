@@ -8,5 +8,5 @@
   "duration": 0,
   "description": "周围丧尸伤害+50%",
   "model": "models/placeholders/skill_default.glb",
-  "icon": "textures/placeholders/skill_default.png"
+  "icon": "textures/content/ashsoil.zombie__abilities__ability_zombie_rage.png"
 }

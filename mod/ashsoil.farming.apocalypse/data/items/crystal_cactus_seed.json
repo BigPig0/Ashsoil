@@ -9,5 +9,5 @@
   "sell_value": 2,
   "weight": 0.1,
   "plant": "plant.crop.crystal_cactus",
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.farming.apocalypse__items__item_crystal_cactus_seed.png"
 }

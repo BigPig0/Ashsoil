@@ -546,7 +546,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_spatial_teleport.png"
     },
     {
       "id": "ability.spatial.spatial_slash",
@@ -1091,7 +1091,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_spatial_spatial_slash.png"
     },
     {
       "id": "ability.spatial.dimensional_pocket",
@@ -1636,7 +1636,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_spatial_dimensional_pocket.png"
     },
     {
       "id": "ability.spatial.spatial_lock",
@@ -2182,7 +2182,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_spatial_spatial_lock.png"
     },
     {
       "id": "ability.spatial.dimensional_banish",
@@ -2728,7 +2728,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_spatial_dimensional_banish.png"
     },
     {
       "id": "ability.spatial.space_fold",
@@ -3273,7 +3273,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_spatial_space_fold.png"
     },
     {
       "id": "ability.spatial.void_walk",
@@ -3819,7 +3819,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_spatial_void_walk.png"
     },
     {
       "id": "ability.spatial.spatial_collapse",
@@ -4365,7 +4365,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_spatial_spatial_collapse.png"
     }
   ]
 }

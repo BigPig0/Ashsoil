@@ -11,5 +11,5 @@
   "animation": "frenzy",
   "sound": "",
   "model": "models/placeholders/skill_default.glb",
-  "icon": "textures/placeholders/skill_default.png"
+  "icon": "textures/content/ashsoil.zombie__abilities__ability_frenzy.png"
 }

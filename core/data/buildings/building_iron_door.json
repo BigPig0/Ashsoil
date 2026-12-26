@@ -38,5 +38,5 @@
   "interact_prompt_open": "game.interact.door_open",
   "interact_prompt_close": "game.interact.door_close",
   "description": "铁皮包覆的坚固门扇。",
-  "icon": "textures/placeholders/building_default.png"
+  "icon": "textures/content/core__buildings__building_iron_door.png"
 }

@@ -12,5 +12,5 @@
   "core_affinity": "ice",
   "core_energy": 50,
   "awaken_chance": 0.3,
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.ability__items__item_core_ice_2.png"
 }

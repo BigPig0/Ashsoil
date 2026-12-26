@@ -8,5 +8,5 @@
   "model": "models/items/tomato_seed.glb",
   "sell_value": 1,
   "weight": 0.05,
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.farming__items__item_tomato_seed.png"
 }

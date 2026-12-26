@@ -42,5 +42,5 @@
   "recipe_unlock": [
     "recipe_type.zombie_ammo"
   ],
-  "icon": "textures/placeholders/building_default.png"
+  "icon": "textures/content/ashsoil.zombie__buildings__building_ammo_press.png"
 }

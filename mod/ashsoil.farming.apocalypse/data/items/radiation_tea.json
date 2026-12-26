@@ -13,6 +13,6 @@
     "radiation_resist": 0.2,
     "radiation_resist_duration": 120,
     "category": "consumable",
-    "icon": "textures/placeholders/item_default.png"
+    "icon": "textures/content/ashsoil.farming.apocalypse__items__item_radiation_tea.png"
   }
 ]

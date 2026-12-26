@@ -1,8 +1,16 @@
 {
   "id": "recipe.core_fragment",
   "name": "晶核碎片×3",
-  "result": {"id": "item.core_fragment", "count": 3},
-  "materials": [],
+  "result": {
+    "id": "item.core_fragment",
+    "count": 3
+  },
+  "materials": [
+    {
+      "id": "item.core.universal.0",
+      "count": 1
+    }
+  ],
   "craft_time": 1.0,
   "recipe_type": "recipe_type.core_lab"
 }

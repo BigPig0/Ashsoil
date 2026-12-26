@@ -43,5 +43,5 @@
   "recipe_unlock": [
     "recipe_type.alchemy"
   ],
-  "icon": "textures/placeholders/building_default.png"
+  "icon": "textures/content/core__buildings__building_alchemy_station.png"
 }

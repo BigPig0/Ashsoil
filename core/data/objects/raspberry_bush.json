@@ -71,5 +71,5 @@
   },
   "note": "3 游戏日刷新；结果状态(with_fruit)采集后变回无果状态(no_fruit)",
   "model": "models/objects/raspberry_bush.glb",
-  "icon": "textures/placeholders/object_default.png"
+  "icon": "textures/content/core__objects__object_raspberry_bush.png"
 }

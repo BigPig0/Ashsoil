@@ -39,5 +39,5 @@
     }
   ],
   "model": "models/items/axe_adamantite.glb",
-  "icon": "textures/placeholders/tool_default.png"
+  "icon": "textures/content/core__tools__tool_battleaxe_abyss.png"
 }

@@ -26,6 +26,16 @@
       "id": "item.core_fragment",
       "count": 1,
       "chance": 0.4
+    },
+    {
+      "id": "item.core.shadow.3",
+      "count": 1,
+      "chance": 0.4
+    },
+    {
+      "id": "item.core.spatial.2",
+      "count": 1,
+      "chance": 0.2
     }
   ],
   "abilities": [
@@ -50,5 +60,5 @@
     1
   ],
   "model": "models/units/bat.glb",
-  "icon": "textures/placeholders/enemy_default.png"
+  "icon": "textures/content/ashsoil.ability__enemies__enemy_awakened_wraith.png"
 }

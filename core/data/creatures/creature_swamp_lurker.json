@@ -50,5 +50,5 @@
   },
   "model": "models/units/mutant_lizard.glb",
   "event_only": true,
-  "icon": "textures/placeholders/unit_default.png"
+  "icon": "textures/content/core__creatures__creature_swamp_lurker.png"
 }

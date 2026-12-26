@@ -12,5 +12,5 @@
   "core_affinity": "plant",
   "core_energy": 20,
   "awaken_chance": 0.15,
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.ability__items__item_core_plant_1.png"
 }

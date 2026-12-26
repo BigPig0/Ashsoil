@@ -8,5 +8,5 @@
   "model": "models/items/leather.glb",
   "sell_value": 4,
   "weight": 0.3,
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.farming.apocalypse__items__item_leather.png"
 }

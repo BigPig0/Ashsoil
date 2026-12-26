@@ -12,5 +12,5 @@
   "core_affinity": "fire",
   "core_energy": 300,
   "awaken_chance": 0.8,
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.ability__items__item_core_fire_4.png"
 }

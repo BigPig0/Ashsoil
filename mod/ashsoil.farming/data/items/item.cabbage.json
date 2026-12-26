@@ -8,5 +8,5 @@
   "model": "models/items/cabbage.glb",
   "sell_value": 4,
   "weight": 0.4,
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.farming__items__item_cabbage.png"
 }

@@ -31,5 +31,5 @@
   },
   "note": "向日葵高 32px，跨 atlas 两个 tile ([8,2]+[8,3])，目前渲染器只画上半",
   "model": "models/objects/sunflower.glb",
-  "icon": "textures/placeholders/object_default.png"
+  "icon": "textures/content/core__objects__object_sunflower.png"
 }

@@ -9,5 +9,5 @@
   "sell_value": 2,
   "weight": 0.1,
   "plant": "plant.crop.iron_root",
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.farming.apocalypse__items__item_iron_root_seed.png"
 }

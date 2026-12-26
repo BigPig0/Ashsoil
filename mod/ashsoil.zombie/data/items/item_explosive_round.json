@@ -10,5 +10,5 @@
   "weight": 0.1,
   "damage_bonus": 12,
   "model": "models/placeholders/item_default.glb",
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.zombie__items__item_explosive_round.png"
 }

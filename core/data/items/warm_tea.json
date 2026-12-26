@@ -17,5 +17,5 @@
   "temperature_duration": 300,
   "cold_damage_halved": true,
   "model": "models/placeholders/item_default.glb",
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/core__items__item_warm_tea.png"
 }

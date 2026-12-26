@@ -9,5 +9,5 @@
   "weight": 0.1,
   "plant": "plant.crop.crystal_berry",
   "model": "models/placeholders/item_default.glb",
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.farming.apocalypse__items__item_crystal_berry_seed.png"
 }

@@ -8,5 +8,5 @@
   "model": "models/items/radiation_petal.glb",
   "sell_value": 3,
   "weight": 0.1,
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.farming.apocalypse__items__item_radiation_petal.png"
 }

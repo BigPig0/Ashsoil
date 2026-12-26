@@ -56,5 +56,5 @@
     }
   },
   "model": "models/objects/mushroom.glb",
-  "icon": "textures/placeholders/object_default.png"
+  "icon": "textures/content/core__objects__object_mushroom.png"
 }

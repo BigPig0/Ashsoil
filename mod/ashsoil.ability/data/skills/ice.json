@@ -546,7 +546,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_ice_ice_spike.png"
     },
     {
       "id": "ability.ice.frozen_domain",
@@ -1092,7 +1092,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_ice_frozen_domain.png"
     },
     {
       "id": "ability.ice.frost_armor",
@@ -1638,7 +1638,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_ice_frost_armor.png"
     },
     {
       "id": "ability.ice.blizzard",
@@ -2184,7 +2184,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_ice_blizzard.png"
     },
     {
       "id": "ability.ice.absolute_zero",
@@ -2730,7 +2730,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_ice_absolute_zero.png"
     },
     {
       "id": "ability.ice.ice_mirror",
@@ -3275,7 +3275,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_ice_ice_mirror.png"
     },
     {
       "id": "ability.ice.ice_prison",
@@ -3821,7 +3821,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_ice_ice_prison.png"
     },
     {
       "id": "ability.ice.arctic_storm",
@@ -4366,7 +4366,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_ice_arctic_storm.png"
     }
   ]
 }

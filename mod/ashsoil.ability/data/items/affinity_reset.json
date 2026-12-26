@@ -10,5 +10,5 @@
   "sell_value": 500,
   "weight": 0.5,
   "category": "consumable",
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.ability__items__item_affinity_reset.png"
 }

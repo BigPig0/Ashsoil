@@ -27,6 +27,31 @@
       "id": "item.zombie_core",
       "count": 1,
       "chance": 0.5
+    },
+    {
+      "id": "item.core.body.4",
+      "count": 1,
+      "chance": 1.0
+    },
+    {
+      "id": "item.core.earth.4",
+      "count": 1,
+      "chance": 0.5
+    },
+    {
+      "id": "item.core.lightning.4",
+      "count": 1,
+      "chance": 0.5
+    },
+    {
+      "id": "item.core.spatial.4",
+      "count": 1,
+      "chance": 0.5
+    },
+    {
+      "id": "item.core.body.5",
+      "count": 1,
+      "chance": 0.05
     }
   ],
   "first_kill_drops": [
@@ -74,5 +99,5 @@
   "status_damage": {
     "status.infection": 15.0
   },
-  "icon": "textures/placeholders/enemy_default.png"
+  "icon": "textures/content/ashsoil.zombie__enemies__enemy_zombie_warlord.png"
 }

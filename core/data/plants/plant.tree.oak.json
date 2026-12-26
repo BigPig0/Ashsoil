@@ -65,5 +65,5 @@
   "needs_water": true,
   "needs_light": true,
   "can_trample": false,
-  "icon": "textures/placeholders/plant_default.png"
+  "icon": "textures/content/core__plants__plant_tree_oak.png"
 }

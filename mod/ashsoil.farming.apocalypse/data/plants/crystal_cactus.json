@@ -27,5 +27,5 @@
   "mutant_seed_chance": 0.05,
   "description": "晶化的仙人掌，刺可用于制作箭矢和武器",
   "model": "models/items/crystal_cactus.glb",
-  "icon": "textures/placeholders/plant_default.png"
+  "icon": "textures/content/ashsoil.farming.apocalypse__plants__plant_crop_crystal_cactus.png"
 }

@@ -82,5 +82,5 @@
   "hp": 10,
   "can_trample": true,
   "model": "models/placeholders/plant_default.glb",
-  "icon": "textures/placeholders/plant_default.png"
+  "icon": "textures/content/ashsoil.farming__plants__plant_crop_wheat.png"
 }

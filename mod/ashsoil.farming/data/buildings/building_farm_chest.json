@@ -46,5 +46,5 @@
   ],
   "interact_prompt": "game.interact.open",
   "description": "存放种子、农具与收获物的木箱，20 格储物空间。",
-  "icon": "textures/placeholders/building_default.png"
+  "icon": "textures/content/ashsoil.farming__buildings__building_farm_chest.png"
 }

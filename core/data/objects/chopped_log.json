@@ -31,5 +31,5 @@
   },
   "note": "砍倒的木材主干，可继续采集",
   "model": "models/objects/chopped_log.glb",
-  "icon": "textures/placeholders/object_default.png"
+  "icon": "textures/content/core__objects__object_chopped_log.png"
 }

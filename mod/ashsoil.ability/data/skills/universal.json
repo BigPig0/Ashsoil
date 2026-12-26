@@ -544,7 +544,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_universal_energy_bolt.png"
     },
     {
       "id": "ability.universal.energy_shield",
@@ -1089,7 +1089,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_universal_energy_shield.png"
     },
     {
       "id": "ability.universal.energy_burst",
@@ -1634,7 +1634,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_universal_energy_burst.png"
     },
     {
       "id": "ability.universal.energy_sense",
@@ -2179,7 +2179,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_universal_energy_sense.png"
     },
     {
       "id": "ability.universal.energy_absorb",
@@ -2724,7 +2724,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_universal_energy_absorb.png"
     },
     {
       "id": "ability.universal.energy_convert",
@@ -3269,7 +3269,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_universal_energy_convert.png"
     },
     {
       "id": "ability.universal.energy_domain",
@@ -3814,7 +3814,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_universal_energy_domain.png"
     },
     {
       "id": "ability.universal.energy_master",
@@ -4360,7 +4360,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_universal_energy_master.png"
     }
   ]
 }

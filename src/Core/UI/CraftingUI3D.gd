@@ -26,6 +26,7 @@ var _station_provider: Callable = Callable()
 var _toast_timer: float = 0.0
 var _recipes: Array = []
 var _repairs: Array = []
+var _available_types: Array = []
 
 
 func setup(p_player: Player3D, p_station_provider: Callable = Callable()) -> void:
@@ -82,9 +83,15 @@ func _build_ui() -> void:
 	close_btn.pressed.connect(close)
 	title_row.add_child(close_btn)
 
+	var tab_scroll: ScrollContainer = ScrollContainer.new()
+	tab_scroll.name = "CraftTabScroll"
+	tab_scroll.custom_minimum_size = Vector2(0, 36)
+	tab_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	tab_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vbox.add_child(tab_scroll)
 	_tab_row = HBoxContainer.new()
 	_tab_row.add_theme_constant_override("separation", 4)
-	vbox.add_child(_tab_row)
+	tab_scroll.add_child(_tab_row)
 
 	_toast_label = UITheme3D.label("", UITheme3D.FONT_SMALL, Color(0.65, 1.0, 0.65))
 	vbox.add_child(_toast_label)
@@ -121,8 +128,8 @@ func is_open() -> bool:
 
 
 func refresh() -> void:
-	## 收集可用配方 + 修复项，构建页签与网格
-	var available: Array = _available_recipe_types()
+	## 收集全部配方（未解锁制作站的配方置灰展示，避免内容“找不到”）+ 修复项，构建页签与网格
+	_available_types = _available_recipe_types()
 	_recipes.clear()
 	var recipes: Array = DataRegistry.get_all("recipes")
 	for recipe in recipes:
@@ -136,13 +143,10 @@ func refresh() -> void:
 		var building_check = DataRegistry.get_data("buildings", result_id)
 		if building_check is Dictionary and not (building_check as Dictionary).is_empty():
 			continue
-		var recipe_type: String = str((recipe as Dictionary).get("recipe_type", ""))
-		if recipe_type != "" and not available.has(recipe_type):
-			continue
 		_recipes.append(recipe)
 	_repairs = player.get_repair_options()
 	if _station_label != null:
-		_station_label.text = I18nManager.t("ui.craft.stations", {"stations": _station_names(available)})
+		_station_label.text = I18nManager.t("ui.craft.stations", {"stations": _station_names(_available_types)})
 	_build_tabs()
 	_rebuild_grid()
 
@@ -159,6 +163,7 @@ func _build_tabs() -> void:
 		var rt: String = str((recipe as Dictionary).get("recipe_type", ""))
 		if rt != "" and not types.has(rt):
 			types.append(rt)
+	types.sort_custom(func(a, b): return _recipe_type_order(str(a)) < _recipe_type_order(str(b)))
 	var tabs: Array = [["all", I18nManager.t("ui.craft.tab.all")]]
 	for rt in types:
 		var rt_data = DataRegistry.get_data("recipe_types", str(rt))
@@ -209,19 +214,39 @@ func _rebuild_grid() -> void:
 		_grid.add_child(_make_recipe_cell(recipe))
 
 
+func _recipe_type_order(recipe_type: String) -> int:
+	var rt = DataRegistry.get_data("recipe_types", recipe_type)
+	if rt is Dictionary and not (rt as Dictionary).is_empty():
+		return int((rt as Dictionary).get("order", 999))
+	return 999
+
+
+func _recipe_type_name(recipe_type: String) -> String:
+	var rt = DataRegistry.get_data("recipe_types", recipe_type)
+	if rt is Dictionary and not (rt as Dictionary).is_empty():
+		return I18nManager.data_display_name(rt as Dictionary, recipe_type)
+	return recipe_type
+
+
 func _make_recipe_cell(recipe: Dictionary) -> Button:
 	var result: Dictionary = recipe.get("result", {})
 	var result_id: String = str(result.get("id", ""))
-	var item = DataRegistry.get_item(result_id)
-	var display_data: Dictionary = item if item is Dictionary else recipe
+	var item = DataRegistry.get_item_or_tool(result_id)
+	var display_data: Dictionary = item if item is Dictionary and not (item as Dictionary).is_empty() else recipe
 	var display_name: String = I18nManager.data_display_name(display_data, result_id)
-	var can: bool = GameManager.is_creative() or player.has_materials(recipe.get("materials", []))
+	var recipe_type: String = str(recipe.get("recipe_type", ""))
+	var locked_station: bool = recipe_type != "" and not _available_types.has(recipe_type)
+	var has_materials: bool = GameManager.is_creative() or player.has_materials(recipe.get("materials", []))
+	var can: bool = has_materials and not locked_station
+	var action_text: String = I18nManager.t("ui.craft.craft") if can else (
+		I18nManager.t("ui.craft.need_station", {"station": _recipe_type_name(recipe_type)}) if locked_station
+		else I18nManager.t("ui.craft.missing"))
 	var btn: Button = _make_grid_cell(display_data, result_id, display_name, "")
 	btn.disabled = not can
 	btn.tooltip_text = "%s ×%d\n%s\n%s" % [
 		display_name, int(result.get("count", 1)),
 		_materials_text(recipe.get("materials", [])),
-		I18nManager.t("ui.craft.craft" if can else "ui.craft.missing"),
+		action_text,
 	]
 	btn.pressed.connect(_on_craft_pressed.bind(recipe))
 	btn.modulate = Color(1, 1, 1, 1) if can else Color(0.5, 0.5, 0.55, 0.75)
@@ -254,8 +279,8 @@ func _make_grid_cell(display_data: Dictionary, item_id: String, display_name: St
 
 func _make_repair_cell(option: Dictionary) -> Button:
 	var item_id: String = str(option.get("item_id", ""))
-	var item = DataRegistry.get_item(item_id)
-	var display_data: Dictionary = item if item is Dictionary else option
+	var item = DataRegistry.get_item_or_tool(item_id)
+	var display_data: Dictionary = item if item is Dictionary and not (item as Dictionary).is_empty() else option
 	var display_name: String = I18nManager.data_display_name(display_data, item_id)
 	var material: String = _material_name(str(option.get("repair_material", "")))
 	var count: int = int(option.get("repair_material_count", 1))
@@ -293,8 +318,8 @@ func _station_names(available: Array) -> String:
 
 
 func _material_name(item_id: String) -> String:
-	var item = DataRegistry.get_item(item_id)
-	if item is Dictionary:
+	var item = DataRegistry.get_item_or_tool(item_id)
+	if item is Dictionary and not (item as Dictionary).is_empty():
 		return I18nManager.data_display_name(item as Dictionary, item_id)
 	return item_id
 
@@ -302,9 +327,9 @@ func _material_name(item_id: String) -> String:
 func _materials_text(materials: Array) -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for m in materials:
-		var item = DataRegistry.get_item(str(m.get("id", "")))
+		var item = DataRegistry.get_item_or_tool(str(m.get("id", "")))
 		var item_name: String = str(m.get("id", ""))
-		if item is Dictionary:
+		if item is Dictionary and not (item as Dictionary).is_empty():
 			item_name = I18nManager.data_display_name(item as Dictionary, str(m.get("id", "")))
 		parts.append("%s×%d" % [item_name, int(m.get("count", 1))])
 	return " ".join(parts)
@@ -337,9 +362,9 @@ func _on_repair_pressed(option: Dictionary) -> void:
 
 func _show_crafted_toast(recipe: Dictionary) -> void:
 	var result: Dictionary = recipe.get("result", {})
-	var item = DataRegistry.get_item(str(result.get("id", "")))
+	var item = DataRegistry.get_item_or_tool(str(result.get("id", "")))
 	var item_name: String = I18nManager.data_display_name(recipe, "?")
-	if item is Dictionary:
+	if item is Dictionary and not (item as Dictionary).is_empty():
 		item_name = I18nManager.data_display_name(item as Dictionary, item_name)
 	_show_toast_line(I18nManager.t("ui.craft.crafted", {"name": item_name, "count": int(result.get("count", 1))}))
 

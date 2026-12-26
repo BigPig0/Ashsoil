@@ -546,7 +546,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_lightning_lightning_strike.png"
     },
     {
       "id": "ability.lightning.thunder_fury",
@@ -1091,7 +1091,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_lightning_thunder_fury.png"
     },
     {
       "id": "ability.lightning.flash_step",
@@ -1636,7 +1636,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_lightning_flash_step.png"
     },
     {
       "id": "ability.lightning.storm_field",
@@ -2182,7 +2182,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_lightning_storm_field.png"
     },
     {
       "id": "ability.lightning.divine_punishment",
@@ -2728,7 +2728,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_lightning_divine_punishment.png"
     },
     {
       "id": "ability.lightning.chain_lightning",
@@ -3273,7 +3273,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_lightning_chain_lightning.png"
     },
     {
       "id": "ability.lightning.emp",
@@ -3818,7 +3818,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_lightning_emp.png"
     },
     {
       "id": "ability.lightning.thunder_god",
@@ -4363,7 +4363,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_lightning_thunder_god.png"
     }
   ]
 }

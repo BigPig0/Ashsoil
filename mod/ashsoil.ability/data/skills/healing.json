@@ -546,7 +546,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_healing_healing_light.png"
     },
     {
       "id": "ability.healing.mass_heal",
@@ -1091,7 +1091,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_healing_mass_heal.png"
     },
     {
       "id": "ability.healing.purify",
@@ -1637,7 +1637,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_healing_purify.png"
     },
     {
       "id": "ability.healing.life_link",
@@ -2182,7 +2182,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_healing_life_link.png"
     },
     {
       "id": "ability.healing.resurrection",
@@ -2727,7 +2727,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_healing_resurrection.png"
     },
     {
       "id": "ability.healing.holy_shield",
@@ -3272,7 +3272,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_healing_holy_shield.png"
     },
     {
       "id": "ability.healing.life_blessing",
@@ -3817,7 +3817,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_healing_life_blessing.png"
     },
     {
       "id": "ability.healing.divine_descent",
@@ -4362,7 +4362,7 @@
         }
       },
       "model": "models/placeholders/skill_default.glb",
-      "icon": "textures/placeholders/skill_default.png"
+      "icon": "textures/content/ashsoil.ability__skills__ability_healing_divine_descent.png"
     }
   ]
 }

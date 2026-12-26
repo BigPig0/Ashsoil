@@ -26,6 +26,21 @@
       "id": "item.chemicals",
       "count": 1,
       "chance": 0.4
+    },
+    {
+      "id": "item.core.plant.2",
+      "count": 1,
+      "chance": 0.15
+    },
+    {
+      "id": "item.core.plant.1",
+      "count": 1,
+      "chance": 0.1
+    },
+    {
+      "id": "item.core.universal.0",
+      "count": 1,
+      "chance": 0.1
     }
   ],
   "spawn": {
@@ -55,5 +70,5 @@
   "status_damage": {
     "status.infection": 20.0
   },
-  "icon": "textures/placeholders/enemy_default.png"
+  "icon": "textures/content/ashsoil.zombie__enemies__enemy_zombie_toxic.png"
 }

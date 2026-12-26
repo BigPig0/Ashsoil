@@ -8,5 +8,5 @@
   "model": "models/items/void_fiber.glb",
   "sell_value": 5,
   "weight": 0.2,
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.farming.apocalypse__items__item_void_fiber.png"
 }

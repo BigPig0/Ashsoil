@@ -8,5 +8,5 @@
   "sell_value": 1,
   "weight": 0.2,
   "model": "models/placeholders/item_default.glb",
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.farming__items__item_rotten_meat.png"
 }

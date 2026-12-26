@@ -9,5 +9,5 @@
   "model": "models/items/bullet.glb",
   "sell_value": 1,
   "weight": 0.05,
-  "icon": "textures/placeholders/item_default.png"
+  "icon": "textures/content/ashsoil.zombie__items__item_bullet.png"
 }

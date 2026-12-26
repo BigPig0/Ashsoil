@@ -31,6 +31,16 @@
       "id": "item.gunpowder",
       "count": 1,
       "chance": 0.3
+    },
+    {
+      "id": "item.core.fire.1",
+      "count": 1,
+      "chance": 0.15
+    },
+    {
+      "id": "item.core.earth.0",
+      "count": 1,
+      "chance": 0.15
     }
   ],
   "spawn": {
@@ -59,5 +69,5 @@
   "status_damage": {
     "status.infection": 18.0
   },
-  "icon": "textures/placeholders/enemy_default.png"
+  "icon": "textures/content/ashsoil.zombie__enemies__enemy_zombie_bloater.png"
 }
