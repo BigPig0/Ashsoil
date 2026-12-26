@@ -26,16 +26,6 @@
       "id": "item.bio_sample",
       "count": 1,
       "chance": 0.3
-    },
-    {
-      "id": "item.core.body.0",
-      "count": 1,
-      "chance": 0.15
-    },
-    {
-      "id": "item.core.wind.0",
-      "count": 1,
-      "chance": 0.1
     }
   ],
   "spawn": {

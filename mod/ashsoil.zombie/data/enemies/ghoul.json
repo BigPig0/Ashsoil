@@ -26,16 +26,6 @@
       "id": "item.clean_cloth",
       "count": 1,
       "chance": 0.3
-    },
-    {
-      "id": "item.core.shadow.0",
-      "count": 1,
-      "chance": 0.15
-    },
-    {
-      "id": "item.core.plant.0",
-      "count": 1,
-      "chance": 0.1
     }
   ],
   "spawn": {

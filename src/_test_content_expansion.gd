@@ -218,23 +218,43 @@ func _run_checks() -> void:
 						drop_bad.append(uid + ":summon:" + cid)
 	_check("all unit drops / boss summons resolvable", drop_bad.is_empty(), str(drop_bad))
 
-	# 异能晶核来源：12 系晶核均有敌人掉落；晶核碎片配方消耗破碎晶核（不再空材料）
-	var core_drop_aff: Dictionary = {}
-	var core_drop_entries: int = 0
+	# 晶核来源：敌人数据不得写死新人类晶核；由 ashsoil.ability 击杀触发脚本按属性动态生成
+	var hardcoded_core: Array = []
+	var cross_mod_ability_drops: Array = []
 	for unit_v in DataRegistry.get_all("enemies"):
 		if not (unit_v is Dictionary):
 			continue
-		for drop_v in (unit_v as Dictionary).get("drops", []):
-			if not (drop_v is Dictionary):
-				continue
-			var did: String = str((drop_v as Dictionary).get("id", ""))
-			if did.begins_with("item.core."):
-				core_drop_entries += 1
-				var parts: PackedStringArray = did.split(".")
-				if parts.size() >= 4:
-					core_drop_aff[parts[2]] = true
-	_check("all 12 affinity cores drop from enemies", core_drop_aff.size() >= 12 and core_drop_entries >= 20,
-		"affinities=%d drops=%d" % [core_drop_aff.size(), core_drop_entries])
+		var unit: Dictionary = unit_v
+		var uid: String = str(unit.get("id", "?"))
+		var enemy_ns: String = DataRegistry.get_owner_ns("enemies", uid)
+		for table_key in ["drops", "first_kill_drops"]:
+			for drop_v in unit.get(table_key, []):
+				if not (drop_v is Dictionary):
+					continue
+				var did: String = str((drop_v as Dictionary).get("id", ""))
+				if did.begins_with("item.core."):
+					hardcoded_core.append(uid + ":" + did)
+				if enemy_ns != "ashsoil.ability" and DataRegistry.get_owner_ns("items", did) == "ashsoil.ability":
+					cross_mod_ability_drops.append(uid + ":" + did)
+	_check("enemy data does not hardcode ability cores", hardcoded_core.is_empty(), str(hardcoded_core.slice(0, 12)))
+	_check("other MODs enemy drops do not reference ability MOD items", cross_mod_ability_drops.is_empty(), str(cross_mod_ability_drops.slice(0, 12)))
+	var trigger_cfg_v = DataRegistry.get_data("worldgen", "worldgen.ability_core_drops")
+	var trigger_cfg: Dictionary = trigger_cfg_v if trigger_cfg_v is Dictionary else {}
+	var trigger_affs: Dictionary = {}
+	for rule_v in trigger_cfg.get("affinity_rules", []):
+		if rule_v is Dictionary:
+			trigger_affs[str((rule_v as Dictionary).get("affinity", ""))] = true
+	var boss_cfg_v = trigger_cfg.get("boss", {})
+	var boss_cfg: Dictionary = boss_cfg_v if boss_cfg_v is Dictionary else {}
+	var boss_guaranteed: bool = false
+	for bdrop_v in boss_cfg.get("drops", []):
+		if bdrop_v is Dictionary and int((bdrop_v as Dictionary).get("tier", -1)) == 4 and float((bdrop_v as Dictionary).get("chance", 0.0)) >= 1.0:
+			boss_guaranteed = true
+	var trigger_bands = trigger_cfg.get("level_bands", [])
+	_check("ability kill-trigger config covers 12 affinities + boss guaranteed tier4",
+		bool(trigger_cfg.get("enabled", false)) and trigger_affs.size() >= 12
+		and trigger_bands is Array and not (trigger_bands as Array).is_empty() and boss_guaranteed,
+		"affs=%d bands=%d boss_tier4=%s" % [trigger_affs.size(), (trigger_bands as Array).size() if trigger_bands is Array else -1, str(boss_guaranteed)])
 	var frag_recipe_v = DataRegistry.get_data("recipes", "recipe.core_fragment")
 	var frag_recipe: Dictionary = frag_recipe_v if frag_recipe_v is Dictionary else {}
 	var frag_mats: Array = frag_recipe.get("materials", [])

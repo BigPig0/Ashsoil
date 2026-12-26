@@ -31,16 +31,6 @@
       "id": "item.gunpowder",
       "count": 1,
       "chance": 0.3
-    },
-    {
-      "id": "item.core.fire.1",
-      "count": 1,
-      "chance": 0.15
-    },
-    {
-      "id": "item.core.earth.0",
-      "count": 1,
-      "chance": 0.15
     }
   ],
   "spawn": {

@@ -26,16 +26,6 @@
       "id": "item.core_fragment",
       "count": 1,
       "chance": 0.5
-    },
-    {
-      "id": "item.core.earth.3",
-      "count": 1,
-      "chance": 0.4
-    },
-    {
-      "id": "item.core.body.2",
-      "count": 1,
-      "chance": 0.3
     }
   ],
   "abilities": [

@@ -26,21 +26,6 @@
       "id": "item.core_fragment",
       "count": 1,
       "chance": 0.5
-    },
-    {
-      "id": "item.core.fire.1",
-      "count": 1,
-      "chance": 0.3
-    },
-    {
-      "id": "item.core.psychic.1",
-      "count": 1,
-      "chance": 0.3
-    },
-    {
-      "id": "item.core.healing.0",
-      "count": 1,
-      "chance": 0.2
     }
   ],
   "abilities": [

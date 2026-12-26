@@ -223,6 +223,7 @@ func _ready() -> void:
 	EventBus.subscribe("damage_number", _on_damage_number)
 	EventBus.subscribe("crop_temp_death", _on_crop_temp_death)
 	EventBus.subscribe("day_changed", _on_day_changed_chests)
+	EventBus.subscribe("request_item_drop", _on_request_item_drop)
 	# 语言切换：刷新 HUD / 面板静态文案（世界内容名不受影响）
 	I18nManager.language_changed.connect(_on_language_changed)
 	# ModManager 数据为延迟加载（call_deferred）：等待 mods_loaded 后再建世界与玩家
@@ -248,6 +249,7 @@ func _exit_tree() -> void:
 	EventBus.unsubscribe("boss_stage_changed", _on_boss_stage_changed)
 	EventBus.unsubscribe("boss_defeated", _on_boss_defeated)
 	EventBus.unsubscribe("damage_number", _on_damage_number)
+	EventBus.unsubscribe("request_item_drop", _on_request_item_drop)
 	I18nManager.language_changed.disconnect(_on_language_changed)
 	if not DataRegistry.is_ready():
 		EventBus.unsubscribe("mods_loaded", _on_mods_loaded)
@@ -3530,6 +3532,29 @@ func _spawn_item_pickup(item: Dictionary, pos: Vector3, offset: Vector3 = Vector
 	add_child(pickup)
 	pickup.global_position = pos + offset
 	return pickup
+
+
+func _on_request_item_drop(payload_v = null) -> void:
+	## MOD 通用掉落请求（如新人类击杀触发晶核）：在指定位置生成地面物品小块
+	if not (payload_v is Dictionary):
+		return
+	var payload: Dictionary = payload_v
+	var item_id: String = str(payload.get("item_id", ""))
+	if item_id.is_empty():
+		return
+	var item_v = DataRegistry.get_item(item_id)
+	if not (item_v is Dictionary) or (item_v as Dictionary).is_empty():
+		return
+	var item: Dictionary = (item_v as Dictionary).duplicate(true)
+	item["quantity"] = maxi(1, int(payload.get("count", 1)))
+	var pos_v = payload.get("position", Vector3.ZERO)
+	var pos: Vector3 = pos_v if pos_v is Vector3 else Vector3.ZERO
+	var off_v = payload.get("offset", Vector3.ZERO)
+	var offset: Vector3 = off_v if off_v is Vector3 else Vector3.ZERO
+	if terrain_world != null:
+		pos.y = terrain_world.get_height(pos.x, pos.z) + 0.15
+	_spawn_item_pickup(item, pos, offset)
+	_world_live_save_debounce = 3.0
 
 
 func _drop_storage_contents(prop: Node3D, pos: Vector3) -> void:

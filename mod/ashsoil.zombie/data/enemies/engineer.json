@@ -31,16 +31,6 @@
       "id": "item.fuel",
       "count": 1,
       "chance": 0.3
-    },
-    {
-      "id": "item.core.lightning.0",
-      "count": 1,
-      "chance": 0.1
-    },
-    {
-      "id": "item.core.spatial.0",
-      "count": 1,
-      "chance": 0.05
     }
   ],
   "spawn": {

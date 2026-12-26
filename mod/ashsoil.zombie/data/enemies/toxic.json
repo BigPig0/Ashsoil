@@ -26,21 +26,6 @@
       "id": "item.chemicals",
       "count": 1,
       "chance": 0.4
-    },
-    {
-      "id": "item.core.plant.2",
-      "count": 1,
-      "chance": 0.15
-    },
-    {
-      "id": "item.core.plant.1",
-      "count": 1,
-      "chance": 0.1
-    },
-    {
-      "id": "item.core.universal.0",
-      "count": 1,
-      "chance": 0.1
     }
   ],
   "spawn": {

@@ -26,31 +26,6 @@
       "id": "item.awakening_stabilizer",
       "count": 1,
       "chance": 0.4
-    },
-    {
-      "id": "item.core.universal.4",
-      "count": 1,
-      "chance": 1.0
-    },
-    {
-      "id": "item.core.healing.4",
-      "count": 1,
-      "chance": 0.5
-    },
-    {
-      "id": "item.core.psychic.4",
-      "count": 1,
-      "chance": 0.5
-    },
-    {
-      "id": "item.core.spatial.4",
-      "count": 1,
-      "chance": 0.5
-    },
-    {
-      "id": "item.core.universal.5",
-      "count": 1,
-      "chance": 0.05
     }
   ],
   "abilities": [

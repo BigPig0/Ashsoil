@@ -216,3 +216,114 @@ func _run_checks() -> void:
 		and _player.ability_level == 2 and _player.ability_skills.size() == old_skill_count + 1
 		and _player.ability_skill_rolls.has(first_skill) and _player.ability_skill_rolls.has(new_skill),
 		"level=%d skills=%s" % [_player.ability_level, str(_player.ability_skills)])
+
+	# ⑧ 击杀触发（横切注入）：新人类 MOD 脚本按被击杀单位属性实时生成晶核
+	var ability_mod_info = ModManager.get_mod_info("ashsoil.ability")
+	var trigger = ability_mod_info.instance if ability_mod_info != null else null
+	_check("ability mod kill-trigger entry script loaded", trigger != null
+		and trigger.has_method("roll_drops_for_unit") and trigger.has_method("compute_level")
+		and trigger.has_method("resolve_affinity"), str(ability_mod_info != null))
+	if trigger != null:
+		var normal_attrs: Dictionary = {
+			"entity_id": "enemy.zombie.normal", "entity_name": "普通丧尸", "category": "enemies",
+			"race": "race.zombie", "faction": "", "behavior": "hostile", "movement": "walking",
+			"damage_type": "physical", "abilities": ["ability.bite"],
+			"max_hp": 50.0, "damage": 10.0, "armor": 0.0, "experience": 10,
+			"is_boss": false, "is_elite": false, "is_boss_unit": false, "is_animal": false,
+			"position": _player.global_position,
+		}
+		var fatty_attrs: Dictionary = normal_attrs.duplicate(true)
+		fatty_attrs["entity_id"] = "enemy.zombie.fatty"
+		fatty_attrs["entity_name"] = "胖子丧尸"
+		fatty_attrs["max_hp"] = 150.0
+		fatty_attrs["damage"] = 20.0
+		fatty_attrs["armor"] = 5.0
+		fatty_attrs["abilities"] = ["ability.bite", "ability.explode_death"]
+		var runner_attrs: Dictionary = normal_attrs.duplicate(true)
+		runner_attrs["entity_id"] = "enemy.zombie.runner"
+		runner_attrs["entity_name"] = "奔跑者"
+		runner_attrs["max_hp"] = 30.0
+		runner_attrs["damage"] = 8.0
+		runner_attrs["abilities"] = ["ability.bite", "ability.charge"]
+		var armored_attrs: Dictionary = normal_attrs.duplicate(true)
+		armored_attrs["entity_id"] = "enemy.zombie.armored"
+		armored_attrs["entity_name"] = "装甲丧尸"
+		armored_attrs["max_hp"] = 200.0
+		armored_attrs["damage"] = 15.0
+		armored_attrs["armor"] = 20.0
+		armored_attrs["abilities"] = ["ability.bite", "ability.regenerate"]
+		var queen_attrs: Dictionary = normal_attrs.duplicate(true)
+		queen_attrs["entity_id"] = "enemy.zombie.queen"
+		queen_attrs["entity_name"] = "尸母"
+		queen_attrs["max_hp"] = 2600.0
+		queen_attrs["damage"] = 38.0
+		queen_attrs["armor"] = 16.0
+		queen_attrs["is_boss"] = true
+		queen_attrs["abilities"] = ["ability.queen_summon", "ability.plague_aura", "ability.acid_spray", "ability.regenerate"]
+		var chicken_attrs: Dictionary = normal_attrs.duplicate(true)
+		chicken_attrs["entity_id"] = "creature.chicken"
+		chicken_attrs["entity_name"] = "鸡"
+		chicken_attrs["category"] = "creatures"
+		chicken_attrs["race"] = "herbivore"
+		chicken_attrs["max_hp"] = 20.0
+		chicken_attrs["damage"] = 1.0
+		chicken_attrs["abilities"] = []
+		var lv_normal: int = int(trigger.compute_level(normal_attrs))
+		var lv_fatty: int = int(trigger.compute_level(fatty_attrs))
+		var lv_queen: int = int(trigger.compute_level(queen_attrs))
+		var lv_chicken: int = int(trigger.compute_level(chicken_attrs))
+		_check("kill trigger computes level from victim attributes", lv_normal == 1 and lv_fatty == 3
+			and lv_queen == 8 and lv_chicken == 0,
+			"normal=%d fatty=%d queen=%d chicken=%d" % [lv_normal, lv_fatty, lv_queen, lv_chicken])
+		var aff_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+		aff_rng.seed = 42
+		var aff_normal: String = str(trigger.resolve_affinity(normal_attrs, aff_rng))
+		var aff_fatty: String = str(trigger.resolve_affinity(fatty_attrs, aff_rng))
+		var aff_runner: String = str(trigger.resolve_affinity(runner_attrs, aff_rng))
+		var aff_armored: String = str(trigger.resolve_affinity(armored_attrs, aff_rng))
+		_check("kill trigger resolves affinity from victim attributes", aff_normal == "universal"
+			and aff_fatty == "fire" and aff_runner == "lightning" and aff_armored == "earth",
+			"normal=%s fatty=%s runner=%s armored=%s" % [aff_normal, aff_fatty, aff_runner, aff_armored])
+		var boss_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+		boss_rng.seed = 7
+		var boss_drops: Array = trigger.roll_drops_for_unit(queen_attrs, boss_rng)
+		var boss_tier4_ok: bool = false
+		var boss_aff_ok: bool = true
+		for bdrop_v in boss_drops:
+			if not (bdrop_v is Dictionary):
+				continue
+			var bid: String = str((bdrop_v as Dictionary).get("item_id", ""))
+			var bparts: PackedStringArray = bid.split(".")
+			if bparts.size() >= 4:
+				if bparts[3] == "4":
+					boss_tier4_ok = true
+				if bparts[2] == "universal" or bparts[2] == "":
+					boss_aff_ok = false
+		_check("boss kill guarantees tier4 core with non-universal affinity", not boss_drops.is_empty() and boss_tier4_ok and boss_aff_ok,
+			str(boss_drops))
+		var roll_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+		roll_rng.seed = 123
+		var normal_drop_count: int = 0
+		var normal_drop_bad: int = 0
+		for i in 120:
+			for dr_v in trigger.roll_drops_for_unit(normal_attrs, roll_rng):
+				if dr_v is Dictionary:
+					normal_drop_count += 1
+					var nid: String = str((dr_v as Dictionary).get("item_id", ""))
+					if not (nid.begins_with("item.core.universal.") and (nid.ends_with(".0") or nid.ends_with(".1"))):
+						normal_drop_bad += 1
+		_check("normal zombie kill trigger rolls universal broken/normal cores", normal_drop_count > 0 and normal_drop_bad == 0,
+			"rolls=120 drops=%d bad=%d" % [normal_drop_count, normal_drop_bad])
+		_check("weak animal kill trigger yields no core", trigger.roll_drops_for_unit(chicken_attrs, roll_rng).is_empty(), "")
+		# 端到端：entity_death → MOD 触发脚本 → request_item_drop → Main3D 生成地面拾取物
+		var pickups_before: int = get_tree().get_nodes_in_group("item_pickups").size()
+		EventBus.emit("entity_death", queen_attrs)
+		await get_tree().process_frame
+		var pickups_after: Array = get_tree().get_nodes_in_group("item_pickups")
+		var core_pickup_found: bool = false
+		for node in pickups_after:
+			if node is ItemPickup and str((node as ItemPickup).item_data.get("id", "")).begins_with("item.core."):
+				core_pickup_found = true
+		_check("entity_death trigger spawns core pickup via request_item_drop",
+			pickups_after.size() > pickups_before and core_pickup_found,
+			"%d→%d" % [pickups_before, pickups_after.size()])

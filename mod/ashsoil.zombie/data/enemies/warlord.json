@@ -27,31 +27,6 @@
       "id": "item.zombie_core",
       "count": 1,
       "chance": 0.5
-    },
-    {
-      "id": "item.core.body.4",
-      "count": 1,
-      "chance": 1.0
-    },
-    {
-      "id": "item.core.earth.4",
-      "count": 1,
-      "chance": 0.5
-    },
-    {
-      "id": "item.core.lightning.4",
-      "count": 1,
-      "chance": 0.5
-    },
-    {
-      "id": "item.core.spatial.4",
-      "count": 1,
-      "chance": 0.5
-    },
-    {
-      "id": "item.core.body.5",
-      "count": 1,
-      "chance": 0.05
     }
   ],
   "first_kill_drops": [

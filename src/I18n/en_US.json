@@ -442,7 +442,6 @@
   "ui.craft.title_stations": "Crafting ({stations} · C/Esc to close)",
   "ui.craft.recipe_line": "{name}\n  Materials: {materials}",
   "ui.craft.missing": "Missing Materials",
-  "ui.craft.need_station": "Requires nearby {station}",
   "ui.craft.repair_divider": "---------- Repair ----------",
   "ui.craft.repair_line": "Repair {name} (durability {current}/{max} → +{amount})\n  Materials: {material}×{count}",
   "ui.craft.repair": "Repair",

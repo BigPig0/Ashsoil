@@ -1,0 +1,479 @@
+{
+  "id": "worldgen.ability_core_drops",
+  "name": "异能晶核击杀掉落触发规则",
+  "description": "新人类 MOD 入口脚本订阅 entity_death，按被击杀单位属性实时计算能级、系别与晶核掉落；其他 MOD 的敌人数据不写死新人类物品引用。",
+  "enabled": true,
+  "item_prefix": "item.core.",
+  "default_affinity": "universal",
+  "min_level": 1,
+  "combat_score": {
+    "hp_weight": 1,
+    "damage_weight": 2,
+    "armor_weight": 2,
+    "experience_weight": 0,
+    "divisor": 60
+  },
+  "default_level_bounds": {
+    "min": 0,
+    "max": 10
+  },
+  "level_rules": [
+    {
+      "when": {
+        "race_in": [
+          "race.zombie"
+        ]
+      },
+      "min": 1,
+      "max": 3
+    },
+    {
+      "when": {
+        "race_in": [
+          "race.demon"
+        ]
+      },
+      "min": 2,
+      "max": 8
+    },
+    {
+      "when": {
+        "is_elite": true
+      },
+      "min": 4,
+      "max": 6
+    },
+    {
+      "when": {
+        "min_hp": 250
+      },
+      "min": 4,
+      "max": 6
+    },
+    {
+      "when": {
+        "race_in": [
+          "race.boss"
+        ]
+      },
+      "min": 8,
+      "max": 8
+    },
+    {
+      "when": {
+        "is_boss": true
+      },
+      "min": 8,
+      "max": 8
+    },
+    {
+      "when": {
+        "is_boss_unit": true,
+        "min_hp": 500
+      },
+      "min": 8,
+      "max": 8
+    }
+  ],
+  "boss": {
+    "random_affinity": true,
+    "affinities": [
+      "fire",
+      "ice",
+      "lightning",
+      "wind",
+      "earth",
+      "spatial",
+      "plant",
+      "body",
+      "psychic",
+      "healing",
+      "shadow"
+    ],
+    "drops": [
+      {
+        "tier": 4,
+        "chance": 1
+      },
+      {
+        "tier": 5,
+        "chance": 0.05
+      }
+    ]
+  },
+  "level_bands": [
+    {
+      "min_level": 1,
+      "max_level": 2,
+      "drops": [
+        {
+          "tier": 0,
+          "chance": 0.3
+        },
+        {
+          "tier": 1,
+          "chance": 0.1
+        }
+      ]
+    },
+    {
+      "min_level": 3,
+      "max_level": 4,
+      "drops": [
+        {
+          "tier": 1,
+          "chance": 0.25
+        },
+        {
+          "tier": 2,
+          "chance": 0.12
+        },
+        {
+          "tier": 3,
+          "chance": 0.03
+        }
+      ]
+    },
+    {
+      "min_level": 5,
+      "max_level": 6,
+      "drops": [
+        {
+          "tier": 2,
+          "chance": 0.3
+        },
+        {
+          "tier": 3,
+          "chance": 0.12
+        },
+        {
+          "tier": 4,
+          "chance": 0.03
+        }
+      ]
+    },
+    {
+      "min_level": 7,
+      "max_level": 8,
+      "drops": [
+        {
+          "tier": 3,
+          "chance": 0.4
+        },
+        {
+          "tier": 4,
+          "chance": 0.1
+        },
+        {
+          "tier": 5,
+          "chance": 0.02
+        }
+      ]
+    },
+    {
+      "min_level": 9,
+      "max_level": 10,
+      "drops": [
+        {
+          "tier": 4,
+          "chance": 0.5
+        },
+        {
+          "tier": 5,
+          "chance": 0.1
+        }
+      ]
+    }
+  ],
+  "affinity_rules": [
+    {
+      "affinity": "spatial",
+      "when": {
+        "keywords_any": [
+          "spatial",
+          "phase",
+          "blink",
+          "teleport",
+          "star",
+          "cosmic",
+          "rune",
+          "abyss"
+        ]
+      }
+    },
+    {
+      "affinity": "healing",
+      "when": {
+        "keywords_any": [
+          "healing",
+          "priest",
+          "medic",
+          "angel",
+          "fairy",
+          "treant",
+          "tree",
+          "bloom",
+          "life",
+          "glow"
+        ]
+      }
+    },
+    {
+      "affinity": "psychic",
+      "when": {
+        "keywords_any": [
+          "psychic",
+          "mind",
+          "brain",
+          "eye",
+          "overseer",
+          "screamer",
+          "zealot",
+          "cult",
+          "seer"
+        ]
+      }
+    },
+    {
+      "affinity": "ice",
+      "when": {
+        "keywords_any": [
+          "frost",
+          "ice",
+          "snow",
+          "frozen"
+        ]
+      }
+    },
+    {
+      "affinity": "shadow",
+      "when": {
+        "keywords_any": [
+          "shadow",
+          "dark",
+          "night",
+          "wraith",
+          "ghost",
+          "shade",
+          "bat",
+          "assassin",
+          "ghoul",
+          "stalker",
+          "crawler"
+        ]
+      }
+    },
+    {
+      "affinity": "lightning",
+      "when": {
+        "keywords_any": [
+          "lightning",
+          "runner",
+          "thunder",
+          "storm",
+          "electric",
+          "shock",
+          "charge"
+        ]
+      }
+    },
+    {
+      "affinity": "wind",
+      "when": {
+        "keywords_any": [
+          "wind",
+          "gale",
+          "cyclone",
+          "bird",
+          "goose",
+          "moth",
+          "wing"
+        ]
+      }
+    },
+    {
+      "affinity": "plant",
+      "when": {
+        "keywords_any": [
+          "toxic",
+          "poison",
+          "spitter",
+          "slime",
+          "venom",
+          "plant",
+          "mushroom",
+          "swamp",
+          "acid",
+          "plague",
+          "spider"
+        ]
+      }
+    },
+    {
+      "affinity": "earth",
+      "when": {
+        "keywords_any": [
+          "golem",
+          "rock",
+          "armored",
+          "armor",
+          "riot",
+          "beetle",
+          "crab",
+          "brute",
+          "cactus",
+          "crystal",
+          "shard"
+        ]
+      }
+    },
+    {
+      "affinity": "body",
+      "when": {
+        "keywords_any": [
+          "giant",
+          "alpha",
+          "warlord",
+          "hound",
+          "wolf",
+          "bear",
+          "boar",
+          "titan",
+          "rage",
+          "mutant",
+          "hulk",
+          "ogre",
+          "chimera"
+        ]
+      }
+    },
+    {
+      "affinity": "fire",
+      "when": {
+        "keywords_any": [
+          "fire",
+          "flame",
+          "bloater",
+          "fatty",
+          "burster",
+          "ember",
+          "magma"
+        ]
+      }
+    },
+    {
+      "affinity": "plant",
+      "when": {
+        "abilities_any": [
+          "acid_spray",
+          "poison_spit",
+          "plague_aura"
+        ]
+      }
+    },
+    {
+      "affinity": "fire",
+      "when": {
+        "abilities_any": [
+          "explode_death",
+          "self_destruct"
+        ]
+      }
+    },
+    {
+      "affinity": "earth",
+      "when": {
+        "abilities_any": [
+          "armor_plate"
+        ]
+      }
+    },
+    {
+      "affinity": "healing",
+      "when": {
+        "abilities_any": [
+          "regenerate"
+        ]
+      }
+    },
+    {
+      "affinity": "psychic",
+      "when": {
+        "abilities_any": [
+          "scream",
+          "queen_summon",
+          "summon_minions"
+        ]
+      }
+    },
+    {
+      "affinity": "lightning",
+      "when": {
+        "abilities_any": [
+          "charge"
+        ]
+      }
+    },
+    {
+      "affinity": "wind",
+      "when": {
+        "abilities_any": [
+          "leap"
+        ]
+      }
+    },
+    {
+      "affinity": "body",
+      "when": {
+        "abilities_any": [
+          "frenzy",
+          "ground_slam",
+          "zombie_rage"
+        ]
+      }
+    },
+    {
+      "affinity": "fire",
+      "when": {
+        "damage_type_in": [
+          "fire",
+          "burn",
+          "heat"
+        ]
+      }
+    },
+    {
+      "affinity": "ice",
+      "when": {
+        "damage_type_in": [
+          "ice",
+          "frost",
+          "cold"
+        ]
+      }
+    },
+    {
+      "affinity": "plant",
+      "when": {
+        "damage_type_in": [
+          "poison",
+          "toxic",
+          "radiation"
+        ]
+      }
+    },
+    {
+      "affinity": "earth",
+      "when": {
+        "damage_type_in": [
+          "earth",
+          "physical_blunt"
+        ]
+      }
+    },
+    {
+      "affinity": "universal",
+      "always": true
+    }
+  ]
+}

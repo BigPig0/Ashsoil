@@ -36,21 +36,6 @@
       "id": "item.essence.ice",
       "count": 1,
       "chance": 0.25
-    },
-    {
-      "id": "item.core.fire.2",
-      "count": 1,
-      "chance": 0.3
-    },
-    {
-      "id": "item.core.body.2",
-      "count": 1,
-      "chance": 0.3
-    },
-    {
-      "id": "item.core.ice.1",
-      "count": 1,
-      "chance": 0.2
     }
   ],
   "abilities": [

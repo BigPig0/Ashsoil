@@ -1128,7 +1128,30 @@ func _die() -> void:
 		boom_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		boom.material_override = boom_mat
 		add_child(boom)
-	EventBus.emit("enemy_died", {"npc_id": npc_id, "npc_name": npc_name, "position": global_position})
+	# 横切注入：广播被击杀单位属性，供 MOD（如新人类击杀触发晶核）按属性解析掉落
+	var abilities_v = enemy_data.get("abilities", [])
+	EventBus.emit("entity_death", {
+		"entity_id": npc_id,
+		"entity_name": npc_name,
+		"category": str(enemy_data.get("category", "")),
+		"position": global_position,
+		"race": str(enemy_data.get("race", "")),
+		"faction": faction_id,
+		"behavior": behavior,
+		"movement": movement_mode,
+		"damage_type": damage_type,
+		"abilities": abilities_v.duplicate() if abilities_v is Array else [],
+		"max_hp": max_hp,
+		"damage": damage,
+		"armor": armor,
+		"experience": int(enemy_data.get("experience", 0)),
+		"is_boss": is_boss,
+		"is_elite": is_elite,
+		"is_boss_unit": is_boss_unit,
+		"is_animal": is_animal,
+		"is_first_kill": is_first_kill,
+		"loot_mult": loot_mult,
+	})
 	if is_boss:
 		EventBus.emit("boss_defeated", {"npc_id": npc_id, "npc_name": npc_name, "first_kill": is_first_kill})
 

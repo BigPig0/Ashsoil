@@ -26,16 +26,6 @@
       "id": "item.weapon_parts",
       "count": 1,
       "chance": 0.4
-    },
-    {
-      "id": "item.core.body.2",
-      "count": 1,
-      "chance": 0.15
-    },
-    {
-      "id": "item.core.earth.2",
-      "count": 1,
-      "chance": 0.1
     }
   ],
   "spawn": {
