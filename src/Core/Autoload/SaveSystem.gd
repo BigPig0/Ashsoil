@@ -211,6 +211,11 @@ func delete_world(world_id: String) -> bool:
 	var live_dir: String = "%s/%s" % [WORLDS_LIVE_DIR, world_id]
 	_delete_dir_recursive(live_dir)
 	_world_live_hash.erase(world_id)		# 删除世界后允许同名世界重新写入
+	# 曾经进入该世界的角色恢复自由（清除所在世界关联）
+	for char_data in list_characters():
+		if str(char_data.get("last_played_world", "")) == world_id:
+			char_data["last_played_world"] = ""
+			save_character(char_data)
 	return not DirAccess.dir_exists_absolute(world_dir)
 
 func generate_world_id() -> String:

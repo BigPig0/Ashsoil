@@ -231,7 +231,7 @@ func _show_character_creation() -> void:
 		_character_creation.confirmed.connect(_on_character_created)
 		_character_creation.cancelled.connect(_show_character_selection)
 		add_child(_character_creation)
-	_character_creation.visible = true
+	_character_creation.open()
 	GameManager.change_state(GameManager.GameState.CHARACTER_CREATE)
 
 func _show_world_selection() -> void:

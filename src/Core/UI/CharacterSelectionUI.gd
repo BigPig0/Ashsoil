@@ -202,6 +202,18 @@ func _refresh_character_list() -> void:
 		_grid.remove_child(child)
 		child.queue_free()
 	_characters = SaveSystem.list_characters()
+	# 所在世界已删除（或无效）时清除关联，角色恢复自由
+	for i in _characters.size():
+		var data: Dictionary = _characters[i]
+		var last_world: String = str(data.get("last_played_world", ""))
+		if last_world == "null":
+			last_world = ""
+		if last_world != "" and SaveSystem.load_world_meta(last_world).is_empty():
+			last_world = ""
+		if str(data.get("last_played_world", "")) != last_world:
+			data["last_played_world"] = last_world
+			SaveSystem.save_character(data)
+		_characters[i] = data
 	_build_add_card()
 	for i in _characters.size():
 		_build_character_card(i, _characters[i])
@@ -298,9 +310,16 @@ func _build_character_card(index: int, data: Dictionary) -> void:
 	info.add_child(status_grid)
 
 	var last_world_val: Variant = data.get("last_played_world", "")
-	var last_world: String = String(last_world_val) if last_world_val != null else ""
-	if last_world == "null":
-		last_world = ""
+	var last_world_id: String = str(last_world_val) if last_world_val != null else ""
+	if last_world_id == "null":
+		last_world_id = ""
+	var last_world: String = ""
+	if not last_world_id.is_empty():
+		var world_meta: Dictionary = SaveSystem.load_world_meta(last_world_id)
+		if not world_meta.is_empty():
+			last_world = str(world_meta.get("world_name", ""))
+			if last_world.is_empty():
+				last_world = last_world_id
 	var world_label: Label = UITheme3D.label(I18nManager.t("ui.char_select.card_last_world", {
 		"value": last_world if not last_world.is_empty() else "-",
 	}), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)

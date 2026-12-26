@@ -17,7 +17,7 @@ var _panel: PanelContainer = null
 var _title: Label = null
 var _station_label: Label = null
 var _toast_label: Label = null
-var _tab_row: HBoxContainer = null
+var _tab_row: HFlowContainer = null
 var _tab_buttons: Dictionary = {}
 var _current_tab: String = "all"
 var _scroll: ScrollContainer = null
@@ -63,6 +63,7 @@ func _build_ui() -> void:
 	_panel.offset_right = 620.0
 	_panel.offset_top = 16.0
 	_panel.offset_bottom = 486.0
+	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	add_child(_panel)
 	var vbox: VBoxContainer = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 8)
@@ -75,20 +76,23 @@ func _build_ui() -> void:
 	title_row.add_child(_title)
 	_station_label = UITheme3D.label("", UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
 	_station_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_station_label.clip_text = true
+	_station_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_row.add_child(_station_label)
-	var spacer: Control = Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_row.add_child(spacer)
 	var close_btn: Button = UITheme3D.ghost_button("X", Vector2(36, 30))
 	close_btn.focus_mode = Control.FOCUS_NONE
 	close_btn.pressed.connect(close)
 	title_row.add_child(close_btn)
 
-	_tab_row = HBoxContainer.new()
-	_tab_row.add_theme_constant_override("separation", 4)
+	# 过滤页签：超过宽度自动换行，避免撑宽面板（面板宽度固定居中）
+	_tab_row = HFlowContainer.new()
+	_tab_row.add_theme_constant_override("h_separation", 4)
+	_tab_row.add_theme_constant_override("v_separation", 4)
+	_tab_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vbox.add_child(_tab_row)
 
 	_toast_label = UITheme3D.label("", UITheme3D.FONT_SMALL, Color(0.65, 1.0, 0.65))
+	_toast_label.clip_text = true
 	vbox.add_child(_toast_label)
 
 	var scroll_holder: Control = Control.new()

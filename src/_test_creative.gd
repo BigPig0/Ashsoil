@@ -55,6 +55,33 @@ func _run_checks() -> void:
 			has_workbench_recipe = true
 	_check("creative crafting panel shows all recipes without nearby stations", all_recipe_count >= 420 and has_workbench_recipe,
 		"recipes=%d workbench_recipe=%s" % [all_recipe_count, str(has_workbench_recipe)])
+	# 制造面板过滤页签：面板固定居中（左右边距相同），页签过多自动换行不撑宽
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var craft_ui: CraftingUI3D = _main.crafting_ui
+	var vp_w: float = craft_ui.get_viewport().get_visible_rect().size.x
+	var panel_rect: Rect2 = craft_ui._panel.get_global_rect()
+	_check("creative crafting panel fixed centered width", craft_ui._tab_row is HFlowContainer
+		and absf(panel_rect.position.x - (vp_w - panel_rect.end.x)) <= 1.0
+		and absf(panel_rect.size.x - 1240.0) <= 1.0,
+		"rect=%s vp_w=%.0f" % [str(panel_rect), vp_w])
+	for fi in 24:
+		craft_ui._recipes.append({"recipe_type": "recipe_type.fake_%d" % fi, "result": {"id": "item.fake"}})
+	craft_ui._build_tabs()
+	for i in 3:
+		await get_tree().process_frame
+	var tab_rows: Dictionary = {}
+	for key in craft_ui._tab_buttons:
+		var tab_btn: Button = craft_ui._tab_buttons[key] as Button
+		tab_rows[int(round(tab_btn.get_global_rect().position.y))] = true
+	var wrapped_rect: Rect2 = craft_ui._panel.get_global_rect()
+	_check("crafting filter tabs wrap when too many", craft_ui._tab_row is HFlowContainer and tab_rows.size() >= 2,
+		"rows=%d tabs=%d" % [tab_rows.size(), craft_ui._tab_buttons.size()])
+	_check("wrapped crafting filter tabs keep panel centered fixed",
+		absf(wrapped_rect.position.x - (vp_w - wrapped_rect.end.x)) <= 1.0
+		and absf(wrapped_rect.size.x - 1240.0) <= 1.0,
+		"rect=%s vp_w=%.0f" % [str(wrapped_rect), vp_w])
+	craft_ui.refresh()
 	_main._close_all_panels()
 	_main._set_build_mode(true)
 	await get_tree().process_frame

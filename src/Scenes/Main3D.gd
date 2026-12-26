@@ -6000,9 +6000,7 @@ func _save_current_character_world_state() -> void:
 			"position": [arrival_point_position.x, arrival_point_position.y, arrival_point_position.z],
 		},
 	})
-	var world_name: String = ""
-	if GameManager.current_world_meta is Dictionary:
-		world_name = str(GameManager.current_world_meta.get("world_name", ""))
+	var last_world_id: String = str(GameManager.current_world_meta.get("world_id", "")) if GameManager.current_world_meta is Dictionary else ""
 	var prev_play_time: float = 0.0
 	if GameManager.current_character is Dictionary:
 		prev_play_time = float(GameManager.current_character.get("play_time", 0.0))
@@ -6013,7 +6011,7 @@ func _save_current_character_world_state() -> void:
 		"hp": player.hp,
 		"status": player.get_statuses_snapshot(),
 		"ability": player.get_ability_snapshot(),
-		"last_played_world": world_name,
+		"last_played_world": last_world_id,
 		"play_time": prev_play_time + _char_session_seconds,
 		"updated_at": int(Time.get_unix_time_from_system()),
 	}

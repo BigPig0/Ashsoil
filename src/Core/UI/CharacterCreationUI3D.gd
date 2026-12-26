@@ -1455,3 +1455,4 @@ func open() -> void:
 	_randomize_attributes()
 	_roll_innate_offers()
 	_randomize_name()
+	_randomize_appearance_all()

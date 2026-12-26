@@ -31,6 +31,21 @@ func _run_checks() -> void:
 	_check("creation 3d preview exists", creation._preview_model != null and creation._preview_subviewport != null, "")
 	_check("creation controls", creation._name_input != null and creation._style_tiles.has("hair") and creation._color_buttons.size() == 7
 		and creation._color_buttons.has("mouth_color"), "colors=%d" % creation._color_buttons.size())
+	# 首次进入创建页即全部随机：姓名/属性/外观不是固定默认值
+	var default_look: bool = true
+	for key in creation._color_buttons:
+		if (creation._color_buttons[key] as ColorPickerButton).color != CharacterCreationUI3D.DEFAULT_COLORS[key]:
+			default_look = false
+	for kind in creation._selected_style:
+		var default_style: int = 1 if kind == "hair" else 0
+		if int(creation._selected_style[kind]) != default_style:
+			default_look = false
+	var attr_sum: int = 0
+	for v in creation._attributes.values():
+		attr_sum += int(v)
+	_check("first open randomizes name/attributes/appearance", creation._name_input.text.strip_edges() != ""
+		and attr_sum == 30 and not default_look,
+		"name=%s attrs=%s default_look=%s" % [creation._name_input.text, str(creation._attributes), str(default_look)])
 	# 三列布局：左预览 / 中姓名·属性·天赋 / 右捏脸铺满到最右
 	var preview_rect: Rect2 = creation._preview_frame.get_global_rect()
 	var info_rect: Rect2 = creation._info_frame.get_global_rect()
@@ -318,6 +333,23 @@ func _run_checks() -> void:
 	_check("new world flags enabled", meta_confirmed.size() == 1
 		and bool((meta_confirmed[0] as Dictionary).get("region_content", false))
 		and bool((meta_confirmed[0] as Dictionary).get("initial_surface_population", false)), "")
+
+	# ⑤ 主菜单进入角色创建页：必须走 open()（首次进入即随机姓名/属性/外观）
+	var menu: MainMenu = MainMenu.new()
+	add_child(menu)
+	await get_tree().process_frame
+	menu._show_character_creation()
+	await get_tree().process_frame
+	var menu_creation: CharacterCreationUI3D = menu._character_creation
+	var menu_look_changed: bool = false
+	if menu_creation != null:
+		for key in menu_creation._color_buttons:
+			if (menu_creation._color_buttons[key] as ColorPickerButton).color != CharacterCreationUI3D.DEFAULT_COLORS[key]:
+				menu_look_changed = true
+	_check("main menu character creation entry randomizes first open", menu_creation != null and menu_creation.visible
+		and menu_creation._name_input != null and menu_creation._name_input.text.strip_edges() != "" and menu_look_changed,
+		"visible=%s name=%s" % [str(menu_creation != null and menu_creation.visible), str(menu_creation._name_input.text if menu_creation != null and menu_creation._name_input != null else "")])
+	menu.queue_free()
 
 	print("RESULT: %s (%d fails)" % ["ALL PASS" if _fails == 0 else "HAS FAILS", _fails])
 	get_tree().quit(0 if _fails == 0 else 1)
