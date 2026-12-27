@@ -73,6 +73,15 @@ func _run_checks() -> void:
 		return
 	_check("rain particles built", fx._rain != null)
 	_check("snow particles built", fx._snow != null)
+	var rain_mat: StandardMaterial3D = (fx._rain.mesh as QuadMesh).material as StandardMaterial3D
+	var snow_mat: StandardMaterial3D = (fx._snow.mesh as QuadMesh).material as StandardMaterial3D
+	_check("weather particles lit and soft (no glowing white squares/streaks in sky)",
+		rain_mat != null and snow_mat != null
+		and rain_mat.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL
+		and snow_mat.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL
+		and rain_mat.billboard_mode == BaseMaterial3D.BILLBOARD_FIXED_Y
+		and rain_mat.proximity_fade_enabled and snow_mat.proximity_fade_enabled
+		and rain_mat.albedo_texture != null and snow_mat.albedo_texture != null, "")
 	# 天气切换
 	fx._apply_weather("rain")
 	_check("rain emitting", fx.is_raining() and not fx.is_snowing())

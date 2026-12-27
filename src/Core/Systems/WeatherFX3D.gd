@@ -26,6 +26,7 @@ var _current_weather: String = "clear"
 var _lightning_timer: float = 0.0
 var _flash_energy: float = 0.0
 var _base_fog_density: float = 0.004
+var _particle_textures: Dictionary = {}
 
 
 func _ready() -> void:
@@ -140,22 +141,47 @@ func _make_particles(key: String, direction: Vector3, spread: float, gravity: Ve
 	var size_v = cfg.get("size", [0.02, 0.35])
 	var size: Array = size_v if size_v is Array else [0.02, 0.35]
 	quad.size = Vector2(float(size[0]), float(size[1]))
-	quad.material = _particle_material(cfg.get("color", [0.8, 0.85, 1.0, 0.5]))
+	quad.material = _particle_material(key, cfg.get("color", [0.8, 0.85, 1.0, 0.5]))
 	p.mesh = quad
 	p.visibility_aabb = AABB(Vector3(-30, -25, -30), Vector3(60, 50, 60))
 	add_child(p)
 	return p
 
 
-func _particle_material(color_v) -> StandardMaterial3D:
+func _particle_material(key: String, color_v) -> StandardMaterial3D:
+	## 雨/雪粒子使用受光材质 + 柔边贴图（避免夜里变成发光白方块/白竖线），雨后/雪夜随环境光变暗
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y if key == "rain" else BaseMaterial3D.BILLBOARD_ENABLED
 	var c: Array = color_v if color_v is Array else [0.8, 0.85, 1.0, 0.5]
 	mat.albedo_color = Color(float(c[0]), float(c[1]), float(c[2]), float(c[3]) if c.size() > 3 else 0.6)
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_texture = _particle_texture(key)
+	mat.proximity_fade_enabled = true
+	mat.proximity_fade_distance = 0.9
 	return mat
+
+
+func _particle_texture(key: String) -> Texture2D:
+	if _particle_textures.has(key):
+		return _particle_textures[key] as Texture2D
+	var size: int = 32
+	var img: Image = Image.create(size, size, false, Image.FORMAT_RGBA8)
+	for y in size:
+		for x in size:
+			var u: float = (float(x) + 0.5) / float(size) * 2.0 - 1.0
+			var v: float = (float(y) + 0.5) / float(size) * 2.0 - 1.0
+			var a: float = 0.0
+			if key == "rain":
+				a = clampf(1.0 - absf(u) * 4.5, 0.0, 1.0) * (1.0 - pow(absf(v), 3.0))
+			else:
+				var d: float = sqrt(u * u + v * v)
+				a = pow(clampf(1.0 - d, 0.0, 1.0), 1.8)
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	var tex: ImageTexture = ImageTexture.create_from_image(img)
+	_particle_textures[key] = tex
+	return tex
 
 
 func _build_flash() -> void:
