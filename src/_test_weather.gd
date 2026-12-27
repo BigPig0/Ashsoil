@@ -145,7 +145,7 @@ func _run_checks() -> void:
 		"noon_end=%.1f night=%.1f-%.1f" % [noon_end, dn.last_fog_begin, night_end])
 	_main.time_system._current_weather = TimeSystem.Weather.RAIN
 	dn._process(0.0)
-	_check("rainy night dims starlight and raises clouds", dn.last_star_strength < clear_stars * 0.35
+	_check("rainy night hides starlight (no stray blue pixels) and dims ambient", dn.last_star_strength <= 0.001
 		and env.ambient_light_energy < clear_ambient
 		and float(dn.sky_material.get_shader_parameter("cloud_cover")) > clear_cloud,
 		"stars=%.2f ambient=%.2f" % [dn.last_star_strength, env.ambient_light_energy])

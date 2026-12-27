@@ -77,8 +77,8 @@ float star_layer(vec3 d, float scale, float cutoff) {
 	vec3 off = (vec3(hash31(cell + vec3(1.7, 9.2, 3.1)), hash31(cell + vec3(4.2, 2.8, 8.6)),
 		hash31(cell + vec3(7.9, 5.4, 1.3))) - 0.5) * 0.55;
 	float dist = length(f - off);
-	float size = mix(0.08, 0.18, hash31(cell + vec3(9.1, 3.3, 6.7)));
-	float core = smoothstep(size, size * 0.2, dist);
+	float size = mix(0.07, 0.15, hash31(cell + vec3(9.1, 3.3, 6.7)));
+	float core = 1.0 - smoothstep(size * 0.15, size, dist);
 	float twinkle = 0.68 + 0.32 * sin(sky_time * (1.2 + 2.5 * rnd) + rnd * 43.0);
 	return core * twinkle * mix(0.45, 1.0, hash31(cell + vec3(2.2, 8.8, 4.4)));
 }
@@ -104,7 +104,7 @@ void sky() {
 		float cutoff1 = 1.0 - clamp(star_density, 0.0, 0.45);
 		float cutoff2 = 1.0 - clamp(star_density, 0.0, 0.45) * 0.35;
 		float s = max(star_layer(d, 45.0, cutoff1), star_layer(d, 90.0, cutoff2) * 0.7);
-		col += vec3(0.85, 0.92, 1.0) * s * star_strength * 1.5 * smoothstep(0.0, 0.10, up);
+		col += vec3(1.0, 0.96, 0.88) * s * star_strength * 1.35 * smoothstep(0.0, 0.10, up);
 	}
 
 	// 月亮（圆盘 + 冷色光晕 + 轻微月面纹理）

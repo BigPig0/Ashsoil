@@ -1553,11 +1553,11 @@
     },
     "weather": {
       "clear": {"cloud_cover": 0.22, "cloud_tint": [0.98, 0.99, 1.0], "sun_mult": 1.0, "star_visibility": 1.0, "night_ambient": 0.42, "moon_energy": 0.40},
-      "cloudy": {"cloud_cover": 0.58, "cloud_tint": [0.78, 0.82, 0.88], "sun_mult": 0.68, "star_visibility": 0.35, "night_ambient": 0.26, "moon_energy": 0.25},
-      "rain": {"cloud_cover": 0.82, "cloud_tint": [0.55, 0.60, 0.68], "sun_mult": 0.45, "star_visibility": 0.14, "night_ambient": 0.19, "moon_energy": 0.18},
-      "storm": {"cloud_cover": 0.95, "cloud_tint": [0.34, 0.37, 0.45], "sun_mult": 0.30, "star_visibility": 0.05, "night_ambient": 0.15, "moon_energy": 0.15},
-      "snow": {"cloud_cover": 0.72, "cloud_tint": [0.86, 0.89, 0.94], "sun_mult": 0.58, "star_visibility": 0.30, "night_ambient": 0.27, "moon_energy": 0.26},
-      "fog": {"cloud_cover": 0.68, "cloud_tint": [0.72, 0.75, 0.80], "sun_mult": 0.55, "star_visibility": 0.12, "night_ambient": 0.20, "moon_energy": 0.17}
+      "cloudy": {"cloud_cover": 0.58, "cloud_tint": [0.78, 0.82, 0.88], "sun_mult": 0.68, "star_visibility": 0.12, "night_ambient": 0.26, "moon_energy": 0.25},
+      "rain": {"cloud_cover": 0.82, "cloud_tint": [0.55, 0.60, 0.68], "sun_mult": 0.45, "star_visibility": 0.0, "night_ambient": 0.19, "moon_energy": 0.18},
+      "storm": {"cloud_cover": 0.95, "cloud_tint": [0.34, 0.37, 0.45], "sun_mult": 0.30, "star_visibility": 0.0, "night_ambient": 0.15, "moon_energy": 0.15},
+      "snow": {"cloud_cover": 0.72, "cloud_tint": [0.86, 0.89, 0.94], "sun_mult": 0.58, "star_visibility": 0.08, "night_ambient": 0.27, "moon_energy": 0.26},
+      "fog": {"cloud_cover": 0.68, "cloud_tint": [0.72, 0.75, 0.80], "sun_mult": 0.55, "star_visibility": 0.0, "night_ambient": 0.20, "moon_energy": 0.17}
     }
   },
   {
