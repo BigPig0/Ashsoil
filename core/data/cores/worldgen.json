@@ -1515,18 +1515,20 @@
     }
   },
   {
+    "id": "worldgen.world_labels",
+    "name": "世界物件文字标签",
+    "description": "掉落物/放置物/建筑/植物等世界 Label3D：仅近处显示 + 随场景光照明暗（数据驱动，MOD 可覆盖）",
+    "visible_range": 5.0,
+    "update_interval": 0.25,
+    "shaded": true
+  },
+  {
     "id": "worldgen.unit_labels",
     "name": "单位头顶信息",
     "description": "单位名字与战斗血条显示距离/尺寸（数据驱动，MOD 可覆盖）",
     "name_visible_range": 12.0,
     "health_visible_range": 18.0,
     "combat_hold_seconds": 5.0,
-    "name_font_size": 30,
-    "small_name_font_size": 26,
-    "name_outline_size": 6,
-    "value_font_size": 24,
-    "value_outline_size": 5,
-    "name_fixed_size": true,
     "name_shaded": true,
     "bar_width": 1.0,
     "bar_height": 0.12,

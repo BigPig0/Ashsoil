@@ -2934,6 +2934,7 @@ func _build_interaction_prompt() -> void:
 	_interact_prompt.outline_modulate = Color(0.08, 0.06, 0.02, 0.92)
 	_interact_prompt.no_depth_test = true
 	_interact_prompt.pixel_size = 0.005
+	WorldLabel.apply_shading(_interact_prompt)
 	_interact_prompt.visible = false
 	add_child(_interact_prompt)
 

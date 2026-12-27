@@ -8,6 +8,10 @@ var lifetime: float = -1.0
 var _age: float = 0.0
 
 var _label: Label3D = null
+var _label_player: Node3D = null
+var _label_range_sq: float = 25.0
+var _label_interval: float = 0.25
+var _label_tick: float = 0.0
 var _mesh: MeshInstance3D = null
 var _model: Node3D = null
 
@@ -49,10 +53,18 @@ func _ready() -> void:
 	_label.outline_size = 5
 	_label.position = Vector3(0, 0.75, 0)
 	_label.text = "%s ×%d" % [I18nManager.data_display_name(item_data, "?"), int(item_data.get("quantity", 1))]
+	WorldLabel.apply_shading(_label)
+	_label_range_sq = WorldLabel.visible_range_sq()
+	_label_interval = WorldLabel.update_interval()
+	_label.visible = false
 	add_child(_label)
 
 
 func _process(delta: float) -> void:
+	_label_tick -= delta
+	if _label_tick <= 0.0:
+		_label_tick = _label_interval
+		_update_label_proximity()
 	# 到期消失（死亡掉落包）；永久掉落物 lifetime <= 0
 	if lifetime > 0.0:
 		_age += delta
@@ -66,3 +78,14 @@ func _process(delta: float) -> void:
 	elif _mesh != null:
 		_mesh.rotation.y += delta * 1.5
 		_mesh.position.y = 0.25 + sin(Time.get_ticks_msec() / 1000.0 * 2.0) * 0.05
+
+
+func _update_label_proximity() -> void:
+	if _label == null:
+		return
+	if _label_player == null or not is_instance_valid(_label_player):
+		_label_player = WorldLabel.find_player(self)
+	if _label_player == null:
+		_label.visible = false
+		return
+	_label.visible = _label_player.global_position.distance_squared_to(global_position) <= _label_range_sq

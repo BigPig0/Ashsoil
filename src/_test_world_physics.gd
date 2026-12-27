@@ -511,13 +511,11 @@ func _run_checks() -> void:
 		await get_tree().physics_frame
 	var label_cfg: Dictionary = DataRegistry.get_data("worldgen", "worldgen.unit_labels")
 	var bar_w: float = float(label_cfg.get("bar_width", 1.0))
-	_check("unit name label follows lighting and readable fixed size", label_npc._hp_label.shaded
-		and label_npc._hp_label.fixed_size == bool(label_cfg.get("name_fixed_size", true))
-		and label_npc._hp_label.font_size == int(label_cfg.get("name_font_size", 30))
-		and label_npc._hp_label.outline_size == int(label_cfg.get("name_outline_size", 6))
-		and label_npc._hp_value_label.shaded
-		and label_npc._hp_value_label.fixed_size == bool(label_cfg.get("name_fixed_size", true))
-		and label_npc._hp_value_label.font_size == int(label_cfg.get("value_font_size", 24)),
+	_check("unit name label follows lighting without size enlargement", label_npc._hp_label.shaded
+		and not label_npc._hp_label.fixed_size and label_npc._hp_label.font_size == 22
+		and label_npc._hp_label.outline_size == 5
+		and label_npc._hp_value_label.shaded and not label_npc._hp_value_label.fixed_size
+		and label_npc._hp_value_label.font_size == 16,
 		"shaded=%s fixed=%s font=%d outline=%d value=%d" % [str(label_npc._hp_label.shaded),
 			str(label_npc._hp_label.fixed_size), label_npc._hp_label.font_size, label_npc._hp_label.outline_size,
 			label_npc._hp_value_label.font_size])
@@ -526,9 +524,9 @@ func _run_checks() -> void:
 	_main.add_child(small_npc)
 	small_npc.global_position = label_spot + Vector3(0.6, 0.0, 0.0)
 	await get_tree().physics_frame
-	_check("small unit name label readable size and shaded", small_npc._hp_label.shaded
-		and small_npc._hp_label.fixed_size
-		and small_npc._hp_label.font_size == int(label_cfg.get("small_name_font_size", 26)),
+	_check("small unit name label original size and shaded", small_npc._hp_label.shaded
+		and not small_npc._hp_label.fixed_size and small_npc._hp_label.font_size == 18
+		and small_npc._hp_label.outline_size == 5,
 		"font=%d shaded=%s" % [small_npc._hp_label.font_size, str(small_npc._hp_label.shaded)])
 	small_npc.queue_free()
 	var expect_ratio: float = clampf(label_npc.hp / maxf(label_npc.max_hp, 0.001), 0.0, 1.0)
@@ -540,3 +538,52 @@ func _run_checks() -> void:
 		"label=%s value=%s fill=%.3f ratio=%.3f" % [label_npc._hp_label.text,
 			label_npc._hp_value_label.text, label_npc._hp_bar_fill.scale.x, expect_ratio])
 	label_npc.queue_free()
+	# ⑦ 世界物件标签：近处才显示 + 随场景光照明暗（掉落物/植物/篱笆/放置物/互动提示）
+	var wl_spot: Vector3 = label_spot + Vector3(0.0, 0.0, 1.0)
+	var prop: WorldProp = WorldProp.new()
+	prop.setup_plant(DataRegistry.get_data("plants", "plant.crop.wheat"))
+	_main.add_child(prop)
+	prop.global_position = wl_spot
+	var fence: BuildingProp = BuildingProp.new()
+	fence.setup(DataRegistry.get_data("buildings", "building.fence_wood"))
+	_main.add_child(fence)
+	fence.global_position = wl_spot + Vector3(1.0, 0.0, 0.0)
+	var pickup: ItemPickup = ItemPickup.new()
+	pickup.setup(DataRegistry.get_data("items", "item.wood"))
+	_main.add_child(pickup)
+	pickup.global_position = wl_spot + Vector3(-1.0, 0.0, 0.0)
+	var placed: PlacedItemProp = PlacedItemProp.new()
+	placed.setup(DataRegistry.get_data("items", "item.wood"))
+	_main.add_child(placed)
+	placed.global_position = wl_spot + Vector3(0.0, 0.0, 1.0)
+	prop._update_label_proximity()
+	fence._update_label_proximity()
+	pickup._update_label_proximity()
+	placed._update_label_proximity()
+	var world_labels: Array = [prop._label, fence._label, pickup._label, placed._label]
+	var world_shaded: bool = _main._interact_prompt != null and _main._interact_prompt.shaded
+	var world_near: bool = true
+	for lb_v in world_labels:
+		var lb: Label3D = lb_v as Label3D
+		if lb == null or not lb.shaded:
+			world_shaded = false
+		if lb == null or not lb.visible:
+			world_near = false
+	_check("world labels shaded by scene lighting and visible near", world_shaded and world_near,
+		"shaded=%s near=%s" % [str(world_shaded), str(world_near)])
+	_player.global_position = label_spot + Vector3(30.0, 0.0, 0.0)
+	prop._update_label_proximity()
+	fence._update_label_proximity()
+	pickup._update_label_proximity()
+	placed._update_label_proximity()
+	var world_hidden: bool = true
+	for lb_v in world_labels:
+		var lb2: Label3D = lb_v as Label3D
+		if lb2 == null or lb2.visible:
+			world_hidden = false
+	_check("world labels hidden when player far (no night white clutter)", world_hidden, "")
+	prop.queue_free()
+	fence.queue_free()
+	pickup.queue_free()
+	placed.queue_free()
+	_player.global_position = label_spot + Vector3(1.2, 0.3, 0.0)

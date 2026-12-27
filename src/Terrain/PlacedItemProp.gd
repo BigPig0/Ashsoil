@@ -9,6 +9,10 @@ signal destroyed(prop: Node3D)
 var item_data: Dictionary = {}
 var wall_mounted: bool = false		## 斜插墙面（不参与竖直重力支撑）
 var _label: Label3D = null
+var _label_player: Node3D = null
+var _label_range_sq: float = 25.0
+var _label_interval: float = 0.25
+var _label_tick: float = 0.0
 var _reclaimed: bool = false
 
 
@@ -64,4 +68,26 @@ func _ready() -> void:
 	_label.outline_size = 4
 	_label.text = I18nManager.data_display_name(item_data, "?")
 	_label.position = Vector3(0, 1.0, 0)
+	WorldLabel.apply_shading(_label)
+	_label_range_sq = WorldLabel.visible_range_sq()
+	_label_interval = WorldLabel.update_interval()
+	_label.visible = false
 	add_child(_label)
+
+
+func _process(delta: float) -> void:
+	_label_tick -= delta
+	if _label_tick <= 0.0:
+		_label_tick = _label_interval
+		_update_label_proximity()
+
+
+func _update_label_proximity() -> void:
+	if _label == null:
+		return
+	if _label_player == null or not is_instance_valid(_label_player):
+		_label_player = WorldLabel.find_player(self)
+	if _label_player == null:
+		_label.visible = false
+		return
+	_label.visible = _label_player.global_position.distance_squared_to(global_position) <= _label_range_sq

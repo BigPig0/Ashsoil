@@ -35,6 +35,11 @@ var _harvested: bool = false		## 可再生采集物（HERB）是否处于采空�
 var _visual: Node3D = null
 var _material: StandardMaterial3D = null
 var _label: Label3D = null
+var _label_enabled: bool = true
+var _label_player: Node3D = null
+var _label_range_sq: float = 25.0
+var _label_interval: float = 0.25
+var _label_tick: float = 0.0
 var _time_system: TimeSystem = null		## 天气/温度生长倍率来源（§2.4，场景内单例）
 var _temp_status: String = ""			## 作物温度应激状态：""/cold/heat（冻伤/热伤）
 var _plant_cfg: Dictionary = {}			## 植物温度应激配置缓存（worldgen.environment.default）
@@ -111,6 +116,10 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_label_tick -= delta
+	if _label_tick <= 0.0:
+		_label_tick = _label_interval
+		_update_label_proximity()
 	if kind == Kind.CROP and is_planted:
 		# 未发芽种子/埋种：只等待温度与土壤湿度满足发芽条件，不受温度应激/不生长
 		if not germinated:
@@ -701,8 +710,27 @@ func _add_label(height: float) -> void:
 	_label.font_size = 20
 	_label.outline_size = 5
 	_label.position = Vector3(0, height, 0)
+	WorldLabel.apply_shading(_label)
+	_label_range_sq = WorldLabel.visible_range_sq()
+	_label_interval = WorldLabel.update_interval()
+	_label_tick = 0.0
+	_label.visible = false
 	add_child(_label)
 	_refresh_label()
+	_update_label_proximity()
+
+
+func _update_label_proximity() -> void:
+	## 仅近处显示（worldgen.world_labels.visible_range），远处隐藏避免夜里满屏文字
+	if _label == null:
+		return
+	if _label_player == null or not is_instance_valid(_label_player):
+		_label_player = WorldLabel.find_player(self)
+	if _label_player == null:
+		_label.visible = false
+		return
+	_label.visible = _label_enabled \
+		and _label_player.global_position.distance_squared_to(global_position) <= _label_range_sq
 
 
 func _refresh_label() -> void:
@@ -907,10 +935,11 @@ func is_harvested() -> bool:
 
 
 func _set_interactable(enabled: bool) -> void:
+	_label_enabled = enabled
 	if _visual != null:
 		_visual.visible = enabled
 	if _label != null:
-		_label.visible = enabled
+		_update_label_proximity()
 	for child in get_children():
 		if child is CollisionShape3D:
 			(child as CollisionShape3D).set_deferred("disabled", not enabled)

@@ -26,6 +26,10 @@ var _roof_cols: Array = []		## 可进入建筑屋顶斜坡碰撞
 var _reclaimed: bool = false
 
 var _label: Label3D = null
+var _label_player: Node3D = null
+var _label_range_sq: float = 25.0
+var _label_interval: float = 0.25
+var _label_tick: float = 0.0
 var _material: StandardMaterial3D = null
 var _flash_timer: float = 0.0
 
@@ -104,6 +108,10 @@ func _ready() -> void:
 	_label.outline_size = 5
 	_label.text = I18nManager.data_display_name(building_data, "game.building.name")
 	_label.position = Vector3(0, 1.9, 0)
+	WorldLabel.apply_shading(_label)
+	_label_range_sq = WorldLabel.visible_range_sq()
+	_label_interval = WorldLabel.update_interval()
+	_label.visible = false
 	add_child(_label)
 	var slots: int = int(building_data.get("storage_slots", 0))
 	if slots > 0 and storage_items.size() != slots:
@@ -157,6 +165,10 @@ func hit_by_tool(attack_types: Array, damage: float, _source: Node) -> String:
 
 
 func _process(delta: float) -> void:
+	_label_tick -= delta
+	if _label_tick <= 0.0:
+		_label_tick = _label_interval
+		_update_label_proximity()
 	if _flash_timer > 0.0:
 		_flash_timer = maxf(_flash_timer - delta, 0.0)
 		if _material != null:
@@ -167,6 +179,18 @@ func _process(delta: float) -> void:
 		if _interior_timer <= 0.0:
 			_interior_timer = 0.15
 			_update_roof_visibility()
+
+
+func _update_label_proximity() -> void:
+	## 仅近处显示（worldgen.world_labels.visible_range），远处隐藏避免夜里满屏文字
+	if _label == null:
+		return
+	if _label_player == null or not is_instance_valid(_label_player):
+		_label_player = WorldLabel.find_player(self)
+	if _label_player == null:
+		_label.visible = false
+		return
+	_label.visible = _label_player.global_position.distance_squared_to(global_position) <= _label_range_sq
 
 
 # ---------- 互动（F）：储物箱 / 门 ----------
