@@ -143,6 +143,12 @@ var _world_live_save_debounce: float = 0.0		## 世界态自动保存去抖（地
 var _autosave_timer: float = 60.0				## 定期自动保存（世界态 + 当前角色态）
 var _char_session_seconds: float = 0.0			## 本次进入游戏的人物游玩时长（保存时累加进角色文件）
 var _preview_capture_pending: bool = false		## 世界预览截图进行中（防止重入）
+var _preview_task_id: int = -1				## 预览图后台编码/写盘任务
+var _world_save_task_id: int = -1				## 世界态后台保存任务
+var _world_save_pending_id: String = ""		## 后台保存中的世界 id
+var _world_save_dirty: bool = false			## 保存期间又有新改动（完成后再存一次）
+var _async_world_save_count: int = 0			## 后台世界态保存派发次数（测试/诊断）
+var _autosave_toast_pending: bool = false		## 自动保存后台任务完成后提示
 var _explore_timer: float = 0.5					## 战争迷雾探索揭示节流（秒）
 var _hud_refresh_timer: float = 0.0				## HUD 属性/Buff 文本节流刷新（0.2s）
 var _crop_label_timer: float = 0.0				## 作物生长标签节流刷新（0.5s）
@@ -243,6 +249,7 @@ func _notification(what: int) -> void:
 
 
 func _exit_tree() -> void:
+	_flush_async_saves()
 	EventBus.unsubscribe("event_started", _on_event_started)
 	EventBus.unsubscribe("event_ended", _on_event_ended)
 	EventBus.unsubscribe("event_wave", _on_event_wave)
@@ -5677,6 +5684,7 @@ func _close_all_panels() -> void:
 
 func _return_to_main_menu() -> void:
 	## 暂停菜单返回：先持久化（世界态 + 角色态）再回主菜单
+	_flush_async_saves()
 	_save_world_live()
 	_save_current_character_world_state()
 	GameManager.return_to_main_menu()
@@ -5685,13 +5693,9 @@ func _return_to_main_menu() -> void:
 
 # ---------- 泰拉瑞亚式持久层（世界态 / 角色态） ----------
 
-func _save_world_live() -> void:
-	## 世界态：地形编辑 + 游戏时间 + 季节档案 + 战争迷雾探索 + 世界实体（建筑/采集物/掉落物）
-	## 与角色无关，跨会话/换角色保持（泰拉瑞亚式世界持久化）
-	## 仅在从主菜单选定世界进入时持久化（直接启动 3D 演示场景不写存档）
-	if not (GameManager.current_world_meta is Dictionary) or (GameManager.current_world_meta as Dictionary).is_empty():
-		return
-	var state: Dictionary = {
+func _build_world_live_state() -> Dictionary:
+	## 世界态快照（仅在主线程收集；交给后台线程后不再修改其内容）
+	return {
 		"version": 2,
 		"bounds": [terrain_world.world_bounds.x, terrain_world.world_bounds.y],
 		"game_time": GameManager.game_time,
@@ -5703,8 +5707,68 @@ func _save_world_live() -> void:
 		"crop_sim": map_crop_sim.get_save_snapshot() if map_crop_sim != null else {},
 		"flags": _world_flags.duplicate(true),
 	}
-	SaveSystem.save_world_live(_world_id(), state)
+
+
+func _save_world_live() -> void:
+	## 世界态同步保存（返回主菜单/退出/测试用）：先等待后台任务，确保写入顺序
+	if not (GameManager.current_world_meta is Dictionary) or (GameManager.current_world_meta as Dictionary).is_empty():
+		return
+	_flush_world_save_async()
+	SaveSystem.save_world_live(_world_id(), _build_world_live_state())
 	_touch_world_meta()
+
+
+func _save_world_live_async() -> void:
+	## 自动保存/去抖保存：JSON 序列化与写盘在后台线程，避免主线程卡顿
+	if not (GameManager.current_world_meta is Dictionary) or (GameManager.current_world_meta as Dictionary).is_empty():
+		return
+	if _world_save_task_id >= 0:
+		_world_save_dirty = true
+		return
+	var world_id: String = _world_id()
+	var state: Dictionary = _build_world_live_state()
+	_world_save_pending_id = world_id
+	_async_world_save_count += 1
+	_world_save_task_id = SaveSystem.save_world_live_async(world_id, state)
+	if _world_save_task_id < 0:
+		_world_save_pending_id = ""
+		return
+	_touch_world_meta()
+
+
+func _flush_world_save_async() -> void:
+	if _world_save_task_id >= 0:
+		SaveSystem.finish_world_live_async(_world_save_pending_id, _world_save_task_id)
+		_world_save_task_id = -1
+		_world_save_pending_id = ""
+	_world_save_dirty = false
+
+
+func _flush_async_saves() -> void:
+	## 场景退出/返回主菜单：等待后台写盘结束，避免存档截断
+	_flush_world_save_async()
+	if _preview_task_id >= 0:
+		SaveSystem.finish_world_preview_async(_preview_task_id)
+		_preview_task_id = -1
+	_preview_capture_pending = false
+
+
+func _poll_async_saves() -> void:
+	if _world_save_task_id >= 0 and SaveSystem.is_async_task_completed(_world_save_task_id):
+		var ok: bool = SaveSystem.finish_world_live_async(_world_save_pending_id, _world_save_task_id)
+		_world_save_task_id = -1
+		_world_save_pending_id = ""
+		if _autosave_toast_pending:
+			_autosave_toast_pending = false
+			if ok:
+				_show_toast(I18nManager.t("game.save.autosaved"))
+		if _world_save_dirty:
+			_world_save_dirty = false
+			_save_world_live_async()
+	if _preview_task_id >= 0 and SaveSystem.is_async_task_completed(_preview_task_id):
+		SaveSystem.finish_world_preview_async(_preview_task_id)
+		_preview_task_id = -1
+		_preview_capture_pending = false
 
 
 func _touch_world_meta() -> void:
@@ -5726,6 +5790,7 @@ func _capture_world_preview() -> void:
 	if not (GameManager.current_world_meta is Dictionary) or (GameManager.current_world_meta as Dictionary).is_empty():
 		return
 	_preview_capture_pending = true
+	var world_id: String = _world_id()
 	await RenderingServer.frame_post_draw
 	var hud_was_visible: bool = _hud_canvas != null and _hud_canvas.visible
 	if _hud_canvas != null:
@@ -5734,10 +5799,12 @@ func _capture_world_preview() -> void:
 	var img: Image = get_viewport().get_texture().get_image()
 	if _hud_canvas != null:
 		_hud_canvas.visible = hud_was_visible
-	if img != null and not img.is_empty():
-		img.resize(640, 360, Image.INTERPOLATE_BILINEAR)
-		SaveSystem.save_world_preview(_world_id(), img)
-	_preview_capture_pending = false
+	if img == null or img.is_empty():
+		_preview_capture_pending = false
+		return
+	_preview_task_id = SaveSystem.save_world_preview_async(world_id, img)
+	if _preview_task_id < 0:
+		_preview_capture_pending = false
 
 
 func _load_world_live() -> bool:
@@ -6391,6 +6458,7 @@ func _pickup_item(pickup: ItemPickup) -> void:
 
 
 func _process(delta: float) -> void:
+	_poll_async_saves()
 	# 状态阶段屏幕着色（感染/中毒等 status.screen_tint 效果，事件驱动于 status_changed）
 	if _status_tint_rect != null and player != null:
 		var st: Color = player.get_screen_tint()
@@ -6506,7 +6574,7 @@ func _process(delta: float) -> void:
 	if _world_live_save_debounce > 0.0:
 		_world_live_save_debounce -= delta
 		if _world_live_save_debounce <= 0.0:
-			_save_world_live()
+			_save_world_live_async()
 	if player != null and not pause_menu.is_open():
 		_char_session_seconds += delta
 		_autosave_timer -= delta
@@ -6514,10 +6582,10 @@ func _process(delta: float) -> void:
 			_autosave_timer = 60.0
 			# 仅在从主菜单选定世界进入时自动保存（直接启动 3D 演示场景不写存档）
 			if GameManager.current_world_meta is Dictionary and not GameManager.current_world_meta.is_empty():
-				_save_world_live()
+				_autosave_toast_pending = true
+				_save_world_live_async()
 				_save_current_character_world_state()
 				_capture_world_preview()
-				_show_toast(I18nManager.t("game.save.autosaved"))
 		# 世界边界（创建世界大小）：角色不可走出界外
 		if terrain_world.has_bounds():
 			var clamped: Vector3 = terrain_world.clamp_to_bounds(player.global_position, 0.6)

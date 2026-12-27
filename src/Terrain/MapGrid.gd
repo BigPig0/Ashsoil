@@ -717,7 +717,7 @@ func get_save_snapshot() -> Dictionary:
 	for cell in _transition_days.keys():
 		var dict_v = _transition_days[cell]
 		if dict_v is Dictionary and not (dict_v as Dictionary).is_empty():
-			progress["%d,%d" % [cell.x, cell.y]] = dict_v
+			progress["%d,%d" % [cell.x, cell.y]] = (dict_v as Dictionary).duplicate(true)
 	return {"version": 2, "cells": cells, "transitions": progress}
 
 

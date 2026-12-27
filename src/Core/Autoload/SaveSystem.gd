@@ -171,6 +171,31 @@ func save_world_preview(world_id: String, image: Image) -> bool:
 	var path: String = "%s/%s" % [world_dir, PREVIEW_FILE]
 	return image.save_png(path) == OK
 
+
+func save_world_preview_async(world_id: String, image: Image) -> int:
+	## 预览图缩放/PNG 编码/写盘放后台线程，避免自动保存卡帧
+	if world_id.is_empty() or image == null:
+		return -1
+	var world_dir: String = "%s/%s" % [SAVE_ROOT, world_id]
+	DirAccess.make_dir_recursive_absolute(world_dir)
+	var path: String = "%s/%s" % [world_dir, PREVIEW_FILE]
+	var key: int = _alloc_async_key()
+	var task_id: int = WorkerThreadPool.add_task(Callable(self, "_worker_save_world_preview").bind(key, path, image), false, "ashsoil_world_preview")
+	_async_task_keys[task_id] = key
+	return task_id
+
+
+func _worker_save_world_preview(key: int, path: String, image: Image) -> void:
+	image.resize(640, 360, Image.INTERPOLATE_BILINEAR)
+	_store_async_result(key, image.save_png(path) == OK)
+
+
+func finish_world_preview_async(task_id: int) -> bool:
+	if task_id < 0:
+		return false
+	var result: Variant = _take_async_result(task_id)
+	return result is bool and bool(result)
+
 func load_world_preview(world_id: String) -> ImageTexture:
 	## 读取世界预览截图；不存在返回 null（UI 显示占位）
 	if world_id.is_empty():
@@ -257,6 +282,10 @@ func _read_json(path: String) -> Dictionary:
 # ============================================================
 var WORLDS_LIVE_DIR: String = "user://worlds"
 var _world_live_hash: Dictionary = {}		## 上次写入的数据 hash（内容未变化时跳过序列化与写盘，消除自动存档卡顿）
+var _async_mutex: Mutex = Mutex.new()		## 后台任务结果回传锁
+var _async_results: Dictionary = {}		## key → 后台任务返回结果
+var _async_task_keys: Dictionary = {}		## task_id → result key（仅主线程读写）
+var _async_seq: int = 0
 
 func save_world_live(world_id: String, data: Dictionary) -> bool:
 	## 世界态持久化：地形编辑 + 游戏时间 + 季节档案（与角色无关）；数据未变化时跳过写盘
@@ -273,6 +302,73 @@ func save_world_live(world_id: String, data: Dictionary) -> bool:
 	file.close()
 	_world_live_hash[world_id] = data_hash
 	return true
+
+
+func save_world_live_async(world_id: String, data: Dictionary) -> int:
+	## 自动保存后台写盘：hash/JSON 序列化/文件写入均在 Worker 线程（主线程仅构建快照）
+	var dir: String = "%s/%s" % [WORLDS_LIVE_DIR, world_id]
+	DirAccess.make_dir_recursive_absolute(dir)
+	var path: String = dir + "/world_live.dat"
+	var has_prev: bool = _world_live_hash.has(world_id)
+	var prev_hash: int = int(_world_live_hash.get(world_id, -1))
+	var key: int = _alloc_async_key()
+	var task_id: int = WorkerThreadPool.add_task(Callable(self, "_worker_save_world_live").bind(key, path, data, prev_hash, has_prev), false, "ashsoil_world_live")
+	_async_task_keys[task_id] = key
+	return task_id
+
+
+func _worker_save_world_live(key: int, path: String, data: Dictionary, prev_hash: int, has_prev: bool) -> void:
+	var data_hash: int = hash(data)
+	if has_prev and prev_hash == data_hash and FileAccess.file_exists(path):
+		_store_async_result(key, {"ok": true, "hash": data_hash})
+		return
+	var text: String = JSON.stringify(data, "\t")
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		_store_async_result(key, {"ok": false, "hash": prev_hash})
+		return
+	file.store_string(text)
+	file.close()
+	_store_async_result(key, {"ok": true, "hash": data_hash})
+
+
+func finish_world_live_async(world_id: String, task_id: int) -> bool:
+	## 主线程回收后台世界态保存任务（wait 仅在任务完成/退出时调用，不会长时间阻塞）
+	if task_id < 0:
+		return false
+	var result: Variant = _take_async_result(task_id)
+	if result is Dictionary and bool((result as Dictionary).get("ok", false)):
+		_world_live_hash[world_id] = int((result as Dictionary).get("hash", -1))
+		return true
+	return false
+
+
+func is_async_task_completed(task_id: int) -> bool:
+	return task_id < 0 or WorkerThreadPool.is_task_completed(task_id)
+
+
+func _alloc_async_key() -> int:
+	_async_seq += 1
+	return _async_seq
+
+
+func _store_async_result(key: int, result: Variant) -> void:
+	_async_mutex.lock()
+	_async_results[key] = result
+	_async_mutex.unlock()
+
+
+func _take_async_result(task_id: int) -> Variant:
+	WorkerThreadPool.wait_for_task_completion(task_id)
+	var key_v: Variant = _async_task_keys.get(task_id, null)
+	if key_v == null:
+		return null
+	_async_task_keys.erase(task_id)
+	_async_mutex.lock()
+	var result: Variant = _async_results.get(int(key_v), null)
+	_async_results.erase(int(key_v))
+	_async_mutex.unlock()
+	return result
 
 
 func load_world_live(world_id: String) -> Dictionary:

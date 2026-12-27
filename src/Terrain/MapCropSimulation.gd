@@ -584,7 +584,7 @@ func get_save_snapshot() -> Dictionary:
 				float(rec.get("germ_timer", 0.0)), bool(rec.get("buried", false)),
 				str(rec.get("ts", "")), float(rec.get("moist", 50.0)),
 				float(rec.get("cell_temp", 50.0)),
-				(prof_v as Array) if prof_v is Array else [],
+				(prof_v as Array).duplicate() if prof_v is Array else [],
 			])
 		chunks_out.append([coords2.x, coords2.y, compact])
 	return {"claimed": claimed_out, "chunks": chunks_out}

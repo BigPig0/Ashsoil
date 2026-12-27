@@ -511,6 +511,26 @@ func _run_checks() -> void:
 		await get_tree().physics_frame
 	var label_cfg: Dictionary = DataRegistry.get_data("worldgen", "worldgen.unit_labels")
 	var bar_w: float = float(label_cfg.get("bar_width", 1.0))
+	_check("unit name label follows lighting and readable fixed size", label_npc._hp_label.shaded
+		and label_npc._hp_label.fixed_size == bool(label_cfg.get("name_fixed_size", true))
+		and label_npc._hp_label.font_size == int(label_cfg.get("name_font_size", 30))
+		and label_npc._hp_label.outline_size == int(label_cfg.get("name_outline_size", 6))
+		and label_npc._hp_value_label.shaded
+		and label_npc._hp_value_label.fixed_size == bool(label_cfg.get("name_fixed_size", true))
+		and label_npc._hp_value_label.font_size == int(label_cfg.get("value_font_size", 24)),
+		"shaded=%s fixed=%s font=%d outline=%d value=%d" % [str(label_npc._hp_label.shaded),
+			str(label_npc._hp_label.fixed_size), label_npc._hp_label.font_size, label_npc._hp_label.outline_size,
+			label_npc._hp_value_label.font_size])
+	var small_npc: NPC3D = NPC3D.new()
+	small_npc.setup(DataRegistry.get_data("creatures", "creature.rabbit"), tw, _player)
+	_main.add_child(small_npc)
+	small_npc.global_position = label_spot + Vector3(0.6, 0.0, 0.0)
+	await get_tree().physics_frame
+	_check("small unit name label readable size and shaded", small_npc._hp_label.shaded
+		and small_npc._hp_label.fixed_size
+		and small_npc._hp_label.font_size == int(label_cfg.get("small_name_font_size", 26)),
+		"font=%d shaded=%s" % [small_npc._hp_label.font_size, str(small_npc._hp_label.shaded)])
+	small_npc.queue_free()
 	var expect_ratio: float = clampf(label_npc.hp / maxf(label_npc.max_hp, 0.001), 0.0, 1.0)
 	_check("combat shows health bar with number and fill ratio", label_npc.is_in_combat()
 		and label_npc._hp_label.visible and label_npc._hp_bar_root.visible and label_npc._hp_value_label.visible

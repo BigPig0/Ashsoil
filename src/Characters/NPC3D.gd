@@ -94,6 +94,13 @@ var _combat_indicator_timer: float = 0.0
 var _name_visible_range: float = 12.0
 var _health_visible_range: float = 18.0
 var _combat_hold_seconds: float = 5.0
+var _name_font_size: int = 30
+var _small_name_font_size: int = 26
+var _name_outline_size: int = 6
+var _value_font_size: int = 24
+var _value_outline_size: int = 5
+var _name_fixed_size: bool = true
+var _name_shaded: bool = true
 var _bar_width: float = 1.0
 var _bar_height: float = 0.12
 var _bar_y_offset: float = 0.30
@@ -259,7 +266,7 @@ func _build_visuals() -> void:
 		if npc_id.contains("alpha") or npc_id.contains("giant"):
 			rig.scale = Vector3.ONE * 1.6
 			is_boss_unit = true
-		_setup_overhead_ui((float(_body_size[1]) + 1.35) if is_animal else 2.35, 18 if is_animal else 22, 5)
+		_setup_overhead_ui((float(_body_size[1]) + 1.35) if is_animal else 2.35, is_animal)
 		return
 	## 野生动物：四足/鸟类低模（AnimalModel，数据驱动体型与配色）
 	if is_animal:
@@ -268,7 +275,7 @@ func _build_visuals() -> void:
 		add_child(animal)
 		animal.build(_body_type, _body_color, _body_size)
 		_visual = animal
-		_setup_overhead_ui(float(_body_size[1]) + 1.35, 18, 5)
+		_setup_overhead_ui(float(_body_size[1]) + 1.35, true)
 		return
 	## §2.19 V4.0：模块化 Low-Poly 模型（丧尸配色：绿灰皮肤 + 破烂衣裤），前伸双臂
 	_visual = CharacterModel.new()
@@ -290,7 +297,7 @@ func _build_visuals() -> void:
 		"hairstyle": 1 if int(npc_id.hash()) % 3 != 0 else 0,
 	})
 	# 头顶名字 + 战斗血条
-	_setup_overhead_ui(2.35, 22, 6)
+	_setup_overhead_ui(2.35, false)
 
 
 func _load_overhead_cfg() -> void:
@@ -305,15 +312,24 @@ func _load_overhead_cfg() -> void:
 	_bar_height = maxf(float(cfg.get("bar_height", _bar_height)), 0.03)
 	_bar_y_offset = maxf(float(cfg.get("bar_y_offset", _bar_y_offset)), 0.05)
 	_value_y_offset = maxf(float(cfg.get("value_y_offset", _value_y_offset)), 0.05)
+	_name_font_size = maxi(int(cfg.get("name_font_size", _name_font_size)), 8)
+	_small_name_font_size = maxi(int(cfg.get("small_name_font_size", _small_name_font_size)), 8)
+	_name_outline_size = maxi(int(cfg.get("name_outline_size", _name_outline_size)), 0)
+	_value_font_size = maxi(int(cfg.get("value_font_size", _value_font_size)), 8)
+	_value_outline_size = maxi(int(cfg.get("value_outline_size", _value_outline_size)), 0)
+	_name_fixed_size = bool(cfg.get("name_fixed_size", _name_fixed_size))
+	_name_shaded = bool(cfg.get("name_shaded", _name_shaded))
 
 
-func _setup_overhead_ui(label_y: float, font_size: int, outline_size: int) -> void:
-	## 头顶信息：名字（仅靠近显示）+ 战斗状态血条与数字（互相独立）
+func _setup_overhead_ui(label_y: float, small: bool = false) -> void:
+	## 头顶信息：名字（仅靠近显示；随场景光照明暗、固定屏幕字号）+ 战斗状态血条与数字（互相独立）
 	_overhead_height = label_y
 	_hp_label = Label3D.new()
 	_hp_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_hp_label.font_size = font_size
-	_hp_label.outline_size = outline_size
+	_hp_label.font_size = _small_name_font_size if small else _name_font_size
+	_hp_label.outline_size = _name_outline_size
+	_hp_label.fixed_size = _name_fixed_size
+	_hp_label.shaded = _name_shaded
 	_hp_label.position = Vector3(0, label_y, 0)
 	_hp_label.no_depth_test = false
 	_hp_label.visible = false
@@ -350,8 +366,10 @@ func _setup_overhead_ui(label_y: float, font_size: int, outline_size: int) -> vo
 	# 战斗血量数字（与名字分离，战斗时与血条一起显示）
 	_hp_value_label = Label3D.new()
 	_hp_value_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_hp_value_label.font_size = 16
-	_hp_value_label.outline_size = 4
+	_hp_value_label.font_size = _value_font_size
+	_hp_value_label.outline_size = _value_outline_size
+	_hp_value_label.fixed_size = _name_fixed_size
+	_hp_value_label.shaded = _name_shaded
 	_hp_value_label.position = Vector3(0, label_y - _value_y_offset, 0)
 	_hp_value_label.no_depth_test = false
 	_hp_value_label.visible = false

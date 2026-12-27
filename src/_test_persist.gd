@@ -59,7 +59,7 @@ func _on_mods_loaded(_data = null) -> void:
 	var world: TerrainWorld = main_a.terrain_world
 	_main = main_a
 
-	# ① 甲：编辑地形（抬升）→ 3s 去抖自动保存世界态
+	# ① 甲：编辑地形（抬升）→ 3s 去抖自动保存世界态（后台线程序列化/写盘）
 	var probe: Vector3 = Vector3(20, 0, 20)
 	probe.y = world.get_height(probe.x, probe.z)
 	world.apply_brush(probe, "raise", 5.0, 1.0, "", 2.0)
@@ -68,11 +68,27 @@ func _on_mods_loaded(_data = null) -> void:
 		await get_tree().process_frame
 		if _main._world_live_save_debounce <= 0.0:
 			break
-	# 强制走完去抖
+	# 强制走完去抖并等待后台保存完成
 	_main._world_live_save_debounce = 0.01
-	for i in 10:
+	for i in 600:
 		await get_tree().process_frame
-	_check("world live auto-saved after edit", not SaveSystem.load_world_live(_world_id).is_empty(), "")
+		if _main._async_world_save_count > 0 and _main._world_save_task_id < 0 \
+				and not SaveSystem.load_world_live(_world_id).is_empty():
+			break
+	_check("world live auto-save dispatched on background task", _main._async_world_save_count > 0, "count=%d" % _main._async_world_save_count)
+	_check("world live auto-saved after edit", not SaveSystem.load_world_live(_world_id).is_empty()
+		and SaveSystem._world_live_hash.has(_world_id), "")
+	# 预览图缩放/PNG 编码异步任务（主线程只交图，后台写盘）
+	var preview_img: Image = Image.create(32, 18, false, Image.FORMAT_RGBA8)
+	preview_img.fill(Color(0.3, 0.5, 0.2, 1.0))
+	var preview_tid: int = SaveSystem.save_world_preview_async(_world_id, preview_img)
+	for i in 600:
+		if SaveSystem.is_async_task_completed(preview_tid):
+			break
+		await get_tree().process_frame
+	var preview_done: bool = preview_tid >= 0 and SaveSystem.finish_world_preview_async(preview_tid)
+	_check("world preview async encode/write completes", preview_done and SaveSystem.load_world_preview(_world_id) != null,
+		"task=%d done=%s" % [preview_tid, str(preview_done)])
 
 	# ② 甲：角色态自动保存（改位置/背包）
 	player.add_item("item.wood", 5)
