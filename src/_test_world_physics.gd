@@ -561,7 +561,8 @@ func _run_checks() -> void:
 	pickup._update_label_proximity()
 	placed._update_label_proximity()
 	var world_labels: Array = [prop._label, fence._label, pickup._label, placed._label]
-	var world_shaded: bool = _main._interact_prompt != null and _main._interact_prompt.shaded
+	var world_shaded: bool = true
+	var prompt_unshaded: bool = _main._interact_prompt != null and not _main._interact_prompt.shaded
 	var world_near: bool = true
 	for lb_v in world_labels:
 		var lb: Label3D = lb_v as Label3D
@@ -569,8 +570,9 @@ func _run_checks() -> void:
 			world_shaded = false
 		if lb == null or not lb.visible:
 			world_near = false
-	_check("world labels shaded by scene lighting and visible near", world_shaded and world_near,
-		"shaded=%s near=%s" % [str(world_shaded), str(world_near)])
+	_check("world labels shaded by scene lighting and visible near; F prompt stays unshaded",
+		world_shaded and world_near and prompt_unshaded,
+		"shaded=%s near=%s prompt_unshaded=%s" % [str(world_shaded), str(world_near), str(prompt_unshaded)])
 	_player.global_position = label_spot + Vector3(30.0, 0.0, 0.0)
 	prop._update_label_proximity()
 	fence._update_label_proximity()

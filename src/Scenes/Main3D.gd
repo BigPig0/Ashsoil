@@ -555,18 +555,11 @@ func _build_environment() -> void:
 	world_environment = WorldEnvironment.new()
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_SKY
-	var sky: Sky = Sky.new()
-	var sky_mat: ProceduralSkyMaterial = ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.35, 0.52, 0.72)
-	sky_mat.sky_horizon_color = Color(0.62, 0.65, 0.68)
-	sky_mat.ground_bottom_color = Color(0.2, 0.18, 0.16)
-	sky_mat.ground_horizon_color = Color(0.5, 0.48, 0.45)
-	sky.sky_material = sky_mat
-	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 1.0
 	# 距离雾：压缩视距并掩盖 Chunk 加载边界（策划 §8.8.4）
 	env.fog_enabled = true
+	env.fog_sky_affect = 0.0		# 雾只作用于地形/实体，天空由 worldgen.sky 着色器绘制
 	env.fog_light_color = Color(0.62, 0.65, 0.68)
 	env.fog_density = 0.004
 	# Stylized Realism 统一色调映射（两视角共用同一 Environment：Filmic/曝光/AO/辉光/雾）
@@ -581,7 +574,7 @@ func _build_environment() -> void:
 	sun_light.shadow_enabled = true
 	add_child(sun_light)
 
-	# 昼夜光照驱动（策划 ⚡.5）：夜晚环境光压至接近全黑，仅篝火光源照明
+	# 昼夜光照与程序化天空（策划 ⚡.5）：蓝天/日月/云层/星空，夜间按天气保留星光与月光
 	day_night = DayNightLighting.new()
 	day_night.name = "DayNightLighting"
 	day_night.sun_light = sun_light
@@ -2934,7 +2927,6 @@ func _build_interaction_prompt() -> void:
 	_interact_prompt.outline_modulate = Color(0.08, 0.06, 0.02, 0.92)
 	_interact_prompt.no_depth_test = true
 	_interact_prompt.pixel_size = 0.005
-	WorldLabel.apply_shading(_interact_prompt)
 	_interact_prompt.visible = false
 	add_child(_interact_prompt)
 

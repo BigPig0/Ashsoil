@@ -97,3 +97,43 @@ func _run_checks() -> void:
 	fx._process(0.016)
 	var expected: Vector3 = _main.player.global_position + Vector3(0, 14, 0)
 	_check("particles follow player", fx.global_position.distance_to(expected) < 0.01)
+	# 天空与昼夜光照：蓝天/太阳/月亮/云层 + 天气相关夜间星光（不再全黑）
+	GameManager.world_data = {"cycle_duration_seconds": 900.0, "sunrise_time": "06:00", "sunset_time": "18:00"}
+	var dn: DayNightLighting = _main.day_night
+	var env: Environment = _main.world_environment.environment
+	_check("daynight owns shader sky (blue sky/sun/moon/clouds/stars)", dn != null and dn.sky_material != null
+		and env.sky != null and env.background_mode == Environment.BG_SKY
+		and env.ambient_light_source == Environment.AMBIENT_SOURCE_COLOR
+		and is_equal_approx(env.fog_sky_affect, 0.0), "")
+	_main.time_system._current_weather = TimeSystem.Weather.CLEAR
+	_set_hour(12.0)
+	dn._process(0.0)
+	var noon_cloud: float = float(dn.sky_material.get_shader_parameter("cloud_cover"))
+	_check("noon has blue sky, sun disc and clouds", dn.last_day_strength > 0.99
+		and dn.last_sun_dir.y > 0.5 and _main.sun_light.light_energy > 0.5
+		and noon_cloud > 0.0 and dn.last_star_strength <= 0.001
+		and float(dn.sky_material.get_shader_parameter("sun_disc_deg")) > 0.0,
+		"sun_y=%.2f energy=%.2f cloud=%.2f" % [dn.last_sun_dir.y, _main.sun_light.light_energy, noon_cloud])
+	_set_hour(0.0)
+	dn._process(0.0)
+	var clear_ambient: float = env.ambient_light_energy
+	var clear_stars: float = dn.last_star_strength
+	var clear_cloud: float = float(dn.sky_material.get_shader_parameter("cloud_cover"))
+	_check("midnight clear keeps starlight and moon (not pitch black)", dn.last_day_strength <= 0.001
+		and clear_ambient > 0.2 and clear_stars > 0.5
+		and _main.sun_light.light_energy > 0.2
+		and float(dn.sky_material.get_shader_parameter("moon_strength")) > 0.2
+		and clear_cloud > 0.0,
+		"ambient=%.2f stars=%.2f moon_energy=%.2f cloud=%.2f" % [clear_ambient, clear_stars, _main.sun_light.light_energy, clear_cloud])
+	_main.time_system._current_weather = TimeSystem.Weather.RAIN
+	dn._process(0.0)
+	_check("rainy night dims starlight and raises clouds", dn.last_star_strength < clear_stars * 0.35
+		and env.ambient_light_energy < clear_ambient
+		and float(dn.sky_material.get_shader_parameter("cloud_cover")) > clear_cloud,
+		"stars=%.2f ambient=%.2f" % [dn.last_star_strength, env.ambient_light_energy])
+	_main.time_system._current_weather = TimeSystem.Weather.CLEAR
+
+
+func _set_hour(hour: float) -> void:
+	var cycle: float = 900.0
+	GameManager.game_time = fmod((hour - 6.0) * cycle / 24.0 + cycle, cycle)
