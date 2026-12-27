@@ -161,6 +161,8 @@ var last_day_strength: float = 1.0
 var last_night_ambient: float = 0.0
 var last_star_strength: float = 0.0
 var last_cloud_cover: float = 0.0
+var last_fog_begin: float = 0.0
+var last_fog_end: float = 0.0
 var last_sun_dir: Vector3 = Vector3.UP
 var last_moon_dir: Vector3 = Vector3.UP
 
@@ -228,12 +230,15 @@ func _process(delta: float) -> void:
 	environment.ambient_light_color = _cfg_color("night_ambient_color", Color(0.36, 0.46, 0.74)).lerp(
 		_cfg_color("day_ambient_color", Color(0.82, 0.88, 1.0)), day_strength)
 	environment.background_energy_multiplier = 1.0
-	environment.fog_light_color = _cfg_color("night_fog_color", Color(0.035, 0.05, 0.09)).lerp(
-		_cfg_color("day_fog_color", Color(0.62, 0.65, 0.68)), day_strength)
-
-	_sky_time += delta
 	var cloud_cover: float = _w_float(wcfg, "cloud_cover", 0.25)
 	var cloud_tint: Color = _w_color(wcfg, "cloud_tint", Color(1.0, 1.0, 1.0))
+	var fog_day: Color = _cfg_color("day_fog_color", Color(0.62, 0.65, 0.68))
+	var fog_night: Color = _cfg_color("night_fog_color", Color(0.035, 0.05, 0.09))
+	var fog_tint: Color = Color(1.0, 1.0, 1.0).lerp(cloud_tint, 0.6)
+	environment.fog_light_color = fog_night.lerp(fog_day, day_strength) * fog_tint
+	_apply_distance_fog(weather, day_strength)
+
+	_sky_time += delta
 	var star_visibility: float = _w_float(wcfg, "star_visibility", 1.0)
 	var star_strength: float = night * star_visibility * _cfg_float("star_brightness", 0.9)
 	var moon_strength: float = night * clampf(1.0 - cloud_cover * 0.95, 0.05, 1.0)
@@ -309,6 +314,38 @@ func _dir_from_angles(elev_deg: float, az_deg: float) -> Vector3:
 	var e: float = deg_to_rad(elev_deg)
 	var a: float = deg_to_rad(az_deg)
 	return Vector3(cos(e) * sin(a), sin(e), cos(e) * cos(a)).normalized()
+
+
+func _apply_distance_fog(weather: String, day_strength: float) -> void:
+	## 按天气 × 昼夜的距离雾：第三人称只糊远处；第一人称同参数（天空不受影响，俯视地面按距离生效）
+	if environment == null:
+		return
+	var fog_cfg: Dictionary = {}
+	var fv = _sky_cfg.get("fog", null)
+	if fv is Dictionary:
+		fog_cfg = fv
+	environment.fog_enabled = true
+	environment.fog_sky_affect = clampf(float(fog_cfg.get("sky_affect", 0.0)), 0.0, 1.0)
+	var wv = fog_cfg.get("weather", null)
+	var wcfg: Dictionary = {}
+	if wv is Dictionary and (wv as Dictionary).get(weather, null) is Dictionary:
+		wcfg = (wv as Dictionary)[weather]
+	var begin_day: float = float(wcfg.get("day_begin", 45.0))
+	var end_day: float = float(wcfg.get("day_end", 125.0))
+	var begin_night: float = float(wcfg.get("night_begin", 30.0))
+	var end_night: float = float(wcfg.get("night_end", 95.0))
+	var begin: float = lerpf(begin_night, begin_day, day_strength)
+	var end: float = lerpf(end_night, end_day, day_strength)
+	if str(fog_cfg.get("mode", "depth")).to_lower() == "exponential":
+		environment.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+		environment.fog_density = float(fog_cfg.get("density", 0.01))
+	else:
+		environment.fog_mode = Environment.FOG_MODE_DEPTH
+		environment.fog_depth_begin = maxf(begin, 0.0)
+		environment.fog_depth_end = maxf(end, environment.fog_depth_begin + 1.0)
+		environment.fog_depth_curve = clampf(float(fog_cfg.get("curve", 1.0)), 0.01, 4.0)
+	last_fog_begin = begin
+	last_fog_end = end
 
 
 func _weather_cfg(weather: String) -> Dictionary:

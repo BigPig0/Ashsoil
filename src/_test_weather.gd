@@ -114,6 +114,11 @@ func _run_checks() -> void:
 		and noon_cloud > 0.0 and dn.last_star_strength <= 0.001
 		and float(dn.sky_material.get_shader_parameter("sun_disc_deg")) > 0.0,
 		"sun_y=%.2f energy=%.2f cloud=%.2f" % [dn.last_sun_dir.y, _main.sun_light.light_energy, noon_cloud])
+	var noon_end: float = dn.last_fog_end
+	_check("distance fog depth mode affects world only (near clear, far fogged)", env.fog_mode == Environment.FOG_MODE_DEPTH
+		and is_equal_approx(env.fog_sky_affect, 0.0) and dn.last_fog_begin >= 20.0
+		and dn.last_fog_end > dn.last_fog_begin and is_equal_approx(env.fog_depth_end, dn.last_fog_end),
+		"begin=%.1f end=%.1f sky_affect=%.2f" % [dn.last_fog_begin, dn.last_fog_end, env.fog_sky_affect])
 	_set_hour(0.0)
 	dn._process(0.0)
 	var clear_ambient: float = env.ambient_light_energy
@@ -125,12 +130,17 @@ func _run_checks() -> void:
 		and float(dn.sky_material.get_shader_parameter("moon_strength")) > 0.2
 		and clear_cloud > 0.0,
 		"ambient=%.2f stars=%.2f moon_energy=%.2f cloud=%.2f" % [clear_ambient, clear_stars, _main.sun_light.light_energy, clear_cloud])
+	var night_end: float = dn.last_fog_end
+	_check("night shortens distance fog", night_end < noon_end and dn.last_fog_begin < 45.0,
+		"noon_end=%.1f night=%.1f-%.1f" % [noon_end, dn.last_fog_begin, night_end])
 	_main.time_system._current_weather = TimeSystem.Weather.RAIN
 	dn._process(0.0)
 	_check("rainy night dims starlight and raises clouds", dn.last_star_strength < clear_stars * 0.35
 		and env.ambient_light_energy < clear_ambient
 		and float(dn.sky_material.get_shader_parameter("cloud_cover")) > clear_cloud,
 		"stars=%.2f ambient=%.2f" % [dn.last_star_strength, env.ambient_light_energy])
+	_check("bad weather shortens distance fog", dn.last_fog_end < night_end * 0.7
+		and dn.last_fog_begin < 30.0, "%.1f-%.1f" % [dn.last_fog_begin, dn.last_fog_end])
 	_main.time_system._current_weather = TimeSystem.Weather.CLEAR
 
 
