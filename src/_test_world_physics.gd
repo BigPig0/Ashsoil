@@ -573,6 +573,25 @@ func _run_checks() -> void:
 	_check("world labels shaded by scene lighting and visible near; F prompt stays unshaded",
 		world_shaded and world_near and prompt_unshaded,
 		"shaded=%s near=%s prompt_unshaded=%s" % [str(world_shaded), str(world_near), str(prompt_unshaded)])
+	# 作物生长标签仅可见时刷新（避免 0.5s 全量重建 Label3D 文字导致卡顿）
+	prop.is_planted = true
+	prop.germinated = true
+	prop.is_mature = false
+	prop.growth_progress = 0.0
+	prop._stage_index = prop.current_stage()
+	prop._label.text = "SENTINEL"
+	prop._label.visible = false
+	prop._label_tick = 999.0
+	prop._label_progress_tick = 0.0
+	prop._physics_process(0.01)
+	var crop_hidden_unchanged: bool = prop._label.text == "SENTINEL"
+	prop._label.visible = true
+	prop._label_tick = 999.0
+	prop._label_progress_tick = 0.0
+	prop._physics_process(0.01)
+	_check("crop progress label refreshes only while visible", crop_hidden_unchanged
+		and prop._label.text != "SENTINEL",
+		"hidden_unchanged=%s after=%s" % [str(crop_hidden_unchanged), prop._label.text])
 	_player.global_position = label_spot + Vector3(30.0, 0.0, 0.0)
 	prop._update_label_proximity()
 	fence._update_label_proximity()

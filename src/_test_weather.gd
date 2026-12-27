@@ -104,7 +104,8 @@ func _run_checks() -> void:
 	_check("daynight owns shader sky (blue sky/sun/moon/clouds/stars)", dn != null and dn.sky_material != null
 		and env.sky != null and env.background_mode == Environment.BG_SKY
 		and env.ambient_light_source == Environment.AMBIENT_SOURCE_COLOR
-		and is_equal_approx(env.fog_sky_affect, 0.0), "")
+		and is_equal_approx(env.fog_sky_affect, 0.0)
+		and env.sky.radiance_size == Sky.RADIANCE_SIZE_32, "")
 	_main.time_system._current_weather = TimeSystem.Weather.CLEAR
 	_set_hour(12.0)
 	dn._process(0.0)

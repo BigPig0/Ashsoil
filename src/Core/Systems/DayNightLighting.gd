@@ -190,6 +190,8 @@ func _build_sky() -> void:
 	sky_material.shader = shader
 	var sky: Sky = Sky.new()
 	sky.sky_material = sky_material
+	# 天空 uniforms 每帧变化（云/星动画）；低分辨率辐射图（默认 AUTOMATIC 增量）避免重建高分辨率 cubemap 造成卡顿
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
 	environment.sky = sky
 	environment.background_mode = Environment.BG_SKY
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR

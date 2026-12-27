@@ -151,7 +151,6 @@ var _async_world_save_count: int = 0			## 后台世界态保存派发次数（�
 var _autosave_toast_pending: bool = false		## 自动保存后台任务完成后提示
 var _explore_timer: float = 0.5					## 战争迷雾探索揭示节流（秒）
 var _hud_refresh_timer: float = 0.0				## HUD 属性/Buff 文本节流刷新（0.2s）
-var _crop_label_timer: float = 0.0				## 作物生长标签节流刷新（0.5s）
 var _region_content_enabled: bool = false		## 新流程世界：按区域流式生成城市/乡村/森林内容
 var _region_content_cfg: Dictionary = {}
 var _region_content_timer: float = 0.0			## 区域内容生成节流（秒）
@@ -6518,13 +6517,6 @@ func _process(delta: float) -> void:
 		_boss_flash_timer = maxf(0.0, _boss_flash_timer - delta)
 		if _tint_rect != null:
 			_tint_rect.color = Color(0.85, 0.1, 0.1, 0.30 * (_boss_flash_timer / BOSS_FLASH_DURATION))
-	# 作物生长标签刷新（可视化进度；0.5s 节流，避免每帧全量扫描 world_props）
-	_crop_label_timer -= delta
-	if _crop_label_timer <= 0.0:
-		_crop_label_timer = 0.5
-		for prop in get_tree().get_nodes_in_group("world_props"):
-			if prop is WorldProp and (prop as WorldProp).kind == WorldProp.Kind.CROP and (prop as WorldProp).is_planted:
-				(prop as WorldProp)._refresh_label()
 	_update_herb_respawns()
 	_update_campfire_cooking(delta)
 	# HUD 属性/Buff 文本 0.2s 节流（避免每帧重复格式化与 Label 重排）

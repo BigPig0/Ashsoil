@@ -40,6 +40,7 @@ var _label_player: Node3D = null
 var _label_range_sq: float = 25.0
 var _label_interval: float = 0.25
 var _label_tick: float = 0.0
+var _label_progress_tick: float = 0.0
 var _time_system: TimeSystem = null		## 天气/温度生长倍率来源（§2.4，场景内单例）
 var _temp_status: String = ""			## 作物温度应激状态：""/cold/heat（冻伤/热伤）
 var _plant_cfg: Dictionary = {}			## 植物温度应激配置缓存（worldgen.environment.default）
@@ -121,6 +122,12 @@ func _physics_process(delta: float) -> void:
 		_label_tick = _label_interval
 		_update_label_proximity()
 	if kind == Kind.CROP and is_planted:
+		# 仅刷新玩家附近可见作物的生长标签（避免每 0.5s 全量重建 Label3D 文字）
+		_label_progress_tick -= delta
+		if _label_progress_tick <= 0.0:
+			_label_progress_tick = 0.5
+			if _label != null and _label.visible:
+				_refresh_label()
 		# 未发芽种子/埋种：只等待温度与土壤湿度满足发芽条件，不受温度应激/不生长
 		if not germinated:
 			_update_germination(delta)
@@ -724,6 +731,7 @@ func _update_label_proximity() -> void:
 	## 仅近处显示（worldgen.world_labels.visible_range），远处隐藏避免夜里满屏文字
 	if _label == null:
 		return
+	var was_visible: bool = _label.visible
 	if _label_player == null or not is_instance_valid(_label_player):
 		_label_player = WorldLabel.find_player(self)
 	if _label_player == null:
@@ -731,23 +739,26 @@ func _update_label_proximity() -> void:
 		return
 	_label.visible = _label_enabled \
 		and _label_player.global_position.distance_squared_to(global_position) <= _label_range_sq
+	if _label.visible and not was_visible and kind == Kind.CROP and is_planted:
+		_refresh_label()
 
 
 func _refresh_label() -> void:
 	if _label == null:
 		return
+	var new_text: String = ""
 	match kind:
 		Kind.TREE, Kind.ROCK:
-			_label.text = "%s %d" % [I18nManager.data_display_name(object_data, "?"), int(ceili(hp))]
+			new_text = "%s %d" % [I18nManager.data_display_name(object_data, "?"), int(ceili(hp))]
 		Kind.STUMP:
-			_label.text = I18nManager.data_display_name(object_data, "game.content.stump")
+			new_text = I18nManager.data_display_name(object_data, "game.content.stump")
 		Kind.PLOT:
-			_label.text = I18nManager.t("game.farm.plot_empty")
+			new_text = I18nManager.t("game.farm.plot_empty")
 		Kind.CROP:
 			if not is_planted:
-				_label.text = I18nManager.t("game.farm.plot_empty")
+				new_text = I18nManager.t("game.farm.plot_empty")
 			elif not germinated:
-				_label.text = I18nManager.t(
+				new_text = I18nManager.t(
 					"game.farm.buried_seed" if buried_seed else "game.farm.seed_ungerminated",
 					{"name": I18nManager.data_display_name(plant_data, "game.crop")})
 			elif not _temp_status.is_empty():
@@ -757,35 +768,37 @@ func _refresh_label() -> void:
 					stress_key = "game.farm.freezing"
 				elif _temp_status == "drought":
 					stress_key = "game.farm.drought_stress"
-				_label.text = I18nManager.t(
+				new_text = I18nManager.t(
 					stress_key,
 					{"name": I18nManager.data_display_name(plant_data, "game.crop"), "hp": hp_pct})
 			elif can_harvest():
 				var stage_name: String = current_stage_name()
 				if stage_name != "":
-					_label.text = I18nManager.t("game.farm.harvestable_stage", {
+					new_text = I18nManager.t("game.farm.harvestable_stage", {
 						"name": I18nManager.data_display_name(plant_data, "game.crop"),
 						"stage": stage_name,
 					})
 				else:
-					_label.text = I18nManager.t("game.farm.harvestable", {"name": I18nManager.data_display_name(plant_data, "game.crop")})
+					new_text = I18nManager.t("game.farm.harvestable", {"name": I18nManager.data_display_name(plant_data, "game.crop")})
 			else:
 				var stage_text: String = current_stage_name()
 				if stage_text != "":
-					_label.text = I18nManager.t("game.farm.growth_stage", {
+					new_text = I18nManager.t("game.farm.growth_stage", {
 						"name": I18nManager.data_display_name(plant_data, "game.crop"),
 						"stage": stage_text,
 						"percent": int(growth_progress / growth_time * 100.0),
 					})
 				else:
-					_label.text = I18nManager.t("game.farm.growth_label", {
+					new_text = I18nManager.t("game.farm.growth_label", {
 						"name": I18nManager.data_display_name(plant_data, "game.crop"),
 						"percent": int(growth_progress / growth_time * 100.0),
 					})
 		Kind.HERB:
-			_label.text = I18nManager.data_display_name(object_data, "game.content.herb")
+			new_text = I18nManager.data_display_name(object_data, "game.content.herb")
 		Kind.CHEST:
-			_label.text = I18nManager.data_display_name(object_data, "game.content.chest")
+			new_text = I18nManager.data_display_name(object_data, "game.content.chest")
+	if _label.text != new_text:
+		_label.text = new_text
 
 
 func _refresh_crop_visual() -> void:
