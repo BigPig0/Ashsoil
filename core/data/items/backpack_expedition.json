@@ -1,0 +1,14 @@
+{
+  "id": "item.backpack_expedition",
+  "name": "远征背包",
+  "type": "backpack",
+  "category": "backpack",
+  "max_stack": 1,
+  "rarity": 2,
+  "description": "加固框架的大容量远征背包，装备到背包装备栏后背包可用格子 +25。",
+  "inventory_slots": 25,
+  "sell_value": 120,
+  "weight": 1.1,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/content/core__items__item_backpack_expedition.png"
+}

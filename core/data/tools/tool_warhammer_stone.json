@@ -1,5 +1,6 @@
 {
   "id": "tool.warhammer.stone",
+  "max_stack": 1,
   "name": "石战锤",
   "type": "warhammer",
   "category": "weapon",

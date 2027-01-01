@@ -1,5 +1,6 @@
 {
   "id": "tool.gun.shotgun",
+  "max_stack": 1,
   "model": "models/items/gun_shotgun.glb",
   "name": "霰弹枪",
   "type": "bow",

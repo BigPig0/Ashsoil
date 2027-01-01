@@ -729,12 +729,14 @@ func _build_world_and_player() -> void:
 	var char_name: String = I18nManager.t("game.character.default_name")
 	if GameManager.current_character is Dictionary and not GameManager.current_character.is_empty():
 		char_name = str(GameManager.current_character.get("name", I18nManager.t("game.character.default_name")))
-		# 创建属性（B2 随机）应用
+		# 创建属性（B2 随机 + 背包属性）应用
 		var char_attrs = GameManager.current_character.get("attributes", {})
 		if char_attrs is Dictionary:
-			for attr_key in ["strength", "agility", "speed"]:
-				if (char_attrs as Dictionary).has(attr_key):
-					player.attributes[attr_key] = int((char_attrs as Dictionary)[attr_key])
+			for attr_key in (char_attrs as Dictionary).keys():
+				var attr_name: String = str(attr_key)
+				if player.attributes.has(attr_name):
+					player.attributes[attr_name] = int((char_attrs as Dictionary)[attr_key])
+			player.refresh_inventory_capacity()
 		var char_basic_v = GameManager.current_character.get("basic_talents", null)
 		if char_basic_v is Dictionary:
 			player.set_basic_talents((char_basic_v as Dictionary).duplicate(true))
@@ -821,12 +823,14 @@ func _build_world_and_player() -> void:
 		var char_appearance = GameManager.current_character.get("appearance", {})
 		if char_appearance is Dictionary and not char_appearance.is_empty():
 			player.import_2d_appearance(char_appearance)
-		# 创建属性（B2 随机）应用
+		# 创建属性（B2 随机 + 背包属性）应用
 		var char_attrs = GameManager.current_character.get("attributes", {})
 		if char_attrs is Dictionary:
-			for attr_key in ["strength", "agility", "speed"]:
-				if (char_attrs as Dictionary).has(attr_key):
-					player.attributes[attr_key] = int((char_attrs as Dictionary)[attr_key])
+			for attr_key in (char_attrs as Dictionary).keys():
+				var attr_name: String = str(attr_key)
+				if player.attributes.has(attr_name):
+					player.attributes[attr_name] = int((char_attrs as Dictionary)[attr_key])
+			player.refresh_inventory_capacity()
 		# 先天候选发放（创建时选定的 talent/skill/item/tool，§2.11 移植 2D Main 分发逻辑）
 		var innate_list = GameManager.current_character.get("skills", [])
 		if innate_list is Array:
@@ -6104,6 +6108,7 @@ func _load_current_character_world_state() -> void:
 		player.apply_ability_snapshot(ability_v as Dictionary)
 	if ability_system != null:
 		ability_system.refresh_player_derived()
+	player.refresh_inventory_capacity()
 	if char_id == "":
 		return
 	var state: Dictionary = SaveSystem.load_world_character(_world_id(), char_id)

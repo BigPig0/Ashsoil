@@ -1,5 +1,6 @@
 {
   "id": "tool.pickaxe.wood",
+  "max_stack": 1,
   "name": "木镐",
   "type": "pickaxe",
   "category": "tool",

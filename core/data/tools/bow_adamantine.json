@@ -1,5 +1,6 @@
 {
   "id": "tool.bow.adamantine",
+  "max_stack": 1,
   "model": "models/items/bow_adamantite.glb",
   "name": "精金弓",
   "type": "bow",

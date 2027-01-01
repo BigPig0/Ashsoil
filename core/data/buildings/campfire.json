@@ -32,7 +32,7 @@
   "blocks_vision": false,
   "destructible": true,
   "placeable": true,
-  "max_stack": 1,
+  "max_stack": 5,
   "reclaim_attack_types": [
     "harvest",
     "chop",

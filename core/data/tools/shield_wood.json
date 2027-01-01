@@ -1,5 +1,6 @@
 {
   "id": "tool.shield.wood",
+  "max_stack": 1,
   "model": "models/items/weapon_shield_wood.glb",
   "name": "木盾",
   "type": "shield",

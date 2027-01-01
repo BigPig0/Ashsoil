@@ -258,7 +258,7 @@
   "ui.equipment.slot.left_hand": "Left Hand",
   "ui.equipment.slot.quiver": "Quiver",
   "ui.equipment.slot.magazine": "Magazine",
-  "ui.equipment.hint": "Drag equipment from the inventory onto a matching slot; click a slot to unequip. Quiver takes arrows only, magazine takes bullets only",
+  "ui.equipment.hint": "Drag equipment from the inventory onto a matching slot; click a slot to unequip. Quiver takes arrows only, magazine takes bullets only; equip a backpack item in the Backpack slot to add inventory slots",
   "ui.equipment.wrong_slot": "This item cannot go into that slot",
   "ui.equipment.cannot_equip": "Cannot equip this item",
   "ui.equipment.empty": "Empty",
@@ -967,5 +967,11 @@
   "game.skill.detect_enemies": "Detected {count} enemies (marked 5s)",
   "game.skill.detect_cores": "Detected {count} cores (marked 5s)",
   "game.skill.reveal_info": "{name}\nHP {hp}/{max_hp}  DMG {damage}  Armor {armor}",
-  "game.skill.passive_active": "{name} is a passive skill and is always active"
+  "game.skill.passive_active": "{name} is a passive skill and is always active",
+  "ui.char_create.attr.backpack": "Backpack",
+  "ui.character.attr.backpack": "Backpack",
+  "ui.character.backpack_slots": "Backpack Slots: {value} (+{bonus} from gear/talents)",
+  "ui.character.slot.backpack": "Backpack",
+  "ui.equipment.slot.backpack": "Backpack",
+  "game.tool.broken_kept": "Broken: {name} (kept in inventory/hotbar, cannot be repaired)"
 }

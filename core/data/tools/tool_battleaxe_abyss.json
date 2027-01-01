@@ -1,5 +1,6 @@
 {
   "id": "tool.battleaxe.abyss",
+  "max_stack": 1,
   "name": "深渊战斧",
   "type": "battleaxe",
   "category": "weapon",

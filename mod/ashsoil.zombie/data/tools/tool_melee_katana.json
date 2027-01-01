@@ -1,5 +1,6 @@
 {
   "id": "tool.melee.katana",
+  "max_stack": 1,
   "model": "models/items/melee_machete.glb",
   "name": "武士刀",
   "type": "sword",

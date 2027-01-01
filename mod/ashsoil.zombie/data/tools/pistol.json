@@ -1,5 +1,6 @@
 {
   "id": "tool.gun.pistol",
+  "max_stack": 1,
   "model": "models/items/gun_pistol.glb",
   "name": "手枪",
   "type": "bow",

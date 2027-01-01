@@ -1,5 +1,6 @@
 {
   "id": "tool.shield.adamantine",
+  "max_stack": 1,
   "model": "models/items/weapon_shield_iron.glb",
   "name": "精金盾",
   "type": "shield",

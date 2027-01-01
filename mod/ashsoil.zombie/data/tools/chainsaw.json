@@ -1,6 +1,7 @@
 [
   {
     "id": "tool.melee.chainsaw",
+  "max_stack": 1,
     "model": "models/items/melee_chainsaw.glb",
     "name": "电锯",
     "type": "sword",

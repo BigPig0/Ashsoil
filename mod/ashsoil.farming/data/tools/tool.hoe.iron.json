@@ -1,5 +1,6 @@
 {
   "id": "tool.hoe.iron",
+  "max_stack": 1,
   "model": "models/items/hoe_iron.glb",
   "name": "铁锄头",
   "type": "hoe",

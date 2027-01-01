@@ -1,5 +1,6 @@
 {
   "id": "tool.pickaxe.adamantine",
+  "max_stack": 1,
   "model": "models/items/pickaxe_adamantite.glb",
   "name": "精金镐",
   "type": "pickaxe",

@@ -1,6 +1,7 @@
 [
   {
     "id": "tool.melee.machete",
+  "max_stack": 1,
     "model": "models/items/melee_machete.glb",
     "name": "砍刀",
     "type": "sword",

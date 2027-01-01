@@ -1,5 +1,6 @@
 {
   "id": "tool.bow.iron",
+  "max_stack": 1,
   "model": "models/items/bow_iron.glb",
   "name": "铁弓",
   "type": "bow",

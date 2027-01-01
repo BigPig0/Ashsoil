@@ -41,10 +41,12 @@ func _run_checks() -> void:
 		if int(creation._selected_style[kind]) != default_style:
 			default_look = false
 	var attr_sum: int = 0
-	for v in creation._attributes.values():
-		attr_sum += int(v)
+	for k in creation._attributes.keys():
+		if str(k) != "backpack":
+			attr_sum += int(creation._attributes[k])
+	var bp_val: int = int(creation._attributes.get("backpack", -1))
 	_check("first open randomizes name/attributes/appearance", creation._name_input.text.strip_edges() != ""
-		and attr_sum == 30 and not default_look,
+		and attr_sum == 30 and bp_val >= 30 and bp_val <= 60 and not default_look,
 		"name=%s attrs=%s default_look=%s" % [creation._name_input.text, str(creation._attributes), str(default_look)])
 	# 三列布局：左预览 / 中姓名·属性·天赋 / 右捏脸铺满到最右
 	var preview_rect: Rect2 = creation._preview_frame.get_global_rect()
@@ -157,13 +159,20 @@ func _run_checks() -> void:
 	var attr_ids: Array[String] = []
 	for cfg_v in creation._configured_attrs():
 		attr_ids.append(str((cfg_v as Dictionary).get("id", "")))
+	var extra_ids: Array[String] = []
+	for cfg_v in creation._extra_random_attrs():
+		extra_ids.append(str((cfg_v as Dictionary).get("id", "")))
 	_check("creation attrs exclude mod ability attrs", attr_ids.size() == 3
-		and not attr_ids.has("attr.affinity") and not attr_ids.has("attr.ability_proficiency"),
-		str(attr_ids))
+		and not attr_ids.has("attr.affinity") and not attr_ids.has("attr.ability_proficiency")
+		and extra_ids.has("attr.backpack"),
+		str(attr_ids) + " extra=" + str(extra_ids))
 	var sum_a: int = 0
-	for v in creation._attributes.values():
-		sum_a += int(v)
-	_check("random attrs budget valid", sum_a == 30 and creation._attributes.size() == 3, str(creation._attributes))
+	for k in creation._attributes.keys():
+		if str(k) != "backpack":
+			sum_a += int(creation._attributes[k])
+	var bp_now: int = int(creation._attributes.get("backpack", -1))
+	_check("random attrs budget valid (backpack 30-60 rolled separately)", sum_a == 30
+		and creation._attributes.size() == 4 and bp_now >= 30 and bp_now <= 60, str(creation._attributes))
 	var changed_attr: bool = false
 	for attempt in 12:
 		var prev: Dictionary = creation._attributes.duplicate(true)
@@ -195,7 +204,7 @@ func _run_checks() -> void:
 	creation._color_buttons["skin_color"].color = Color(0.3, 0.6, 0.9)
 	creation._color_buttons["mouth_color"].color = Color(0.2, 0.4, 0.6)
 	creation._preview_model.set_appearance_all({"hairstyle": 3, "skin_color": Color(0.3, 0.6, 0.9), "mouth_color": Color(0.2, 0.4, 0.6)})
-	creation._attributes = {"strength": 12, "agility": 10, "speed": 8}
+	creation._attributes = {"strength": 12, "agility": 10, "speed": 8, "backpack": 42}
 	creation._selected_innate = creation._offers[0]
 	var confirmed_data: Array = []
 	creation.confirmed.connect(func(appearance: Dictionary, char_name: String, attributes: Dictionary, skills: Array, basic_talents: Dictionary) -> void:
@@ -219,7 +228,8 @@ func _run_checks() -> void:
 		_check("customization stored", appearance.has("face_style") and appearance.has("outfit_top")
 			and appearance.has("height") and appearance.has("weight") and appearance.has("mouth_color"), str(appearance))
 		_check("name correct", char_name == "3D旅人", char_name)
-		_check("attributes correct", int(attributes.get("strength", 0)) == 12 and int(attributes.get("speed", 0)) == 8, str(attributes))
+		_check("attributes correct", int(attributes.get("strength", 0)) == 12 and int(attributes.get("speed", 0)) == 8
+			and int(attributes.get("backpack", 0)) == 42, str(attributes))
 		_check("innate in skills", skills.size() == 1 and str(skills[0].get("category", "")) != "", str(skills))
 
 	# ③ 创建的数据 = 游戏使用：创建角色 + 进 3D 验证外观/属性/先天发放
@@ -237,7 +247,10 @@ func _run_checks() -> void:
 	var mouth_col: Color = model._mouth_mat.albedo_color
 	_check("creation mouth color applied to model", absf(mouth_col.r - 0.2) < 0.02 and absf(mouth_col.g - 0.4) < 0.02 and absf(mouth_col.b - 0.6) < 0.02,
 		str(mouth_col))
-	_check("creation attributes applied", int(main3d.player.attributes.get("strength", 0)) == 12, str(main3d.player.attributes))
+	_check("creation attributes applied", int(main3d.player.attributes.get("strength", 0)) == 12
+		and int(main3d.player.attributes.get("backpack", 0)) == 42, str(main3d.player.attributes))
+	_check("backpack attribute controls inventory capacity", main3d.player.inv.inventory.size() == 42,
+		"capacity=%d" % main3d.player.inv.inventory.size())
 	_check("creation basic talents applied", main3d.player.basic_talents == confirmed_data[4], str(main3d.player.basic_talents))
 	_check("world temperature mode applied", main3d.time_system != null and main3d.time_system._temperature_mode == TimeSystem.TemperatureMode.INFERNO,
 		"mode=%d" % (main3d.time_system._temperature_mode if main3d.time_system != null else -1))

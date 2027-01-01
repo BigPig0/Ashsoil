@@ -38,6 +38,16 @@
     }
   },
   {
+    "id": "attr.backpack",
+    "name": "背包",
+    "type": "integer",
+    "default_value": 60,
+    "min_value": 30,
+    "max_value": 60,
+    "creation_mode": "random",
+    "description": "背包可用格子数（角色创建时在 30~60 随机；背包装备与天赋可增加）"
+  },
+  {
     "id": "status.hp",
     "name": "生命值",
     "type": "integer",

@@ -1,5 +1,6 @@
 {
   "id": "tool.pickaxe.iron",
+  "max_stack": 1,
   "model": "models/items/pickaxe_iron.glb",
   "name": "铁镐",
   "type": "pickaxe",

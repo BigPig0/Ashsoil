@@ -1,5 +1,6 @@
 {
   "id": "tool.warhammer.bone",
+  "max_stack": 1,
   "name": "骨战锤",
   "type": "warhammer",
   "category": "weapon",

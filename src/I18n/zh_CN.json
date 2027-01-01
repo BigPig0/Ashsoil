@@ -258,7 +258,7 @@
   "ui.equipment.slot.left_hand": "左手",
   "ui.equipment.slot.quiver": "箭筒",
   "ui.equipment.slot.magazine": "弹夹",
-  "ui.equipment.hint": "把背包里的装备拖到对应槽位即可穿戴；点击槽位卸下。箭筒只放箭矢、弹夹只放子弹",
+  "ui.equipment.hint": "把背包里的装备拖到对应槽位即可穿戴；点击槽位卸下。箭筒只放箭矢、弹夹只放子弹；背包装备栏可放入背包增加可用格子数",
   "ui.equipment.wrong_slot": "该装备不能放入此槽位",
   "ui.equipment.cannot_equip": "无法装备该物品",
   "ui.equipment.empty": "未装备",
@@ -967,5 +967,11 @@
   "game.skill.detect_enemies": "感知到 {count} 个敌人（标记 5 秒）",
   "game.skill.detect_cores": "感知到 {count} 个晶核（标记 5 秒）",
   "game.skill.reveal_info": "{name}\n生命 {hp}/{max_hp}  伤害 {damage}  护甲 {armor}",
-  "game.skill.passive_active": "{name} 为被动技能，已自动生效"
+  "game.skill.passive_active": "{name} 为被动技能，已自动生效",
+  "ui.char_create.attr.backpack": "背包",
+  "ui.character.attr.backpack": "背包",
+  "ui.character.backpack_slots": "背包可用格子：{value}（装备/天赋/被动 +{bonus}）",
+  "ui.character.slot.backpack": "背包",
+  "ui.equipment.slot.backpack": "背包",
+  "game.tool.broken_kept": "武器已损坏：{name}（保留在背包/快捷栏内，无法修理）"
 }

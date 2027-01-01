@@ -6,7 +6,7 @@ class_name EquipmentUI3D
 
 signal closed
 
-const SLOT_ORDER: Array[String] = ["head", "body_top", "body_bottom", "shoes", "right_hand", "left_hand", "quiver", "magazine"]
+const SLOT_ORDER: Array[String] = ["head", "body_top", "body_bottom", "shoes", "backpack", "right_hand", "left_hand", "quiver", "magazine"]
 const ACCESSORY_SLOTS: Array[String] = ["accessory_1", "accessory_2", "accessory_3", "accessory_4", "accessory_5"]
 
 var player: Player3D = null
@@ -80,16 +80,21 @@ func _build_ui() -> void:
 	grid.add_theme_constant_override("v_separation", 10)
 	vbox.add_child(grid)
 	for slot in SLOT_ORDER:
+		if slot == "backpack":
+			continue		# 背包槽放入下方功能栏（避免主槽位多一行超出面板高度）
 		var cell: Control = _make_slot(slot)
 		grid.add_child(cell)
 		_slot_buttons[slot] = cell
-	# 配饰 5 栏
+	# 配饰 5 栏 + 背包槽
 	var acc_title: Label = UITheme3D.label(I18nManager.t("ui.equipment.accessories"), UITheme3D.FONT_SMALL, UITheme3D.TEXT_DIM)
 	_acc_title = acc_title
 	vbox.add_child(acc_title)
 	var acc_row: HBoxContainer = HBoxContainer.new()
 	acc_row.add_theme_constant_override("separation", 6)
 	vbox.add_child(acc_row)
+	var backpack_cell: Control = _make_slot("backpack", true)
+	acc_row.add_child(backpack_cell)
+	_slot_buttons["backpack"] = backpack_cell
 	for slot in ACCESSORY_SLOTS:
 		var cell2: Control = _make_slot(slot, true)
 		acc_row.add_child(cell2)

@@ -39,24 +39,38 @@ func store_item(item_data: Dictionary, quantity: int = 1) -> int:
 	if item_data.is_empty():
 		return -1
 	var item_id: String = String(item_data.get("id", ""))
-	var max_stack: int = int(item_data.get("max_stack", 99))
-	# 先堆叠
+	var max_stack: int = get_max_stack(item_data)
+	var remaining: int = quantity
+	var first_idx: int = -1
+	# 先补满已有同类堆叠（受 max_stack 约束）
 	for i in inventory.size():
+		if remaining <= 0:
+			break
 		if inventory[i] is Dictionary and String(inventory[i].get("id", "")) == item_id:
 			var current: int = int(inventory[i].get("quantity", 1))
-			if current + quantity <= max_stack:
-				inventory[i]["quantity"] = current + quantity
-				changed()
-				return i
-	# 空位
-	for i in inventory.size():
-		if inventory[i] == null:
-			var it: Dictionary = item_data.duplicate(true)
-			it["quantity"] = quantity
-			inventory[i] = it
-			changed()
-			return i
-	return -1
+			var space: int = max_stack - current
+			if space > 0:
+				var add: int = mini(space, remaining)
+				inventory[i]["quantity"] = current + add
+				remaining -= add
+				if first_idx < 0:
+					first_idx = i
+	# 空位按堆叠上限分批放入
+	if remaining > 0:
+		for i in inventory.size():
+			if remaining <= 0:
+				break
+			if inventory[i] == null:
+				var add2: int = mini(max_stack, remaining)
+				var it: Dictionary = item_data.duplicate(true)
+				it["quantity"] = add2
+				inventory[i] = it
+				remaining -= add2
+				if first_idx < 0:
+					first_idx = i
+	if first_idx >= 0:
+		changed()
+	return first_idx
 
 
 func count_item(item_id: String) -> int:
@@ -129,14 +143,35 @@ func pickup_slot(slot: int, from_hotbar: bool = false) -> Dictionary:
 
 
 func get_max_stack(item: Dictionary) -> int:
-	## 堆叠上限：物品实例字段优先，其次数据表 max_stack，默认 99
-	if item.has("max_stack"):
+	## 堆叠上限：物品/数据配置 max_stack 优先；未配置时武器/工具默认 1，其余默认 99
+	if item.has("max_stack") and int(item.get("max_stack", 0)) > 0:
 		return maxi(int(item.get("max_stack", 99)), 1)
 	var item_id: String = str(item.get("id", ""))
 	var data_v = DataRegistry.get_item(item_id)
-	if data_v is Dictionary and (data_v as Dictionary).has("max_stack"):
+	if not (data_v is Dictionary) or (data_v as Dictionary).is_empty():
+		data_v = DataRegistry.get_data("tools", item_id)
+	if data_v is Dictionary and (data_v as Dictionary).has("max_stack") and int((data_v as Dictionary).get("max_stack", 0)) > 0:
 		return maxi(int((data_v as Dictionary).get("max_stack", 99)), 1)
+	var item_type: String = str(item.get("type", ""))
+	var item_cat: String = str(item.get("category", ""))
+	if data_v is Dictionary:
+		if item_type == "":
+			item_type = str((data_v as Dictionary).get("type", ""))
+		if item_cat == "":
+			item_cat = str((data_v as Dictionary).get("category", ""))
+	if is_weapon_like(item_id, item_type, item_cat):
+		return 1
 	return 99
+
+
+static func is_weapon_like(item_id: String, item_type: String = "", item_category: String = "") -> bool:
+	## 武器/工具类默认不可堆叠（max_stack=1）
+	if item_id.begins_with("tool."):
+		return true
+	if item_category in ["tool", "weapon", "backpack"]:
+		return true
+	return item_type in ["weapon", "sword", "axe", "pickaxe", "bow", "gun", "spear", "warhammer",
+		"battleaxe", "shield", "hoe", "shovel", "fishing_rod", "rod", "club", "staff", "dagger", "backpack"]
 
 
 func place_slot(item: Dictionary, slot: int, to_hotbar: bool = false) -> Dictionary:
@@ -271,22 +306,39 @@ func get_save_snapshot() -> Dictionary:
 	return {"inventory": inventory.duplicate(true), "hotbar": hotbar.duplicate(true), "hotbar_index": hotbar_index}
 
 
-func set_extra_slots(extra: int) -> void:
-	## 被动技能扩展背包（次元口袋）：按基础格数 + 额外格数调整数组长度
-	var target: int = INVENTORY_SIZE + maxi(extra, 0)
-	if inventory.size() == target:
+func set_capacity(target: int) -> void:
+	## 背包可用格子数（角色属性背包 + 背包装备 + 天赋 + 被动技能）
+	var cap: int = maxi(target, 1)
+	if inventory.size() < cap:
+		inventory.resize(cap)
+		changed()
 		return
-	if inventory.size() < target:
-		inventory.resize(target)
-	else:
-		while inventory.size() > target and inventory[inventory.size() - 1] == null:
-			inventory.pop_back()
+	if inventory.size() == cap:
+		return
+	# 缩容：先把超出格子的物品挪入前 cap 格空位，仍挪不动的保留尾部避免丢物
+	for i in range(cap, inventory.size()):
+		if not (inventory[i] is Dictionary) or (inventory[i] as Dictionary).is_empty():
+			continue
+		var free_idx: int = -1
+		for j in range(cap):
+			if inventory[j] == null:
+				free_idx = j
+				break
+		if free_idx >= 0:
+			inventory[free_idx] = inventory[i]
+			inventory[i] = null
+	var keep: int = cap
+	for i in range(cap, inventory.size()):
+		if inventory[i] is Dictionary and not (inventory[i] as Dictionary).is_empty():
+			keep = i + 1
+	if keep < inventory.size():
+		inventory.resize(keep)
 	changed()
 
 
 func restore_from_snapshot(snapshot: Dictionary) -> void:
 	var inv = snapshot.get("inventory", [])
-	if inv is Array and inv.size() >= INVENTORY_SIZE:
+	if inv is Array and inv.size() >= 1:
 		inventory = inv
 	var hb = snapshot.get("hotbar", [])
 	if hb is Array and hb.size() == HOTBAR_SIZE:

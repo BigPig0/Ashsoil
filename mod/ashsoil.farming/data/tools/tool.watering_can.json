@@ -1,5 +1,6 @@
 {
   "id": "tool.watering_can",
+  "max_stack": 1,
   "model": "models/items/watering_can.glb",
   "name": "水壶",
   "type": "misc",

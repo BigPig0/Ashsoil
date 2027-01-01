@@ -1,5 +1,6 @@
 {
   "id": "tool.axe.abyss",
+  "max_stack": 1,
   "name": "深渊斧",
   "type": "axe",
   "category": "tool",

@@ -1,5 +1,6 @@
 {
   "id": "tool.melee.fire_axe",
+  "max_stack": 1,
   "model": "models/items/axe_iron.glb",
   "name": "消防斧",
   "type": "axe",

@@ -2,7 +2,7 @@
   "id": "item.adamantine_ore",
   "name": "精金矿石",
   "type": "material",
-  "max_stack": 99,
+  "max_stack": 20,
   "rarity": 2,
   "description": "深层矿脉产出，可制作最高级工具",
   "model": "models/items/adamantine_ore.glb",

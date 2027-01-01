@@ -41,8 +41,9 @@ func _run_checks() -> void:
 	inv.inventory[2] = {"id": "test.t_wood", "name": "测试木", "category": "misc", "max_stack": 99, "quantity": 3}
 	var held: Dictionary = inv.pickup_slot(2, false)
 	_check("pickup whole stack", not held.is_empty() and int(held.get("quantity", 0)) == 3, str(held.get("quantity", 0)))
-	var back: Dictionary = inv.place_slot(held, 90, false)
-	_check("place into empty", back.is_empty() and int(inv.inventory[90].get("quantity", 0)) == 3, "")
+	var free_slot: int = inv.inventory.size() - 1
+	var back: Dictionary = inv.place_slot(held, free_slot, false)
+	_check("place into empty", back.is_empty() and int(inv.inventory[free_slot].get("quantity", 0)) == 3, "")
 	inv.swap_slots(1, 2, false, false)
 	_check("swap slots", inv.inventory[2] is Dictionary and inv.inventory[1] == null, "")
 

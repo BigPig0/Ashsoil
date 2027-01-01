@@ -1,5 +1,6 @@
 {
   "id": "tool.gun.assault_rifle",
+  "max_stack": 1,
   "model": "models/items/gun_smg.glb",
   "name": "突击步枪",
   "type": "bow",

@@ -1,5 +1,6 @@
 {
   "id": "tool.gun.grenade_launcher",
+  "max_stack": 1,
   "model": "models/items/gun_shotgun.glb",
   "name": "榴弹发射器",
   "type": "bow",

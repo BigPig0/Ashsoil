@@ -1,5 +1,6 @@
 {
   "id": "tool.axe.iron",
+  "max_stack": 1,
   "model": "models/items/axe_iron.glb",
   "name": "铁斧",
   "type": "axe",

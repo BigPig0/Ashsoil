@@ -132,11 +132,15 @@ func refresh() -> void:
 	lines.append(I18nManager.t("ui.character.armor_speed", {
 		"armor": int(player.player_armor), "speed": int(bonus.get("agility", 0)),
 	}))
+	lines.append(I18nManager.t("ui.character.backpack_slots", {
+		"value": player.get_inventory_capacity(), "bonus": player.get_inventory_slots_bonus(),
+	}))
 	_attr_label.text = "\n".join(lines)
 	# 装备六槽（§2.19 移植）
 	var slot_names: Dictionary = {
 		"head": "ui.character.slot.head", "body_top": "ui.character.slot.body_top",
 		"body_bottom": "ui.character.slot.body_bottom", "shoes": "ui.character.slot.shoes",
+		"backpack": "ui.character.slot.backpack",
 		"left_hand": "ui.character.slot.left_hand", "right_hand": "ui.character.slot.right_hand",
 		"accessory_1": "ui.character.slot.accessory_1", "accessory_2": "ui.character.slot.accessory_2",
 		"accessory_3": "ui.character.slot.accessory_3", "accessory_4": "ui.character.slot.accessory_4",
@@ -152,13 +156,15 @@ func refresh() -> void:
 			learned.append(I18nManager.data_display_name(data_v as Dictionary, "?"))
 	var learned_text: String = I18nManager.t("game.list_separator").join(learned) if learned.size() > 0 else I18nManager.t("ui.character.none")
 	equip_lines.append(I18nManager.t("ui.character.talents", {"list": learned_text}))
-	for slot in ["head", "body_top", "body_bottom", "shoes", "left_hand", "right_hand", "accessory_1", "accessory_2", "accessory_3", "accessory_4", "accessory_5"]:
+	for slot in ["head", "body_top", "body_bottom", "shoes", "backpack", "left_hand", "right_hand", "accessory_1", "accessory_2", "accessory_3", "accessory_4", "accessory_5"]:
 		var item: Dictionary = player.equipment.get(slot, {})
 		var slot_name: String = I18nManager.t(String(slot_names.get(slot, slot)))
 		if not item.is_empty():
 			var durability_text: String = ""
 			if item.has("durability"):
 				durability_text = I18nManager.t("ui.character.durability", {"value": int(item["durability"])})
+				if int(item.get("durability", 0)) <= 0:
+					durability_text += I18nManager.t("ui.tooltip.durability_broken")
 			var effect_text: String = str(item.get("effect_text", ""))
 			if effect_text != "":
 				durability_text += I18nManager.t("ui.character.effect", {"value": effect_text})
@@ -200,7 +206,7 @@ func refresh() -> void:
 			equip_btn.pressed.connect(_on_equip_pressed.bind(item.duplicate(true)))
 			row.add_child(equip_btn)
 	# 槽位卸下按钮
-	for slot in ["head", "body_top", "body_bottom", "shoes", "left_hand", "right_hand", "accessory_1", "accessory_2", "accessory_3", "accessory_4", "accessory_5"]:
+	for slot in ["head", "body_top", "body_bottom", "shoes", "backpack", "left_hand", "right_hand", "accessory_1", "accessory_2", "accessory_3", "accessory_4", "accessory_5"]:
 		var item: Dictionary = player.equipment.get(slot, {})
 		if not item.is_empty():
 			var row2: HBoxContainer = HBoxContainer.new()

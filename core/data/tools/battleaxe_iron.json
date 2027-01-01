@@ -1,5 +1,6 @@
 {
   "id": "tool.battleaxe.iron",
+  "max_stack": 1,
   "name": "铁战斧",
   "type": "battleaxe",
   "category": "weapon",

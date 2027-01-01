@@ -1,5 +1,6 @@
 {
   "id": "tool.toxic_bow",
+  "max_stack": 1,
   "model": "models/items/toxic_bow.glb",
   "name": "毒弓",
   "type": "bow",

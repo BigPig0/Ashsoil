@@ -1,5 +1,6 @@
 {
   "id": "tool.spear.wood",
+  "max_stack": 1,
   "name": "木枪",
   "model": "models/items/spear_wood.glb",
   "icon": "textures/items/spear_wood.png",

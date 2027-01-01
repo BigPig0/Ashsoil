@@ -1,0 +1,14 @@
+{
+  "id": "item.backpack_leather",
+  "name": "皮革背包",
+  "type": "backpack",
+  "category": "backpack",
+  "max_stack": 1,
+  "rarity": 1,
+  "description": "厚实耐磨的旅行背包，装备到背包装备栏后背包可用格子 +15。",
+  "inventory_slots": 15,
+  "sell_value": 40,
+  "weight": 0.7,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/content/core__items__item_backpack_leather.png"
+}

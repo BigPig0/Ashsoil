@@ -1,5 +1,6 @@
 {
   "id": "tool.sword.adamantine",
+  "max_stack": 1,
   "model": "models/items/sword_adamantite.glb",
   "name": "精金剑",
   "type": "sword",

@@ -1,5 +1,6 @@
 {
   "id": "tool.gun.sniper",
+  "max_stack": 1,
   "model": "models/items/gun_rifle.glb",
   "name": "狙击步枪",
   "type": "bow",

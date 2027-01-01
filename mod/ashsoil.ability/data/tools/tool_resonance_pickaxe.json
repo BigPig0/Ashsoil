@@ -1,5 +1,6 @@
 {
   "id": "tool.resonance_pickaxe",
+  "max_stack": 1,
   "model": "models/items/pickaxe_adamantite.glb",
   "name": "共鸣镐",
   "type": "pickaxe",

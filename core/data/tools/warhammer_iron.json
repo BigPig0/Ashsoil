@@ -1,5 +1,6 @@
 {
   "id": "tool.warhammer.iron",
+  "max_stack": 1,
   "name": "铁战锤",
   "type": "warhammer",
   "category": "weapon",

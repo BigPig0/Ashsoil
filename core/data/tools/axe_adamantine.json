@@ -1,5 +1,6 @@
 {
   "id": "tool.axe.adamantine",
+  "max_stack": 1,
   "model": "models/items/axe_adamantite.glb",
   "name": "精金斧",
   "type": "axe",

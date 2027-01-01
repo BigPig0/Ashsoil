@@ -1,5 +1,6 @@
 {
   "id": "tool.axe.wood",
+  "max_stack": 1,
   "name": "木斧",
   "model": "models/items/axe_wood.glb",
   "icon": "textures/items/axe_wood.png",

@@ -1,6 +1,7 @@
 [
   {
     "id": "tool.melee.bat",
+  "max_stack": 1,
     "model": "models/items/melee_bat.glb",
     "name": "棒球棍",
     "type": "sword",

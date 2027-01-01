@@ -1,5 +1,6 @@
 {
   "id": "tool.rod.iron",
+  "max_stack": 1,
   "name": "铁钓竿",
   "type": "fishing_rod",
   "model": "models/items/fishing_rod.glb",

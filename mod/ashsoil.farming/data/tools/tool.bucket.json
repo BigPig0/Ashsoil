@@ -1,5 +1,6 @@
 {
   "id": "tool.bucket",
+  "max_stack": 1,
   "model": "models/items/bucket.glb",
   "name": "桶",
   "type": "misc",

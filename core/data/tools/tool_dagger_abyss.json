@@ -1,5 +1,6 @@
 {
   "id": "tool.dagger.abyss",
+  "max_stack": 1,
   "name": "深渊匕首",
   "type": "sword",
   "category": "weapon",

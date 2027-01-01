@@ -105,6 +105,7 @@ func _run_checks() -> void:
 		_check("passive applies real effect", before != after, sid)
 	_player.ability_skills.clear()
 	_player.refresh_skill_passives()
+	var base_inv_size: int = _player.inv.inventory.size()
 	# 关键被动具体效果断言
 	_player.ability_skills.append("ability.body.immortal_body")
 	_player.ability_skills.append("ability.universal.energy_master")
@@ -112,7 +113,8 @@ func _run_checks() -> void:
 	_player.refresh_skill_passives()
 	_check("immortal body adds max hp", _player.max_hp >= 200.0, "max_hp=%.0f" % _player.max_hp)
 	_check("energy master raises energy cap", is_equal_approx(_player.get_max_energy(), 150.0), "%.0f" % _player.get_max_energy())
-	_check("dimensional pocket expands inventory", _player.inv.inventory.size() == 110, "size=%d" % _player.inv.inventory.size())
+	_check("dimensional pocket expands inventory", _player.inv.inventory.size() == base_inv_size + 10,
+		"size=%d base=%d" % [_player.inv.inventory.size(), base_inv_size])
 	_player.ability_skills = saved_skills.duplicate()
 	_player.refresh_skill_passives()
 

@@ -168,20 +168,30 @@ func _run_checks() -> void:
 	player.take_damage(5.0)
 	var dur_after: int = int(player.equipment.get("body_top", {}).get("durability", -2))
 	_check("armor durability -1 per hit", dur_after == dur_before - 1, "%d→%d" % [dur_before, dur_after])
-	player.equipment["body_top"]["durability"] = 1
-	player.take_damage(5.0)
-	var broken_armor: float = player.player_armor
-	_check("broken armor stops contributing", int(player.equipment["body_top"]["durability"]) == 0 and is_equal_approx(broken_armor, armor_with - 5.0), "armor=%.0f" % broken_armor)
+	# 未损坏（耐久 100/240）可修复并恢复 25%
+	player.equipment["body_top"]["durability"] = 100
 	player.add_item("item.iron_bar", 1)
 	var chest_option: Dictionary = {}
 	for option in player.get_repair_options():
 		if str((option as Dictionary).get("item_id", "")) == "item.chest_iron" and str((option as Dictionary).get("location", "")) == "equipment":
 			chest_option = option
 			break
-	_check("repair option for broken armor", not chest_option.is_empty(), "")
+	_check("repair option for damaged armor", not chest_option.is_empty(), "")
 	var repaired: bool = player.repair_item(chest_option)
 	var repaired_dur: int = int(player.equipment.get("body_top", {}).get("durability", 0))
-	_check("repair restores 25% durability", repaired and repaired_dur == int(ceili(240.0 * 0.25)) and player.player_armor >= 5.0, "dur=%d armor=%.0f" % [repaired_dur, player.player_armor])
+	_check("repair restores 25% durability", repaired and repaired_dur == 100 + int(ceili(240.0 * 0.25)) and player.player_armor >= 5.0, "dur=%d armor=%.0f" % [repaired_dur, player.player_armor])
+	# 耐久归零 → 保留装备、护甲失效、不再可修复
+	player.equipment["body_top"]["durability"] = 1
+	player.take_damage(5.0)
+	var broken_armor: float = player.player_armor
+	_check("broken armor stops contributing", int(player.equipment["body_top"]["durability"]) == 0
+		and player.equipment.has("body_top") and is_equal_approx(broken_armor, armor_with - 5.0), "armor=%.0f" % broken_armor)
+	var broken_option: Dictionary = {}
+	for option in player.get_repair_options():
+		if str((option as Dictionary).get("item_id", "")) == "item.chest_iron" and str((option as Dictionary).get("location", "")) == "equipment":
+			broken_option = option
+			break
+	_check("broken armor cannot be repaired", broken_option.is_empty() and not player.repair_item({"location": "equipment", "equip_slot": "body_top", "repair_material": "item.iron_bar", "repair_material_count": 1, "repair_amount": 60}), "")
 	player.unequip_slot("body_top")
 
 	# ⑥ mine_tier 门控：低等级工具伤害减半且只掉石块；达标工具正常掉矿

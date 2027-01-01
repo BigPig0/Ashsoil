@@ -1,5 +1,6 @@
 {
   "id": "tool.bow.abyss",
+  "max_stack": 1,
   "name": "深渊弓",
   "type": "bow",
   "ammo_kind": "arrow",

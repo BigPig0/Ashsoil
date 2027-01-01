@@ -1,5 +1,6 @@
 {
   "id": "tool.sword.stone",
+  "max_stack": 1,
   "model": "models/items/sword_stone.glb",
   "name": "石剑",
   "type": "sword",

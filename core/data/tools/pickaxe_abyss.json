@@ -1,5 +1,6 @@
 {
   "id": "tool.pickaxe.abyss",
+  "max_stack": 1,
   "name": "深渊镐",
   "type": "pickaxe",
   "category": "tool",

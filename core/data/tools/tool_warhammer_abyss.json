@@ -1,5 +1,6 @@
 {
   "id": "tool.warhammer.abyss",
+  "max_stack": 1,
   "name": "深渊战锤",
   "type": "warhammer",
   "category": "weapon",

@@ -1,5 +1,6 @@
 {
   "id": "tool.crystal_blade",
+  "max_stack": 1,
   "model": "models/items/sword_adamantite.glb",
   "name": "晶核长剑",
   "type": "sword",

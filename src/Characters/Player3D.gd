@@ -177,7 +177,6 @@ var _speed_buff_timer: float = 0.0
 ## 异能技能扩展状态（2027-01-01）：通用增益/被动缓存/持续区域
 var _skill_buffs: Dictionary = {}		## 唯一键 → {remaining, duration, params, display_name, color, skill_id}
 var _passive_stats: Dictionary = {}		## 已掌握被动技能汇总加成（refresh_skill_passives）
-var _applied_inventory_slots: int = 0	## 已应用的背包扩容被动格数
 
 ## 异能觉醒与升级状态（AbilitySystem 驱动；随人物存档持久化）
 var ability_awakened: bool = false			## 是否已觉醒（成功后终身只能觉醒一次）
@@ -206,7 +205,7 @@ var _climb_candidate_normal: Vector3 = Vector3.ZERO
 var _want_move_dir: Vector3 = Vector3.ZERO
 
 ## 属性（§2.11 创建界面 B2 随机生成，V4.0 移植接入）
-var attributes: Dictionary = {"strength": 10, "agility": 10, "speed": 10, "defense": 10, "intelligence": 10, "ability": 10, "charisma": 10, "luck": 10}
+var attributes: Dictionary = {"strength": 10, "agility": 10, "speed": 10, "defense": 10, "intelligence": 10, "ability": 10, "charisma": 10, "luck": 10, "backpack": 60}
 
 ## 天赋（§2.18.12 被动天赋移植：attr_boosts/stat_bonus 加成）
 var talents: Array = []
@@ -244,6 +243,7 @@ func _ready() -> void:
 	_build_set_vision_light()
 	add_to_group("player")		# 供辐射暴露（WorldProp）等环境系统发现玩家
 	_init_status_system()		# 通用状态/属性表（status_attrs 数据驱动）
+	refresh_inventory_capacity()
 	hotbar_changed.connect(_on_hotbar_changed)
 	# 玩家与敌人（layer 2）碰撞，与地形（layer 1）碰撞
 	collision_layer = 1
@@ -2320,9 +2320,14 @@ func _fire_player_arrow(target: Node3D, ctx: Dictionary) -> void:
 	arrow.damage_type = str(ctx.get("damage_type", "physical"))
 	arrow.mesh_shape = "bolt"
 	arrow.set_combat_system(combat_system)
-	# 出生位置必须在 add_child 之前设置——Projectile3D._ready 依据该位置计算瞄准方向
-	arrow.global_position = global_position + Vector3(0, 1.3, 0)
-	get_parent().add_child(arrow)
+	# 出生位置必须在 add_child 之前设置——Projectile3D._ready 依据该位置计算瞄准方向（未入树设 local position）
+	var spawn_world: Vector3 = global_position + Vector3(0, 1.3, 0)
+	var parent_node: Node = get_parent()
+	if parent_node is Node3D:
+		arrow.position = (parent_node as Node3D).to_local(spawn_world)
+	else:
+		arrow.position = spawn_world
+	parent_node.add_child(arrow)
 
 
 # ---------- 钓鱼（内容体系 §4.3） ----------
@@ -2527,7 +2532,7 @@ func _update_warmth_buff(delta: float) -> void:
 
 
 func _consume_durability() -> void:
-	## 工具耐久（§6）：每次挥击 -1，归零损坏移除（耐久存于物品实例；右手装备优先）
+	## 工具耐久（§6）：每次挥击 -1，归零后保留物品并标记损坏（不消失、不可再修理）
 	if creative_mode:
 		return		# 创意模式：工具不掉耐久
 	var source_slot: Dictionary = get_hotbar_selected_item()
@@ -2547,17 +2552,19 @@ func _consume_durability() -> void:
 		return
 	if not slot.has("durability"):
 		slot["durability"] = int(tool_data.get("durability", 100))
-	slot["durability"] = int(slot["durability"]) - 1
+	if not slot.has("max_durability"):
+		slot["max_durability"] = int(tool_data.get("max_durability", tool_data.get("durability", 100)))
+	var cur: int = int(slot["durability"])
+	if cur <= 0:
+		return		# 已损坏：保留在格内，不再继续扣耐久
+	cur -= 1
+	slot["durability"] = cur
 	inventory_changed.emit()
-	if int(slot["durability"]) <= 0:
+	if use_hand:
+		equipment_changed.emit()
+	if cur <= 0:
 		var tool_name: String = I18nManager.data_display_name(tool_data, item_id)
-		if use_hand:
-			equipment["right_hand"] = null
-			equipment.erase("right_hand")
-		else:
-			inv.hotbar[inv.hotbar_index] = null
-		_apply_equipment_visuals()
-		inventory_changed.emit()
+		notify_toast.emit(I18nManager.t("game.tool.broken_kept", {"name": tool_name}))
 		tool_broken.emit(tool_name)
 
 
@@ -2599,7 +2606,7 @@ func has_talent(talent_id: String) -> bool:
 func get_talent_stat_bonus() -> Dictionary:
 	## 已装备天赋提供的属性加成（移植 2D Character.get_talent_stat_bonus）：
 	## attr_boost 原型按 attr_boosts 列表；旧版 stat_bonus 字段按 {属性ID: 值} 兼容
-	var total: Dictionary = {"strength": 0, "agility": 0, "speed": 0, "max_health": 0, "armor": 0, "defense": 0, "intelligence": 0, "ability": 0, "charisma": 0, "luck": 0}
+	var total: Dictionary = {"strength": 0, "agility": 0, "speed": 0, "backpack": 0, "max_health": 0, "armor": 0, "defense": 0, "intelligence": 0, "ability": 0, "charisma": 0, "luck": 0}
 	for t in talents:
 		var data_v = DataRegistry.get_talent(str((t as Dictionary).get("id", "")))
 		if not (data_v is Dictionary) or (data_v as Dictionary).is_empty():
@@ -2619,8 +2626,9 @@ func get_talent_stat_bonus() -> Dictionary:
 
 
 func _recalc_talent_bonus() -> void:
-	## 重算天赋派生：生命上限（护甲由 _recalc_equipment 统一汇总，配饰生命也在此并入）
+	## 重算天赋派生：生命上限、背包格子数（护甲由 _recalc_equipment 统一汇总，配饰生命也在此并入）
 	_refresh_max_hp()
+	refresh_inventory_capacity()
 
 
 func get_display_attribute(attr: String) -> int:
@@ -2742,6 +2750,8 @@ func _slot_for_item(item: Dictionary) -> String:
 			return str(ARMOR_SLOT_MAP[armor_slot])
 		if item_type == "armor":
 			return ""
+	if item_type == "backpack" or str(item.get("category", "")) == "backpack":
+		return "backpack"
 	if EQUIP_SLOT_MAP.has(item_type):
 		return str(EQUIP_SLOT_MAP[item_type])
 	# 武器类目：category tool/weapon 且 id 前缀 tool. → 右手
@@ -2845,6 +2855,7 @@ func _recalc_equipment() -> void:
 	player_armor = float(int(bonus.get("armor", 0))) + equip_armor + get_skill_armor_bonus()
 	_refresh_armor_set()
 	_refresh_max_hp()
+	refresh_inventory_capacity()
 
 
 func _refresh_max_hp() -> void:
@@ -3003,6 +3014,8 @@ func _build_repair_option(item: Dictionary, location: String, equip_slot: String
 		return {}
 	var durability: int = int(item.get("durability", 0))
 	var max_dur: int = int(item.get("max_durability", 0))
+	if durability <= 0:
+		return {}		# 损坏（耐久为 0）不再可修理
 	if max_dur <= 0 or durability >= max_dur:
 		return {}
 	var material: String = _repair_material_of(item)
@@ -3039,7 +3052,7 @@ func repair_item(option: Dictionary) -> bool:
 	if item.is_empty():
 		return false
 	var max_dur: int = int(item.get("max_durability", 0))
-	if max_dur <= 0 or int(item.get("durability", 0)) >= max_dur:
+	if max_dur <= 0 or int(item.get("durability", 0)) <= 0 or int(item.get("durability", 0)) >= max_dur:
 		return false
 	var material: String = str(option.get("repair_material", ""))
 	var material_count: int = int(option.get("repair_material_count", 1))
@@ -3334,6 +3347,8 @@ func _init_status_system() -> void:
 			if dv is int or dv is float:
 				attributes[sid.trim_prefix("attr.")] = int(dv)
 			continue
+		if not attributes.has("backpack"):
+			attributes["backpack"] = 60
 		_status_cfgs[sid] = cfg
 		var bind: String = str(cfg.get("bind", ""))
 		if bind != "":
@@ -4180,15 +4195,40 @@ func refresh_skill_passives() -> void:
 			if stats.has(key) and (p[k] is int or p[k] is float):
 				stats[key] = float(stats[key]) + float(p[k])
 	_passive_stats = stats
-	# 背包扩容被动（次元口袋）
-	if inv != null:
-		var want_slots: int = int(stats.get("inventory_slots", 0.0))
-		if want_slots != _applied_inventory_slots:
-			inv.set_extra_slots(want_slots)
-			_applied_inventory_slots = want_slots
 	_refresh_max_hp()
 	_recalc_equipment()
+	refresh_inventory_capacity()
 	status_changed.emit()
+
+
+func get_inventory_capacity() -> int:
+	## 背包可用格子 = 属性「背包」(创建随机 30~60 + 天赋) + 背包装备栏物品 + 被动技能（次元口袋）
+	var cap: int = int(attributes.get("backpack", 60)) + int(get_talent_stat_bonus().get("backpack", 0))
+	var bp_v = equipment.get("backpack", null)
+	if bp_v is Dictionary and not (bp_v as Dictionary).is_empty():
+		cap += _item_inventory_slots(bp_v as Dictionary)
+	cap += int(_passive_stats.get("inventory_slots", 0.0))
+	return maxi(cap, 1)
+
+
+func _item_inventory_slots(item: Dictionary) -> int:
+	if item.has("inventory_slots"):
+		return maxi(int(item.get("inventory_slots", 0)), 0)
+	var data_v = DataRegistry.get_item(str(item.get("id", "")))
+	if data_v is Dictionary:
+		return maxi(int((data_v as Dictionary).get("inventory_slots", 0)), 0)
+	return 0
+
+
+func refresh_inventory_capacity() -> void:
+	if inv == null:
+		return
+	inv.set_capacity(get_inventory_capacity())
+
+
+func get_inventory_slots_bonus() -> int:
+	## 装备/天赋/被动提供的额外背包格子（不含基础属性）
+	return maxi(get_inventory_capacity() - int(attributes.get("backpack", 60)), 0)
 
 
 func get_skill_armor_bonus() -> float:

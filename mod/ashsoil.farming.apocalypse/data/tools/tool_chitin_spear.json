@@ -1,5 +1,6 @@
 {
   "id": "tool.chitin_spear",
+  "max_stack": 1,
   "name": "甲壳长矛",
   "type": "spear",
   "category": "weapon",

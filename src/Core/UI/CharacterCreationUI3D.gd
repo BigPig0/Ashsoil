@@ -107,7 +107,7 @@ var _weight_slider: HSlider = null
 var _height_value_label: Label = null
 var _weight_value_label: Label = null
 var _attr_labels: Dictionary = {}
-var _attributes: Dictionary = {"strength": 8, "agility": 8, "speed": 8}
+var _attributes: Dictionary = {"strength": 8, "agility": 8, "speed": 8, "backpack": 45}
 var _basic_talents: Dictionary = {}			## 基础天赋（奔跑/游泳/攀爬，创建时独立随机）
 var _basic_talent_title_label: Label = null
 var _basic_talent_label: Label = null
@@ -381,7 +381,7 @@ func _build_info_column() -> PanelContainer:
 	attr_rand.pressed.connect(_on_randomize_attr_pressed)
 	attr_header.add_child(attr_rand)
 	form.add_child(attr_header)
-	for attr_cfg_v in _configured_attrs():
+	for attr_cfg_v in _all_creation_attrs():
 		var attr_cfg: Dictionary = attr_cfg_v
 		var attr_short: String = str(attr_cfg.get("id", "")).trim_prefix("attr.")
 		var attr_row: HBoxContainer = UITheme3D.form_row(I18nManager.data_display_name(attr_cfg, "ui.char_create.attr." + attr_short), UITheme3D.label("8", UITheme3D.FONT_BODY, UITheme3D.TEXT), 62.0)
@@ -1297,7 +1297,7 @@ func _randomize_name() -> String:
 
 
 func _configured_attrs() -> Array:
-	## 角色创建属性：仅纳入带 min/max 数值区间的整数 attr.*（异能系别/熟练度等非创建属性不算）
+	## 点数池属性：带 min/max 的整数 attr.*，排除独立随机属性（creation_mode=random，如背包）
 	var out: Array = []
 	for cfg_v in DataRegistry.get_all("status_attrs"):
 		if not (cfg_v is Dictionary):
@@ -1309,7 +1309,34 @@ func _configured_attrs() -> Array:
 			continue
 		if cfg.get("min_value") == null or cfg.get("max_value") == null:
 			continue
+		if str(cfg.get("creation_mode", "")) == "random":
+			continue
 		out.append(cfg)
+	return out
+
+
+func _extra_random_attrs() -> Array:
+	## 独立随机创建的属性（如 attr.backpack：创建时在 min~max 随机，不占点数池）
+	var out: Array = []
+	for cfg_v in DataRegistry.get_all("status_attrs"):
+		if not (cfg_v is Dictionary):
+			continue
+		var cfg: Dictionary = cfg_v
+		if not str(cfg.get("id", "")).begins_with("attr."):
+			continue
+		if str(cfg.get("type", "")) != "integer":
+			continue
+		if cfg.get("min_value") == null or cfg.get("max_value") == null:
+			continue
+		if str(cfg.get("creation_mode", "")) != "random":
+			continue
+		out.append(cfg)
+	return out
+
+
+func _all_creation_attrs() -> Array:
+	var out: Array = _configured_attrs()
+	out.append_array(_extra_random_attrs())
 	return out
 
 
@@ -1342,6 +1369,10 @@ func _randomize_attributes() -> void:
 		if int(_attributes[key]) < int(bounds[key]["max"]):
 			_attributes[key] = int(_attributes[key]) + 1
 			remaining -= 1
+	for extra_cfg_v in _extra_random_attrs():
+		var extra_cfg: Dictionary = extra_cfg_v
+		var extra_key: String = str(extra_cfg.get("id", "")).trim_prefix("attr.")
+		_attributes[extra_key] = randi_range(int(extra_cfg.get("min_value", 30)), int(extra_cfg.get("max_value", 60)))
 	_refresh_attr_labels()
 	_roll_basic_talents()
 

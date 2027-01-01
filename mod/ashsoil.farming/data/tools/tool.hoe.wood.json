@@ -1,5 +1,6 @@
 {
   "id": "tool.hoe.wood",
+  "max_stack": 1,
   "model": "models/items/hoe_wood.glb",
   "name": "木锄头",
   "type": "hoe",

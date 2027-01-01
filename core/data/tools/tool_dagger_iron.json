@@ -1,5 +1,6 @@
 {
   "id": "tool.dagger.iron",
+  "max_stack": 1,
   "name": "铁匕首",
   "type": "sword",
   "category": "weapon",

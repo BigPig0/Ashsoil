@@ -2,7 +2,7 @@
   "id": "item.coal",
   "name": "煤矿",
   "type": "material",
-  "max_stack": 99,
+  "max_stack": 20,
   "rarity": 0,
   "description": "地下矿脉产出，用作燃料和火把材料",
   "model": "models/items/coal.glb",

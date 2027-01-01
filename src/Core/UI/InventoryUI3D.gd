@@ -871,7 +871,7 @@ func is_open() -> bool:
 func refresh() -> void:
 	if player == null:
 		return
-	_ensure_grid_cells()
+	_sync_grid_cells()
 	for i in _cells.size():
 		var item = player.inv.inventory[i] if i < player.inv.inventory.size() else null
 		var item_dict: Dictionary = item if item is Dictionary else {}
@@ -891,14 +891,19 @@ func refresh() -> void:
 		})
 
 
-func _ensure_grid_cells() -> void:
-	## 背包格随背包扩容被动（次元口袋）动态补齐
+func _sync_grid_cells() -> void:
+	## 背包格随「背包」属性 / 背包装备 / 天赋 / 被动技能动态增减
 	if player == null or _grid == null:
 		return
-	while _cells.size() < player.inv.inventory.size():
+	var want: int = player.inv.inventory.size()
+	while _cells.size() < want:
 		var cell: Button = _make_cell()
 		_grid.add_child(cell)
 		_cells.append(cell)
+	while _cells.size() > want:
+		var extra: Button = _cells.pop_back() as Button
+		if extra != null:
+			extra.queue_free()
 
 
 func _refresh_cell(btn: Button, item, match_tab: bool) -> void:

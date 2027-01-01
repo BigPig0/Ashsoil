@@ -1,5 +1,6 @@
 {
   "id": "tool.crystal_sword",
+  "max_stack": 1,
   "model": "models/items/crystal_sword.glb",
   "name": "晶化剑",
   "type": "sword",

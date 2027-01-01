@@ -80,12 +80,22 @@ func create_new_character(appearance: Dictionary, name: String, attributes: Dict
 	## skills: [{ "category": String, "id": String, "quantity": int, "seed": int, ... }]（先天：创建时选择的具体天赋/技能/物品/工具）
 	## basic_talents: { "run"/"swim"/"climb": { "speed_mult": float, "stamina_mult": float } }（基础天赋，随机生成；null 时自动生成）
 	var basic_data: Dictionary = (basic_talents as Dictionary).duplicate(true) if basic_talents is Dictionary else BasicTalents.roll_all()
+	var attr_copy: Dictionary = attributes.duplicate(true)
+	if not attr_copy.has("backpack"):
+		## 背包属性：角色创建时独立随机 30~60（范围来自 status_attrs attr.backpack）
+		var bp_cfg = DataRegistry.get_data("status_attrs", "attr.backpack")
+		var bp_lo: int = 30
+		var bp_hi: int = 60
+		if bp_cfg is Dictionary and not (bp_cfg as Dictionary).is_empty():
+			bp_lo = int((bp_cfg as Dictionary).get("min_value", 30))
+			bp_hi = int((bp_cfg as Dictionary).get("max_value", 60))
+		attr_copy["backpack"] = randi_range(bp_lo, bp_hi)
 	var char_data: Dictionary = {
 		"char_id": SaveSystem.generate_char_id(),
 		"name": name,
 		"created_at": Time.get_unix_time_from_system(),
 		"appearance": appearance,
-		"attributes": attributes.duplicate(true),
+		"attributes": attr_copy,
 		"skills": skills.duplicate(true),
 		"basic_talents": basic_data,
 		"last_played_world": "",

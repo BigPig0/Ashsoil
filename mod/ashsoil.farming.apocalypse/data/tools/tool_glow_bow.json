@@ -1,5 +1,6 @@
 {
   "id": "tool.glow_bow",
+  "max_stack": 1,
   "model": "models/items/bow_adamantite.glb",
   "name": "荧光弓",
   "type": "bow",

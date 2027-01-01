@@ -1,5 +1,6 @@
 {
   "id": "tool.shears",
+  "max_stack": 1,
   "name": "羊毛剪",
   "type": "axe",
   "level": 1,

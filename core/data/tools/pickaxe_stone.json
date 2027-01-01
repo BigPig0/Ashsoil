@@ -1,5 +1,6 @@
 {
   "id": "tool.pickaxe.stone",
+  "max_stack": 1,
   "model": "models/items/pickaxe_stone.glb",
   "name": "石镐",
   "type": "pickaxe",

@@ -1,5 +1,6 @@
 {
   "id": "tool.shield.iron",
+  "max_stack": 1,
   "model": "models/items/weapon_shield_iron.glb",
   "name": "铁盾",
   "type": "shield",

@@ -1,5 +1,6 @@
 {
   "id": "tool.axe.stone",
+  "max_stack": 1,
   "model": "models/items/axe_stone.glb",
   "name": "石斧",
   "type": "axe",

@@ -1,5 +1,6 @@
 {
   "id": "tool.crystal_axe",
+  "max_stack": 1,
   "model": "models/items/crystal_sword.glb",
   "name": "晶化斧",
   "type": "axe",

@@ -1,5 +1,6 @@
 {
   "id": "tool.sword.wood",
+  "max_stack": 1,
   "name": "木剑",
   "model": "models/items/sword_wood.glb",
   "icon": "textures/items/sword_wood.png",

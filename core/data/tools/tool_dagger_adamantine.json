@@ -1,5 +1,6 @@
 {
   "id": "tool.dagger.adamantine",
+  "max_stack": 1,
   "name": "精金匕首",
   "type": "sword",
   "category": "weapon",

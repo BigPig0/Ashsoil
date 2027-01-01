@@ -1,5 +1,6 @@
 {
   "id": "tool.gun.smg",
+  "max_stack": 1,
   "model": "models/items/gun_smg.glb",
   "name": "冲锋枪",
   "type": "bow",

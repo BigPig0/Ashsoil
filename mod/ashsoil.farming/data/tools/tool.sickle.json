@@ -1,5 +1,6 @@
 {
   "id": "tool.sickle",
+  "max_stack": 1,
   "model": "models/items/sickle.glb",
   "name": "镰刀",
   "type": "axe",

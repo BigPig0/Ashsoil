@@ -2,7 +2,7 @@
   "id": "item.stone",
   "name": "石块",
   "type": "material",
-  "max_stack": 99,
+  "max_stack": 20,
   "rarity": 0,
   "description": "基础石材，可制作工具和建筑",
   "model": "models/items/stone.glb",

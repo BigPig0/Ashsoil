@@ -1,5 +1,6 @@
 {
   "id": "tool.fishing_rod",
+  "max_stack": 1,
   "model": "models/items/fishing_rod.glb",
   "name": "鱼竿",
   "type": "misc",

@@ -1,0 +1,14 @@
+{
+  "id": "item.backpack_cloth",
+  "name": "布背包",
+  "type": "backpack",
+  "category": "backpack",
+  "max_stack": 1,
+  "rarity": 0,
+  "description": "植物纤维编织的简易背包，装备到背包装备栏后背包可用格子 +8。",
+  "inventory_slots": 8,
+  "sell_value": 15,
+  "weight": 0.4,
+  "model": "models/placeholders/item_default.glb",
+  "icon": "textures/content/core__items__item_backpack_cloth.png"
+}

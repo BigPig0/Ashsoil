@@ -1,5 +1,6 @@
 {
   "id": "building.workbench",
+  "max_stack": 5,
   "model": "models/buildings/workbench.glb",
   "name": "工作台",
   "category": "crafting",

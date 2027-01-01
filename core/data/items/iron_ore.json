@@ -2,7 +2,7 @@
   "id": "item.iron_ore",
   "name": "铁矿石",
   "type": "material",
-  "max_stack": 99,
+  "max_stack": 20,
   "rarity": 1,
   "description": "地下矿脉产出，可冶炼成铁锭",
   "model": "models/items/iron_ore.glb",
