@@ -6245,6 +6245,13 @@ func _unhandled_input(event: InputEvent) -> void:	## 正常模式左键路由（
 				AudioManager.play_sfx("eat")
 			get_viewport().set_input_as_handled()
 			return
+		# 选中被动技能：已自动生效，点击给一次反馈视觉
+		if SkillResolver.is_passive(selected_item) and str(selected_item.get("id", "")).begins_with("ability."):
+			SkillVfx.spawn_ring(player.get_parent(), player.global_position, 1.2, SkillResolver.color_for(selected_item), 0.5)
+			SkillVfx.spawn_particles(player.get_parent(), player.global_position + Vector3(0, 0.8, 0), SkillResolver.color_for(selected_item), 10, 2.0, 0.5)
+			_show_toast(I18nManager.t("game.skill.passive_active", {"name": I18nManager.data_display_name(selected_item, "?")}))
+			get_viewport().set_input_as_handled()
+			return
 		# 选中主动技能 → 朝面前施放（不再以点击位置为目标）
 		if player.is_active_skill_item(selected_item):
 			if player.is_action_busy():
@@ -6324,6 +6331,8 @@ func _skill_cast_target(item: Dictionary) -> Vector3:
 func _auto_repeat_primary() -> void:
 	## 按住左键连续使用：武器/工具持续挥击、主动技能冷却结束自动续放；食物/建造/钓鱼等仍为单击一次
 	var item: Dictionary = player.get_hotbar_selected_item()
+	if SkillResolver.is_passive(item):
+		return
 	if player.is_active_skill_item(item):
 		if player.is_action_busy():
 			return

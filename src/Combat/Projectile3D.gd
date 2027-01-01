@@ -20,6 +20,13 @@ var point_mode: bool = false
 var point_target: Vector3 = Vector3.ZERO
 var aoe: float = 0.0
 var mesh_shape: String = "sphere"		## sphere / cone / bolt（按技能视觉原型）
+var fx_style: String = ""			## 技能弹体视觉风格（fireball/ice/shadow/wind/soul 等）
+var skill_mode: bool = false		## 玩家技能弹体：命中/爆炸由 Player3D.on_skill_projectile_* 统一结算
+var piercing: bool = false			## 穿透：命中后继续飞行
+var max_hits: int = 4
+var armor_pen: float = 0.0			## 无视护甲比例（非 skill_mode 时生效）
+var skill_effects: Array = []		## 技能效果标记（供 Player3D 回调读取）
+var hit_targets: Array = []			## 已穿透命中目标（防重复伤害）
 
 ## 朝前飞行模式（V4.0 左键固定朝前）：按碰撞体积命中单位，射程耗尽后消失/爆炸
 var forward_mode: bool = false
@@ -73,21 +80,55 @@ func _ready() -> void:
 		"cone":
 			var cone: CylinderMesh = CylinderMesh.new()
 			cone.top_radius = 0.02
-			cone.bottom_radius = 0.16
-			cone.height = 0.55
+			cone.bottom_radius = 0.22
+			cone.height = 0.68
 			mesh.mesh = cone
 			mesh.rotation.x = PI / 2.0		# 锥尖朝前
 		"bolt":
 			var bolt: BoxMesh = BoxMesh.new()
-			bolt.size = Vector3(0.1, 0.1, 0.7)
+			bolt.size = Vector3(0.12, 0.12, 0.85)
 			mesh.mesh = bolt
 		_:
 			var sphere: SphereMesh = SphereMesh.new()
-			sphere.radius = 0.14
-			sphere.height = 0.28
+			sphere.radius = 0.22 if fx_style == "fireball" or fx_style == "shadow" else 0.16
+			sphere.height = sphere.radius * 2.0
 			mesh.mesh = sphere
+			if fx_style == "wind" or fx_style == "wind_blade":
+				mesh.scale = Vector3(1.8, 0.35, 0.7)
+			elif fx_style == "soul":
+				mesh.scale = Vector3(0.8, 0.8, 1.5)
 	mesh.material_override = mat
 	add_child(mesh)
+	# 弹体尾迹粒子 + 点光源（技能与普通弹体都有可见拖尾）
+	var trail: CPUParticles3D = CPUParticles3D.new()
+	trail.amount = 14
+	trail.lifetime = 0.35
+	trail.local_coords = false
+	trail.direction = Vector3.ZERO
+	trail.spread = 180.0
+	trail.initial_velocity_min = 0.0
+	trail.initial_velocity_max = 0.4
+	trail.gravity = Vector3.ZERO
+	trail.scale_amount_min = 0.5
+	trail.scale_amount_max = 1.0
+	var trail_mesh: SphereMesh = SphereMesh.new()
+	trail_mesh.radius = 0.055
+	trail_mesh.height = 0.11
+	trail_mesh.radial_segments = 6
+	trail_mesh.rings = 3
+	var trail_mat: StandardMaterial3D = StandardMaterial3D.new()
+	trail_mat.albedo_color = Color(color.r, color.g, color.b, 0.75)
+	trail_mat.emission_enabled = true
+	trail_mat.emission = color
+	trail_mat.emission_energy_multiplier = 1.4
+	trail_mesh.material = trail_mat
+	trail.mesh = trail_mesh
+	add_child(trail)
+	var glow: OmniLight3D = OmniLight3D.new()
+	glow.light_color = color
+	glow.light_energy = 1.2
+	glow.omni_range = 3.0
+	add_child(glow)
 	# 初始方向：点目标/追踪模式指向目标胸口；朝前模式沿用 setup_forward 的方向
 	if not forward_mode and _target != null and is_instance_valid(_target):
 		var aim: Vector3 = (_target.global_position + Vector3(0, 0.9, 0)) - global_position
@@ -211,17 +252,24 @@ func _process_forward(delta: float) -> void:
 				var tolerance: float = hit_radius + 0.45
 				hit_ok = ddx * ddx + ddz * ddz + ddy * ddy <= tolerance * tolerance
 			if hit_ok:
+				if hit_targets.has(npc):
+					continue
 				# aoe 弹体：直接在命中点爆炸（范围内单位统一结算）
 				if aoe > 0.0:
 					point_target = global_position
 					_explode_at_point()
-				else:
-					_hit_target(npc)
+					return
+				_hit_target(npc)
+				if piercing and _exploded == false and is_instance_valid(self) and hit_targets.size() < max_hits:
+					continue
 				return
 	if _traveled >= max_distance:
 		if aoe > 0.0:
 			point_target = global_position
 			_explode_at_point()
+		elif skill_mode and _source != null and is_instance_valid(_source) and _source.has_method("on_skill_projectile_expire"):
+			_source.call("on_skill_projectile_expire", self)
+			queue_free()
 		else:
 			queue_free()
 
@@ -230,12 +278,21 @@ func _hit_target(target: NPC3D) -> void:
 	if target == null or not is_instance_valid(target):
 		queue_free()
 		return
-	if combat_system_ref() != null:
-		combat_system_ref().deal_damage(_source, target, int(damage), damage_type)
-	elif target.has_method("take_damage"):
-		target.take_damage(damage, _source, damage_type)
-	_try_apply_buff(target)
-	queue_free()
+	if hit_targets.has(target):
+		return
+	hit_targets.append(target)
+	if skill_mode and _source != null and is_instance_valid(_source) and _source.has_method("on_skill_projectile_hit"):
+		_source.call("on_skill_projectile_hit", target, self)
+		_spawn_hit_flash(target.global_position + Vector3(0, 0.9, 0))
+	else:
+		if combat_system_ref() != null:
+			combat_system_ref().deal_damage(_source, target, int(damage), damage_type, armor_pen)
+		elif target.has_method("take_damage"):
+			target.take_damage(damage, _source, damage_type, armor_pen)
+		_try_apply_buff(target)
+		_spawn_hit_flash(target.global_position + Vector3(0, 0.9, 0))
+	if not (piercing and hit_targets.size() < max_hits):
+		queue_free()
 
 
 func _explode_at_point() -> void:
@@ -244,15 +301,19 @@ func _explode_at_point() -> void:
 		return
 	_exploded = true
 	var cs: CombatSystem = combat_system_ref()
+	if skill_mode and _source != null and is_instance_valid(_source) and _source.has_method("on_skill_projectile_explode"):
+		_source.call("on_skill_projectile_explode", point_target, self)
+		queue_free()
+		return
 	if aoe > 0.0:
 		_spawn_ring(point_target, aoe, color)
 		for node in get_tree().get_nodes_in_group("npc3d"):
 			if node is NPC3D and not (node as NPC3D).is_dead():
 				if (node as NPC3D).global_position.distance_to(point_target) <= aoe:
 					if cs != null:
-						cs.deal_damage(_source, node, int(damage), damage_type)
+						cs.deal_damage(_source, node, int(damage), damage_type, armor_pen)
 					elif node.has_method("take_damage"):
-						node.take_damage(damage, _source, damage_type)
+						node.take_damage(damage, _source, damage_type, armor_pen)
 	else:
 		# 单体弹（如冰锥/雷矢）：落点 1.2m 内最近敌人受击
 		var nearest: NPC3D = null
@@ -265,10 +326,18 @@ func _explode_at_point() -> void:
 					nearest_dist = d
 		if nearest != null:
 			if cs != null:
-				cs.deal_damage(_source, nearest, int(damage), damage_type)
+				cs.deal_damage(_source, nearest, int(damage), damage_type, armor_pen)
 			elif nearest.has_method("take_damage"):
-				nearest.take_damage(damage, _source, damage_type)
+				nearest.take_damage(damage, _source, damage_type, armor_pen)
 	queue_free()
+
+
+func _spawn_hit_flash(pos: Vector3) -> void:
+	## 命中处扩散闪光（技能/普通弹体通用）
+	var host: Node = get_tree().current_scene if get_tree() != null else null
+	if host == null:
+		return
+	SkillVfx.spawn_sphere_burst(host, pos, 0.55 if aoe <= 0.0 else maxf(aoe * 0.6, 0.8), color, 0.3)
 
 
 func _spawn_ring(pos: Vector3, radius: float, ring_color: Color) -> void:
@@ -291,11 +360,16 @@ func _spawn_ring(pos: Vector3, radius: float, ring_color: Color) -> void:
 	tween.tween_callback(ring.queue_free)
 
 func _hit() -> void:
-	if combat_system_ref() != null:
-		combat_system_ref().deal_damage(_source, _target, int(damage), damage_type)
-	elif _target.has_method("take_damage"):
-		_target.take_damage(damage, _source, damage_type)
-	_try_apply_buff(_target)
+	if skill_mode and _source != null and is_instance_valid(_source) and _source.has_method("on_skill_projectile_hit"):
+		_source.call("on_skill_projectile_hit", _target, self)
+		_spawn_hit_flash(_target.global_position + Vector3(0, 0.9, 0))
+	else:
+		if combat_system_ref() != null:
+			combat_system_ref().deal_damage(_source, _target, int(damage), damage_type, armor_pen)
+		elif _target.has_method("take_damage"):
+			_target.take_damage(damage, _source, damage_type, armor_pen)
+		_try_apply_buff(_target)
+		_spawn_hit_flash(_target.global_position + Vector3(0, 0.9, 0))
 	queue_free()
 
 

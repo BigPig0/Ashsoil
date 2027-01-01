@@ -117,6 +117,14 @@ var _charge_ability: Dictionary = {}	## 冲刺异能
 var _charge_timer: float = 0.0
 var _is_charging: bool = false
 var is_boss_unit: bool = false		## 首领（alpha/giant），追击带狂暴（zombie_rage：HP<50% 加速）
+## 异能技能控制/持续伤害状态（kind → {timer, duration, value, source, meta}）
+var _skill_control: Dictionary = {}
+var _skill_dots: Array = []
+var _knock_vel: Vector3 = Vector3.ZERO
+var _frozen_visual: MeshInstance3D = null
+var _skill_hidden: bool = false
+var _charm_timer: float = 0.0
+var _charm_tick: float = 0.0
 
 
 func setup(data: Dictionary, world: TerrainWorld, p_player: Player3D) -> void:
@@ -454,11 +462,17 @@ func _physics_process(delta: float) -> void:
 	if state == AIState.DEAD:
 		_handle_death(delta)
 		return
+	_update_skill_statuses(delta)
+	if state == AIState.DEAD:
+		return
 	_combat_indicator_timer = maxf(_combat_indicator_timer - delta, 0.0)
 	_overhead_tick -= delta
 	if _overhead_tick <= 0.0:
 		_overhead_tick = 0.15
-		_update_overhead_ui()
+		if _skill_hidden:
+			_hide_overhead_ui()
+		else:
+			_update_overhead_ui()
 	# 全图单位实时计算状态：无论距离角色多远均执行完整 AI/日照/环境结算（渲染由引擎按相机可见性剔除）
 	if is_boss and not _arena_initialized:
 		_boss_arena_center = global_position
@@ -480,6 +494,10 @@ func _physics_process(delta: float) -> void:
 	_run_fsm(delta)
 	if is_boss:
 		_update_boss_skills(delta)
+	# 技能击退/牵引速度叠加（不受 FSM 速度覆盖影响，逐帧衰减）
+	velocity.x += _knock_vel.x
+	velocity.z += _knock_vel.z
+	_knock_vel = _knock_vel.move_toward(Vector3.ZERO, 22.0 * delta)
 	_apply_locomotion(delta)
 	move_and_slide()
 	if movement_mode != Locomotion.FLYING and movement_mode != Locomotion.AQUATIC:
@@ -672,9 +690,12 @@ func _update_hate(delta: float) -> void:
 
 func _effective_aggro_range() -> float:
 	## 主动警戒距离：白天未拉仇恨时使用 day_aggro_range（数据驱动）；仇恨/夜晚用完整 aggro_range
+	var base: float = aggro_range
 	if _is_daytime() and day_aggro_range >= 0.0 and _hate_timer <= 0.0:
-		return day_aggro_range
-	return aggro_range
+		base = day_aggro_range
+	if _skill_control.has("vision_reduce"):
+		base *= clampf(1.0 - float((_skill_control["vision_reduce"] as Dictionary).get("value", 0.5)), 0.1, 1.0)
+	return base
 
 
 func _chase_break_range() -> float:
@@ -713,6 +734,17 @@ func _is_exposed_to_sky() -> bool:
 
 
 func _run_fsm(delta: float) -> void:
+	# 技能控制：冰冻/石化/眩晕/放逐/精神控制期间停止行动与攻击
+	if is_skill_incapacitated() or _skill_hidden:
+		velocity.x = 0.0
+		velocity.z = 0.0
+		return
+	if has_skill_status("root") or has_skill_status("silence"):
+		# 禁锢：不能移动（仍可原地近战）
+		velocity.x = 0.0
+		velocity.z = 0.0
+		if has_skill_status("root"):
+			return
 	var player_valid: bool = player_ref != null and is_instance_valid(player_ref) \
 			and player_ref.hp > 0.0 \
 			and not (player_ref.has_method("has_debuff_flag") and player_ref.has_debuff_flag("stealth"))
@@ -790,7 +822,7 @@ func _run_fsm(delta: float) -> void:
 					state = AIState.CHASE
 				else:
 					# 冲刺型：中距离触发冲锋
-					if not _charge_ability.is_empty() and not _is_charging:
+					if not _charge_ability.is_empty() and not _is_charging and not has_skill_status("silence"):
 						var charge_id: String = str(_charge_ability.get("id", ""))
 						if dist > 2.5 and dist < 7.0 and float(_ability_timers.get(charge_id, 0.0)) <= 0.0:
 							_ability_timers[charge_id] = float(_charge_ability.get("cooldown", 5.0))
@@ -812,9 +844,9 @@ func _run_fsm(delta: float) -> void:
 				elif _attack_timer <= 0.0:
 					_attack_timer = ATTACK_COOLDOWN
 					if combat_system != null:
-						combat_system.deal_damage(self, player_ref, int(damage), damage_type)
+						combat_system.deal_damage(self, player_ref, int(damage * get_skill_damage_out_mult()), damage_type)
 					else:
-						player_ref.take_damage(damage, self, damage_type)
+						player_ref.take_damage(damage * get_skill_damage_out_mult(), self, damage_type)
 					# 状态伤害（creature 数据 status_damage，如感染度）：命中即按通用状态增减
 					for sid_v in status_damage.keys():
 						if player_ref.has_method("add_status_value"):
@@ -837,7 +869,7 @@ func _steer_toward(dir: Vector3, delta: float) -> Vector2:
 	## 平面移动 + 面向移动方向转身；DDA 低血量辅助时玩家附近敌人减速（§12.3）
 	var target_yaw: float = atan2(-dir.x, -dir.z)
 	rotation.y = lerp_angle(rotation.y, target_yaw, minf(TURN_SPEED * delta, 1.0))
-	var speed: float = move_speed
+	var speed: float = move_speed * get_skill_speed_mult()
 	if not is_animal and player_ref != null and is_instance_valid(player_ref):
 		var slow: float = DifficultyManager.get_dda_slow_mult()
 		if slow < 1.0 and global_position.distance_to(player_ref.global_position) <= DifficultyManager.get_dda_slow_radius():
@@ -855,7 +887,7 @@ func _fire_spit(dir: Vector3) -> void:
 	spit.setup(
 		self,
 		player_ref,
-		float(_ranged_ability.get("damage", 5)),
+		float(_ranged_ability.get("damage", 5)) * get_skill_damage_out_mult(),
 		float(projectile_data.get("speed", 12.0)),
 		float(projectile_data.get("lifetime", 2.0)),
 		Color(0.4, 0.75, 0.2)
@@ -883,11 +915,207 @@ func _apply_melee_buff(target: Node3D) -> void:
 		target.call("apply_debuff", buff_id)
 
 
-func take_damage(amount: float, source: Node = null, damage_type: String = "physical") -> void:
+func apply_skill_status(kind: String, duration: float, value: float = 0.0, source: Node = null, meta: Dictionary = {}) -> void:
+	## 异能技能控制/持续状态（数据由 Player3D 从 ability_skill_effects 解析后传入）
+	var dur: float = maxf(duration, 0.05)
 	if state == AIState.DEAD:
 		return
-	# 护甲减伤（§6.4）：护甲值 × damage_types 配置的 armor_scale（magic/poison 等类型护甲效果弱）
-	var final_amount: float = maxf(1.0, amount - armor * DataRegistry.get_damage_type_armor_scale(damage_type))
+	if kind == "banish":
+		_skill_control[kind] = {"timer": dur, "duration": dur, "value": value, "source": source, "meta": meta.duplicate(true)}
+		_set_skill_hidden(true)
+		# 放逐结束时按 meta.stun 追加眩晕
+		return
+	if kind == "dot" or kind == "burning" or kind == "poison":
+		var dtype: String = str(meta.get("damage_type", "physical"))
+		if kind == "burning":
+			dtype = str(meta.get("damage_type", "fire"))
+		elif kind == "poison":
+			dtype = str(meta.get("damage_type", "poison"))
+		_skill_dots.append({
+			"timer": dur, "duration": dur, "dps": maxf(float(meta.get("dps", value)), 0.0),
+			"tick": 0.0, "damage_type": dtype, "source": source,
+			"lifesteal": float(meta.get("lifesteal", 0.0)),
+		})
+		return
+	if kind == "control":
+		_skill_control[kind] = {"timer": dur, "duration": dur, "value": value, "source": source, "meta": meta.duplicate(true)}
+		_charm_timer = dur
+		_charm_tick = 0.0
+		return
+	var existing_v = _skill_control.get(kind, null)
+	if existing_v is Dictionary:
+		var existing: Dictionary = existing_v
+		existing["timer"] = maxf(float(existing.get("timer", 0.0)), dur)
+		existing["duration"] = maxf(float(existing.get("duration", 0.0)), dur)
+		existing["value"] = value
+		existing["source"] = source
+		existing["meta"] = meta.duplicate(true)
+	else:
+		_skill_control[kind] = {"timer": dur, "duration": dur, "value": value, "source": source, "meta": meta.duplicate(true)}
+	if kind == "frozen" or kind == "petrified":
+		_ensure_frozen_visual(kind == "petrified")
+
+
+func apply_skill_knockback(dir: Vector3, force: float, launch: bool = false) -> void:
+	## 技能击退/击飞（force 为水平冲量速度，launch=true 追加竖直速度）
+	if state == AIState.DEAD:
+		return
+	var flat: Vector3 = Vector3(dir.x, 0.0, dir.z)
+	if flat.length_squared() > 0.0001:
+		flat = flat.normalized()
+	_knock_vel += flat * maxf(force, 0.0)
+	if launch:
+		velocity.y = maxf(velocity.y, 4.6)
+
+
+func has_skill_status(kind: String) -> bool:
+	if _skill_control.has(kind):
+		return float((_skill_control[kind] as Dictionary).get("timer", 0.0)) > 0.0
+	return false
+
+
+func is_skill_incapacitated() -> bool:
+	return has_skill_status("frozen") or has_skill_status("petrified") or has_skill_status("stun") \
+		or has_skill_status("banish") or has_skill_status("control")
+
+
+func is_skill_rooted() -> bool:
+	return is_skill_incapacitated() or has_skill_status("root")
+
+
+func get_skill_speed_mult() -> float:
+	if is_skill_rooted():
+		return 0.0
+	var mult: float = 1.0
+	if has_skill_status("slow"):
+		var ratio: float = clampf(float((_skill_control["slow"] as Dictionary).get("value", 0.5)), 0.0, 0.95)
+		mult *= 1.0 - ratio
+	return mult
+
+
+func get_skill_damage_taken_mult() -> float:
+	var mult: float = 1.0
+	if has_skill_status("vulnerable"):
+		mult *= 1.0 + float((_skill_control["vulnerable"] as Dictionary).get("value", 0.5))
+	if has_skill_status("petrified"):
+		mult *= 1.0 + float((_skill_control["petrified"] as Dictionary).get("value", 0.5))
+	return mult
+
+
+func get_skill_damage_out_mult() -> float:
+	if has_skill_status("curse"):
+		return clampf(float((_skill_control["curse"] as Dictionary).get("value", 0.85)), 0.05, 1.0)
+	return 1.0
+
+
+func _update_skill_statuses(delta: float) -> void:
+	if not _skill_control.is_empty():
+		for kind_v in _skill_control.keys():
+			var kind: String = str(kind_v)
+			var st: Dictionary = _skill_control[kind]
+			st["timer"] = maxf(float(st.get("timer", 0.0)) - delta, 0.0)
+			if float(st["timer"]) > 0.0:
+				continue
+			_skill_control.erase(kind)
+			if kind == "banish":
+				_set_skill_hidden(false)
+				var stun_dur: float = float((st.get("meta", {}) as Dictionary).get("stun", 0.0))
+				if stun_dur > 0.0 and state != AIState.DEAD:
+					apply_skill_status("stun", stun_dur, 0.0, st.get("source", null), {})
+			elif kind == "frozen" or kind == "petrified":
+				if not has_skill_status("frozen") and not has_skill_status("petrified"):
+					_clear_frozen_visual()
+	# 控制状态（mind_control）：被控制单位周期性攻击最近的其他敌人
+	if has_skill_status("control"):
+		_charm_tick -= delta
+		if _charm_tick <= 0.0:
+			_charm_tick = 1.0
+			_charm_attack_nearest()
+	# 持续伤害（燃烧/中毒/流血等）
+	for i in range(_skill_dots.size() - 1, -1, -1):
+		var dot: Dictionary = _skill_dots[i]
+		dot["timer"] = float(dot.get("timer", 0.0)) - delta
+		dot["tick"] = float(dot.get("tick", 0.0)) - delta
+		if float(dot["tick"]) <= 0.0 and state != AIState.DEAD:
+			dot["tick"] = 1.0
+			var dmg: float = float(dot.get("dps", 0.0))
+			var src = dot.get("source", null)
+			if dmg > 0.0:
+				var before: float = hp
+				take_damage(dmg, src, str(dot.get("damage_type", "physical")), 0.0, false)
+				var dealt: float = maxf(before - hp, 0.0)
+				var steal: float = float(dot.get("lifesteal", 0.0))
+				if steal > 0.0 and dealt > 0.0 and src != null and is_instance_valid(src) and src.has_method("on_skill_lifesteal"):
+					src.call("on_skill_lifesteal", dealt * steal)
+		if float(dot["timer"]) <= 0.0:
+			_skill_dots.remove_at(i)
+
+
+func _charm_attack_nearest() -> void:
+	## 精神控制：对最近的其他敌人造成一次攻击
+	var target: NPC3D = null
+	var best: float = 8.0
+	for node in get_tree().get_nodes_in_group("npc3d"):
+		if not (node is NPC3D) or node == self or (node as NPC3D).is_dead():
+			continue
+		var d: float = (node as Node3D).global_position.distance_to(global_position)
+		if d < best:
+			best = d
+			target = node as NPC3D
+	if target == null:
+		return
+	if combat_system != null:
+		combat_system.deal_damage(self, target, int(damage * 0.6 * get_skill_damage_out_mult()), damage_type)
+	else:
+		target.take_damage(damage * 0.6, self, damage_type, 0.0, true)
+
+
+func _ensure_frozen_visual(petrified: bool = false) -> void:
+	if _frozen_visual != null and is_instance_valid(_frozen_visual):
+		return
+	_frozen_visual = MeshInstance3D.new()
+	var box: BoxMesh = BoxMesh.new()
+	box.size = Vector3(0.85, 1.75, 0.85)
+	_frozen_visual.mesh = box
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	var col: Color = Color(0.62, 0.55, 0.45) if petrified else Color(0.55, 0.85, 1.0)
+	mat.albedo_color = Color(col.r, col.g, col.b, 0.55)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.emission_enabled = true
+	mat.emission = col
+	mat.emission_energy_multiplier = 0.5
+	_frozen_visual.material_override = mat
+	_frozen_visual.position = Vector3(0, 0.9, 0)
+	add_child(_frozen_visual)
+
+
+func _clear_frozen_visual() -> void:
+	if _frozen_visual != null and is_instance_valid(_frozen_visual):
+		_frozen_visual.queue_free()
+	_frozen_visual = null
+
+
+func _set_skill_hidden(hidden: bool) -> void:
+	_skill_hidden = hidden
+	if _visual != null and _visual is Node3D:
+		(_visual as Node3D).visible = not hidden
+	if hidden:
+		_hide_overhead_ui()
+	if _frozen_visual != null and is_instance_valid(_frozen_visual):
+		_frozen_visual.visible = not hidden
+
+
+func take_damage(amount: float, source: Node = null, damage_type: String = "physical", armor_pen: float = 0.0, knockback: bool = true) -> void:
+	if state == AIState.DEAD:
+		return
+	if has_skill_status("banish"):
+		return
+	# 技能易伤/石化增伤
+	amount = amount * get_skill_damage_taken_mult()
+	# 护甲减伤（§6.4）：护甲值 × damage_types 配置的 armor_scale；armor_pen 为无视护甲比例 0~1
+	var armor_scale: float = DataRegistry.get_damage_type_armor_scale(damage_type)
+	var eff_armor: float = armor * armor_scale * (1.0 - clampf(armor_pen, 0.0, 1.0))
+	var final_amount: float = maxf(1.0, amount - eff_armor)
 	hp = maxf(0.0, hp - final_amount)
 	if final_amount > 0.0:
 		EventBus.emit("damage_number", {
@@ -916,10 +1144,11 @@ func take_damage(amount: float, source: Node = null, damage_type: String = "phys
 			"reason": "damaged",
 		})
 	# 击退
-	var dir: Vector3 = (global_position - source.global_position) if source != null and source is Node3D else Vector3.FORWARD
-	dir.y = 0.0
-	if dir.length() > 0.001:
-		velocity += dir.normalized() * 3.5
+	if knockback:
+		var dir: Vector3 = (global_position - source.global_position) if source != null and source is Node3D else Vector3.FORWARD
+		dir.y = 0.0
+		if dir.length() > 0.001:
+			velocity += dir.normalized() * 3.5
 	if hp <= 0.0:
 		_die()
 	else:
@@ -969,6 +1198,8 @@ func _update_boss_skills(delta: float) -> void:
 			_resolve_pending_skill()
 		return
 	if player_ref == null or not is_instance_valid(player_ref) or player_ref.hp <= 0.0:
+		return
+	if has_skill_status("silence") or is_skill_incapacitated():
 		return
 	if global_position.distance_to(player_ref.global_position) > aggro_range * 1.2:
 		return
@@ -1110,6 +1341,11 @@ func _die() -> void:
 	_dead_timer = DEAD_FADE_TIME
 	_hide_overhead_ui()
 	_clear_pending_skill()
+	_skill_control.clear()
+	_skill_dots.clear()
+	_clear_frozen_visual()
+	_set_skill_hidden(false)
+	_knock_vel = Vector3.ZERO
 	died.emit(self)
 	_drop_loot()
 	# 死亡触发异能（explode_death / self_destruct）：范围伤害 + 爆炸闪光
@@ -1221,3 +1457,22 @@ func _handle_death(delta: float) -> void:
 
 func is_dead() -> bool:
 	return state == AIState.DEAD
+
+
+func revive_by_skill() -> void:
+	## 复活术：被击败但尚未消散的单位被复活（回满生命并清除异常状态）
+	if state != AIState.DEAD:
+		return
+	state = AIState.IDLE
+	hp = max_hp
+	_dead_timer = 0.0
+	_skill_control.clear()
+	_skill_dots.clear()
+	_knock_vel = Vector3.ZERO
+	_hide_overhead_ui()
+	_clear_frozen_visual()
+	_set_skill_hidden(false)
+	visible = true
+	if _visual != null and _visual.has_method("set_fade"):
+		_visual.set_fade(1.0)
+	_refresh_label()

@@ -145,7 +145,8 @@ func _run_checks() -> void:
 	player.cast_skill_at(iron_skill, player.global_position)
 	var hp0: float = player.hp
 	player.take_damage(20.0)
-	_check("shield halves damage", absf((hp0 - player.hp) - 10.0) < 0.5, "lost=%.0f" % (hp0 - player.hp))
+	_check("iron skin armor+shield reduces damage", (hp0 - player.hp) <= 10.5 and player.has_skill_buff("armor"),
+		"lost=%.0f" % (hp0 - player.hp))
 
 	# ③b Buff/Debuff 图标列表（策划 §8.1 左上）：图标随 buff 增减、tooltip 剩余时间、到期移除
 	_main._refresh_buff_icons(0.0)

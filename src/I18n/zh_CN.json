@@ -963,5 +963,9 @@
   "ui.tooltip.seed_plant": "作物：{name}（生长 {seconds} 秒）",
   "ui.tooltip.summon_boss": "召唤首领：{name}",
   "ui.tooltip.summon_night": "仅夜间可召唤",
-  "ui.tooltip.summon_height": "需在高度 ≥{value}m 处使用"
+  "ui.tooltip.summon_height": "需在高度 ≥{value}m 处使用",
+  "game.skill.detect_enemies": "感知到 {count} 个敌人（标记 5 秒）",
+  "game.skill.detect_cores": "感知到 {count} 个晶核（标记 5 秒）",
+  "game.skill.reveal_info": "{name}\n生命 {hp}/{max_hp}  伤害 {damage}  护甲 {armor}",
+  "game.skill.passive_active": "{name} 为被动技能，已自动生效"
 }

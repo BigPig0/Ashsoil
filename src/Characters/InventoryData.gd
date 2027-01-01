@@ -271,9 +271,22 @@ func get_save_snapshot() -> Dictionary:
 	return {"inventory": inventory.duplicate(true), "hotbar": hotbar.duplicate(true), "hotbar_index": hotbar_index}
 
 
+func set_extra_slots(extra: int) -> void:
+	## 被动技能扩展背包（次元口袋）：按基础格数 + 额外格数调整数组长度
+	var target: int = INVENTORY_SIZE + maxi(extra, 0)
+	if inventory.size() == target:
+		return
+	if inventory.size() < target:
+		inventory.resize(target)
+	else:
+		while inventory.size() > target and inventory[inventory.size() - 1] == null:
+			inventory.pop_back()
+	changed()
+
+
 func restore_from_snapshot(snapshot: Dictionary) -> void:
 	var inv = snapshot.get("inventory", [])
-	if inv is Array and inv.size() == INVENTORY_SIZE:
+	if inv is Array and inv.size() >= INVENTORY_SIZE:
 		inventory = inv
 	var hb = snapshot.get("hotbar", [])
 	if hb is Array and hb.size() == HOTBAR_SIZE:

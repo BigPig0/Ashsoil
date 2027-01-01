@@ -871,8 +871,9 @@ func is_open() -> bool:
 func refresh() -> void:
 	if player == null:
 		return
+	_ensure_grid_cells()
 	for i in _cells.size():
-		var item = player.inv.inventory[i]
+		var item = player.inv.inventory[i] if i < player.inv.inventory.size() else null
 		var item_dict: Dictionary = item if item is Dictionary else {}
 		_refresh_cell(_cells[i], item, _matches_tab(item_dict))
 	for i in _hotbar_cells.size():
@@ -888,6 +889,16 @@ func refresh() -> void:
 			"name": I18nManager.data_display_name(_held_item, "?"),
 			"count": int(_held_item.get("quantity", 1)),
 		})
+
+
+func _ensure_grid_cells() -> void:
+	## 背包格随背包扩容被动（次元口袋）动态补齐
+	if player == null or _grid == null:
+		return
+	while _cells.size() < player.inv.inventory.size():
+		var cell: Button = _make_cell()
+		_grid.add_child(cell)
+		_cells.append(cell)
 
 
 func _refresh_cell(btn: Button, item, match_tab: bool) -> void:

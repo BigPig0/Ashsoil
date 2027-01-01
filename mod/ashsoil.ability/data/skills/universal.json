@@ -1639,7 +1639,7 @@
     {
       "id": "ability.universal.energy_sense",
       "name": "能量感知",
-      "type": "passive",
+      "type": "active",
       "base_cooldown": 0,
       "base_damage": 0,
       "damage_type": "",

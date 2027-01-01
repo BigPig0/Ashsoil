@@ -174,6 +174,10 @@ const SHIELD_DURATION: float = 8.0			## 异能护盾持续时间（秒）
 const SPEED_BUFF_DURATION: float = 6.0		## 异能加速持续时间（秒）
 var _shield_timer: float = 0.0
 var _speed_buff_timer: float = 0.0
+## 异能技能扩展状态（2027-01-01）：通用增益/被动缓存/持续区域
+var _skill_buffs: Dictionary = {}		## 唯一键 → {remaining, duration, params, display_name, color, skill_id}
+var _passive_stats: Dictionary = {}		## 已掌握被动技能汇总加成（refresh_skill_passives）
+var _applied_inventory_slots: int = 0	## 已应用的背包扩容被动格数
 
 ## 异能觉醒与升级状态（AbilitySystem 驱动；随人物存档持久化）
 var ability_awakened: bool = false			## 是否已觉醒（成功后终身只能觉醒一次）
@@ -544,6 +548,20 @@ func get_active_buffs() -> Array:
 	## HUD Buff/Debuff 图标列表（策划 §8.1 左上）：汇总当前生效的增益
 	## 返回 [{id, name, short, desc, remaining, duration, color}]；remaining/duration < 0 表示常驻
 	var result: Array = []
+	for key_v in _skill_buffs.keys():
+		if str(key_v) in ["armor", "shield_meta"]:
+			continue		# 护盾/护甲已有 buff.shield 图标，避免重复
+		var b: Dictionary = _skill_buffs[key_v]
+		var b_name: String = str(b.get("display_name", key_v))
+		result.append({
+			"id": "skill." + str(key_v),
+			"name": b_name,
+			"short": b_name.substr(0, 1),
+			"desc": str(b.get("desc", "")),
+			"remaining": float(b.get("remaining", 0.0)),
+			"duration": float(b.get("duration", 0.0)),
+			"color": b.get("color", Color(0.75, 0.65, 0.95)),
+		})
 	if not _active_set_buff.is_empty():
 		var set_name: String = I18nManager.data_display_name(_active_set_buff, "game.set.fallback")
 		result.append({
@@ -636,6 +654,8 @@ func get_active_buffs() -> Array:
 func apply_debuff(buff_id: String, duration: float = -1.0) -> bool:
 	## 施加负面状态（通用容器）：数据来自 buffs JSON（type=negative），供敌人 buff_apply/环境效果接入
 	## duration ≤ 0 时取数据 duration；不可叠加仅刷新时长，可叠加按 max_stacks 累层
+	if has_skill_buff("immune_control"):
+		return false
 	var data_v = DataRegistry.get_buff(buff_id)
 	# get_data 查无返回空 Dictionary：视为未知 buff 拒绝施加
 	if not (data_v is Dictionary) or (data_v as Dictionary).is_empty():
@@ -748,8 +768,8 @@ func _apply_debuff_tick(inst: Dictionary) -> void:
 			died.emit()
 	var energy_regen: float = float(effects.get("energy_regen", 0.0))
 	if not is_zero_approx(energy_regen):
-		energy = clampf(energy + energy_regen * stacks, 0.0, ENERGY_MAX)
-		energy_changed.emit(energy, ENERGY_MAX)
+		energy = clampf(energy + energy_regen * stacks, 0.0, get_max_energy())
+		energy_changed.emit(energy, get_max_energy())
 
 
 # ---------- 基础天赋 / 体力（2026-12-21） ----------
@@ -816,8 +836,12 @@ func try_spend_stamina_action(key: String, count: int = 1, notify_if_short: bool
 
 
 func get_move_speed_multiplier() -> float:
-	## 移动倍率：异能加速 ×1.5 + 皮甲套装疾跑 + 负面状态 + 属性/状态 + 配饰 + 天气 + 基础天赋模式倍率
+	## 移动倍率：异能加速 ×1.5 + 技能增益/被动 + 皮甲套装疾跑 + 负面状态 + 属性/状态 + 配饰 + 天气 + 基础天赋模式倍率
 	var multiplier: float = 1.5 if _speed_buff_timer > 0.0 else 1.0
+	multiplier *= get_skill_buff_product("speed_mult", 1.0)
+	multiplier *= 1.0 + float(_passive_stats.get("move_speed_bonus", 0.0))
+	if is_night:
+		multiplier *= 1.0 + float(_passive_stats.get("night_attr_bonus", 0.0))
 	if _sprint_timer > 0.0:
 		multiplier *= 1.0 + float(_active_set_buff.get("move_bonus", 0.15))
 	var debuff_speed: float = 0.0
@@ -1075,10 +1099,12 @@ func get_pickup_radius() -> float:
 
 
 func get_attack_cooldown_multiplier() -> float:
-	## 精金套装：采集/攻击冷却 -10%
+	## 精金套装：采集/攻击冷却 -10%；技能攻速增益（急速）叠加
+	var mult: float = 1.0
 	if has_armor_set_effect("cooldown_reduction"):
-		return 1.0 - clampf(float(_active_set_buff.get("cooldown_reduction", 0.1)), 0.0, 0.9)
-	return 1.0
+		mult *= 1.0 - clampf(float(_active_set_buff.get("cooldown_reduction", 0.1)), 0.0, 0.9)
+	mult /= maxf(get_skill_buff_product("attack_speed_mult", 1.0), 0.1)
+	return mult
 
 
 func set_night(night: bool) -> void:
@@ -1210,7 +1236,21 @@ func _physics_process(delta: float) -> void:
 			cancel_fishing("game.fishing.cancel_move")
 	var ascend_held: bool = Input.is_action_pressed("jump") or Input.is_key_pressed(KEY_SPACE)
 	var descend_held: bool = Input.is_action_pressed("descend") or Input.is_key_pressed(KEY_ALT)
-	if is_climbing:
+	if has_skill_buff("flight"):
+		# 飞天：悬停/空格上升/Alt 下降，不受重力，可越过水面与障碍
+		_fall_peak_speed = 0.0
+		if ascend_held:
+			velocity.y = 4.5
+		elif descend_held:
+			velocity.y = -4.5
+		else:
+			velocity.y = move_toward(velocity.y, 0.0, GRAVITY * delta)
+		if terrain_ref != null:
+			var floor_y: float = terrain_ref.get_height(global_position.x, global_position.z) + 0.2
+			if global_position.y <= floor_y and velocity.y < 0.0:
+				velocity.y = 0.0
+				global_position.y = floor_y
+	elif is_climbing:
 		_update_climb_velocity()
 	elif is_swimming:
 		_handle_swim_vertical(delta, ascend_held, descend_held)
@@ -1251,8 +1291,8 @@ func _physics_process(delta: float) -> void:
 	var pre_move_x: float = global_position.x
 	var pre_move_z: float = global_position.z
 	move_and_slide()
-	# 无游泳天赋：不可进入深水区（超过 swim_depth_m 的水深），撤销本帧水平位移
-	if not creative_mode and not has_basic_talent("swim") and terrain_ref != null:
+	# 无游泳天赋：不可进入深水区（超过 swim_depth_m 的水深），撤销本帧水平位移；飞天可越过
+	if not creative_mode and not has_skill_buff("flight") and not has_basic_talent("swim") and terrain_ref != null:
 		if terrain_ref.get_walk_water_depth(global_position.x, global_position.z) >= _swim_depth_m():
 			global_position.x = pre_move_x
 			global_position.z = pre_move_z
@@ -1324,6 +1364,7 @@ func _physics_process(delta: float) -> void:
 			_item_cooldowns.erase(item_id)
 	_shield_timer = maxf(_shield_timer - delta, 0.0)
 	_speed_buff_timer = maxf(_speed_buff_timer - delta, 0.0)
+	_update_skill_state(delta)
 	_update_armor_set_timers(delta)
 	_update_debuffs(delta)
 	_update_status(delta)
@@ -1359,7 +1400,7 @@ func _update_water_and_crouch(delta: float) -> void:
 			_water_depth = 0.0
 		var swim_depth: float = float(cfg.get("swim_depth_m", 0.9))
 		var near_surface: bool = global_position.y <= TerrainWorld.SEA_LEVEL + 0.25
-		is_swimming = (not creative_mode) and has_basic_talent("swim") and _water_depth >= swim_depth \
+		is_swimming = (not creative_mode) and not has_skill_buff("flight") and has_basic_talent("swim") and _water_depth >= swim_depth \
 			and near_surface and not is_climbing
 	is_on_ice = (not creative_mode) and frozen_water \
 		and global_position.y <= TerrainWorld.SEA_LEVEL + 0.05 and velocity.y <= 0.05
@@ -1481,9 +1522,22 @@ func take_damage(amount: float, source: Node = null, damage_type: String = "phys
 	## 内容体系 §6.1：受击随机防具部位耐久 -1，归零该件护甲失效（保留可修复）
 	if creative_mode:
 		return
+	if has_skill_buff("invincible"):
+		return
 	if _fishing_state != FISHING_IDLE:
 		cancel_fishing("game.fishing.hit_interrupt")
 	var final_amount: float = amount * (0.5 if _shield_timer > 0.0 else 1.0)
+	final_amount *= get_skill_buff_product("damage_taken_mult", 1.0)
+	# 冰晶镜：反弹部分伤害给攻击者；冰霜护甲：近战攻击者减速
+	if source is NPC3D and is_instance_valid(source):
+		var atk_npc: NPC3D = source as NPC3D
+		if has_skill_buff("reflect"):
+			var refl_ratio: float = float(get_skill_buff_params("reflect").get("ratio", 0.3))
+			if refl_ratio > 0.0:
+				atk_npc.take_damage(amount * refl_ratio, self)
+		if has_skill_buff("slow_attackers"):
+			var slow_r: float = float(get_skill_buff_params("slow_attackers").get("ratio", 0.5))
+			atk_npc.apply_skill_status("slow", 2.5, slow_r, self, {})
 	# 铁甲套装「铁壁」：受击后 1s 内的下一次伤害 -20%（触发本次不享受，连续受击刷新窗口）
 	if _guard_timer > 0.0 and has_armor_set_effect("guard"):
 		final_amount *= 1.0 - clampf(float(_active_set_buff.get("damage_reduction", 0.2)), 0.0, 0.9)
@@ -1520,6 +1574,8 @@ func revive_at(pos: Vector3) -> void:
 	_run_idle_timer = 0.0
 	_stop_climbing()
 	clear_debuffs()
+	for key_v in _skill_buffs.keys().duplicate():
+		_remove_skill_buff(str(key_v))
 	cancel_move()
 	for sid_v in _status_cfgs.keys():
 		var cfg: Dictionary = _status_cfgs[sid_v]
@@ -1648,10 +1704,11 @@ func _resolve_attack_now(ctx: Dictionary, target: Node3D, release_as_ranged: boo
 		_consume_durability()
 		return
 	if target is NPC3D:
+		var atk_damage: float = float(ctx.get("damage", FIST_DAMAGE)) * consume_stealth_multiplier(target)
 		if combat_system != null:
-			combat_system.deal_damage(self, target, int(ctx.get("damage", FIST_DAMAGE)), str(ctx.get("damage_type", "physical")))
+			combat_system.deal_damage(self, target, int(atk_damage), str(ctx.get("damage_type", "physical")))
 		else:
-			target.take_damage(ctx.get("damage", FIST_DAMAGE), self)
+			target.take_damage(atk_damage, self)
 		# 配饰「力量护腕」：额外击退（基于 NPC 基础击退 3.5 × 加成）
 		var kb_mult: float = get_accessory_bonus("knockback")
 		if kb_mult > 0.0 and is_instance_valid(target):
@@ -1858,10 +1915,11 @@ func _resolve_melee_forward(ctx: Dictionary) -> void:
 				continue
 			if absf(rel.dot(right)) > half_width + 0.45:
 				continue
+		var sweep_damage: float = float(ctx.get("damage", FIST_DAMAGE)) * consume_stealth_multiplier(npc)
 		if combat_system != null:
-			combat_system.deal_damage(self, npc, int(ctx.get("damage", FIST_DAMAGE)), str(ctx.get("damage_type", "physical")))
+			combat_system.deal_damage(self, npc, int(sweep_damage), str(ctx.get("damage_type", "physical")))
 		else:
-			npc.take_damage(ctx.get("damage", FIST_DAMAGE), self)
+			npc.take_damage(sweep_damage, self)
 		var kb_mult: float = get_accessory_bonus("knockback")
 		if kb_mult > 0.0:
 			var push_dir: Vector3 = npc.global_position - global_position
@@ -2089,7 +2147,7 @@ func cast_skill_with_action(skill_item: Dictionary, target_pos: Vector3, target_
 	_pending_cast = skill_item.duplicate(true)
 	_pending_cast_pos = target_pos
 	_pending_cast_target = target_node
-	_spawn_hand_fire(_skill_color(str(skill_item.get("damage_type", "physical"))))
+	_spawn_hand_fire(SkillResolver.color_for(skill_item))
 	if is_first_person and _fp_view != null:
 		_fp_view.play_action(action_id)
 	return true
@@ -2224,13 +2282,13 @@ func _attack_context(target: Node3D) -> Dictionary:
 		if not can_mine:
 			return {"ok": false, "reason": I18nManager.t("game.build.need_pickaxe"), "cooldown": cooldown}
 		return {"ok": true, "attack_types": entries, "damage": damage + get_accessory_bonus("mining_power") \
-		+ _attribute_effect_mining_bonus(), "cooldown": cooldown, "method": method, "tool_level": int(tool.get("level", 0))}
+		+ float(_passive_stats.get("mining_power", 0.0)) + _attribute_effect_mining_bonus(), "cooldown": cooldown, "method": method, "tool_level": int(tool.get("level", 0))}
 	if target is WorldProp:
 		# 远程武器不能采集物件（对齐 2D：采集需近战工具）
 		if get_weapon_ammo_kind(tool) != "":
 			return {"ok": false, "reason": I18nManager.t("game.attack.ranged_no_gather"), "cooldown": cooldown}
 		return {"ok": true, "attack_types": entries, "damage": damage + get_accessory_bonus("mining_power") \
-		+ _attribute_effect_mining_bonus(), "cooldown": cooldown, "method": method, "tool_level": int(tool.get("level", 0))}
+		+ float(_passive_stats.get("mining_power", 0.0)) + _attribute_effect_mining_bonus(), "cooldown": cooldown, "method": method, "tool_level": int(tool.get("level", 0))}
 	# 生物目标
 	var ammo_kind: String = get_weapon_ammo_kind(tool)
 	if ammo_kind != "":
@@ -2245,7 +2303,9 @@ func _attack_context(target: Node3D) -> Dictionary:
 			ranged_damage *= 1.0 + get_accessory_bonus("arrow_damage")
 		return {"ok": true, "ranged": true, "damage": ranged_damage, "cooldown": cooldown, "method": method,
 			"damage_type": str(tool.get("damage_type", "physical")), "tool": tool}
-	return {"ok": true, "attack_types": entries, "damage": damage, "cooldown": cooldown, "method": method}
+	return {"ok": true, "attack_types": entries,
+		"damage": (damage + float(_passive_stats.get("melee_damage", 0.0))) * get_global_damage_multiplier(),
+		"cooldown": cooldown, "method": method}
 
 
 func _fire_player_arrow(target: Node3D, ctx: Dictionary) -> void:
@@ -2782,7 +2842,7 @@ func _recalc_equipment() -> void:
 		if item.has("durability") and int(item.get("durability", 0)) <= 0:
 			continue
 		equip_armor += float(item.get("armor_value", item.get("armor", 0)))
-	player_armor = float(int(bonus.get("armor", 0))) + equip_armor
+	player_armor = float(int(bonus.get("armor", 0))) + equip_armor + get_skill_armor_bonus()
 	_refresh_armor_set()
 	_refresh_max_hp()
 
@@ -2794,7 +2854,8 @@ func _refresh_max_hp() -> void:
 	var hp_cfg = DataRegistry.get_data("status_attrs", "status.hp")
 	if hp_cfg is Dictionary and not (hp_cfg as Dictionary).is_empty():
 		base_hp = float((hp_cfg as Dictionary).get("max_value", PLAYER_MAX_HP))
-	max_hp = base_hp + float(int(get_talent_stat_bonus().get("max_health", 0))) + get_accessory_bonus("max_hp")
+	max_hp = base_hp + float(int(get_talent_stat_bonus().get("max_health", 0))) + get_accessory_bonus("max_hp") \
+		+ float(_passive_stats.get("max_hp", 0.0)) + get_skill_buff_sum("max_hp_bonus")
 	if not is_equal_approx(max_hp, old_max):
 		hp = clampf(hp, 0.0, max_hp)
 		hp_changed.emit(hp, max_hp)
@@ -3287,9 +3348,16 @@ func _init_status_system() -> void:
 
 
 func _status_max(id: String) -> float:
+	if id == "status.energy":
+		return get_max_energy()
 	if _status_cfgs.has(id):
 		return float((_status_cfgs[id] as Dictionary).get("max_value", 100.0))
 	return 100.0
+
+
+func get_max_energy() -> float:
+	## 异能能量上限：基础 100 + 被动「能量主宰」等加成
+	return ENERGY_MAX + float(_passive_stats.get("max_energy", 0.0))
 
 
 func get_status_max(id: String) -> float:
@@ -3464,8 +3532,8 @@ func _update_statuses(delta: float) -> void:
 	_recompute_status_mults()
 	# 兜底：没有任何配置绑定能量时（如异能 MOD 未启用），保留引擎默认回复
 	if not _status_bind.values().has("energy") and not _status_cfgs.has("status.energy"):
-		energy = minf(ENERGY_MAX, energy + ENERGY_REGEN * delta)
-		energy_changed.emit(energy, ENERGY_MAX)
+		energy = minf(get_max_energy(), energy + ENERGY_REGEN * delta)
+		energy_changed.emit(energy, get_max_energy())
 	# 事件驱动：任一状态值变化才广播（HUD/面板按需刷新）
 	for sid_v in _status_cfgs.keys():
 		if not is_equal_approx(float(before[String(sid_v)]), get_status_value(String(sid_v))):
@@ -3559,8 +3627,9 @@ func _update_status_effects(sid: String, cfg: Dictionary, delta: float) -> void:
 			apply_debuff(buff_id)
 	var energy_regen := float(eff.get("energy_regen", 0.0))
 	if not is_zero_approx(energy_regen) and not creative_mode:
-		energy = clampf(energy + energy_regen * delta, 0.0, ENERGY_MAX)
-		energy_changed.emit(energy, ENERGY_MAX)
+		energy_regen *= (1.0 + float(_passive_stats.get("energy_regen_bonus", 0.0))) * get_skill_buff_product("energy_regen_mult", 1.0)
+		energy = clampf(energy + energy_regen * delta, 0.0, get_max_energy())
+		energy_changed.emit(energy, get_max_energy())
 	if bool(eff.get("death", false)) and not creative_mode:
 		# 满值死亡（如感染度 100 尸变）：死亡一次（+可选原地生成敌人），状态归零防重复
 		if not _status_death_fired.has(sid):
@@ -3611,6 +3680,10 @@ func _recompute_status_mults() -> void:
 
 func has_debuff_flag(flag: String) -> bool:
 	## buff 效果标志查询（如 stealth=true / flags:["stealth"]，供 AI/玩法通用判断）
+	if flag == "stealth" and has_skill_buff("stealth"):
+		return true
+	if flag == "invincible" and has_skill_buff("invincible"):
+		return true
 	for inst_v in _debuffs.values():
 		if not (inst_v is Dictionary):
 			continue
@@ -3983,7 +4056,9 @@ func get_hotbar_cooldown(index: int) -> Dictionary:
 
 
 func is_active_skill_item(item: Dictionary) -> bool:
-	## 主动技能物品判定（对齐 2D 语义：category=skill 或 ability.* 前缀且 type=active）
+	## 主动技能物品判定（被动技能自动生效，不作为主动施放物品）
+	if SkillResolver.is_passive(item):
+		return false
 	var category: String = str(item.get("category", ""))
 	if category == "skill":
 		return true
@@ -4051,8 +4126,928 @@ func get_effective_skill_data(skill_item: Dictionary) -> Dictionary:
 	return eff
 
 
+# ---------- 异能技能效果引擎（数据驱动：worldgen.ability_skill_effects） ----------
+
+func refresh_skill_passives() -> void:
+	## 汇总已掌握被动技能加成（数据来自 worldgen.ability_skill_effects.passives）
+	var stats: Dictionary = {
+		"max_hp": 0.0, "armor": 0.0, "melee_damage": 0.0, "mining_power": 0.0,
+		"hp_regen_pct": 0.0, "infection_resist": 0.0, "infection_decay_per_sec": 0.0,
+		"heal_bonus": 0.0, "burn_duration_bonus": 0.0, "max_energy": 0.0,
+		"energy_regen_bonus": 0.0, "move_speed_bonus": 0.0, "night_attr_bonus": 0.0,
+		"inventory_slots": 0.0, "cooldown_armor": 0.0,
+		"affinity_damage": {}, "affinity_range": {}, "affinity_cooldown": {},
+		"affinity_crit": {}, "affinity_crit_damage": {}, "affinity_slow": {},
+		"affinity_freeze": {}, "low_hp_thresholds": [],
+	}
+	var passives_cfg: Dictionary = SkillResolver.passives()
+	for sid_v in ability_skills:
+		var sid: String = str(sid_v)
+		var pv = passives_cfg.get(sid, null)
+		if not (pv is Dictionary):
+			continue
+		var p: Dictionary = pv
+		var aff: String = str(p.get("affinity", ""))
+		if aff != "":
+			for map_key in ["crit_bonus", "crit_damage_bonus", "slow_bonus", "freeze_duration_bonus", "range_bonus"]:
+				if p.has(map_key):
+					var stat_name: String = {
+						"crit_bonus": "affinity_crit", "crit_damage_bonus": "affinity_crit_damage",
+						"slow_bonus": "affinity_slow", "freeze_duration_bonus": "affinity_freeze",
+						"range_bonus": "affinity_range",
+					}[map_key]
+					var m: Dictionary = stats[stat_name]
+					m[aff] = float(m.get(aff, 0.0)) + float(p[map_key])
+		if p.has("affinity_bonus_affinity"):
+			var aff_b: String = str(p.get("affinity_bonus_affinity", ""))
+			if aff_b != "":
+				var dm: Dictionary = stats["affinity_damage"]
+				dm[aff_b] = float(dm.get(aff_b, 0.0)) + float(p.get("affinity_bonus_ratio", 0.0))
+		if p.has("affinity_cooldown_affinity"):
+			var aff_c: String = str(p.get("affinity_cooldown_affinity", ""))
+			if aff_c != "":
+				var cm: Dictionary = stats["affinity_cooldown"]
+				cm[aff_c] = float(cm.get(aff_c, 0.0)) + float(p.get("affinity_cooldown_ratio", 0.0))
+		if p.has("low_hp_thresholds") and p["low_hp_thresholds"] is Array:
+			for row in (p["low_hp_thresholds"] as Array):
+				(stats["low_hp_thresholds"] as Array).append(row)
+		for k in p.keys():
+			var key: String = str(k)
+			if key in ["affinity", "affinity_bonus_affinity", "affinity_bonus_ratio", "affinity_cooldown_affinity",
+					"affinity_cooldown_ratio", "low_hp_thresholds", "range_bonus",
+					"crit_bonus", "crit_damage_bonus", "slow_bonus", "freeze_duration_bonus"]:
+				continue
+			if stats.has(key) and (p[k] is int or p[k] is float):
+				stats[key] = float(stats[key]) + float(p[k])
+	_passive_stats = stats
+	# 背包扩容被动（次元口袋）
+	if inv != null:
+		var want_slots: int = int(stats.get("inventory_slots", 0.0))
+		if want_slots != _applied_inventory_slots:
+			inv.set_extra_slots(want_slots)
+			_applied_inventory_slots = want_slots
+	_refresh_max_hp()
+	_recalc_equipment()
+	status_changed.emit()
+
+
+func get_skill_armor_bonus() -> float:
+	var total: float = float(_passive_stats.get("armor", 0.0))
+	for b_v in _skill_buffs.values():
+		var params_v = (b_v as Dictionary).get("params", {})
+		if params_v is Dictionary:
+			total += float((params_v as Dictionary).get("armor", 0.0))
+	# 金刚不坏：冷却中护甲 +10
+	if ability_skills.has("ability.body.diamond_body") \
+			and float(_skill_cooldowns.get("ability.body.diamond_body", 0.0)) > 0.0:
+		var body_params: Dictionary = SkillResolver.skill_params({"id": "ability.body.diamond_body"})
+		total += float(body_params.get("cooldown_armor", 10.0))
+	return total
+
+
+func has_skill_buff(key: String) -> bool:
+	return _skill_buffs.has(key) and float((_skill_buffs[key] as Dictionary).get("remaining", 0.0)) > 0.0
+
+
+func get_skill_buff_params(key: String) -> Dictionary:
+	if not _skill_buffs.has(key):
+		return {}
+	var pv = (_skill_buffs[key] as Dictionary).get("params", {})
+	return pv if pv is Dictionary else {}
+
+
+func get_skill_buff_sum(field: String) -> float:
+	var total: float = 0.0
+	for b_v in _skill_buffs.values():
+		var params_v = (b_v as Dictionary).get("params", {})
+		if params_v is Dictionary:
+			total += float((params_v as Dictionary).get(field, 0.0))
+	return total
+
+
+func get_skill_buff_product(field: String, fallback: float = 1.0) -> float:
+	var total: float = 1.0
+	var found: bool = false
+	for b_v in _skill_buffs.values():
+		var params_v = (b_v as Dictionary).get("params", {})
+		if params_v is Dictionary and (params_v as Dictionary).has(field):
+			total *= float((params_v as Dictionary)[field])
+			found = true
+	return total if found else fallback
+
+
+func _add_skill_buff(key: String, duration: float, params: Dictionary, skill: Dictionary, color: Color, desc: String = "") -> void:
+	var dur: float = maxf(duration, 0.1)
+	var display_name: String = I18nManager.data_display_name(skill, key)
+	_skill_buffs[key] = {
+		"remaining": dur, "duration": dur, "params": params, "display_name": display_name,
+		"desc": desc, "color": color, "skill_id": str(skill.get("id", "")),
+	}
+	if key == "stealth":
+		if _model != null and _model.has_method("set_fade"):
+			_model.call("set_fade", 0.45)
+	elif key == "max_hp_bonus":
+		_refresh_max_hp()
+	elif key == "armor":
+		_recalc_equipment()
+	status_changed.emit()
+
+
+func _remove_skill_buff(key: String) -> void:
+	if not _skill_buffs.has(key):
+		return
+	_skill_buffs.erase(key)
+	if key == "stealth":
+		if _model != null and _model.has_method("set_fade"):
+			_model.call("set_fade", 1.0)
+	elif key == "max_hp_bonus":
+		_refresh_max_hp()
+	elif key == "armor":
+		_recalc_equipment()
+	status_changed.emit()
+
+
+func _update_skill_state(delta: float) -> void:
+	## 技能增益计时、被动回血/感染衰减
+	if not _skill_buffs.is_empty():
+		for key_v in _skill_buffs.keys().duplicate():
+			var key: String = str(key_v)
+			if not _skill_buffs.has(key):
+				continue
+			var b: Dictionary = _skill_buffs[key]
+			b["remaining"] = float(b.get("remaining", 0.0)) - delta
+			if float(b["remaining"]) <= 0.0:
+				_remove_skill_buff(key)
+	# 被动回血（再生）
+	var regen_pct: float = float(_passive_stats.get("hp_regen_pct", 0.0))
+	if regen_pct > 0.0 and not creative_mode and hp > 0.0 and hp < max_hp:
+		hp = minf(max_hp, hp + max_hp * regen_pct * delta)
+		hp_changed.emit(hp, max_hp)
+	# 被动抗感染：额外自然衰减
+	var resist: float = float(_passive_stats.get("infection_resist", 0.0))
+	var decay_rate: float = float(_passive_stats.get("infection_decay_per_sec", 0.0))
+	if resist > 0.0 and decay_rate > 0.0 and get_status_value("status.infection") > 0.0:
+		add_status_value("status.infection", -decay_rate * resist * delta)
+
+
+func get_affinity_passive(affinity: String, stat_name: String, fallback: float = 0.0) -> float:
+	var m_v = _passive_stats.get(stat_name, {})
+	if m_v is Dictionary:
+		return float((m_v as Dictionary).get(affinity, fallback))
+	return fallback
+
+
+func get_global_damage_multiplier() -> float:
+	## 通用伤害倍率：狂化等增益 + 血怒低血被动 + 夜间属性被动
+	var mult: float = get_skill_buff_product("damage_mult", 1.0)
+	var hp_ratio: float = hp / maxf(max_hp, 0.001)
+	var best_bonus: float = 0.0
+	var thresholds_v = _passive_stats.get("low_hp_thresholds", [])
+	if thresholds_v is Array:
+		for row_v in (thresholds_v as Array):
+			if row_v is Dictionary and hp_ratio <= float((row_v as Dictionary).get("hp_pct", 0.0)):
+				best_bonus = maxf(best_bonus, float((row_v as Dictionary).get("damage_bonus", 0.0)))
+	mult *= 1.0 + best_bonus
+	if is_night:
+		mult *= 1.0 + float(_passive_stats.get("night_attr_bonus", 0.0))
+	return mult
+
+
+func get_skill_damage_multiplier(skill: Dictionary, _target = null) -> float:
+	var aff: String = SkillResolver.affinity(skill)
+	var mult: float = get_global_damage_multiplier()
+	mult *= 1.0 + get_affinity_passive(aff, "affinity_damage", 0.0)
+	var ab_params: Dictionary = get_skill_buff_params("ability_boost")
+	if not ab_params.is_empty() and str(ab_params.get("affinity", "")) == aff:
+		mult *= 1.0 + float(ab_params.get("ratio", 0.0))
+	return mult
+
+
+func consume_stealth_multiplier(target = null) -> float:
+	## 暗影潜行：攻击/技能命中时伤害倍率并在出手后解除
+	if not has_skill_buff("stealth"):
+		return 1.0
+	var mult: float = float(get_skill_buff_params("stealth").get("stealth_mult", 2.0))
+	_remove_skill_buff("stealth")
+	SkillVfx.spawn_particles(get_parent(), global_position + Vector3(0, 1.0, 0), Color(0.4, 0.2, 0.6), 12, 3.0, 0.45)
+	if target is Node3D:
+		SkillVfx.spawn_ring(get_parent(), (target as Node3D).global_position, 1.2, Color(0.45, 0.2, 0.7), 0.35)
+	return mult
+
+
+func _roll_skill_crit(skill: Dictionary, params: Dictionary) -> float:
+	var aff: String = SkillResolver.affinity(skill)
+	var chance: float = float(params.get("crit_bonus", 0.0))
+	var crit_bonus_skill: float = float(SkillResolver.param(skill, "crit_bonus", 0.0))
+	chance = maxf(chance, crit_bonus_skill)
+	chance += get_affinity_passive(aff, "affinity_crit", 0.0)
+	if chance <= 0.0:
+		return 1.0
+	if randf() < clampf(chance, 0.0, 1.0):
+		return 1.5 + get_affinity_passive(aff, "affinity_crit_damage", 0.0)
+	return 1.0
+
+
+func get_skill_cooldown_multiplier(skill: Dictionary) -> float:
+	var aff: String = SkillResolver.affinity(skill)
+	return clampf(1.0 - get_affinity_passive(aff, "affinity_cooldown", 0.0), 0.1, 1.0)
+
+
+func _skill_effective_range(skill: Dictionary) -> float:
+	var aff: String = SkillResolver.affinity(skill)
+	return float(skill.get("base_range", 0.0)) * (1.0 + get_affinity_passive(aff, "affinity_range", 0.0))
+
+
+func _skill_effective_aoe(skill: Dictionary) -> float:
+	var aff: String = SkillResolver.affinity(skill)
+	return float(skill.get("aoe", 0.0)) * (1.0 + get_affinity_passive(aff, "affinity_range", 0.0))
+
+
+func _is_zombie_npc(npc: NPC3D) -> bool:
+	if npc == null:
+		return false
+	var race: String = str(npc.enemy_data.get("race", "")).to_lower()
+	var nid: String = str(npc.npc_id).to_lower()
+	var nname: String = str(npc.npc_name)
+	return race.contains("zombie") or nid.begins_with("enemy.zombie") or nname.contains("僵尸") or nname.contains("丧尸") or nname.contains("Zombie")
+
+
+func _is_mechanical_npc(npc: NPC3D) -> bool:
+	if npc == null:
+		return false
+	var race: String = str(npc.enemy_data.get("race", "")).to_lower()
+	var nid: String = str(npc.npc_id).to_lower()
+	var nname: String = str(npc.npc_name).to_lower()
+	for kw in ["mech", "golem", "robot", "automaton", "overseer", "机械", "魔像", "傀儡"]:
+		if race.contains(kw) or nid.contains(kw) or nname.contains(kw):
+			return true
+	return false
+
+
+func on_skill_lifesteal(amount: float) -> void:
+	if amount <= 0.0 or creative_mode or hp <= 0.0:
+		return
+	hp = minf(max_hp, hp + amount)
+	hp_changed.emit(hp, max_hp)
+	SkillVfx.spawn_particles(get_parent(), global_position + Vector3(0, 1.0, 0), Color(0.4, 0.9, 0.45), 8, 1.8, 0.4, 1.0)
+
+
+func deal_skill_effect_damage(target, amount: float, damage_type: String, params: Dictionary) -> float:
+	## 技能伤害统一出口：克制倍率/斩杀/穿甲/吸血 + CombatSystem 钩子；返回实际造成伤害
+	if target == null or not is_instance_valid(target):
+		return 0.0
+	var amt: float = amount
+	if target is NPC3D:
+		var npc: NPC3D = target as NPC3D
+		if npc.is_dead():
+			return 0.0
+		if params.has("anti_zombie_mult") and _is_zombie_npc(npc):
+			amt *= float(params["anti_zombie_mult"])
+		if params.has("anti_mechanical_mult") and _is_mechanical_npc(npc):
+			amt *= float(params["anti_mechanical_mult"])
+		var execute_pct: float = float(params.get("execute_threshold", 0.0))
+		if execute_pct > 0.0 and npc.hp / maxf(npc.max_hp, 0.001) <= execute_pct:
+			amt = maxf(amt, npc.hp + 1.0)
+	var before: float = target.hp if target is NPC3D else 0.0
+	var pen: float = clampf(float(params.get("armor_pen", 0.0)), 0.0, 1.0)
+	if combat_system != null:
+		combat_system.deal_damage(self, target, int(maxf(amt, 1.0)), damage_type, pen)
+	elif target.has_method("take_damage"):
+		target.take_damage(amt, self, damage_type, pen)
+	var dealt: float = maxf(before - float(target.hp), 0.0) if target is NPC3D else amt
+	var steal: float = float(params.get("lifesteal_ratio", 0.0))
+	if steal > 0.0 and dealt > 0.0:
+		on_skill_lifesteal(dealt * steal)
+	return dealt
+
+
+func _skill_hit_npc(skill: Dictionary, npc: NPC3D, effects: Array, base_power: float, params: Dictionary, dir: Vector3, color: Color) -> void:
+	if npc == null or not is_instance_valid(npc) or npc.is_dead():
+		return
+	var dtype: String = str(skill.get("damage_type", "physical"))
+	if dtype == "":
+		dtype = "physical"
+	var dir_flat: Vector3 = dir
+	dir_flat.y = 0.0
+	if dir_flat.length_squared() < 0.0001:
+		dir_flat = npc.global_position - global_position
+		dir_flat.y = 0.0
+	dir_flat = dir_flat.normalized() if dir_flat.length_squared() > 0.0001 else Vector3.FORWARD
+	if base_power > 0.0:
+		var amount: float = base_power * get_skill_damage_multiplier(skill, npc) * _roll_skill_crit(skill, params)
+		amount *= consume_stealth_multiplier(npc)
+		if bool(params.get("double_vs_frozen", false)) and npc.has_skill_status("frozen"):
+			amount *= 2.0
+		deal_skill_effect_damage(npc, amount, dtype, params)
+	# 状态/控制/击退等效果（伤害后结算，便于斩杀/易伤顺序一致）
+	for eff_v in effects:
+		apply_skill_effect_to_npc(npc, skill, str(eff_v), dir_flat, false)
+	SkillVfx.spawn_sphere_burst(get_parent(), npc.global_position + Vector3(0, 1.0, 0), 0.55, color, 0.28)
+
+
+func apply_skill_effect_to_npc(npc: NPC3D, skill: Dictionary, effect: String, dir: Vector3, is_tick: bool = false) -> void:
+	if npc == null or not is_instance_valid(npc) or npc.is_dead():
+		return
+	var ep: Dictionary = SkillResolver.effect_params(effect, skill)
+	var skill_params: Dictionary = SkillResolver.skill_params(skill)
+	var flat_dir: Vector3 = dir
+	flat_dir.y = 0.0
+	if flat_dir.length_squared() > 0.0001:
+		flat_dir = flat_dir.normalized()
+	match effect:
+		"frozen":
+			var dur: float = float(ep.get("duration", 3.0)) + get_affinity_passive("ice", "affinity_freeze", 0.0)
+			npc.apply_skill_status("frozen", dur, 0.0, self, {})
+		"root":
+			npc.apply_skill_status("root", float(ep.get("duration", 3.0)), 0.0, self, {})
+		"stun":
+			npc.apply_skill_status("stun", float(ep.get("duration", 1.5)), 0.0, self, {})
+		"slow":
+			var ratio: float = float(ep.get("ratio", 0.5))
+			ratio = clampf(ratio * (1.0 + get_affinity_passive("ice", "affinity_slow", 0.0)), 0.0, 0.95)
+			npc.apply_skill_status("slow", float(ep.get("duration", 5.0)), ratio, self, {})
+		"petrified":
+			npc.apply_skill_status("petrified", float(ep.get("duration", 5.0)), float(ep.get("amplify", 0.5)), self, {})
+		"vulnerable":
+			npc.apply_skill_status("vulnerable", float(ep.get("duration", 5.0)), float(ep.get("amplify", 0.5)), self, {})
+		"curse":
+			npc.apply_skill_status("curse", float(ep.get("duration", 5.0)), float(ep.get("damage_mult", 0.85)), self, {})
+		"banish":
+			npc.apply_skill_status("banish", float(ep.get("duration", 5.0)), 0.0, self, {"stun": float(ep.get("stun", 2.0))})
+		"vision_reduce":
+			npc.apply_skill_status("vision_reduce", float(ep.get("duration", 6.0)), float(ep.get("ratio", 0.5)), self, {})
+		"silence":
+			npc.apply_skill_status("silence", float(ep.get("duration", 5.0)), 0.0, self, {})
+		"control":
+			npc.apply_skill_status("control", float(ep.get("duration", 5.0)), 0.0, self, {})
+		"burning", "poison", "dot":
+			var dot_dur: float = float(ep.get("duration", 5.0))
+			if effect == "burning":
+				dot_dur += float(_passive_stats.get("burn_duration_bonus", 0.0))
+			var dtype: String = str(ep.get("damage_type", "magic"))
+			if skill_params.has("dot_damage_type"):
+				dtype = str(skill_params["dot_damage_type"])
+			npc.apply_skill_status(effect, dot_dur, 0.0, self, {
+				"dps": float(ep.get("dps", 5.0)) * get_skill_damage_multiplier(skill, null),
+				"damage_type": dtype,
+				"lifesteal": float(skill_params.get("lifesteal_ratio", 0.0)) if effect == "dot" else 0.0,
+			})
+		"knockback":
+			if not is_tick:
+				npc.apply_skill_knockback(flat_dir, float(ep.get("force", 8.0)), false)
+		"knockup":
+			if not is_tick:
+				npc.apply_skill_status("stun", float(ep.get("stun", 0.8)), 0.0, self, {})
+				npc.apply_skill_knockback(flat_dir, float(ep.get("force", 8.0)), true)
+		"interrupt":
+			if npc.has_method("_clear_pending_skill"):
+				npc.call("_clear_pending_skill")
+			var stun_d: float = float(SkillResolver.param(skill, "stun_duration", 1.0))
+			if stun_d > 0.0 and not is_tick:
+				npc.apply_skill_status("stun", stun_d, 0.0, self, {})
+		"throw":
+			if not is_tick:
+				npc.apply_skill_status("stun", float(SkillResolver.effect_params("stun", skill).get("duration", 1.0)), 0.0, self, {})
+				npc.apply_skill_knockback(flat_dir, float(skill_params.get("knockback_force", 6.0)), true)
+		_:
+			pass
+
+
+func _skill_has_hostile_effect(effects: Array) -> bool:
+	for eff_v in effects:
+		if str(eff_v) in ["root", "frozen", "stun", "slow", "petrified", "vulnerable", "curse", "banish",
+				"vision_reduce", "silence", "control", "burning", "poison", "dot", "knockback", "knockup",
+				"interrupt", "execute", "double_damage", "anti_zombie", "anti_mechanical", "armor_penetration",
+				"crit_boost", "lifesteal", "piercing", "chain", "reveal_info", "throw", "infection"]:
+			return true
+	return false
+
+
+func _apply_skill_self_effects(skill: Dictionary, effects: Array, _params: Dictionary) -> void:
+	var color: Color = SkillResolver.color_for(skill)
+	var heal_mult: float = float(skill.get("heal_mult", 1.0))
+	var shield_mult: float = float(skill.get("shield_mult", 1.0))
+	var heal_bonus: float = 1.0 + float(_passive_stats.get("heal_bonus", 0.0))
+	for eff_v in effects:
+		var effect: String = str(eff_v)
+		var ep: Dictionary = SkillResolver.effect_params(effect, skill)
+		match effect:
+			"heal", "heal_aoe":
+				var ratio: float = float(ep.get("ratio", 0.3)) * heal_mult * heal_bonus
+				var heal_amt: float = max_hp * ratio
+				hp = minf(max_hp, hp + heal_amt)
+				hp_changed.emit(hp, max_hp)
+				SkillVfx.spawn_ring(get_parent(), global_position, float(skill.get("aoe", 0.0)) if effect == "heal_aoe" and float(skill.get("aoe", 0.0)) > 0.0 else 1.2, Color(0.45, 0.95, 0.55), 0.55)
+				SkillVfx.spawn_particles(get_parent(), global_position + Vector3(0, 0.6, 0), Color(0.5, 1.0, 0.6), 18, 2.4, 0.8, 1.5)
+			"cleanse":
+				clear_debuffs()
+				SkillVfx.spawn_ring(get_parent(), global_position, 1.6, Color(0.85, 1.0, 0.75), 0.5)
+			"infection_down":
+				add_status_value("status.infection", -float(SkillResolver.param(skill, "infection_down", 15.0)))
+			"armor":
+				var armor_val: float = float(ep.get("armor", 40.0))
+				var dur_a: float = float(ep.get("duration", 8.0)) * shield_mult
+				_add_skill_buff("armor", dur_a, {"armor": armor_val}, skill, color, I18nManager.t("ui.tooltip.armor", {"value": int(armor_val)}))
+				_shield_timer = maxf(_shield_timer, dur_a)
+				SkillVfx.spawn_bubble_on(self, color, dur_a, 0.9)
+			"shield":
+				var dur_s: float = float(ep.get("duration", 8.0)) * shield_mult
+				_shield_timer = maxf(_shield_timer, dur_s)
+				_add_skill_buff("shield_meta", dur_s, {"shield": 1.0}, skill, color)
+				SkillVfx.spawn_bubble_on(self, color, dur_s, 0.9)
+			"speed_boost", "haste", "swift":
+				var dur_sp: float = float(ep.get("duration", 6.0)) * shield_mult
+				_add_skill_buff("speed_boost", dur_sp, {"speed_mult": float(ep.get("speed_mult", 1.5))}, skill, color)
+				if SkillResolver.skill_params(skill).has("attack_speed_mult"):
+					_add_skill_buff("attack_speed", dur_sp, {"attack_speed_mult": float(SkillResolver.param(skill, "attack_speed_mult", 1.5))}, skill, color)
+				SkillVfx.spawn_ring(get_parent(), global_position, 1.2, color, 0.4)
+				SkillVfx.spawn_particles(get_parent(), global_position + Vector3(0, 0.5, 0), color, 10, 2.2, 0.5, 1.0)
+			"attack_speed_boost":
+				var dur_as: float = float(ep.get("duration", 4.0)) * shield_mult
+				_add_skill_buff("attack_speed", dur_as, {"attack_speed_mult": float(ep.get("attack_speed_mult", 1.5))}, skill, color)
+			"damage_boost":
+				var dur_d: float = float(ep.get("duration", 8.0)) * shield_mult
+				_add_skill_buff("damage_boost", dur_d, {"damage_mult": 1.0 + float(ep.get("ratio", 0.5))}, skill, color)
+				SkillVfx.spawn_bubble_on(self, color, 0.6, 0.95)
+			"damage_taken_up":
+				var dur_dt: float = float(ep.get("duration", 8.0)) * shield_mult
+				_add_skill_buff("damage_taken_up", dur_dt, {"damage_taken_mult": 1.0 + float(ep.get("ratio", 0.3))}, skill, color)
+			"invincible":
+				var dur_i: float = float(ep.get("duration", 3.0)) * shield_mult
+				_add_skill_buff("invincible", dur_i, {}, skill, color)
+				SkillVfx.spawn_bubble_on(self, Color(1.0, 0.9, 0.5), dur_i, 0.95)
+			"invisible":
+				var dur_inv: float = float(ep.get("duration", 5.0)) * shield_mult
+				_add_skill_buff("stealth", dur_inv, {"stealth_mult": float(SkillResolver.param(skill, "stealth_damage_mult", 2.0))}, skill, color)
+				SkillVfx.spawn_sphere_burst(get_parent(), global_position + Vector3(0, 0.9, 0), 1.0, color, 0.4)
+			"reflect":
+				var dur_r: float = float(ep.get("duration", 6.0)) * shield_mult
+				_add_skill_buff("reflect", dur_r, {"ratio": float(ep.get("ratio", 0.3))}, skill, color)
+				SkillVfx.spawn_bubble_on(self, Color(0.65, 0.9, 1.0), dur_r, 0.9)
+			"slow_attacker":
+				var dur_sa: float = float(ep.get("duration", 8.0)) * shield_mult
+				_add_skill_buff("slow_attackers", dur_sa, {"ratio": float(ep.get("ratio", 0.5))}, skill, color)
+			"immune_control":
+				var dur_ic: float = float(ep.get("duration", 6.0)) * shield_mult
+				_add_skill_buff("immune_control", dur_ic, {}, skill, color)
+				SkillVfx.spawn_bubble_on(self, Color(0.8, 0.55, 1.0), dur_ic, 0.9)
+			"flight":
+				var dur_fl: float = float(ep.get("duration", 5.0)) * shield_mult
+				_add_skill_buff("flight", dur_fl, {}, skill, color)
+				SkillVfx.spawn_ring(get_parent(), global_position, 1.6, Color(0.75, 1.0, 0.85), 0.5)
+			"hp_boost":
+				var dur_hb: float = float(ep.get("duration", 30.0)) * shield_mult
+				_add_skill_buff("max_hp_bonus", dur_hb, {"max_hp_bonus": float(ep.get("max_hp", 30.0))}, skill, color)
+				SkillVfx.spawn_particles(get_parent(), global_position + Vector3(0, 0.8, 0), Color(0.55, 1.0, 0.6), 14, 2.2, 0.8, 1.2)
+			"energy_regen_boost":
+				var dur_er: float = float(SkillResolver.param(skill, "energy_duration", 8.0)) * shield_mult
+				_add_skill_buff("energy_regen", dur_er, {"energy_regen_mult": float(SkillResolver.param(skill, "energy_regen_mult", 3.0))}, skill, color)
+			_:
+				pass
+
+
+func _skill_dir_to(target_pos: Vector3) -> Vector3:
+	var d: Vector3 = target_pos - global_position
+	d.y = 0.0
+	if d.length_squared() < 0.0001:
+		return get_aim_direction()
+	return d.normalized()
+
+
+func _npcs_in_radius(center: Vector3, radius: float, exclude: Array = []) -> Array:
+	var out: Array = []
+	if get_tree() == null:
+		return out
+	for node in get_tree().get_nodes_in_group("npc3d"):
+		if not (node is NPC3D) or exclude.has(node):
+			continue
+		var npc: NPC3D = node as NPC3D
+		if npc.is_dead():
+			continue
+		var d: Vector3 = npc.global_position - center
+		if Vector2(d.x, d.z).length() <= radius:
+			out.append(npc)
+	return out
+
+
+func _nearest_npc_to(pos: Vector3, radius: float, exclude: Array = []) -> NPC3D:
+	var best: NPC3D = null
+	var best_dist: float = radius
+	if get_tree() == null:
+		return null
+	for node in get_tree().get_nodes_in_group("npc3d"):
+		if not (node is NPC3D) or exclude.has(node):
+			continue
+		var npc: NPC3D = node as NPC3D
+		if npc.is_dead():
+			continue
+		var d: Vector3 = npc.global_position - pos
+		var flat: float = Vector2(d.x, d.z).length()
+		if flat <= best_dist:
+			best_dist = flat
+			best = npc
+	return best
+
+
+func _spawn_skill_zone(skill: Dictionary, zone_cfg: Dictionary, color: Color, dir: Vector3, target_pos: Vector3) -> void:
+	var params: Dictionary = SkillResolver.skill_params(skill)
+	var follow: bool = bool(zone_cfg.get("follow_caster", false))
+	var range_v: float = _skill_effective_range(skill)
+	var center: Vector3 = target_pos
+	if follow or (range_v <= 0.0 and not bool(params.get("aoe_at_target", false))):
+		center = global_position
+	var parent: Node = get_parent()
+	if parent == null:
+		return
+	var zone: SkillZone3D = SkillZone3D.new()
+	parent.add_child(zone)
+	zone.setup(self, skill, zone_cfg, color, dir, center)
+
+
+func _spawn_aoe_visual(skill: Dictionary, center: Vector3, radius: float, color: Color) -> void:
+	var anim: String = str(skill.get("animation", ""))
+	SkillVfx.spawn_ring(get_parent(), center, maxf(radius, 1.2), color, 0.5)
+	SkillVfx.spawn_explosion(get_parent(), center, maxf(radius * 0.65, 1.0), color)
+	if anim == "meteor":
+		SkillVfx.spawn_meteor(get_parent(), center, radius, color)
+	elif anim == "rockfall":
+		SkillVfx.spawn_rocks(get_parent(), center, radius, color)
+	elif anim == "earth_spike" or anim == "earthquake" or anim == "earth_fury" or anim == "rock_armor":
+		SkillVfx.spawn_vines(get_parent(), center, radius * 0.75, Color(0.75, 0.58, 0.35), 0.6)
+	elif anim == "forest_fury" or anim == "tree_realm" or anim == "thorn_wall" or anim == "rapid_growth" or anim == "life_bloom":
+		SkillVfx.spawn_vines(get_parent(), center, radius * 0.75, Color(0.35, 0.85, 0.35), 0.7)
+	elif anim == "absolute_zero" or anim == "frozen_domain" or anim == "blizzard":
+		SkillVfx.spawn_vines(get_parent(), center, radius * 0.6, Color(0.65, 0.9, 1.0), 0.6)
+	elif anim == "lightning_strike" or anim == "divine_punishment" or anim == "thunder_fury" or anim == "storm_field" or anim == "emp":
+		for i in 3:
+			var off: Vector3 = Vector3(randf_range(-radius, radius), 0, randf_range(-radius, radius)) * 0.6
+			SkillVfx.spawn_lightning_arc(get_parent(), center + off + Vector3(0, 5.0, 0), center + off + Vector3(0, 0.3, 0), color, 0.32)
+	else:
+		SkillVfx.spawn_pillar(get_parent(), center, radius * 0.35, 2.6, color, 0.5)
+		SkillVfx.spawn_particles(get_parent(), center + Vector3(0, 0.6, 0), color, 18, 4.5, 0.6)
+
+
+func _skill_cast_aoe(skill: Dictionary, effects: Array, damage: float, center: Vector3, target_node: Node3D, params: Dictionary) -> void:
+	var color: Color = SkillResolver.color_for(skill)
+	var radius: float = _skill_effective_aoe(skill)
+	_spawn_aoe_visual(skill, center, radius, color)
+	var targets: Array = _npcs_in_radius(center, radius)
+	if target_node is NPC3D and not (target_node as NPC3D).is_dead() and not targets.has(target_node):
+		var td: Vector3 = (target_node as Node3D).global_position - center
+		if Vector2(td.x, td.z).length() <= radius + 0.8:
+			targets.append(target_node)
+	for node_v in targets:
+		var npc: NPC3D = node_v as NPC3D
+		_skill_hit_npc(skill, npc, effects, damage, params, npc.global_position - global_position, color)
+
+
+func _skill_cast_strike(skill: Dictionary, effects: Array, damage: float, target_pos: Vector3, target_node: Node3D, params: Dictionary) -> void:
+	var color: Color = SkillResolver.color_for(skill)
+	var anim: String = str(skill.get("animation", ""))
+	var radius: float = _skill_effective_aoe(skill)
+	if radius <= 0.0:
+		radius = 1.5
+	var targets: Array = []
+	if target_node is NPC3D and not (target_node as NPC3D).is_dead():
+		targets.append(target_node)
+	else:
+		targets = _npcs_in_radius(target_pos, radius)
+	SkillVfx.spawn_ring(get_parent(), target_pos, radius, color, 0.45)
+	if anim == "earth_spike":
+		SkillVfx.spawn_vines(get_parent(), target_pos, radius * 0.8, color, 0.6)
+	else:
+		SkillVfx.spawn_pillar(get_parent(), target_pos, 0.55, 5.5, color, 0.45)
+		SkillVfx.spawn_lightning_arc(get_parent(), target_pos + Vector3(randf_range(-0.8, 0.8), 6.0, randf_range(-0.8, 0.8)), target_pos + Vector3(0, 0.3, 0), color, 0.3)
+		SkillVfx.spawn_explosion(get_parent(), target_pos, radius * 0.65, color)
+	for node_v in targets:
+		var npc: NPC3D = node_v as NPC3D
+		_skill_hit_npc(skill, npc, effects, damage, params, npc.global_position - global_position, color)
+
+
+func _skill_cast_chain(skill: Dictionary, effects: Array, damage: float, target_pos: Vector3, target_node: Node3D, params: Dictionary) -> void:
+	var color: Color = SkillResolver.color_for(skill)
+	var count: int = int(SkillResolver.param(skill, "chain_count", 3))
+	var decay: float = float(SkillResolver.param(skill, "chain_decay", 0.1))
+	var range_v: float = _skill_effective_range(skill)
+	var aoe: float = _skill_effective_aoe(skill)
+	var first: NPC3D = null
+	if target_node is NPC3D and not (target_node as NPC3D).is_dead():
+		first = target_node as NPC3D
+	if first == null:
+		var search_r: float = maxf(range_v, aoe)
+		if search_r <= 0.0:
+			search_r = 6.0
+		first = _nearest_npc_to(target_pos, search_r)
+		if first == null:
+			first = _nearest_npc_to(global_position, maxf(search_r, 8.0))
+	if first == null:
+		SkillVfx.spawn_explosion(get_parent(), target_pos, 2.0, color)
+		return
+	var hit_list: Array = []
+	var cur: NPC3D = first
+	var prev_pos: Vector3 = global_position + Vector3(0, 1.4, 0)
+	var power: float = damage
+	for i in count:
+		if cur == null or cur.is_dead():
+			break
+		hit_list.append(cur)
+		var aim_pos: Vector3 = cur.global_position + Vector3(0, 1.0, 0)
+		SkillVfx.spawn_lightning_arc(get_parent(), prev_pos, aim_pos, color, 0.3)
+		prev_pos = aim_pos
+		_skill_hit_npc(skill, cur, effects, power, params, cur.global_position - global_position, color)
+		power *= maxf(1.0 - decay, 0.1)
+		cur = _nearest_npc_to(aim_pos, 6.0, hit_list)
+	SkillVfx.spawn_explosion(get_parent(), prev_pos, 1.0, color)
+
+
+func _projectile_fx_style(skill: Dictionary, _params: Dictionary) -> String:
+	var anim: String = str(skill.get("animation", ""))
+	var dtype: String = str(skill.get("damage_type", ""))
+	if anim == "fireball" or anim == "meteor":
+		return "fireball"
+	if dtype == "ice" or anim == "ice_spike":
+		return "ice"
+	if dtype == "shadow" or anim == "shadow_bolt":
+		return "shadow"
+	if anim == "soul_blast":
+		return "soul"
+	if dtype == "element" or anim == "wind_blade" or anim == "vacuum_slash" or anim == "spatial_slash":
+		return "wind"
+	return ""
+
+
+func _skill_fire_projectile(skill: Dictionary, effects: Array, damage: float, target_pos: Vector3, params: Dictionary) -> void:
+	var color: Color = SkillResolver.color_for(skill)
+	var dtype: String = str(skill.get("damage_type", ""))
+	if dtype == "":
+		dtype = "physical"
+	var range_v: float = _skill_effective_range(skill)
+	var aoe_v: float = _skill_effective_aoe(skill)
+	var anim: String = str(skill.get("animation", ""))
+	var forward: Vector3 = get_aim_direction()
+	var origin: Vector3 = global_position + Vector3(0, 1.3, 0)
+	if is_first_person and _camera != null:
+		origin = _camera.global_position
+		forward = _assist_forward_aim(origin + forward * 0.35, forward, maxf(range_v, 2.0))
+		origin += forward * 0.35
+	elif _cast_origin != Vector3.INF:
+		origin = _cast_origin
+	elif _model != null and _model.hand_right != null:
+		origin = _model.hand_right.global_position + forward * 0.25
+	var proj: Projectile3D = Projectile3D.new()
+	proj.aoe = aoe_v
+	proj.mesh_shape = _projectile_shape(anim, dtype)
+	proj.fx_style = _projectile_fx_style(skill, params)
+	proj.skill_mode = true
+	proj.piercing = bool(params.get("pierce", false))
+	proj.max_hits = 5
+	proj.damage_type = dtype
+	proj.ignore_height = not is_first_person
+	proj.skill_effects = effects
+	proj.setup_forward(self, 0.0, 14.0, maxf(range_v, 2.0), 0.35, color, forward)
+	proj.set_meta("skill_payload", {
+		"skill": skill, "effects": effects, "damage": damage, "params": params, "color": color, "dtype": dtype,
+	})
+	proj.set_combat_system(combat_system)
+	get_parent().add_child(proj)
+	proj.global_position = origin
+
+
+func on_skill_projectile_hit(target, projectile) -> void:
+	if not is_instance_valid(projectile):
+		return
+	var payload_v = projectile.get_meta("skill_payload", null)
+	if not (payload_v is Dictionary):
+		return
+	var payload: Dictionary = payload_v
+	if not (target is NPC3D):
+		return
+	_skill_hit_npc(payload["skill"], target as NPC3D, payload["effects"], float(payload["damage"]),
+		payload["params"], (target as Node3D).global_position - global_position, payload["color"])
+
+
+func on_skill_projectile_explode(center: Vector3, projectile) -> void:
+	if not is_instance_valid(projectile):
+		return
+	var payload_v = projectile.get_meta("skill_payload", null)
+	if not (payload_v is Dictionary):
+		return
+	var payload: Dictionary = payload_v
+	var radius: float = maxf(projectile.aoe, 1.0)
+	SkillVfx.spawn_explosion(get_parent(), center, radius * 0.75, payload["color"])
+	for node_v in _npcs_in_radius(center, radius):
+		var npc: NPC3D = node_v as NPC3D
+		_skill_hit_npc(payload["skill"], npc, payload["effects"], float(payload["damage"]),
+			payload["params"], npc.global_position - global_position, payload["color"])
+
+
+func on_skill_projectile_expire(projectile) -> void:
+	if is_instance_valid(projectile):
+		SkillVfx.spawn_sphere_burst(get_parent(), projectile.global_position, 0.5, projectile.color, 0.25)
+
+
+func _skill_cast_targeted(skill: Dictionary, effects: Array, damage: float, target_pos: Vector3, target_node: Node3D, params: Dictionary) -> void:
+	var color: Color = SkillResolver.color_for(skill)
+	if not _skill_has_hostile_effect(effects) and damage <= 0.0 and not bool(params.get("reveal", false)):
+		SkillVfx.spawn_ring(get_parent(), global_position, 1.3, color, 0.5)
+		return
+	var range_v: float = _skill_effective_range(skill)
+	var npc: NPC3D = null
+	if target_node is NPC3D and not (target_node as NPC3D).is_dead():
+		npc = target_node as NPC3D
+	if npc == null:
+		npc = _nearest_npc_to(target_pos, 2.5)
+	if npc == null:
+		npc = _nearest_npc_to(global_position, maxf(range_v, 4.0))
+	if npc == null:
+		SkillVfx.spawn_sphere_burst(get_parent(), target_pos, 0.8, color, 0.35)
+		return
+	var pos: Vector3 = npc.global_position
+	SkillVfx.spawn_ring(get_parent(), pos, 1.3, color, 0.45)
+	SkillVfx.spawn_beam(get_parent(), global_position + Vector3(0, 1.2, 0), pos + Vector3(0, 1.0, 0), color, 0.14, 0.3)
+	_skill_hit_npc(skill, npc, effects, damage, params, pos - global_position, color)
+	if bool(params.get("reveal", false)):
+		_spawn_reveal_label(npc, params)
+
+
+func _spawn_reveal_label(npc: NPC3D, params: Dictionary) -> void:
+	var label: Label3D = Label3D.new()
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.font_size = 20
+	label.outline_size = 5
+	label.text = I18nManager.t("game.skill.reveal_info", {
+		"name": npc.npc_name, "hp": int(npc.hp), "max_hp": int(npc.max_hp),
+		"damage": int(npc.damage), "armor": int(npc.armor),
+	})
+	label.position = Vector3(0, 2.2, 0)
+	npc.add_child(label)
+	var dur: float = float(params.get("reveal_duration", 6.0))
+	var tw: Tween = label.create_tween()
+	tw.tween_interval(dur)
+	tw.tween_callback(label.queue_free)
+
+
+func _skill_cast_teleport(skill: Dictionary, target_pos: Vector3, max_range: float, effects: Array, damage: float, params: Dictionary) -> void:
+	var color: Color = SkillResolver.color_for(skill)
+	var old_pos: Vector3 = global_position
+	SkillVfx.spawn_ring(get_parent(), old_pos, 1.1, color, 0.4)
+	_teleport_to(target_pos, max_range)
+	SkillVfx.spawn_ring(get_parent(), global_position, 1.1, color, 0.45)
+	SkillVfx.spawn_particles(get_parent(), global_position + Vector3(0, 0.8, 0), color, 14, 3.0, 0.45)
+	if bool(params.get("path_damage", false)) and damage > 0.0:
+		# 电光一闪：对瞬移路径附近的敌人造成伤害并留下闪电轨迹
+		var seg: Vector3 = global_position - old_pos
+		var seg_flat: Vector3 = Vector3(seg.x, 0, seg.z)
+		var seg_len: float = seg_flat.length()
+		var dir_path: Vector3 = seg_flat / seg_len if seg_len > 0.001 else Vector3.FORWARD
+		SkillVfx.spawn_lightning_arc(get_parent(), old_pos + Vector3(0, 1.0, 0), global_position + Vector3(0, 1.0, 0), color, 0.3)
+		for node_v in _npcs_in_radius(global_position, 10.0):
+			var npc: NPC3D = node_v as NPC3D
+			var rel: Vector3 = npc.global_position - old_pos
+			rel.y = 0.0
+			var proj_t: float = clampf(rel.dot(dir_path), 0.0, seg_len)
+			var closest: Vector3 = old_pos + dir_path * proj_t
+			if Vector2(npc.global_position.x - closest.x, npc.global_position.z - closest.z).length() <= 1.4:
+				_skill_hit_npc(skill, npc, effects, damage, params, dir_path, color)
+
+
+func _skill_detect(skill: Dictionary, params: Dictionary, _target_pos: Vector3) -> void:
+	var radius: float = float(params.get("detect_radius", _skill_effective_range(skill)))
+	if radius <= 0.0:
+		radius = 10.0
+	var kind: String = str(params.get("detect_kind", "enemies"))
+	var color: Color = SkillResolver.color_for(skill)
+	var count: int = 0
+	var positions: Array = []
+	if kind == "enemies":
+		for node_v in _npcs_in_radius(global_position, radius):
+			var npc: NPC3D = node_v as NPC3D
+			count += 1
+			positions.append(npc.global_position)
+			SkillVfx.spawn_marker(get_parent(), npc.global_position, Color(1.0, 0.45, 0.35), 5.0, 4.0)
+	else:
+		if get_tree() != null:
+			for node in get_tree().get_nodes_in_group("item_pickups"):
+				if not (node is Node3D):
+					continue
+				var n3: Node3D = node as Node3D
+				if n3.global_position.distance_to(global_position) > radius:
+					continue
+				var data: Dictionary = {}
+				if node is ItemPickup:
+					data = (node as ItemPickup).item_data
+				if data.has("core_energy") or str(data.get("id", "")).contains(".core.") or str(data.get("id", "")).contains("core"):
+					count += 1
+					positions.append(n3.global_position)
+					SkillVfx.spawn_marker(get_parent(), n3.global_position, Color(0.75, 0.55, 1.0), 5.0, 3.0)
+	SkillVfx.spawn_ring(get_parent(), global_position, radius * 0.35, color, 0.6)
+	SkillVfx.spawn_ring(get_parent(), global_position, radius, color, 0.9)
+	EventBus.emit("skill_detect", {"kind": kind, "positions": positions, "radius": radius})
+	var key: String = "game.skill.detect_enemies" if kind == "enemies" else "game.skill.detect_cores"
+	notify_toast.emit(I18nManager.t(key, {"count": count}))
+
+
+func _skill_absorb_energy(skill: Dictionary, params: Dictionary) -> void:
+	var radius: float = float(params.get("detect_radius", _skill_effective_range(skill)))
+	if radius <= 0.0:
+		radius = 4.0
+	var gain_each: float = float(params.get("energy_gain", 10.0))
+	var color: Color = SkillResolver.color_for(skill)
+	var taken: int = 0
+	if get_tree() != null:
+		for node in get_tree().get_nodes_in_group("item_pickups"):
+			if not (node is Node3D) or taken >= 3:
+				continue
+			var n3: Node3D = node as Node3D
+			if n3.global_position.distance_to(global_position) > radius:
+				continue
+			var data: Dictionary = (node as ItemPickup).item_data if node is ItemPickup else {}
+			if not (data.has("core_energy") or str(data.get("id", "")).contains(".core.")):
+				continue
+			SkillVfx.spawn_beam(get_parent(), n3.global_position + Vector3(0, 0.3, 0), global_position + Vector3(0, 1.2, 0), color, 0.14, 0.35)
+			taken += 1
+			if node is Node:
+				node.queue_free()
+	var gained: float = gain_each * float(taken) if taken > 0 else gain_each * 0.5
+	energy = minf(get_max_energy(), energy + gained)
+	energy_changed.emit(energy, get_max_energy())
+	SkillVfx.spawn_ring(get_parent(), global_position, 2.0, color, 0.5)
+	SkillVfx.spawn_particles(get_parent(), global_position + Vector3(0, 1.0, 0), color, 12, 2.0, 0.6, 1.0)
+
+
+func _skill_convert_hp_to_energy(params: Dictionary) -> void:
+	var max_hp_convert: float = float(params.get("max_convert_hp", 30.0))
+	var per_hp: float = float(params.get("energy_per_hp", 2.0))
+	var convert_hp: float = clampf(minf(max_hp_convert, hp - 1.0), 0.0, maxf(hp - 1.0, 0.0))
+	if convert_hp <= 0.0:
+		return
+	hp -= convert_hp
+	energy = minf(get_max_energy(), energy + convert_hp * per_hp)
+	hp_changed.emit(hp, max_hp)
+	energy_changed.emit(energy, get_max_energy())
+	var color: Color = Color(0.75, 0.55, 1.0)
+	SkillVfx.spawn_ring(get_parent(), global_position, 1.4, color, 0.45)
+	SkillVfx.spawn_beam(get_parent(), global_position + Vector3(0, 0.6, 0), global_position + Vector3(0, 1.6, 0), color, 0.16, 0.35)
+
+
+func _skill_grow_crops(skill: Dictionary, params: Dictionary) -> void:
+	var radius: float = float(params.get("crop_radius", _skill_effective_range(skill)))
+	if radius <= 0.0:
+		radius = 5.0
+	var mature: bool = bool(params.get("mature_crops", false))
+	var boost: float = float(params.get("crop_boost", 0.0))
+	var green: Color = Color(0.4, 0.95, 0.45)
+	if get_tree() != null:
+		for node in get_tree().get_nodes_in_group("world_props"):
+			if not (node is WorldProp):
+				continue
+			var prop: WorldProp = node as WorldProp
+			if prop.kind != WorldProp.Kind.CROP:
+				continue
+			if prop.global_position.distance_to(global_position) > radius:
+				continue
+			var gt: float = float(prop.growth_time)
+			var gp: float = float(prop.growth_progress)
+			if mature:
+				prop.set("growth_progress", gt)
+			elif boost > 0.0:
+				prop.set("growth_progress", minf(gt, gp + gt * boost))
+	SkillVfx.spawn_ring(get_parent(), global_position, radius, green, 0.6)
+	SkillVfx.spawn_particles(get_parent(), global_position + Vector3(0, 0.5, 0), green, 20, 3.0, 0.8, 1.5)
+
+
+func _skill_resurrect(skill: Dictionary, params: Dictionary, target_pos: Vector3) -> void:
+	var radius: float = float(params.get("revive_radius", _skill_effective_range(skill)))
+	if radius <= 0.0:
+		radius = 3.0
+	var color: Color = SkillResolver.color_for(skill)
+	var revived: NPC3D = null
+	if get_tree() != null:
+		for node in get_tree().get_nodes_in_group("npc3d"):
+			if not (node is NPC3D):
+				continue
+			var npc: NPC3D = node as NPC3D
+			if npc.state != NPC3D.AIState.DEAD:
+				continue
+			if npc.global_position.distance_to(global_position) > radius and npc.global_position.distance_to(target_pos) > radius:
+				continue
+			if npc.has_method("revive_by_skill"):
+				npc.call("revive_by_skill")
+				revived = npc
+				break
+	if revived != null:
+		SkillVfx.spawn_pillar(get_parent(), revived.global_position, 0.7, 4.0, Color(1.0, 0.95, 0.55), 0.8)
+		SkillVfx.spawn_particles(get_parent(), revived.global_position + Vector3(0, 0.6, 0), Color(1.0, 0.95, 0.55), 20, 3.0, 0.9, 1.5)
+	else:
+		var ratio: float = float(params.get("fallback_heal", 0.3))
+		hp = minf(max_hp, hp + max_hp * ratio)
+		hp_changed.emit(hp, max_hp)
+		SkillVfx.spawn_pillar(get_parent(), global_position, 0.7, 4.0, color, 0.8)
+		SkillVfx.spawn_particles(get_parent(), global_position + Vector3(0, 0.6, 0), color, 16, 2.5, 0.8, 1.5)
+
+
 func cast_skill_at(skill_item: Dictionary, target_pos: Vector3, target_node: Node3D = null) -> bool:
-	## 施放选中异能：能量/冷却门禁 → 按 effects 分发 → 视觉反馈
+	## 施放选中异能：能量/冷却门禁 → 通用效果引擎分发 → 职业系视觉
 	if not is_active_skill_item(skill_item):
 		return false
 	if is_swimming or is_climbing:
@@ -4060,7 +5055,7 @@ func cast_skill_at(skill_item: Dictionary, target_pos: Vector3, target_node: Nod
 		return false
 	var eff: Dictionary = get_effective_skill_data(skill_item)
 	var skill_id: String = str(eff.get("id", ""))
-	var cd: float = float(eff.get("base_cooldown", 3.0))
+	var cd: float = maxf(0.05, float(eff.get("base_cooldown", 3.0)) * get_skill_cooldown_multiplier(eff))
 	var cost: float = float(eff.get("energy_cost", 0))
 	var effects_v = eff.get("effects", [])
 	if float(_skill_cooldowns.get(skill_id, 0.0)) > 0.0:
@@ -4069,7 +5064,7 @@ func cast_skill_at(skill_item: Dictionary, target_pos: Vector3, target_node: Nod
 		if energy < cost:
 			return false
 		energy -= cost
-		energy_changed.emit(energy, ENERGY_MAX)
+		energy_changed.emit(energy, get_max_energy())
 	_skill_cooldowns[skill_id] = cd
 	_skill_cooldown_totals[skill_id] = cd
 	var damage: float = float(eff.get("base_damage", 0))
@@ -4095,71 +5090,74 @@ func cast_skill_at(skill_item: Dictionary, target_pos: Vector3, target_node: Nod
 	return dispatched
 
 
-func _dispatch_skill_effects(skill_item: Dictionary, effects: Array, damage: float, target_pos: Vector3, target_node: Node3D) -> bool:
-	## effects 原型分发：projectile（有 range 且 aoe≤2 → 弹射物）/ aoe 点爆 / heal / shield / speed / dash
-	var base_range: float = float(skill_item.get("base_range", 0))
-	var aoe: float = float(skill_item.get("aoe", 0))
-	var heal_mult: float = float(skill_item.get("heal_mult", 1.0))
-	var shield_mult: float = float(skill_item.get("shield_mult", 1.0))
-	var dmg_type: String = str(skill_item.get("damage_type", "physical"))
-	var skill_color: Color = _skill_color(dmg_type)
-	var animation: String = str(skill_item.get("animation", ""))
-	var dispatched: bool = false
-	for effect in effects:
-		match String(effect):
-			"heal":
-				hp = minf(max_hp, hp + max_hp * 0.3 * heal_mult)
-				hp_changed.emit(hp, max_hp)
-				_spawn_skill_ring(global_position, 1.2, Color(0.3, 0.9, 0.4))
-				dispatched = true
-			"armor", "shield":
-				_shield_timer = SHIELD_DURATION * shield_mult
-				_spawn_skill_ring(global_position, 1.4, Color(0.7, 0.5, 0.9))
-				dispatched = true
-			"speed_boost", "haste", "swift":
-				_speed_buff_timer = SPEED_BUFF_DURATION * shield_mult
-				_spawn_skill_ring(global_position, 1.2, Color(0.4, 0.9, 0.9))
-				dispatched = true
-			"teleport":
-				_teleport_to(target_pos)
-				dispatched = true
-			_:
-				pass
-	# 伤害型：专属视觉原型（雷击=落雷 / 地刺=尖刺）→ 通用弹射物 → 点爆
-	if damage > 0.0:
-		if animation == "lightning_strike":
-			_instant_strike(target_pos, target_node, damage, skill_color, "bolt", dmg_type)
-			dispatched = true
-		elif animation == "earth_spike":
-			_instant_strike(target_pos, target_node, damage, skill_color, "spike", dmg_type)
-			dispatched = true
-		elif base_range > 0.0:
-			# 弹射型技能：沿当前瞄准方向发射；第三人称忽略高度，第一人称按准心 3D 弹道
-			var forward: Vector3 = get_aim_direction()
-			var origin: Vector3 = global_position + Vector3(0, 1.3, 0)
-			if is_first_person and _camera != null:
-				# 第一人称：从相机准心发射，带轻微瞄准辅助（准心附近的敌人自动收束）
-				origin = _camera.global_position
-				forward = _assist_forward_aim(origin + forward * 0.35, forward, maxf(base_range, 2.0))
-				origin += forward * 0.35
-			elif _cast_origin != Vector3.INF:
-				origin = _cast_origin
-			elif _model != null and _model.hand_right != null:
-				origin = _model.hand_right.global_position + forward * 0.25
-			var proj: Projectile3D = Projectile3D.new()
-			proj.aoe = aoe
-			proj.mesh_shape = _projectile_shape(animation, dmg_type)
-			proj.damage_type = dmg_type
-			proj.ignore_height = not is_first_person
-			proj.setup_forward(self, damage, 14.0, maxf(base_range, 2.0), 0.35, skill_color, forward)
-			proj.global_position = origin
-			proj.set_combat_system(combat_system)
-			get_parent().add_child(proj)
-			dispatched = true
-		elif aoe > 0.0:
-			_instant_aoe(target_pos, aoe, damage, skill_color, dmg_type)
-			dispatched = true
-	return dispatched
+func _dispatch_skill_effects(skill: Dictionary, effects: Array, damage: float, target_pos: Vector3, target_node: Node3D) -> bool:
+	## 通用分发：自身增益 → 特殊技能（位移/探测/转化/生长/复活）→ 区域/连锁/打击/弹射/AoE/指向
+	var params: Dictionary = SkillResolver.skill_params(skill)
+	var color: Color = SkillResolver.color_for(skill)
+	var anim: String = str(skill.get("animation", ""))
+	var range_v: float = _skill_effective_range(skill)
+	var aoe: float = _skill_effective_aoe(skill)
+	var dir: Vector3 = _skill_dir_to(target_pos)
+	SkillVfx.spawn_cast_flash(get_parent(), global_position, skill, "")
+	# 1. 自身增益/治疗/护盾/净化等
+	_apply_skill_self_effects(skill, effects, params)
+	# 2. 特殊功能技能
+	if bool(params.get("teleport", false)) or anim == "teleport" or anim == "flash_step":
+		var tr: float = float(params.get("teleport_range", range_v if range_v > 0.0 else 8.0))
+		_skill_cast_teleport(skill, target_pos, tr, effects, damage, params)
+		return true
+	if params.has("detect_kind"):
+		_skill_detect(skill, params, target_pos)
+		return true
+	if bool(params.get("hp_to_energy", false)):
+		_skill_convert_hp_to_energy(params)
+		return true
+	if bool(params.get("energy_from_cores", false)):
+		_skill_absorb_energy(skill, params)
+		return true
+	if bool(params.get("mature_crops", false)) or params.has("crop_boost") or effects.has("crop_boost"):
+		_skill_grow_crops(skill, params)
+		if bool(params.get("mature_crops", false)):
+			if params.has("ability_boost"):
+				_add_skill_buff("ability_boost", float(params.get("ability_boost_duration", 10.0)), {
+					"affinity": str(params.get("ability_boost_affinity", "plant")),
+					"ratio": float(params.get("ability_boost", 0.5)),
+				}, skill, color)
+			return true
+		if damage <= 0.0 and not params.has("zone"):
+			return true
+	if effects.has("resurrect") or bool(params.get("revive", false)):
+		_skill_resurrect(skill, params, target_pos)
+		return true
+	# 3. 持续区域
+	if params.has("zone") and params["zone"] is Dictionary:
+		_spawn_skill_zone(skill, params["zone"], color, dir, target_pos)
+		return true
+	# 4. 连锁闪电
+	if effects.has("chain") or anim == "chain_lightning":
+		_skill_cast_chain(skill, effects, damage, target_pos, target_node, params)
+		return true
+	# 5. 落雷/地刺/天罚等瞬时打击
+	if anim in ["lightning_strike", "divine_punishment", "earth_spike"]:
+		_skill_cast_strike(skill, effects, damage, target_pos, target_node, params)
+		return true
+	# 6. 远程弹射（穿透/爆炸/状态由 Projectile3D 回调 Player3D 结算）
+	if range_v > 0.0 and damage > 0.0:
+		_skill_fire_projectile(skill, effects, damage, target_pos, params)
+		return true
+	# 7. 范围爆发
+	if aoe > 0.0 and damage > 0.0:
+		var center: Vector3 = target_pos if bool(params.get("aoe_at_target", false)) else global_position
+		_skill_cast_aoe(skill, effects, damage, center, target_node, params)
+		return true
+	# 8. 指向技能（控制/放逐/读心等）
+	if range_v > 0.0 and (damage > 0.0 or _skill_has_hostile_effect(effects) or bool(params.get("reveal", false))):
+		_skill_cast_targeted(skill, effects, damage, target_pos, target_node, params)
+		return true
+	# 9. 纯范围增益/治疗/自身技能：补一个范围视觉
+	if aoe > 0.0:
+		_spawn_aoe_visual(skill, global_position, aoe, color)
+	return true
 
 
 func _projectile_shape(animation: String, damage_type: String) -> String:
@@ -4171,121 +5169,24 @@ func _projectile_shape(animation: String, damage_type: String) -> String:
 	return "sphere"
 
 
-func _instant_strike(target_pos: Vector3, target_node: Node3D, damage: float, skill_color: Color, style: String, damage_type: String = "physical") -> void:
-	## 落地打击原型：雷击（垂直光柱） / 地刺（尖刺群），单目标或小范围
-	var radius: float = 1.5
-	_spawn_skill_ring(target_pos, radius, skill_color)
-	if style == "bolt":
-		var beam: MeshInstance3D = MeshInstance3D.new()
-		var box: BoxMesh = BoxMesh.new()
-		box.size = Vector3(0.25, 6.0, 0.25)
-		beam.mesh = box
-		beam.position = Vector3(0, 3.0, 0)
-		var mat: StandardMaterial3D = StandardMaterial3D.new()
-		mat.albedo_color = Color(skill_color.r, skill_color.g, skill_color.b, 0.8)
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		beam.material_override = mat
-		get_parent().add_child(beam)
-		beam.global_position = Vector3(target_pos.x, target_pos.y, target_pos.z)
-		var tween: Tween = create_tween()
-		tween.tween_property(mat, "albedo_color:a", 0.0, 0.3)
-		tween.tween_callback(beam.queue_free)
-	else:
-		for i in 5:
-			var spike: MeshInstance3D = MeshInstance3D.new()
-			var cone: CylinderMesh = CylinderMesh.new()
-			cone.top_radius = 0.02
-			cone.bottom_radius = 0.3
-			cone.height = 1.2
-			spike.mesh = cone
-			var mat2: StandardMaterial3D = StandardMaterial3D.new()
-			mat2.albedo_color = Color(skill_color.r, skill_color.g, skill_color.b)
-			mat2.roughness = 1.0
-			spike.material_override = mat2
-			get_parent().add_child(spike)
-			var off: Vector3 = Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8))
-			var base_y: float = target_pos.y if terrain_ref == null else terrain_ref.get_height(target_pos.x + off.x, target_pos.z + off.z)
-			spike.global_position = Vector3(target_pos.x + off.x, base_y + 0.6, target_pos.z + off.z)
-			var tween2: Tween = create_tween()
-			tween2.tween_property(spike, "scale", Vector3.ONE, 0.2).from(Vector3.ONE * 0.2)
-			tween2.tween_interval(0.4)
-			tween2.tween_callback(spike.queue_free)
-	# 伤害：点中单体优先，否则小范围
-	var cs: CombatSystem = combat_system
-	if target_node != null and target_node.has_method("take_damage"):
-		if cs != null:
-			cs.deal_damage(self, target_node, int(damage), damage_type)
-		else:
-			target_node.take_damage(damage, self, damage_type)
-		return
-	for node in get_tree().get_nodes_in_group("npc3d"):
-		if node is NPC3D and not (node as NPC3D).is_dead():
-			if (node as NPC3D).global_position.distance_to(target_pos) <= radius:
-				if cs != null:
-					cs.deal_damage(self, node, int(damage), damage_type)
-				elif node.has_method("take_damage"):
-					node.take_damage(damage, self, damage_type)
-
-
-func _instant_aoe(pos: Vector3, radius: float, damage: float, skill_color: Color, damage_type: String = "physical") -> void:
-	## 无弹道 AoE（如冰霜新星/地刺）：范围内全部敌人受击
-	_spawn_skill_ring(pos, radius, skill_color)
-	var cs: CombatSystem = combat_system
-	for node in get_tree().get_nodes_in_group("npc3d"):
-		if node is NPC3D and not (node as NPC3D).is_dead():
-			if (node as NPC3D).global_position.distance_to(pos) <= radius:
-				if cs != null:
-					cs.deal_damage(self, node, int(damage), damage_type)
-				elif node.has_method("take_damage"):
-					node.take_damage(damage, self, damage_type)
-
-
-func _teleport_to(target_pos: Vector3) -> void:
-	## 瞬移（spatial 系）：限制 8m 内，落点贴地
+func _teleport_to(target_pos: Vector3, max_range: float = 8.0) -> void:
+	## 瞬移（空间/雷电系）：限制 max_range 内，落点贴地
 	var offset: Vector3 = target_pos - global_position
 	offset.y = 0.0
-	if offset.length() > 8.0:
-		offset = offset.normalized() * 8.0
+	if offset.length() > max_range:
+		offset = offset.normalized() * max_range
 	var dest: Vector3 = global_position + offset
 	if terrain_ref != null:
 		dest.y = terrain_ref.get_walk_surface_height(dest.x, dest.z) + 0.2
-	_spawn_skill_ring(global_position, 1.0, Color(0.7, 0.4, 0.9))
 	global_position = dest
-	_spawn_skill_ring(global_position, 1.0, Color(0.7, 0.4, 0.9))
 
 
 func _spawn_skill_ring(pos: Vector3, radius: float, skill_color: Color) -> void:
-	var ring: MeshInstance3D = MeshInstance3D.new()
-	var torus: TorusMesh = TorusMesh.new()
-	torus.inner_radius = radius * 0.85
-	torus.outer_radius = radius
-	ring.mesh = torus
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.albedo_color = Color(skill_color.r, skill_color.g, skill_color.b, 0.7)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ring.material_override = mat
-	get_parent().add_child(ring)
-	ring.global_position = Vector3(pos.x, pos.y + 0.1, pos.z)
-	var tween: Tween = create_tween()
-	tween.tween_property(ring, "scale", Vector3.ONE * 1.7, 0.35)
-	tween.parallel().tween_property(mat, "albedo_color:a", 0.0, 0.35)
-	tween.tween_callback(ring.queue_free)
+	SkillVfx.spawn_ring(get_parent(), pos, radius, skill_color, 0.4)
 
 
 func _skill_color(damage_type: String) -> Color:
-	match damage_type:
-		"fire":
-			return Color(1.0, 0.45, 0.1)
-		"ice":
-			return Color(0.4, 0.75, 1.0)
-		"lightning":
-			return Color(0.9, 0.85, 0.25)
-		"poison":
-			return Color(0.4, 0.8, 0.25)
-		_:
-			return Color(0.7, 0.7, 0.8)
+	return SkillResolver.color_for({"damage_type": damage_type})
 
 
 func terrain_ref_world(world: TerrainWorld) -> void:

@@ -124,7 +124,7 @@ func _find_attack_type(weapon_data: Dictionary, method: String) -> Dictionary:
 			return atk
 	return {}
 
-func deal_damage(source: Node, target: Node, amount: int, damage_type: String = "physical") -> void:
+func deal_damage(source: Node, target: Node, amount: int, damage_type: String = "physical", armor_pen: float = 0.0) -> void:
 	if not is_instance_valid(target):
 		return
 	# §2.16.3 可变数据机制：发射 entity_damaged，MOD 可修改 amount（如伤害减免/增加）
@@ -141,8 +141,10 @@ func deal_damage(source: Node, target: Node, amount: int, damage_type: String = 
 	var final_amount: int = int(payload.get("amount", amount))
 	if target.has_method("take_damage"):
 		# 伤害类型参与目标减伤计算（damage_types.armor_scale）；旧签名目标按物理处理
-		if target is Player3D or target is NPC3D:
+		if target is Player3D:
 			target.take_damage(final_amount, source, damage_type)
+		elif target is NPC3D:
+			target.take_damage(final_amount, source, damage_type, armor_pen)
 		else:
 			target.take_damage(final_amount, source)
 		damage_dealt.emit(final_amount, target, damage_type)

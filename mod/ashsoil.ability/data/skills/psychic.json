@@ -1096,7 +1096,7 @@
     {
       "id": "ability.psychic.telepathy",
       "name": "心灵感应",
-      "type": "passive",
+      "type": "active",
       "base_cooldown": 0,
       "base_damage": 0,
       "damage_type": "",

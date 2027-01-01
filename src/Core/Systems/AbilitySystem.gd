@@ -111,6 +111,7 @@ func refresh_player_derived() -> void:
 	player.ability_exp_required = exp_required(player.ability_level) if player.ability_awakened else 0.0
 	if player._status_cfgs.has("status.ability_level"):
 		player._set_status_value("status.ability_level", float(maxi(player.ability_level, 0)))
+	player.refresh_skill_passives()
 
 
 func _core_data(item: Dictionary) -> Dictionary:
@@ -183,8 +184,8 @@ func _try_awaken(core: Dictionary) -> Dictionary:
 		var ratio: float = float(aw.get("fail_energy_ratio", 0.5))
 		var restored: float = float(core.get("core_energy", 0.0)) * ratio
 		if restored > 0.0:
-			player.energy = minf(Player3D.ENERGY_MAX, player.energy + restored)
-			player.energy_changed.emit(player.energy, Player3D.ENERGY_MAX)
+			player.energy = minf(player.get_max_energy(), player.energy + restored)
+			player.energy_changed.emit(player.energy, player.get_max_energy())
 		_notify("ability.awaken.fail", {})
 		state_changed.emit()
 		return {"ok": false, "reason": "awaken_failed", "success": false, "chance": chance, "awakened": false}
@@ -249,8 +250,8 @@ func _try_upgrade(core: Dictionary) -> Dictionary:
 	player.ability_level += 1
 	player.ability_exp = maxf(0.0, player.ability_exp - req)
 	if bool(prog.get("refill_energy_on_level", true)):
-		player.energy = Player3D.ENERGY_MAX
-		player.energy_changed.emit(player.energy, Player3D.ENERGY_MAX)
+		player.energy = player.get_max_energy()
+		player.energy_changed.emit(player.energy, player.get_max_energy())
 	if bool(prog.get("reset_cooldowns_on_level", true)):
 		player._skill_cooldowns.clear()
 		player._skill_cooldown_totals.clear()
@@ -322,7 +323,7 @@ func _pick_skill(affinity: String, prefer_active: bool, owned: Array) -> Diction
 		if owned.has(str(skill.get("id", ""))):
 			continue
 		candidates.append(skill)
-		if str(skill.get("type", "")) == "active":
+		if str(skill.get("type", "")) == "active" and not SkillResolver.is_passive(skill):
 			active_candidates.append(skill)
 	if prefer_active and not active_candidates.is_empty():
 		candidates = active_candidates

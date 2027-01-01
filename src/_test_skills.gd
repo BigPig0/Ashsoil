@@ -141,7 +141,9 @@ func _run_checks() -> void:
 	var hp_shielded: float = player.hp
 	player.take_damage(20.0)
 	var lost: float = hp_shielded - player.hp
-	_check("shield halves damage", iron_ok and is_equal_approx(lost, 10.0), "lost=%.0f" % lost)
+	_check("iron skin adds armor and shield reduces damage", iron_ok and lost <= 10.0 and lost >= 1.0
+		and player._shield_timer > 0.0 and player.has_skill_buff("armor") and player.get_skill_armor_bonus() >= 39.0,
+		"lost=%.0f armor=%.0f" % [lost, player.get_skill_armor_bonus()])
 
 	# ⑥ 能量不足拒绝
 	player.energy = 5.0

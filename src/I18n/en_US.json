@@ -963,5 +963,9 @@
   "ui.tooltip.seed_plant": "Crop: {name} (grows in {seconds}s)",
   "ui.tooltip.summon_boss": "Summons Boss: {name}",
   "ui.tooltip.summon_night": "Night use only",
-  "ui.tooltip.summon_height": "Requires height ≥{value}m"
+  "ui.tooltip.summon_height": "Requires height ≥{value}m",
+  "game.skill.detect_enemies": "Detected {count} enemies (marked 5s)",
+  "game.skill.detect_cores": "Detected {count} cores (marked 5s)",
+  "game.skill.reveal_info": "{name}\nHP {hp}/{max_hp}  DMG {damage}  Armor {armor}",
+  "game.skill.passive_active": "{name} is a passive skill and is always active"
 }

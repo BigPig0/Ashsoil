@@ -79,7 +79,7 @@ func refresh() -> void:
 	lines.append(I18nManager.t("ui.character.name", {"name": display_name}))
 	lines.append(I18nManager.t("ui.character.hp_energy", {
 		"hp": int(player.hp), "max_hp": int(player.max_hp),
-		"energy": int(player.energy), "max_energy": int(Player3D.ENERGY_MAX),
+		"energy": int(player.energy), "max_energy": int(player.get_max_energy()),
 	}))
 	if player.ability_awakened:
 		var aff_key: String = "ability.affinity." + player.ability_affinity
