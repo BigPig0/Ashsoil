@@ -164,8 +164,9 @@ func _run_checks() -> void:
 	_player.equipment.erase("right_hand")
 	_main._refresh_skill_hud()
 	var gun_tip: String = (_main._hotbar_cells[0] as Button).tooltip_text
-	_check("hotbar gun tooltip shows infinite durability", gun_tip.contains("耐久") and gun_tip.contains("∞"), gun_tip)
-	_check("gun tooltip shows attributes + durability", ItemTooltip.build({"id": "tool.gun.smg"}, [], true).contains("伤害"), "")
+	_check("gun tooltip skips infinite durability as before", gun_tip.contains("伤害") and not gun_tip.contains("耐久"), gun_tip)
+	_check("gun tooltip keeps attributes without durability line", ItemTooltip.build({"id": "tool.gun.smg"}, [], true).contains("伤害")
+		and not ItemTooltip.build({"id": "tool.gun.smg"}, [], true).contains("耐久"), "")
 	_player._consume_durability()
 	var gun_slot = _player.inv.hotbar[0]
 	_check("stacked gun stays intact after use/durability", gun_slot is Dictionary

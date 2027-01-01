@@ -25,6 +25,7 @@ var skill_mode: bool = false		## 玩家技能弹体：命中/爆炸由 Player3D.
 var piercing: bool = false			## 穿透：命中后继续飞行
 var max_hits: int = 4
 var armor_pen: float = 0.0			## 无视护甲比例（非 skill_mode 时生效）
+var ammo_effects: Dictionary = {}	## 弹药附加效果数据（命中时施加 burning/slow 等）
 var skill_effects: Array = []		## 技能效果标记（供 Player3D 回调读取）
 var hit_targets: Array = []			## 已穿透命中目标（防重复伤害）
 
@@ -471,6 +472,7 @@ func _hit_target(target: NPC3D) -> void:
 		elif target.has_method("take_damage"):
 			target.take_damage(damage, _source, damage_type, armor_pen)
 		_try_apply_buff(target)
+		_apply_ammo_effects(target)
 		_spawn_hit_flash(target.global_position + Vector3(0, 0.9, 0))
 	if not (piercing and hit_targets.size() < max_hits):
 		queue_free()
@@ -495,6 +497,7 @@ func _explode_at_point() -> void:
 						cs.deal_damage(_source, node, int(damage), damage_type, armor_pen)
 					elif node.has_method("take_damage"):
 						node.take_damage(damage, _source, damage_type, armor_pen)
+					_apply_ammo_effects(node)
 	else:
 		# 单体弹（如冰锥/雷矢）：落点 1.2m 内最近敌人受击
 		var nearest: NPC3D = null
@@ -550,8 +553,37 @@ func _hit() -> void:
 		elif _target.has_method("take_damage"):
 			_target.take_damage(damage, _source, damage_type, armor_pen)
 		_try_apply_buff(_target)
+		_apply_ammo_effects(_target)
 		_spawn_hit_flash(_target.global_position + Vector3(0, 0.9, 0))
 	queue_free()
+
+
+func _apply_ammo_effects(target) -> void:
+	## 弹药附加效果（数据驱动）：如燃烧/中毒/减速/眩晕等，作用于可接收技能状态的敌人
+	if ammo_effects.is_empty() or target == null or not is_instance_valid(target):
+		return
+	if not target.has_method("apply_skill_status"):
+		return
+	var effects_v = ammo_effects.get("effects", [])
+	if not (effects_v is Array):
+		return
+	for ef_v in effects_v:
+		if not (ef_v is Dictionary):
+			continue
+		var kind: String = str((ef_v as Dictionary).get("type", ""))
+		if kind == "":
+			continue
+		var dur: float = maxf(float((ef_v as Dictionary).get("duration", 3.0)), 0.1)
+		if kind in ["burning", "poison", "dot"]:
+			var dtype: String = str((ef_v as Dictionary).get("damage_type",
+				"fire" if kind == "burning" else ("poison" if kind == "poison" else "magic")))
+			target.call("apply_skill_status", kind, dur, 0.0, _source, {
+				"dps": float((ef_v as Dictionary).get("dps", 4.0)), "damage_type": dtype, "lifesteal": 0.0,
+			})
+		elif kind == "slow":
+			target.call("apply_skill_status", "slow", dur, float((ef_v as Dictionary).get("ratio", 0.5)), _source, {})
+		elif kind in ["stun", "root", "vulnerable", "curse", "silence", "control", "frozen"]:
+			target.call("apply_skill_status", kind, dur, float((ef_v as Dictionary).get("value", 0.0)), _source, {})
 
 
 func _try_apply_buff(target: Node3D) -> void:

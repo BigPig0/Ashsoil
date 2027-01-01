@@ -7,7 +7,7 @@
   "ammo_kind": "bullet",
   "level": 3,
   "damage": 24,
-  "attack_speed": 0.18,
+  "attack_speed": 0.35,
   "knockback": 0.3,
   "crit_chance": 0.08,
   "durability": -1,
@@ -17,7 +17,7 @@
   "attack_range": 28.0,
   "attack_width": 0.24,
   "projectile": {
-    "speed": 52.0,
+    "speed": 65.0,
     "range": 28.0,
     "radius": 0.22,
     "color": [
@@ -41,5 +41,8 @@
       "count": 1
     }
   ],
-  "icon": "textures/content/ashsoil.zombie__tools__tool_gun_assault_rifle.png"
+  "icon": "textures/content/ashsoil.zombie__tools__tool_gun_assault_rifle.png",
+  "pellets": 1,
+  "fan_deg": 0.0,
+  "spread_deg": 2.0
 }

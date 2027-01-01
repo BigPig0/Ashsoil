@@ -7,18 +7,18 @@
   "ammo_kind": "bullet",
   "level": 2,
   "damage": 12,
-  "attack_speed": 0.15,
+  "attack_speed": 0.3,
   "knockback": 0.2,
   "crit_chance": 0.06,
   "durability": -1,
   "max_durability": -1,
   "reach_min": -1,
   "reach_max": 5,
-  "attack_range": 20.0,
+  "attack_range": 28.0,
   "attack_width": 0.22,
   "projectile": {
-    "speed": 45.0,
-    "range": 20.0,
+    "speed": 55.0,
+    "range": 28.0,
     "radius": 0.22,
     "color": [
       1.0,
@@ -37,5 +37,8 @@
       "count": 5
     }
   ],
-  "icon": "textures/content/ashsoil.zombie__tools__tool_gun_smg.png"
+  "icon": "textures/content/ashsoil.zombie__tools__tool_gun_smg.png",
+  "pellets": 1,
+  "fan_deg": 0.0,
+  "spread_deg": 2.5
 }

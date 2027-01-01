@@ -888,7 +888,7 @@
   "game.interact.open": "打开",
   "game.interact.door_open": "开门",
   "game.interact.door_close": "关门",
-"game.interact.craft": "制作",
+  "game.interact.craft": "制作",
   "game.interact.chest_cannot_attack": "宝箱无法被攻击，靠近按 F 打开",
   "game.interact.storage_title": "储物箱",
   "game.interact.storage_info": "点击箱内物品取出；点击下方按钮存入当前手持物品",
@@ -973,7 +973,5 @@
   "ui.character.backpack_slots": "背包可用格子：{value}（装备/天赋/被动 +{bonus}）",
   "ui.character.slot.backpack": "背包",
   "ui.equipment.slot.backpack": "背包",
-  "game.tool.broken_kept": "武器已损坏：{name}（保留在背包/快捷栏内，无法修理）",
-  "ui.tooltip.durability_infinite": "耐久：∞（不会损坏）",
-  "ui.character.durability_infinite": "（耐久 ∞）"
+  "game.tool.broken_kept": "武器已损坏：{name}（保留在背包/快捷栏内，无法修理）"
 }

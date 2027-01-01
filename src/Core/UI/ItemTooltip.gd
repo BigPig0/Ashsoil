@@ -83,12 +83,8 @@ static func _append_durability(lines: Array[String], data: Dictionary) -> void:
 		return
 	var max_v: int = int(data.get("max_durability", data.get("durability", 100)))
 	var cur: int = int(data.get("durability", max_v))
-	if max_v < 0 or cur < 0:
-		# 负数耐久 = 无限耐久（如枪械/部分特殊工具）
-		lines.append(I18nManager.t("ui.tooltip.durability_infinite"))
-		return
-	if max_v <= 0:
-		return
+	if max_v < 0 or cur < 0 or max_v <= 0:
+		return		# 负数耐久 = 无限耐久（枪械等）：不显示耐久行
 	var pct: int = clampi(int(roundf(float(cur) / float(max_v) * 100.0)), 0, 100)
 	var text: String = I18nManager.t("ui.tooltip.durability", {"value": cur, "max": max_v, "percent": pct})
 	if cur <= 0:

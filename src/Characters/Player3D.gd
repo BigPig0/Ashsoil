@@ -1826,7 +1826,7 @@ func _attack_context_forward() -> Dictionary:
 	var cooldown: float = float(entry.get("cooldown", 0.0))
 	if cooldown <= 0.0:
 		# 无条目冷却时（枪械）：attack_speed 语义为两次攻击间隔（秒）
-		cooldown = clampf(float(tool.get("attack_speed", 0.8)), 0.15, 2.0)
+		cooldown = clampf(float(tool.get("attack_speed", 0.8)), 0.05, 30.0)
 	var atk_range: float = float(tool.get("attack_range", 0.0))
 	if atk_range <= 0.0:
 		atk_range = float(tool.get("reach_max", 1.5))
@@ -1852,11 +1852,13 @@ func _attack_context_forward() -> Dictionary:
 		is_ranged = method == "arrow" \
 			or tool_id.begins_with("tool.bow.") or tool_id.begins_with("tool.gun.")
 	if is_ranged:
-		# 弓箭/枪械从装备槽消耗弹药：弓用箭筒里的箭、枪用弹夹里的子弹
+		# 弓箭/枪械从装备槽消耗弹药：弓用箭筒里的箭、枪用弹夹里的通用子弹
+		# 枪决定威力/射程/弹道/冷却，子弹只提供附加伤害与附加效果（同类子弹任意枪通用）
 		var ammo_kind: String = get_weapon_ammo_kind(tool)
+		var pellets: int = maxi(int(tool.get("pellets", 1)), 1)
 		if ammo_kind != "":
 			var ammo: Dictionary = get_equipped_ammo(ammo_kind)
-			if not consume_ammo(ammo_kind, 1):
+			if not consume_ammo(ammo_kind, pellets):
 				return {"ok": false, "reason": I18nManager.t(
 					"game.attack.need_arrow" if ammo_kind == "arrow" else "game.attack.need_bullet"),
 					"cooldown": cooldown}
@@ -1865,6 +1867,9 @@ func _attack_context_forward() -> Dictionary:
 				ctx["damage"] = (damage + ammo_bonus) * (1.0 + get_accessory_bonus("arrow_damage"))
 			else:
 				ctx["damage"] = damage + ammo_bonus
+			ctx["ammo"] = ammo.duplicate(true)
+			ctx["ammo_kind"] = ammo_kind
+		ctx["pellets"] = pellets
 		ctx["ranged"] = true
 	return ctx
 
@@ -1974,9 +1979,7 @@ func _resolve_melee_forward(ctx: Dictionary) -> void:
 		notify_toast.emit(first_err)
 
 
-func _fire_forward_projectile(ctx: Dictionary) -> void:
-	## 远程：从手部朝当前朝向发射，飞行距离/碰撞半径由武器或弹射物数据决定
-	var tool: Dictionary = ctx.get("tool", {})
+func _weapon_projectile_config(tool: Dictionary, ctx: Dictionary) -> Dictionary:
 	var tool_id: String = str(tool.get("id", ""))
 	var ammo_kind: String = get_weapon_ammo_kind(tool)
 	var is_gun: bool = tool_id.begins_with("tool.gun.") or ammo_kind == "bullet"
@@ -2013,9 +2016,85 @@ func _fire_forward_projectile(ctx: Dictionary) -> void:
 		lifetime = 0.9
 		radius = 0.22
 		color = Color(1.0, 0.85, 0.4)
+	var ammo_v = ctx.get("ammo", null)
+	var ammo: Dictionary = ammo_v if ammo_v is Dictionary else {}
+	var aoe_from_ammo: float = float(ammo.get("aoe", 0.0))
+	var blast_from_gun: float = float(tool.get("blast_radius", 0.0))
+	var pellets: int = maxi(int(ctx.get("pellets", tool.get("pellets", 1))), 1)
+	return {
+		"is_gun": is_gun, "is_arrow": is_arrow_weapon, "speed": speed, "lifetime": lifetime,
+		"radius": radius, "gravity": gravity, "color": color,
+		"mesh_shape": "bullet" if is_gun else ("arrow" if is_arrow_weapon else "bolt"),
+		"pellets": pellets, "fan_deg": float(tool.get("fan_deg", 0.0)),
+		"spread_deg": float(tool.get("spread_deg", 0.0)),
+		"aoe": maxf(aoe_from_ammo, blast_from_gun),
+		"armor_pen": clampf(float(ammo.get("armor_pen", 0.0)), 0.0, 1.0),
+		"ammo": ammo.duplicate(true),
+	}
+
+
+func _pellet_directions(forward: Vector3, pellets: int, fan_deg: float, spread_deg: float) -> Array[Vector3]:
+	## 多弹丸扇形/随机散布：枪械数据决定 pellets/fan_deg/spread_deg，返回每颗弹丸的发射方向
+	var out: Array[Vector3] = []
+	var fwd: Vector3 = forward.normalized() if forward.length_squared() > 0.0001 else Vector3.FORWARD
+	var count: int = maxi(pellets, 1)
+	var up_ref: Vector3 = Vector3.UP
+	if absf(fwd.dot(up_ref)) > 0.98:
+		up_ref = Vector3.BACK
+	var right_ref: Vector3 = fwd.cross(up_ref).normalized()
+	var up_axis: Vector3 = right_ref.cross(fwd).normalized()
+	for i in count:
+		var yaw: float = 0.0
+		if count > 1 and fan_deg > 0.0:
+			yaw = deg_to_rad(-fan_deg * 0.5 + fan_deg * float(i) / float(count - 1))
+		elif count == 1 and fan_deg > 0.0:
+			yaw = deg_to_rad(randf_range(-fan_deg * 0.5, fan_deg * 0.5))
+		var pitch: float = 0.0
+		if spread_deg > 0.0:
+			yaw += deg_to_rad(randf_range(-spread_deg, spread_deg))
+			pitch = deg_to_rad(randf_range(-spread_deg, spread_deg))
+		var d: Vector3 = fwd
+		if not is_zero_approx(yaw):
+			d = d.rotated(up_axis, yaw)
+		if not is_zero_approx(pitch):
+			d = d.rotated(right_ref, pitch)
+		out.append(d.normalized())
+	return out
+
+
+func _spawn_player_projectile(cfg: Dictionary, origin: Vector3, direction: Vector3, target_node: Node3D, ctx: Dictionary, max_dist: float) -> void:
+	var proj: Projectile3D = Projectile3D.new()
+	proj.mesh_shape = str(cfg.get("mesh_shape", "bolt"))
+	proj.gravity = float(cfg.get("gravity", 0.0))
+	proj.aoe = float(cfg.get("aoe", 0.0))
+	proj.armor_pen = float(cfg.get("armor_pen", 0.0))
+	var ammo_v = cfg.get("ammo", null)
+	proj.ammo_effects = (ammo_v as Dictionary).duplicate(true) if ammo_v is Dictionary else {}
+	proj.damage_type = str(ctx.get("damage_type", "physical"))
+	proj.ignore_height = not is_first_person
+	var damage: float = float(ctx.get("damage", 8))
+	var speed: float = float(cfg.get("speed", 28.0))
+	if target_node != null and not bool(cfg.get("is_gun", false)):
+		proj.setup(self, target_node, damage, speed, float(cfg.get("lifetime", 2.0)), cfg.get("color", Color(1, 0.8, 0)))
+	else:
+		proj.setup_forward(self, damage, speed, maxf(max_dist, 1.0), float(cfg.get("radius", 0.3)), cfg.get("color", Color(1, 0.8, 0)), direction)
+	proj.set_combat_system(combat_system)
+	var parent_node: Node = get_parent()
+	if parent_node is Node3D:
+		proj.position = (parent_node as Node3D).to_local(origin)
+	else:
+		proj.position = origin
+	parent_node.add_child(proj)
+
+
+func _fire_forward_projectile(ctx: Dictionary) -> void:
+	## 远程：从手部朝当前朝向发射；枪决定威力/射程/弹道/冷却，子弹提供附加伤害与效果
+	var tool: Dictionary = ctx.get("tool", {})
+	var cfg: Dictionary = _weapon_projectile_config(tool, ctx)
+	var is_arrow_weapon: bool = bool(cfg.get("is_arrow", false))
 	var max_dist: float = float(ctx.get("attack_range", 0.0))
 	if max_dist <= 0.0:
-		max_dist = speed * lifetime
+		max_dist = float(cfg.get("speed", 28.0)) * float(cfg.get("lifetime", 2.0))
 	var forward: Vector3 = get_aim_direction()
 	var origin: Vector3 = global_position + Vector3(0, 1.35, 0)
 	if is_first_person and _camera != null:
@@ -2027,24 +2106,9 @@ func _fire_forward_projectile(ctx: Dictionary) -> void:
 		var hand: Node3D = _model.hand_left if is_arrow_weapon else _model.hand_right
 		if hand != null:
 			origin = hand.global_position + forward * 0.3
-	var proj: Projectile3D = Projectile3D.new()
-	if is_gun:
-		proj.mesh_shape = "bullet"
-	elif is_arrow_weapon:
-		proj.mesh_shape = "arrow"
-	else:
-		proj.mesh_shape = "bolt"
-	proj.gravity = gravity
-	proj.damage_type = str(ctx.get("damage_type", "physical"))
-	proj.ignore_height = not is_first_person
-	proj.setup_forward(self, float(ctx.get("damage", 8)), speed, max_dist, radius, color, forward)
-	proj.set_combat_system(combat_system)
-	var parent_node: Node = get_parent()
-	if parent_node is Node3D:
-		proj.position = (parent_node as Node3D).to_local(origin)
-	else:
-		proj.position = origin
-	parent_node.add_child(proj)
+	var dirs: Array[Vector3] = _pellet_directions(forward, int(cfg.get("pellets", 1)), float(cfg.get("fan_deg", 0.0)), float(cfg.get("spread_deg", 0.0)))
+	for d in dirs:
+		_spawn_player_projectile(cfg, origin, d, null, ctx, max_dist)
 
 
 # ---------- 动作事件（动作层 → 玩法结算） ----------
@@ -2287,7 +2351,10 @@ func _attack_context(target: Node3D) -> Dictionary:
 	var damage: float = float(entry.get("damage", tool.get("damage", 5)))
 	var cooldown: float = float(entry.get("cooldown", 0.8))
 	if cooldown <= 0.0:
-		cooldown = maxf(1.0 / maxf(float(tool.get("attack_speed", 1.0)), 0.1), 0.2)
+		if str(tool.get("id", "")).begins_with("tool.gun."):
+			cooldown = clampf(float(tool.get("attack_speed", 0.8)), 0.05, 30.0)
+		else:
+			cooldown = maxf(1.0 / maxf(float(tool.get("attack_speed", 1.0)), 0.1), 0.2)
 	if target is BuildingProp or target is CampfireProp:
 		# 建筑拆除：仅镐类工具（mine 条目），远程武器不可拆
 		if get_weapon_ammo_kind(tool) != "":
@@ -2310,9 +2377,10 @@ func _attack_context(target: Node3D) -> Dictionary:
 	# 生物目标
 	var ammo_kind: String = get_weapon_ammo_kind(tool)
 	if ammo_kind != "":
-		# 弓箭/枪械：从箭筒/弹夹消耗弹药，远程弹射（鹰眼吊坠提升弓箭伤害）
+		# 弓箭/枪械：从箭筒/弹夹消耗弹药（霰弹多弹丸按 pellets 消耗通用子弹）
+		var pellet_count: int = maxi(int(tool.get("pellets", 1)), 1)
 		var ammo: Dictionary = get_equipped_ammo(ammo_kind)
-		if not consume_ammo(ammo_kind, 1):
+		if not consume_ammo(ammo_kind, pellet_count):
 			return {"ok": false, "reason": I18nManager.t(
 				"game.attack.need_arrow" if ammo_kind == "arrow" else "game.attack.need_bullet"),
 				"cooldown": cooldown}
@@ -2320,56 +2388,35 @@ func _attack_context(target: Node3D) -> Dictionary:
 		if ammo_kind == "arrow":
 			ranged_damage *= 1.0 + get_accessory_bonus("arrow_damage")
 		return {"ok": true, "ranged": true, "damage": ranged_damage, "cooldown": cooldown, "method": method,
-			"damage_type": str(tool.get("damage_type", "physical")), "tool": tool}
+			"damage_type": str(tool.get("damage_type", "physical")), "tool": tool,
+			"pellets": pellet_count, "ammo": ammo.duplicate(true), "ammo_kind": ammo_kind}
 	return {"ok": true, "attack_types": entries,
 		"damage": (damage + float(_passive_stats.get("melee_damage", 0.0))) * get_global_damage_multiplier(),
 		"cooldown": cooldown, "method": method}
 
 
 func _fire_player_arrow(target: Node3D, ctx: Dictionary) -> void:
-	## 远程点目标射击：弓用箭矢（带飞行重力下坠），枪用高速小子弹
+	## 远程点目标射击：弓用追踪箭矢（带重力），枪械用枪械弹道（多弹丸/散布）
 	var tool: Dictionary = ctx.get("tool", {})
-	var tool_id: String = str(tool.get("id", ""))
-	var ammo_kind: String = get_weapon_ammo_kind(tool)
-	var is_gun: bool = tool_id.begins_with("tool.gun.") or ammo_kind == "bullet"
-	var speed: float = 45.0
-	var lifetime: float = 2.0
-	var gravity: float = 0.0
-	var color: Color = Color(1.0, 0.8, 0.0)
-	var mesh_shape: String = "arrow"
-	if is_gun:
-		var pv = tool.get("projectile", null)
-		var data: Dictionary = pv if pv is Dictionary else {}
-		speed = float(data.get("speed", 45.0))
-		lifetime = maxf(float(data.get("range", 20.0)) / maxf(speed, 1.0) + 0.5, 0.4)
-		color = Color(1.0, 0.85, 0.4)
-		mesh_shape = "bullet"
-	else:
-		var proj_data: Dictionary = {}
-		var proj_result = DataRegistry.get_data("projectiles", str(tool.get("projectile", "")))
-		if proj_result is Dictionary:
-			proj_data = proj_result
-		speed = float(proj_data.get("speed", 450.0)) / 16.0
-		lifetime = float(proj_data.get("lifetime", 2.0))
-		gravity = maxf(float(proj_data.get("gravity", 0.0)), 0.0) / 16.0
-		var col = proj_data.get("color", null)
-		if col is Array and (col as Array).size() >= 3:
-			color = Color(float(col[0]), float(col[1]), float(col[2]), 1.0)
-		mesh_shape = "arrow"
-	var arrow: Projectile3D = Projectile3D.new()
-	arrow.setup(self, target, float(ctx.get("damage", 8)), speed, lifetime, color)
-	arrow.gravity = gravity
-	arrow.damage_type = str(ctx.get("damage_type", "physical"))
-	arrow.mesh_shape = mesh_shape
-	arrow.set_combat_system(combat_system)
-	# 出生位置必须在 add_child 之前设置——Projectile3D._ready 依据该位置计算瞄准方向（未入树设 local position）
-	var spawn_world: Vector3 = global_position + Vector3(0, 1.3, 0)
-	var parent_node: Node = get_parent()
-	if parent_node is Node3D:
-		arrow.position = (parent_node as Node3D).to_local(spawn_world)
-	else:
-		arrow.position = spawn_world
-	parent_node.add_child(arrow)
+	var cfg: Dictionary = _weapon_projectile_config(tool, ctx)
+	var origin: Vector3 = global_position + Vector3(0, 1.3, 0)
+	var forward: Vector3 = get_aim_direction()
+	var max_dist: float = float(ctx.get("attack_range", 0.0))
+	if max_dist <= 0.0:
+		max_dist = float(cfg.get("speed", 28.0)) * float(cfg.get("lifetime", 2.0))
+	if bool(cfg.get("is_gun", false)):
+		if target != null and is_instance_valid(target):
+			var aim_to: Vector3 = (target.global_position + Vector3(0, 0.9, 0)) - origin
+			if aim_to.length() > 0.01:
+				forward = aim_to.normalized()
+		var dirs: Array[Vector3] = _pellet_directions(forward, int(cfg.get("pellets", 1)), float(cfg.get("fan_deg", 0.0)), float(cfg.get("spread_deg", 0.0)))
+		for d in dirs:
+			_spawn_player_projectile(cfg, origin, d, null, ctx, max_dist)
+		return
+	var target_node: Node3D = target if target != null and is_instance_valid(target) else null
+	var dirs2: Array[Vector3] = _pellet_directions(forward, int(cfg.get("pellets", 1)), float(cfg.get("fan_deg", 0.0)), float(cfg.get("spread_deg", 0.0)))
+	for d in dirs2:
+		_spawn_player_projectile(cfg, origin, d, target_node, ctx, max_dist)
 
 
 # ---------- 钓鱼（内容体系 §4.3） ----------

@@ -7,7 +7,7 @@
   "ammo_kind": "bullet",
   "level": 3,
   "damage": 45,
-  "attack_speed": 1.0,
+  "attack_speed": 2.5,
   "knockback": 2.0,
   "crit_chance": 0.03,
   "durability": -1,
@@ -17,7 +17,7 @@
   "attack_range": 26.0,
   "attack_width": 0.24,
   "projectile": {
-    "speed": 30.0,
+    "speed": 40.0,
     "range": 26.0,
     "radius": 0.32,
     "color": [
@@ -41,5 +41,9 @@
       "count": 2
     }
   ],
-  "icon": "textures/content/ashsoil.zombie__tools__tool_gun_grenade_launcher.png"
+  "icon": "textures/content/ashsoil.zombie__tools__tool_gun_grenade_launcher.png",
+  "pellets": 1,
+  "fan_deg": 0.0,
+  "spread_deg": 0.0,
+  "blast_radius": 2.5
 }

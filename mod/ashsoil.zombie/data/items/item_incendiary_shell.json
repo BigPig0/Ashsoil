@@ -10,5 +10,12 @@
   "weight": 0.1,
   "damage_bonus": 6,
   "model": "models/placeholders/item_default.glb",
-  "icon": "textures/content/ashsoil.zombie__items__item_incendiary_shell.png"
+  "icon": "textures/content/ashsoil.zombie__items__item_incendiary_shell.png",
+  "effects": [
+    {
+      "type": "burning",
+      "dps": 4.0,
+      "duration": 4.0
+    }
+  ]
 }
