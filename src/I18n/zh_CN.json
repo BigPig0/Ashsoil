@@ -973,5 +973,7 @@
   "ui.character.backpack_slots": "背包可用格子：{value}（装备/天赋/被动 +{bonus}）",
   "ui.character.slot.backpack": "背包",
   "ui.equipment.slot.backpack": "背包",
-  "game.tool.broken_kept": "武器已损坏：{name}（保留在背包/快捷栏内，无法修理）"
+  "game.tool.broken_kept": "武器已损坏：{name}（保留在背包/快捷栏内，无法修理）",
+  "ui.tooltip.durability_infinite": "耐久：∞（不会损坏）",
+  "ui.character.durability_infinite": "（耐久 ∞）"
 }

@@ -162,9 +162,13 @@ func refresh() -> void:
 		if not item.is_empty():
 			var durability_text: String = ""
 			if item.has("durability"):
-				durability_text = I18nManager.t("ui.character.durability", {"value": int(item["durability"])})
-				if int(item.get("durability", 0)) <= 0:
-					durability_text += I18nManager.t("ui.tooltip.durability_broken")
+				var dur_val: int = int(item["durability"])
+				if dur_val < 0:
+					durability_text = I18nManager.t("ui.character.durability_infinite")
+				else:
+					durability_text = I18nManager.t("ui.character.durability", {"value": dur_val})
+					if dur_val == 0:
+						durability_text += I18nManager.t("ui.tooltip.durability_broken")
 			var effect_text: String = str(item.get("effect_text", ""))
 			if effect_text != "":
 				durability_text += I18nManager.t("ui.character.effect", {"value": effect_text})

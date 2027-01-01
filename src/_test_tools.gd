@@ -149,6 +149,7 @@ func _run_checks() -> void:
 	# 等物理把 NPC 落到真实碰撞面上（get_height 双线性与三角网格面存在差异），再瞄准
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+	target_npc.set_physics_process(false)		# 固定目标避免箭矢飞行期间游走导致随机脱靶
 	# 投射物现在会被墙壁/树木/矿石/物品阻挡：清空射线走廊上的随机世界物件，避免测试路径被随机内容挡住
 	var seg_a: Vector2 = Vector2(player.global_position.x, player.global_position.z)
 	var seg_b: Vector2 = Vector2(target_npc.global_position.x, target_npc.global_position.z)

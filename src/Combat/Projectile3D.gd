@@ -38,9 +38,11 @@ var _traveled: float = 0.0
 var _source: Node3D = null
 var _target: Node3D = null
 var _direction: Vector3 = Vector3.FORWARD
+var _velocity: Vector3 = Vector3.ZERO
 var _life_left: float = 0.0
 var _combat_system: CombatSystem = null
 var _exploded: bool = false
+var gravity: float = 0.0			## 飞行重力加速度（m/s²；箭矢用，>0 时飞行中会下坠并落地）
 
 
 func setup(source: Node3D, target: Node3D, p_damage: float, p_speed: float, p_lifetime: float, p_color: Color = Color(0.4, 0.75, 0.2)) -> void:
@@ -70,6 +72,42 @@ func setup_forward(source: Node3D, p_damage: float, p_speed: float, p_max_distan
 func _ready() -> void:
 	_life_left = lifetime
 	add_to_group("projectiles3d")
+	# 初始方向：点目标/追踪模式指向目标胸口；朝前模式沿用 setup_forward 的方向
+	if not forward_mode and _target != null and is_instance_valid(_target):
+		var aim: Vector3 = (_target.global_position + Vector3(0, 0.9, 0)) - global_position
+		if aim.length() > 0.01:
+			# 追踪射击对重力做抛物线瞄准补偿，仍保留飞行下坠弧线
+			if gravity > 0.0 and speed > 0.001:
+				var flight_t: float = aim.length() / speed
+				aim.y += 0.5 * gravity * flight_t * flight_t
+			_direction = aim.normalized()
+	if _direction.length_squared() < 0.0001:
+		_direction = Vector3.FORWARD
+	_velocity = _direction * speed
+	_build_visual()
+	_build_trail_and_glow()
+	_update_orientation()
+
+
+func _lit_mat(col: Color, metallic: float = 0.0, roughness: float = 0.8, emit_energy: float = 0.0) -> StandardMaterial3D:
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	m.albedo_color = col
+	m.metallic = metallic
+	m.roughness = roughness
+	if emit_energy > 0.0:
+		m.emission_enabled = true
+		m.emission = col
+		m.emission_energy_multiplier = emit_energy
+	return m
+
+
+func _build_visual() -> void:
+	if mesh_shape == "arrow":
+		_build_arrow_visual()
+		return
+	if mesh_shape == "bullet":
+		_build_bullet_visual()
+		return
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.albedo_color = color
 	mat.emission_enabled = true
@@ -99,41 +137,170 @@ func _ready() -> void:
 				mesh.scale = Vector3(0.8, 0.8, 1.5)
 	mesh.material_override = mat
 	add_child(mesh)
-	# 弹体尾迹粒子 + 点光源（技能与普通弹体都有可见拖尾）
+
+
+func _build_arrow_visual() -> void:
+	## 箭矢模型：木杆 + 金属箭头 + 三片尾羽 + 箭尾（沿本地 -Z 前进）
+	var root: Node3D = Node3D.new()
+	root.name = "ArrowVisual"
+	add_child(root)
+	var wood_mat: StandardMaterial3D = _lit_mat(Color(0.46, 0.31, 0.17), 0.0, 0.85, 0.04)
+	var shaft: MeshInstance3D = MeshInstance3D.new()
+	var cyl: CylinderMesh = CylinderMesh.new()
+	cyl.top_radius = 0.011
+	cyl.bottom_radius = 0.011
+	cyl.height = 0.62
+	cyl.radial_segments = 8
+	shaft.mesh = cyl
+	shaft.material_override = wood_mat
+	shaft.rotation.x = -PI / 2.0
+	root.add_child(shaft)
+	var head_col: Color = color.lerp(Color(0.78, 0.81, 0.86), 0.65)
+	head_col.a = 1.0
+	var head: MeshInstance3D = MeshInstance3D.new()
+	var cone: CylinderMesh = CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.bottom_radius = 0.036
+	cone.height = 0.13
+	cone.radial_segments = 6
+	head.mesh = cone
+	head.material_override = _lit_mat(head_col, 0.75, 0.35, 0.12)
+	head.rotation.x = -PI / 2.0
+	head.position = Vector3(0, 0, -0.375)
+	root.add_child(head)
+	var feather_col: Color = color.lerp(Color(0.82, 0.2, 0.14), 0.45)
+	feather_col.a = 1.0
+	var feather_mat: StandardMaterial3D = _lit_mat(feather_col, 0.0, 0.8, 0.1)
+	for i in 3:
+		var feather: MeshInstance3D = MeshInstance3D.new()
+		var fbox: BoxMesh = BoxMesh.new()
+		fbox.size = Vector3(0.004, 0.075, 0.13)
+		feather.mesh = fbox
+		feather.material_override = feather_mat
+		feather.position = Vector3(0, 0, 0.235)
+		feather.rotation.z = PI / 3.0 * float(i)
+		root.add_child(feather)
+	var nock: MeshInstance3D = MeshInstance3D.new()
+	var ncyl: CylinderMesh = CylinderMesh.new()
+	ncyl.top_radius = 0.014
+	ncyl.bottom_radius = 0.014
+	ncyl.height = 0.03
+	ncyl.radial_segments = 6
+	nock.mesh = ncyl
+	nock.material_override = wood_mat
+	nock.rotation.x = -PI / 2.0
+	nock.position = Vector3(0, 0, 0.31)
+	root.add_child(nock)
+
+
+func _build_bullet_visual() -> void:
+	## 子弹模型：小型黄铜弹壳 + 弹头（沿本地 -Z 前进，约 0.13m，远小于角色）
+	var root: Node3D = Node3D.new()
+	root.name = "BulletVisual"
+	add_child(root)
+	var case_mat: StandardMaterial3D = _lit_mat(Color(0.92, 0.72, 0.28), 0.85, 0.3, 0.25)
+	var case_mesh: MeshInstance3D = MeshInstance3D.new()
+	var ccyl: CylinderMesh = CylinderMesh.new()
+	ccyl.top_radius = 0.019
+	ccyl.bottom_radius = 0.019
+	ccyl.height = 0.075
+	ccyl.radial_segments = 8
+	case_mesh.mesh = ccyl
+	case_mesh.material_override = case_mat
+	case_mesh.rotation.x = -PI / 2.0
+	root.add_child(case_mesh)
+	var tip: MeshInstance3D = MeshInstance3D.new()
+	var tcyl: CylinderMesh = CylinderMesh.new()
+	tcyl.top_radius = 0.0
+	tcyl.bottom_radius = 0.019
+	tcyl.height = 0.055
+	tcyl.radial_segments = 8
+	tip.mesh = tcyl
+	tip.material_override = _lit_mat(Color(0.8, 0.52, 0.26), 0.8, 0.35, 0.18)
+	tip.rotation.x = -PI / 2.0
+	tip.position = Vector3(0, 0, -0.065)
+	root.add_child(tip)
+
+
+func _build_trail_and_glow() -> void:
+	var is_bullet: bool = mesh_shape == "bullet"
+	var is_arrow: bool = mesh_shape == "arrow"
 	var trail: CPUParticles3D = CPUParticles3D.new()
-	trail.amount = 14
-	trail.lifetime = 0.35
+	trail.amount = 8 if is_bullet else (5 if is_arrow else 14)
+	trail.lifetime = 0.16 if is_bullet else (0.22 if is_arrow else 0.35)
 	trail.local_coords = false
 	trail.direction = Vector3.ZERO
 	trail.spread = 180.0
 	trail.initial_velocity_min = 0.0
-	trail.initial_velocity_max = 0.4
+	trail.initial_velocity_max = 0.35
 	trail.gravity = Vector3.ZERO
 	trail.scale_amount_min = 0.5
 	trail.scale_amount_max = 1.0
 	var trail_mesh: SphereMesh = SphereMesh.new()
-	trail_mesh.radius = 0.055
-	trail_mesh.height = 0.11
+	var tr_radius: float = 0.013 if is_bullet else (0.016 if is_arrow else 0.045)
+	trail_mesh.radius = tr_radius
+	trail_mesh.height = tr_radius * 2.0
 	trail_mesh.radial_segments = 6
 	trail_mesh.rings = 3
 	var trail_mat: StandardMaterial3D = StandardMaterial3D.new()
-	trail_mat.albedo_color = Color(color.r, color.g, color.b, 0.75)
+	trail_mat.albedo_color = Color(color.r, color.g, color.b, 0.7)
 	trail_mat.emission_enabled = true
 	trail_mat.emission = color
-	trail_mat.emission_energy_multiplier = 1.4
+	trail_mat.emission_energy_multiplier = 1.5
 	trail_mesh.material = trail_mat
 	trail.mesh = trail_mesh
 	add_child(trail)
 	var glow: OmniLight3D = OmniLight3D.new()
 	glow.light_color = color
-	glow.light_energy = 1.2
-	glow.omni_range = 3.0
+	glow.light_energy = 0.55 if is_bullet else (0.45 if is_arrow else 1.2)
+	glow.omni_range = 1.8 if is_bullet else (1.5 if is_arrow else 3.0)
 	add_child(glow)
-	# 初始方向：点目标/追踪模式指向目标胸口；朝前模式沿用 setup_forward 的方向
-	if not forward_mode and _target != null and is_instance_valid(_target):
-		var aim: Vector3 = (_target.global_position + Vector3(0, 0.9, 0)) - global_position
-		if aim.length() > 0.01:
-			_direction = aim.normalized()
+
+
+func _update_orientation() -> void:
+	if mesh_shape != "arrow" and mesh_shape != "bullet":
+		return
+	if not is_inside_tree() or _velocity.length_squared() < 0.0001:
+		return
+	var dir: Vector3 = _velocity.normalized()
+	var up: Vector3 = Vector3.UP
+	if absf(dir.dot(up)) > 0.99:
+		up = Vector3.RIGHT
+	look_at(global_position + dir, up)
+
+
+func _source_terrain() -> Object:
+	if _source == null or not is_instance_valid(_source):
+		return null
+	var terrain = _source.get("terrain_ref")
+	if terrain == null:
+		terrain = _source.get("_terrain_world")
+	if terrain != null and terrain.has_method("get_height"):
+		return terrain
+	return null
+
+
+func _arrow_hit_ground(next_pos: Vector3) -> bool:
+	if gravity <= 0.0:
+		return false
+	var terrain = _source_terrain()
+	if terrain == null:
+		return false
+	var gh: float = float(terrain.call("get_height", next_pos.x, next_pos.z))
+	if next_pos.y > gh + 0.08:
+		return false
+	global_position = Vector3(next_pos.x, gh + 0.04, next_pos.z)
+	var info: Dictionary = {
+		"position": global_position, "normal": Vector3.UP, "collider": null,
+		"projectile": self, "source": _source, "damage": damage, "damage_type": damage_type,
+	}
+	EventBus.emit("projectile_impact", info)
+	if aoe > 0.0:
+		point_target = global_position
+		_explode_at_point()
+	else:
+		queue_free()
+	return true
 
 
 func _trace_world(from_pos: Vector3, to_pos: Vector3) -> Dictionary:
@@ -185,13 +352,20 @@ func _physics_process(delta: float) -> void:
 	if forward_mode:
 		_process_forward(delta)
 		return
+	if not is_zero_approx(gravity):
+		_velocity.y -= gravity * delta
+		if _velocity.length_squared() > 0.0001:
+			_direction = _velocity.normalized()
 	var prev: Vector3 = global_position
-	var next_pos: Vector3 = prev + _direction * speed * delta
+	var next_pos: Vector3 = prev + _velocity * delta
 	var world_hit: Dictionary = _trace_world(prev, next_pos)
 	if not world_hit.is_empty():
 		_on_world_collision(world_hit)
 		return
+	if gravity > 0.0 and _arrow_hit_ground(next_pos):
+		return
 	global_position = next_pos
+	_update_orientation()
 	_life_left -= delta
 	if _life_left <= 0.0:
 		if point_mode and aoe > 0.0:
@@ -215,14 +389,21 @@ func _physics_process(delta: float) -> void:
 func _process_forward(delta: float) -> void:
 	## 朝前弹道：先扫掠静态障碍（墙壁/树木/矿物/物品），再检测单位碰撞；射程耗尽后按 aoe 爆炸或消失
 	var prev: Vector3 = global_position
-	var step: Vector3 = _direction * speed * delta
+	if not is_zero_approx(gravity):
+		_velocity.y -= gravity * delta
+		if _velocity.length_squared() > 0.0001:
+			_direction = _velocity.normalized()
+	var step: Vector3 = _velocity * delta
 	var next_pos: Vector3 = prev + step
 	if _traveled + step.length() > 0.05:
 		var world_hit: Dictionary = _trace_world(prev, next_pos)
 		if not world_hit.is_empty():
 			_on_world_collision(world_hit)
 			return
+	if gravity > 0.0 and _arrow_hit_ground(next_pos):
+		return
 	global_position = next_pos
+	_update_orientation()
 	_traveled += step.length()
 	var seg_len_sq: float = maxf(step.length_squared(), 0.0001)
 	# 离开发射者 0.45m 后才开始判定，避免起手自伤

@@ -1978,9 +1978,13 @@ func _fire_forward_projectile(ctx: Dictionary) -> void:
 	## 远程：从手部朝当前朝向发射，飞行距离/碰撞半径由武器或弹射物数据决定
 	var tool: Dictionary = ctx.get("tool", {})
 	var tool_id: String = str(tool.get("id", ""))
+	var ammo_kind: String = get_weapon_ammo_kind(tool)
+	var is_gun: bool = tool_id.begins_with("tool.gun.") or ammo_kind == "bullet"
+	var is_arrow_weapon: bool = (not is_gun) and (ammo_kind == "arrow" or tool_id.begins_with("tool.bow.") or tool_id.contains("bow"))
 	var speed: float = 28.0
 	var lifetime: float = 2.0
 	var radius: float = 0.3
+	var gravity: float = 0.0
 	var color: Color = Color(1.0, 0.8, 0.0)
 	var proj_cfg = tool.get("projectile", null)
 	var proj_data: Dictionary = {}
@@ -1991,7 +1995,9 @@ func _fire_forward_projectile(ctx: Dictionary) -> void:
 	elif proj_cfg is Dictionary:
 		proj_data = proj_cfg
 	if not proj_data.is_empty():
-		speed = float(proj_data.get("speed", 450.0)) / 16.0
+		var raw_speed: float = float(proj_data.get("speed", 450.0))
+		# 枪械 projectile.speed 已是 3D m/s；箭矢仍按 2D 像素速度 ÷16 换算
+		speed = raw_speed if is_gun else raw_speed / 16.0
 		lifetime = float(proj_data.get("lifetime", 2.0))
 		radius = float(proj_data.get("radius", 0.3))
 		var size_val = proj_data.get("size", null)
@@ -2000,7 +2006,9 @@ func _fire_forward_projectile(ctx: Dictionary) -> void:
 		var col = proj_data.get("color", null)
 		if col is Array and (col as Array).size() >= 3:
 			color = Color(float(col[0]), float(col[1]), float(col[2]), 1.0)
-	if tool_id.begins_with("tool.gun.") and proj_data.is_empty():
+		if is_arrow_weapon and proj_data.has("gravity"):
+			gravity = maxf(float(proj_data.get("gravity", 0.0)), 0.0) / 16.0
+	if is_gun and proj_data.is_empty():
 		speed = 45.0
 		lifetime = 0.9
 		radius = 0.22
@@ -2016,17 +2024,27 @@ func _fire_forward_projectile(ctx: Dictionary) -> void:
 		forward = _assist_forward_aim(origin + forward * 0.35, forward, max_dist)
 		origin += forward * 0.35
 	elif _model != null:
-		var hand: Node3D = _model.hand_left if tool_id.begins_with("tool.bow.") else _model.hand_right
+		var hand: Node3D = _model.hand_left if is_arrow_weapon else _model.hand_right
 		if hand != null:
 			origin = hand.global_position + forward * 0.3
 	var proj: Projectile3D = Projectile3D.new()
-	proj.mesh_shape = "bolt"
+	if is_gun:
+		proj.mesh_shape = "bullet"
+	elif is_arrow_weapon:
+		proj.mesh_shape = "arrow"
+	else:
+		proj.mesh_shape = "bolt"
+	proj.gravity = gravity
 	proj.damage_type = str(ctx.get("damage_type", "physical"))
 	proj.ignore_height = not is_first_person
 	proj.setup_forward(self, float(ctx.get("damage", 8)), speed, max_dist, radius, color, forward)
-	proj.global_position = origin
 	proj.set_combat_system(combat_system)
-	get_parent().add_child(proj)
+	var parent_node: Node = get_parent()
+	if parent_node is Node3D:
+		proj.position = (parent_node as Node3D).to_local(origin)
+	else:
+		proj.position = origin
+	parent_node.add_child(proj)
 
 
 # ---------- 动作事件（动作层 → 玩法结算） ----------
@@ -2309,16 +2327,40 @@ func _attack_context(target: Node3D) -> Dictionary:
 
 
 func _fire_player_arrow(target: Node3D, ctx: Dictionary) -> void:
-	## 弓箭射击：projectiles 数据速度/时长（2D 450px/s → 3D ÷16）
+	## 远程点目标射击：弓用箭矢（带飞行重力下坠），枪用高速小子弹
 	var tool: Dictionary = ctx.get("tool", {})
-	var proj_data: Dictionary = {}
-	var proj_result = DataRegistry.get_data("projectiles", str(tool.get("projectile", "")))
-	if proj_result is Dictionary:
-		proj_data = proj_result
+	var tool_id: String = str(tool.get("id", ""))
+	var ammo_kind: String = get_weapon_ammo_kind(tool)
+	var is_gun: bool = tool_id.begins_with("tool.gun.") or ammo_kind == "bullet"
+	var speed: float = 45.0
+	var lifetime: float = 2.0
+	var gravity: float = 0.0
+	var color: Color = Color(1.0, 0.8, 0.0)
+	var mesh_shape: String = "arrow"
+	if is_gun:
+		var pv = tool.get("projectile", null)
+		var data: Dictionary = pv if pv is Dictionary else {}
+		speed = float(data.get("speed", 45.0))
+		lifetime = maxf(float(data.get("range", 20.0)) / maxf(speed, 1.0) + 0.5, 0.4)
+		color = Color(1.0, 0.85, 0.4)
+		mesh_shape = "bullet"
+	else:
+		var proj_data: Dictionary = {}
+		var proj_result = DataRegistry.get_data("projectiles", str(tool.get("projectile", "")))
+		if proj_result is Dictionary:
+			proj_data = proj_result
+		speed = float(proj_data.get("speed", 450.0)) / 16.0
+		lifetime = float(proj_data.get("lifetime", 2.0))
+		gravity = maxf(float(proj_data.get("gravity", 0.0)), 0.0) / 16.0
+		var col = proj_data.get("color", null)
+		if col is Array and (col as Array).size() >= 3:
+			color = Color(float(col[0]), float(col[1]), float(col[2]), 1.0)
+		mesh_shape = "arrow"
 	var arrow: Projectile3D = Projectile3D.new()
-	arrow.setup(self, target, float(ctx.get("damage", 8)), float(proj_data.get("speed", 450)) / 16.0, float(proj_data.get("lifetime", 2.0)), Color(1.0, 0.8, 0.0))
+	arrow.setup(self, target, float(ctx.get("damage", 8)), speed, lifetime, color)
+	arrow.gravity = gravity
 	arrow.damage_type = str(ctx.get("damage_type", "physical"))
-	arrow.mesh_shape = "bolt"
+	arrow.mesh_shape = mesh_shape
 	arrow.set_combat_system(combat_system)
 	# 出生位置必须在 add_child 之前设置——Projectile3D._ready 依据该位置计算瞄准方向（未入树设 local position）
 	var spawn_world: Vector3 = global_position + Vector3(0, 1.3, 0)
@@ -2550,6 +2592,8 @@ func _consume_durability() -> void:
 	var tool_data: Dictionary = data_result
 	if not tool_data.has("durability"):
 		return
+	if int(tool_data.get("durability", 100)) < 0:
+		return		# 无限耐久工具（枪械等）：不初始化/不扣耐久
 	if not slot.has("durability"):
 		slot["durability"] = int(tool_data.get("durability", 100))
 	if not slot.has("max_durability"):

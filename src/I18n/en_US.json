@@ -973,5 +973,7 @@
   "ui.character.backpack_slots": "Backpack Slots: {value} (+{bonus} from gear/talents)",
   "ui.character.slot.backpack": "Backpack",
   "ui.equipment.slot.backpack": "Backpack",
-  "game.tool.broken_kept": "Broken: {name} (kept in inventory/hotbar, cannot be repaired)"
+  "game.tool.broken_kept": "Broken: {name} (kept in inventory/hotbar, cannot be repaired)",
+  "ui.tooltip.durability_infinite": "Durability: ∞ (unbreakable)",
+  "ui.character.durability_infinite": " (Durability ∞)"
 }
