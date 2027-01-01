@@ -1,5 +1,6 @@
 {
   "id": "item.grilled_goat",
+  "shelf_life_days": 5,
   "name": "香煎山羊肉",
   "type": "consumable",
   "max_stack": 30,

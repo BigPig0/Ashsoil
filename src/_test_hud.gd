@@ -318,6 +318,24 @@ func _run_checks() -> void:
 	# 右键放回：持 1 放回同类格 → 格 3、手清空
 	inv_ui._on_cell_right(slot_b, false)
 	_check("right click deposits one", int(player.inv.inventory[slot_b].get("quantity", 0)) == 3 and inv_ui._held_item.is_empty(), "")
+	# 富文本 tooltip：属性/耐久（实例覆盖模板）/食物保质期，背包+快捷栏共用 ItemTooltip
+	player.inv.inventory[slot_b] = {"id": "tool.axe.abyss", "quantity": 1, "durability": 120, "max_durability": 600}
+	player.inv.hotbar[hb_idx] = {"id": "tool.axe.abyss", "quantity": 1, "durability": 120, "max_durability": 600}
+	inv_ui.refresh()
+	_main._refresh_skill_hud()
+	var tool_tip: String = (inv_ui._cells[slot_b] as Button).tooltip_text
+	_check("inventory tooltip shows stats/durability",
+		tool_tip.contains("伤害") and tool_tip.contains("耐久") and tool_tip.contains("120/600") and tool_tip.contains("20%"), tool_tip)
+	_check("hotbar tooltip matches inventory",
+		(_main._hotbar_cells[hb_idx] as Button).tooltip_text == tool_tip, (_main._hotbar_cells[hb_idx] as Button).tooltip_text)
+	player.inv.inventory[slot_b] = {"id": "item.berry", "quantity": 2}
+	inv_ui.refresh()
+	var food_tip: String = (inv_ui._cells[slot_b] as Button).tooltip_text
+	_check("inventory food tooltip shows food effect and shelf life",
+		food_tip.contains("饱食") and food_tip.contains("保质期") and food_tip.contains("5"), food_tip)
+	player.inv.hotbar[hb_idx] = null
+	_main._refresh_skill_hud()
+	player.inv.inventory[slot_b] = {"id": "test.t_item", "quantity": 3}
 	# 分页过滤：武器页下非武器格灰化
 	inv_ui._current_tab = "weapon"
 	inv_ui.refresh()

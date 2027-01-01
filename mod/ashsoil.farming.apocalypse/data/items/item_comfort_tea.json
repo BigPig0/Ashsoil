@@ -1,5 +1,6 @@
 {
   "id": "item.comfort_tea",
+  "shelf_life_days": 5,
   "name": "安神茶",
   "type": "consumable",
   "max_stack": 30,

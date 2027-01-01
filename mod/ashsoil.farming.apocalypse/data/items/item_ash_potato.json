@@ -1,5 +1,6 @@
 {
   "id": "item.ash_potato",
+  "shelf_life_days": 5,
   "name": "灰烬土豆",
   "type": "food",
   "max_stack": 30,

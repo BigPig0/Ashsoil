@@ -1,5 +1,6 @@
 {
   "id": "item.fish_big",
+  "shelf_life_days": 2,
   "name": "大鱼",
   "type": "food",
   "category": "food",

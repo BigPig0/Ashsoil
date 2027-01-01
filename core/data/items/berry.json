@@ -1,5 +1,6 @@
 {
   "id": "item.berry",
+  "shelf_life_days": 5,
   "name": "浆果",
   "type": "food",
   "category": "food",

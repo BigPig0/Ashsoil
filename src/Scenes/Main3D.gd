@@ -1944,7 +1944,7 @@ func _refresh_skill_hud() -> void:
 			if qty != null:
 				var count: int = int(item.get("quantity", 1))
 				qty.text = "×%d" % count if count > 1 else ""
-			btn.tooltip_text = "%s ×%d" % [I18nManager.data_display_name(item, "?"), int(item.get("quantity", 1))]
+			btn.tooltip_text = ItemTooltip.build(item, [], true)
 		else:
 			if icon != null:
 				icon.clear()
@@ -4704,15 +4704,18 @@ func _make_build_cell(data: Dictionary, entry_id: String) -> Button:
 	var disabled: bool = false
 	if entry_id.ends_with("_seed"):
 		disabled = false
-		btn.tooltip_text = I18nManager.t("ui.building.seed_button", {"name": display_name, "count": 1})
-	elif entry_id != "farm.plot":
+		btn.tooltip_text = ItemTooltip.build(data, [
+			I18nManager.t("ui.building.seed_button", {"name": display_name, "count": 1}),
+		], false)
+	elif entry_id == "farm.plot":
+		btn.tooltip_text = ItemTooltip.build(data, [I18nManager.t("ui.building.plot_free")], false)
+	else:
 		var max_placed: int = int(data.get("max_placed", 99))
 		var at_limit: bool = max_placed > 0 and _count_placed_buildings(entry_id) >= max_placed
 		disabled = at_limit or not _entry_affordable(costs)
-		btn.tooltip_text = "%s\n%s" % [
-			display_name,
+		btn.tooltip_text = ItemTooltip.build(data, [
 			_format_costs(costs) if not costs.is_empty() else I18nManager.t("ui.building.plot_free"),
-		]
+		], false)
 	btn.disabled = disabled
 	btn.modulate = Color(1, 1, 1, 1) if not disabled else Color(0.5, 0.5, 0.55, 0.75)
 	btn.pressed.connect(_on_build_entry_pressed.bind(entry_id))

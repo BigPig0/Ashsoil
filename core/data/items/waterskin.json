@@ -1,5 +1,6 @@
 {
   "id": "item.waterskin",
+  "shelf_life_days": 2,
   "name": "水袋",
   "type": "consumable",
   "category": "consumable",

@@ -1,5 +1,6 @@
 {
   "id": "item.berry_pie",
+  "shelf_life_days": 10,
   "name": "浆果派",
   "type": "consumable",
   "max_stack": 30,

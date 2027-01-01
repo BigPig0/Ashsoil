@@ -1,5 +1,6 @@
 {
   "id": "item.glow_melon",
+  "shelf_life_days": 5,
   "name": "荧光瓜",
   "type": "food",
   "max_stack": 30,

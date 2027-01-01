@@ -1,5 +1,6 @@
 {
   "id": "item.crystal_berry",
+  "shelf_life_days": 5,
   "name": "晶莓",
   "type": "food",
   "max_stack": 30,

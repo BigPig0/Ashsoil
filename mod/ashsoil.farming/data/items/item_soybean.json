@@ -1,5 +1,6 @@
 {
   "id": "item.soybean",
+  "shelf_life_days": 5,
   "name": "大豆",
   "type": "food",
   "max_stack": 30,

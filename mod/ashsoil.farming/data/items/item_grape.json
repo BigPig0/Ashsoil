@@ -1,5 +1,6 @@
 {
   "id": "item.grape",
+  "shelf_life_days": 5,
   "name": "葡萄",
   "type": "food",
   "max_stack": 30,

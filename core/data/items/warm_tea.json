@@ -1,5 +1,6 @@
 {
   "id": "item.warm_tea",
+  "shelf_life_days": 5,
   "name": "暖茶",
   "type": "food",
   "category": "food",

@@ -1,5 +1,6 @@
 {
   "id": "item.water",
+  "shelf_life_days": 2,
   "name": "清水",
   "type": "consumable",
   "consumable": true,

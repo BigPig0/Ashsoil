@@ -1,5 +1,6 @@
 {
   "id": "item.fruit",
+  "shelf_life_days": 5,
   "name": "果实",
   "type": "food",
   "category": "food",

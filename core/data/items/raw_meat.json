@@ -1,5 +1,6 @@
 {
   "id": "item.raw_meat",
+  "shelf_life_days": 2,
   "name": "生肉",
   "type": "food",
   "category": "food",

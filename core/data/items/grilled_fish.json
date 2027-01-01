@@ -1,5 +1,6 @@
 {
   "id": "item.grilled_fish",
+  "shelf_life_days": 5,
   "name": "烤鱼",
   "type": "food",
   "category": "food",

@@ -1,5 +1,6 @@
 {
   "id": "item.coconut",
+  "shelf_life_days": 5,
   "name": "椰子",
   "type": "food",
   "category": "food",

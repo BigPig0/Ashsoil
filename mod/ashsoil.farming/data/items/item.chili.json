@@ -1,5 +1,6 @@
 {
   "id": "item.chili",
+  "shelf_life_days": 5,
   "name": "辣椒",
   "type": "food",
   "category": "food",

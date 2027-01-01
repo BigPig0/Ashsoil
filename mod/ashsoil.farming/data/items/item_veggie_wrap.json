@@ -1,5 +1,6 @@
 {
   "id": "item.veggie_wrap",
+  "shelf_life_days": 5,
   "name": "蔬菜卷",
   "type": "consumable",
   "max_stack": 30,

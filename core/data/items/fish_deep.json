@@ -1,5 +1,6 @@
 {
   "id": "item.fish_deep",
+  "shelf_life_days": 2,
   "name": "深水鱼",
   "type": "food",
   "category": "food",

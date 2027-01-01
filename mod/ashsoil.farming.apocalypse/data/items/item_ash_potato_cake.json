@@ -1,5 +1,6 @@
 {
   "id": "item.ash_potato_cake",
+  "shelf_life_days": 10,
   "name": "灰烬土豆饼",
   "type": "consumable",
   "max_stack": 30,

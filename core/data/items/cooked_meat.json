@@ -1,5 +1,6 @@
 {
   "id": "item.cooked_meat",
+  "shelf_life_days": 5,
   "name": "熟肉",
   "type": "food",
   "category": "food",

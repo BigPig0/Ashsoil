@@ -1,5 +1,6 @@
 {
   "id": "item.butter",
+  "shelf_life_days": 10,
   "name": "黄油",
   "type": "consumable",
   "max_stack": 30,

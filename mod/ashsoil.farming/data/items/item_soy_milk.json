@@ -1,5 +1,6 @@
 {
   "id": "item.soy_milk",
+  "shelf_life_days": 2,
   "name": "豆浆",
   "type": "consumable",
   "max_stack": 30,

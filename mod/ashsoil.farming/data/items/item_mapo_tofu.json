@@ -1,5 +1,6 @@
 {
   "id": "item.mapo_tofu",
+  "shelf_life_days": 5,
   "name": "麻婆豆腐",
   "type": "consumable",
   "max_stack": 30,

@@ -1,5 +1,6 @@
 {
   "id": "item.cactus_flesh",
+  "shelf_life_days": 5,
   "name": "仙人掌果肉",
   "type": "food",
   "category": "food",

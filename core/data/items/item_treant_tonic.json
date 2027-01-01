@@ -1,5 +1,6 @@
 {
   "id": "item.treant_tonic",
+  "shelf_life_days": 5,
   "name": "树心补剂",
   "type": "consumable",
   "max_stack": 5,

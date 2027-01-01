@@ -192,15 +192,7 @@ func refresh() -> void:
 		if item.is_empty():
 			btn.tooltip_text = I18nManager.t("ui.equipment.empty")
 		else:
-			var armor_value: int = int(item.get("armor_value", item.get("armor", 0)))
-			var quantity_text: String = ""
-			if str(item.get("type", "")) == "ammo":
-				quantity_text = "  ×%d" % int(item.get("quantity", 1))
-			btn.tooltip_text = "%s%s%s" % [
-				I18nManager.data_display_name(item, str(item.get("id", ""))),
-				quantity_text,
-				("  护甲 +%d" % armor_value) if armor_value > 0 else "",
-			]
+			btn.tooltip_text = ItemTooltip.build(item, [], false)
 		# 有装备时高亮描边，空槽保持暗淡
 		UITheme3D.apply_slot(btn, not item.is_empty())
 

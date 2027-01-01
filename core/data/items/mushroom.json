@@ -1,5 +1,6 @@
 {
   "id": "item.mushroom",
+  "shelf_life_days": 2,
   "name": "蘑菇",
   "type": "food",
   "category": "food",

@@ -1,5 +1,6 @@
 {
   "id": "item.mushroom_soup",
+  "shelf_life_days": 5,
   "name": "蘑菇汤",
   "type": "food",
   "category": "food",

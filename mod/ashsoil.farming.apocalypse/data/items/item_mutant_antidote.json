@@ -1,5 +1,6 @@
 {
   "id": "item.mutant_antidote",
+  "shelf_life_days": 5,
   "name": "变异解毒剂",
   "type": "consumable",
   "max_stack": 10,

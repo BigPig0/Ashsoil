@@ -241,11 +241,12 @@ func _make_recipe_cell(recipe: Dictionary) -> Button:
 	var can: bool = GameManager.is_creative() or player.has_materials(recipe.get("materials", []))
 	var btn: Button = _make_grid_cell(display_data, result_id, display_name, "")
 	btn.disabled = not can
-	btn.tooltip_text = "%s ×%d\n%s\n%s" % [
-		display_name, int(result.get("count", 1)),
+	var result_item: Dictionary = result.duplicate(true)
+	result_item["quantity"] = int(result.get("count", 1))
+	btn.tooltip_text = ItemTooltip.build(result_item, [
 		_materials_text(recipe.get("materials", [])),
 		I18nManager.t("ui.craft.craft" if can else "ui.craft.missing"),
-	]
+	], true)
 	btn.pressed.connect(_on_craft_pressed.bind(recipe))
 	btn.modulate = Color(1, 1, 1, 1) if can else Color(0.5, 0.5, 0.55, 0.75)
 	return btn
@@ -285,14 +286,15 @@ func _make_repair_cell(option: Dictionary) -> Button:
 	var can: bool = player.has_materials([{"id": str(option.get("repair_material", "")), "count": count}])
 	var btn: Button = _make_grid_cell(display_data, item_id, display_name, I18nManager.t("ui.craft.repair"))
 	btn.disabled = not can
-	btn.tooltip_text = "%s %d/%d\n%s" % [
-		display_name, int(option.get("durability", 0)), int(option.get("max_durability", 0)),
-		I18nManager.t("ui.craft.repair_line", {
-			"name": display_name, "current": int(option.get("durability", 0)),
-			"max": int(option.get("max_durability", 0)), "amount": int(option.get("repair_amount", 0)),
-			"material": material, "count": count,
-		}),
-	]
+	var repair_item: Dictionary = {"id": item_id}
+	if int(option.get("durability", 0)) > 0 or int(option.get("max_durability", 0)) > 0:
+		repair_item["durability"] = int(option.get("durability", 0))
+		repair_item["max_durability"] = int(option.get("max_durability", 0))
+	btn.tooltip_text = ItemTooltip.build(repair_item, [I18nManager.t("ui.craft.repair_line", {
+		"name": display_name, "current": int(option.get("durability", 0)),
+		"max": int(option.get("max_durability", 0)), "amount": int(option.get("repair_amount", 0)),
+		"material": material, "count": count,
+	})], false)
 	btn.pressed.connect(_on_repair_pressed.bind(option))
 	btn.modulate = Color(1, 1, 1, 1) if can else Color(0.5, 0.5, 0.55, 0.75)
 	return btn

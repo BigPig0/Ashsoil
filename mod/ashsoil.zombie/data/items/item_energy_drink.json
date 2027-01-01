@@ -1,5 +1,6 @@
 {
   "id": "item.energy_drink",
+  "shelf_life_days": 2,
   "name": "能量饮料",
   "type": "consumable",
   "max_stack": 20,

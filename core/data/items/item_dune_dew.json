@@ -1,5 +1,6 @@
 {
   "id": "item.dune_dew",
+  "shelf_life_days": 2,
   "name": "沙腺露水",
   "type": "food",
   "max_stack": 30,

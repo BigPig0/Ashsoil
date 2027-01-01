@@ -1,5 +1,6 @@
 {
   "id": "item.grape_juice",
+  "shelf_life_days": 2,
   "name": "葡萄汁",
   "type": "consumable",
   "max_stack": 30,

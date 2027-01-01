@@ -1,5 +1,6 @@
 {
   "id": "item.lettuce",
+  "shelf_life_days": 5,
   "name": "生菜",
   "type": "food",
   "max_stack": 30,

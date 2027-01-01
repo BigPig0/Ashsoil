@@ -1,5 +1,6 @@
 {
   "id": "item.void_lotus",
+  "shelf_life_days": 5,
   "name": "虚空莲",
   "type": "food",
   "max_stack": 30,

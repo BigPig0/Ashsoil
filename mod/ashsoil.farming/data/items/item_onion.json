@@ -1,5 +1,6 @@
 {
   "id": "item.onion",
+  "shelf_life_days": 5,
   "name": "洋葱",
   "type": "food",
   "max_stack": 30,

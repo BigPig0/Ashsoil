@@ -1,5 +1,6 @@
 {
   "id": "item.ice",
+  "shelf_life_days": 2,
   "name": "冰块",
   "type": "consumable",
   "category": "food",

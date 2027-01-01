@@ -1,5 +1,6 @@
 {
   "id": "item.watermelon",
+  "shelf_life_days": 5,
   "name": "西瓜",
   "type": "food",
   "max_stack": 30,

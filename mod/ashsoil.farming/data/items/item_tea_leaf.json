@@ -1,5 +1,6 @@
 {
   "id": "item.tea_leaf",
+  "shelf_life_days": 30,
   "name": "茶树",
   "type": "food",
   "max_stack": 30,

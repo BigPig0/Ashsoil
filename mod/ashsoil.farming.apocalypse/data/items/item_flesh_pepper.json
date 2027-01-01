@@ -1,5 +1,6 @@
 {
   "id": "item.flesh_pepper",
+  "shelf_life_days": 5,
   "name": "血肉辣椒",
   "type": "food",
   "max_stack": 30,

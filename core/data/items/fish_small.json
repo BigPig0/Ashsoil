@@ -1,5 +1,6 @@
 {
   "id": "item.fish_small",
+  "shelf_life_days": 2,
   "name": "小鱼",
   "type": "food",
   "category": "food",
