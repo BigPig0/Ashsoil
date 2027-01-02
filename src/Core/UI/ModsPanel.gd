@@ -20,6 +20,7 @@ var _detail_panel: Panel = null
 var _detail_labels: Dictionary = {}  # { field: Label }
 var _selected_mod_id: String = ""
 var _mod_checkboxes: Dictionary = {}  # { mod_id: CheckBox }
+var _mod_editor: ModEditorUI3D = null
 
 # ============================================================
 # Lifecycle
@@ -40,6 +41,7 @@ func _on_language_changed(_lang: String) -> void:
 		child.queue_free()
 	_detail_labels.clear()
 	_mod_checkboxes.clear()
+	_mod_editor = null
 	_build_ui()
 	_refresh_list()
 	if not prev_selected.is_empty():
@@ -130,6 +132,14 @@ func _build_ui() -> void:
 	reload_btn.pressed.connect(_refresh_list)
 	add_child(reload_btn)
 
+	# 游戏内 MOD 编辑器覆盖层（core 与各 MOD 独立读写）
+	_mod_editor = ModEditorUI3D.new()
+	_mod_editor.name = "ModEditor"
+	_mod_editor.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_mod_editor.visible = false
+	_mod_editor.closed.connect(_on_mod_editor_closed)
+	add_child(_mod_editor)
+
 # ============================================================
 # Public API
 # ============================================================
@@ -186,6 +196,11 @@ func _add_core_entry() -> void:
 	core_check.button_pressed = true
 	row.add_child(core_check)
 
+	var core_edit: Button = UITheme3D.ghost_button(I18nManager.t("ui.mods.edit"), Vector2(52, 28))
+	core_edit.focus_mode = Control.FOCUS_NONE
+	core_edit.pressed.connect(_open_editor.bind("core"))
+	row.add_child(core_edit)
+
 	_mod_list_container.add_child(row)
 
 func _add_mod_entry(mod_info) -> void:
@@ -206,6 +221,7 @@ func _add_mod_entry(mod_info) -> void:
 	name_label.text = "%s" % [mod_info.name]
 	name_label.add_theme_font_size_override("font_size", 14)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.clip_text = true
 	row.add_child(name_label)
 
 	var version_label: Label = Label.new()
@@ -232,6 +248,11 @@ func _add_mod_entry(mod_info) -> void:
 	check.toggled.connect(_on_mod_toggled.bind(mod_info.id))
 	row.add_child(check)
 	_mod_checkboxes[mod_info.id] = check
+
+	var edit_btn: Button = UITheme3D.ghost_button(I18nManager.t("ui.mods.edit"), Vector2(52, 28))
+	edit_btn.focus_mode = Control.FOCUS_NONE
+	edit_btn.pressed.connect(_open_editor.bind(str(mod_info.id)))
+	row.add_child(edit_btn)
 
 	_mod_list_container.add_child(row)
 
@@ -321,6 +342,16 @@ func _on_mod_toggled(toggled: bool, mod_id: String) -> void:
 	# 更新详情面板（如果当前选中的就是这个 MOD）
 	if _selected_mod_id == mod_id:
 		_update_detail()
+
+func _open_editor(source_id: String) -> void:
+	if _mod_editor == null:
+		return
+	_mod_editor.open_source(source_id)
+
+
+func _on_mod_editor_closed() -> void:
+	_refresh_list()
+
 
 func _on_back_pressed() -> void:
 	hide_panel()
